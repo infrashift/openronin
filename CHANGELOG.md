@@ -51,6 +51,9 @@ change it.
 - Podman driver: privileged containers, extra capabilities and host volumes
   need a plugin option. Set `allow_privileged = true`, add the capability to
   `allow_caps`, or set `volumes { enabled = true }` (ADR-0020).
+- Podman driver: `devices`, `apparmor_profile = "unconfined"`, and the
+  `container:` and `ns:` forms of `network_mode` and `userns` need
+  `allow_privileged = true` (ADR-0020).
 - OpenRonin builds and runs on Linux only.
 
 ### Removed

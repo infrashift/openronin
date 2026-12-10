@@ -83,3 +83,38 @@ func TestApplySecurityGates(t *testing.T) {
 		})
 	}
 }
+
+// TestApplySecurityGates_IsolationRisks checks the options that need
+// allow_privileged because they weaken the isolation of the container.
+func TestApplySecurityGates_IsolationRisks(t *testing.T) {
+	ci.Parallel(t)
+	cases := []struct {
+		name string
+		task TaskConfig
+		risk string
+	}{
+		{name: "device", task: TaskConfig{Devices: []string{"/dev/sda"}}, risk: "devices"},
+		{name: "apparmor unconfined", task: TaskConfig{ApparmorProfile: "Unconfined"}, risk: "apparmor_profile"},
+		{name: "network of a container", task: TaskConfig{NetworkMode: "container:abc"}, risk: "network_mode"},
+		{name: "network namespace path", task: TaskConfig{NetworkMode: "ns:/proc/1/ns/net"}, risk: "network_mode"},
+		{name: "user namespace path", task: TaskConfig{UserNS: "ns:/proc/1/ns/user"}, risk: "userns"},
+		{name: "host network", task: TaskConfig{NetworkMode: "host"}},
+		{name: "network of a task", task: TaskConfig{NetworkMode: "task:web"}},
+		{name: "named apparmor profile", task: TaskConfig{ApparmorProfile: "my-profile"}},
+	}
+	for i := range cases {
+		tc := cases[i]
+		t.Run(tc.name, func(t *testing.T) {
+			cfg := defaultPluginConfig(t)
+			var sec api.ContainerSecurityConfig
+			err := applySecurityGates(cfg, &tc.task, &sec)
+			if tc.risk == "" {
+				must.NoError(t, err)
+				return
+			}
+			must.ErrorContains(t, err, tc.risk)
+			cfg.AllowPrivileged = true
+			must.NoError(t, applySecurityGates(cfg, &tc.task, &sec))
+		})
+	}
+}

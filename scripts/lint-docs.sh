@@ -16,7 +16,7 @@ mkdir -p "$report_dir"
 
 # Technical terms of the OpenRonin domain. lexiscope accepts these words.
 terms=(
-  keyring Keyring allocation Allocation authentication registration
+  keyring Keyring allocation Allocation isolation authentication registration
   specification regression integration encryption rotation replication
   admission submission Sizing voting scheduler namespace driver
   deployment configuration reflection evaluation Evaluation
