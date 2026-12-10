@@ -65,6 +65,7 @@ var (
 
 	// taskConfigSpec is the hcl specification for the driver config section of
 	// a task within a job. It is returned in the TaskConfigSchema RPC.
+	// semscope: allow(NASA-P10-06) The plugin API needs this spec until Phase 5 replaces HCL with CUE.
 	taskConfigSpec = hclspec.NewObject(map[string]*hclspec.Spec{
 		"apparmor_profile": hclspec.NewAttr("apparmor_profile", "string", false),
 		"args":             hclspec.NewAttr("args", "list(string)", false),
@@ -116,6 +117,9 @@ var (
 		"force_pull":         hclspec.NewAttr("force_pull", "bool", false),
 		"readonly_rootfs":    hclspec.NewAttr("readonly_rootfs", "bool", false),
 		"userns":             hclspec.NewAttr("userns", "string", false),
+		"ipc_mode":           hclspec.NewAttr("ipc_mode", "string", false),
+		"oom_score_adj":      hclspec.NewAttr("oom_score_adj", "number", false),
+		"security_opt":       hclspec.NewAttr("security_opt", "list(string)", false),
 	})
 )
 
@@ -209,4 +213,7 @@ type TaskConfig struct {
 	Privileged        bool               `codec:"privileged"`
 	ReadOnlyRootfs    bool               `codec:"readonly_rootfs"`
 	UserNS            string             `codec:"userns"`
+	IPCMode           string             `codec:"ipc_mode"`
+	OOMScoreAdj       int                `codec:"oom_score_adj"`
+	SecurityOpt       []string           `codec:"security_opt"`
 }

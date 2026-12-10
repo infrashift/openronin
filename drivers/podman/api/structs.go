@@ -57,6 +57,10 @@ type ContainerBasicConfig struct {
 	// container.
 	// Optional.
 	Env map[string]string `json:"env,omitempty"`
+	// LabelsNested lets the container run nested containers, also with
+	// SELinux labels (nomad-driver-podman #382).
+	// Optional.
+	LabelsNested bool `json:"labels_nested,omitempty"`
 	// Labels are key-value pairs that are used to add metadata to
 	// containers.
 	// Optional.
@@ -298,6 +302,14 @@ type ContainerSecurityConfig struct {
 	// privileges flag on create, which disables gaining additional
 	// privileges (e.g. via setuid) in the container.
 	NoNewPrivileges bool `json:"no_new_privileges,omitempty"`
+	// Mask is a list of paths to mask in the container. Podman also masks
+	// its default list (nomad-driver-podman #382).
+	// Optional.
+	Mask []string `json:"mask,omitempty"`
+	// Unmask is a list of paths to unmask in the container. "ALL" unmasks
+	// all paths (nomad-driver-podman #382).
+	// Optional.
+	Unmask []string `json:"unmask,omitempty"`
 
 	// IDMappings are UID and GID mappings that will be used by user
 	// namespaces.
@@ -526,6 +538,9 @@ const (
 	FromPod NamespaceMode = "pod"
 	// Private indicates the namespace is private
 	Private NamespaceMode = "private"
+	// Shareable is a private IPC namespace that other containers can join
+	// (nomad-driver-podman #515).
+	Shareable NamespaceMode = "shareable"
 	// NoNetwork indicates no network namespace should
 	// be joined.  loopback should still exists
 	NoNetwork NamespaceMode = "none"

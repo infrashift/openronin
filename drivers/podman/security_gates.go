@@ -28,7 +28,7 @@ func applySecurityGates(cfg *PluginConfig, task *TaskConfig, sec *api.ContainerS
 	if task.Privileged && !cfg.AllowPrivileged {
 		return errors.New(msgPrivilegedDisabled)
 	}
-	if risks := isolationRisks(task); len(risks) > 0 && !cfg.AllowPrivileged {
+	if risks := privilegedOptions(task); len(risks) > 0 && !cfg.AllowPrivileged {
 		return fmt.Errorf("%s: %s", msgPrivilegedDisabled, strings.Join(risks, ", "))
 	}
 	add, drop, err := caps.Delta(caps.DockerDefaults(), cfg.AllowCaps, task.CapAdd, task.CapDrop)
@@ -42,11 +42,12 @@ func applySecurityGates(cfg *PluginConfig, task *TaskConfig, sec *api.ContainerS
 	return nil
 }
 
-// isolationRisks returns the task options that weaken the isolation of the
-// container or join a namespace outside the allocation. Each one needs
-// allow_privileged (ADR-0020). The "task:" form joins a task of the same
-// allocation, so it does not need allow_privileged.
-func isolationRisks(task *TaskConfig) []string {
+// privilegedOptions returns the task options that need allow_privileged
+// (ADR-0020). These options weaken the isolation of the container, join a
+// namespace outside the allocation, or protect the task from the OOM killer.
+// The "task:" form joins a task of the same allocation, so it does not need
+// allow_privileged.
+func privilegedOptions(task *TaskConfig) []string {
 	assert.That(task != nil, "the task configuration must be set")
 	var risks []string
 	if len(task.Devices) > 0 {
@@ -55,17 +56,25 @@ func isolationRisks(task *TaskConfig) []string {
 	if strings.EqualFold(task.ApparmorProfile, "unconfined") {
 		risks = append(risks, `apparmor_profile = "unconfined"`)
 	}
+	if task.OOMScoreAdj < 0 {
+		risks = append(risks, fmt.Sprintf("oom_score_adj = %d", task.OOMScoreAdj))
+	}
+	if task.IPCMode == string(api.Host) {
+		risks = append(risks, `ipc_mode = "host"`)
+	}
+	risks = append(risks, securityOptRisks(task.SecurityOpt)...)
 	// The "container:" and "ns:" forms join the namespace of another
 	// container or of a path on the host.
 	namespaces := [...]struct{ option, mode string }{
 		{option: "network_mode", mode: task.NetworkMode},
 		{option: "userns", mode: task.UserNS},
+		{option: "ipc_mode", mode: task.IPCMode},
 	}
 	for _, ns := range namespaces {
 		if strings.HasPrefix(ns.mode, "container:") || strings.HasPrefix(ns.mode, "ns:") {
 			risks = append(risks, fmt.Sprintf("%s = %q", ns.option, ns.mode))
 		}
 	}
-	assert.That(len(risks) <= 2+len(namespaces), "each check adds one risk at most")
+	assert.That(len(risks) <= 4+len(namespaces)+len(task.SecurityOpt), "each check adds one risk at most")
 	return risks
 }

@@ -617,6 +617,13 @@ func (d *Driver) StartTask(cfg *drivers.TaskConfig) (*drivers.TaskHandle, *drive
 	createOpts.ContainerSecurityConfig.User = cfg.User
 	createOpts.ContainerSecurityConfig.ReadOnlyFilesystem = driverConfig.ReadOnlyRootfs
 	createOpts.ContainerSecurityConfig.ApparmorProfile = driverConfig.ApparmorProfile
+	if optErr := applySecurityOpt(&driverConfig, &createOpts); optErr != nil {
+		return nil, nil, fmt.Errorf("failed to parse security_opt configuration: %w", optErr)
+	}
+	applyOOMScoreAdj(&driverConfig, &createOpts)
+	if ipcErr := applyIPCMode(&driverConfig, cfg, &createOpts); ipcErr != nil {
+		return nil, nil, ipcErr
+	}
 
 	// Populate --userns mode only if configured
 	if driverConfig.UserNS != "" {

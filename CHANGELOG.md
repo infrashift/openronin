@@ -40,6 +40,9 @@ change it.
 
 ### Added
 
+- Podman driver: the task options `ipc_mode`, `oom_score_adj` and
+  `security_opt` (from `nomad-driver-podman` #515, #425 and #382). Some
+  values need `allow_privileged = true` (ADR-0020).
 - The Podman task driver is part of the agent. OpenRonin imported it from
   `nomad-driver-podman` v0.5.1. Configure it with a `plugin "podman"` block.
 - This changelog, with SemVer and CalVer version numbers.

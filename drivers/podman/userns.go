@@ -35,7 +35,7 @@ func parseUserNSConfig(userNSConfig string) (api.Namespace, *api.IDMappingOption
 		"the namespace must keep the mode and the options")
 
 	switch mode {
-	case "", "host", "nomap", "ns", "private", "container":
+	case "", api.Host, "nomap", "ns", api.Private, api.FromContainer:
 		return ns, nil, nil
 	case "keep-id":
 		return ns, &api.IDMappingOptions{}, nil

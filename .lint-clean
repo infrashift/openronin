@@ -16,3 +16,5 @@ drivers/podman/userns_test.go
 drivers/podman/api/idmapping.go
 drivers/podman/security_gates.go
 drivers/podman/security_gates_test.go
+drivers/podman/task_options.go
+drivers/podman/task_options_test.go

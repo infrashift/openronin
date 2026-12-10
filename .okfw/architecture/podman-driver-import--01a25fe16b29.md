@@ -45,6 +45,9 @@ description: "Source, version and local changes of the in-tree Podman driver, im
 | #439 | 0.6.3 | A tmpfs entry can have mount options after a colon. |
 | #508 | 0.6.5 | The log stream closes the response body also for a bad status code. |
 | #481, #511 | 0.6.4, 0.6.5 | The `userns` option sends the ID mappings that Podman needs for the `auto` and `keep-id` modes. A bad option stops the task. OpenRonin also accepts the `private` and `container` modes, which v0.5.1 accepted and upstream does not. |
+| #425 | 0.6.3 | Task option `oom_score_adj`. The value 0 keeps the default of Podman. Upstream always sends the value. A negative value needs `allow_privileged`. |
+| #382 | 0.6.2 | Task option `security_opt`. The entries that weaken the isolation need `allow_privileged`. |
+| #515 | 0.6.5 | Task option `ipc_mode`. The `host`, `container:` and `ns:` forms need `allow_privileged`. v0.5.1 has no `shm_size`, so the upstream check of `shm_size` does not apply. |
 | #313 | 0.5.2 | runc 1.1.12 for CVE-2024-21626. OpenRonin has one `go.mod`, so the change applies to the executor too. |
 
 ## Upstream changes that OpenRonin did not port
