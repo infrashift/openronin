@@ -35,6 +35,18 @@ description: "Source, version and local changes of the in-tree Podman driver, im
 | Upstream | Version | Change in OpenRonin |
 |---|---|---|
 | GH-527 | 0.6.6 | When the plugin configuration disables volumes, the driver resolves the symbolic links in each volume source. A source outside the allocation directory stops the task. The upstream helper says that it came from Nomad 2.0.4, so OpenRonin did not copy it ([ADR-0001](/decisions/adr-0001-hard-fork-and-clean-room-policy--01a25e197e25.md)). `checkVolumeInAllocDir` uses the new `escapingfs.ResolvesOutside`. |
+| #332 | 0.6.0 | The driver can decode an inspect response of Podman 5.0. It does not read `Config.Entrypoint` and `Config.StopSignal`, which changed type. |
+| #415 | 0.6.3 | Podman info without a host section makes the driver unhealthy. `StartTask` returns an error when it has no host information. Adapted to the single socket of v0.5.1. |
+| #424 | 0.6.3 | The container delete request uses the `volumes` query parameter, so Podman removes the anonymous volumes. |
+| #439 | 0.6.3 | A tmpfs entry can have mount options after a colon. |
+| #508 | 0.6.5 | The log stream closes the response body also for a bad status code. |
+
+## Upstream changes that OpenRonin did not port
+
+| Upstream | Reason |
+|---|---|
+| #411 | It fixes a bug that #285 (plugin log defaults) caused. OpenRonin does not have #285. |
+| #510 | It changes the owner of the log FIFOs to the Podman user. A task can replace a FIFO with a symbolic link (CVE-2026-6959), so the change must not follow links. Port it after the Phase 2b fix for the FIFOs. |
 
 ## Secret scan
 

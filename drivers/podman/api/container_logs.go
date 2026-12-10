@@ -20,15 +20,15 @@ func (c *API) ContainerLogs(ctx context.Context, name string, since time.Time, s
 	if err != nil {
 		return err
 	}
-
-	if res.StatusCode != http.StatusOK {
-		return fmt.Errorf("cannot get logs from container, status code: %d", res.StatusCode)
-	}
-
+	// Close the body also for a bad status code (nomad-driver-podman #508).
 	defer func() {
 		ignoreClose(res.Body)
 		c.logger.Debug("Stopped log stream", "container", name)
 	}()
+
+	if res.StatusCode != http.StatusOK {
+		return fmt.Errorf("cannot get logs from container, status code: %d", res.StatusCode)
+	}
 	buffer := make([]byte, 1024)
 	for {
 		fd, l, err := DemuxHeader(res.Body, buffer)

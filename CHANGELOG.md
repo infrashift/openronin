@@ -83,6 +83,17 @@ change it.
   `disable_anonymous_signature` are also removed. An agent configuration that
   has one of these settings does not load.
 
+### Fixed
+
+- Podman driver: the driver can read container data from Podman 5.0.
+- Podman driver: the driver removes the anonymous volumes of a container.
+- Podman driver: a `tmpfs` entry can have mount options, for example
+  `/cache:size=64m`.
+- Podman driver: the log stream closes its connection when Podman returns
+  an error.
+- Podman driver: incomplete Podman host information makes the driver
+  unhealthy. Before, the agent stopped with a panic.
+
 ### Security
 
 - Podman driver: the plugin configuration can disable volumes. Then a task

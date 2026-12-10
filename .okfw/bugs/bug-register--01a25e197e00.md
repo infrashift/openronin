@@ -37,6 +37,7 @@ This register lists the upstream bugs that can apply to Nomad 1.6.1. Phase 2c fi
 | Local: `TestEquivalentToHCL1` fails at `515895c`: HCL1 and HCL2 give different template `Uid`, `Gid` and constraint `RTarget` values (Phase 1) | `jobspec2` test | 6 | deletion | open: Phase 2 removes HCL1 and this test. No test group in `ci/test-core.json` has `jobspec2`, so the gate did not run it. After Phase 2, add `jobspec2` to the `quick` group |
 | Local: `TestChecker_Do_TCP/tcp_ok` fails under load, passes on a rerun (Phase 1) | `client/serviceregistration/checks` test | 6 | deletion | open: Phase 2 removes the checks of the Nomad service provider |
 | Local: `TestIntegration_Command_RoundTripJob` hangs when the Docker job does not become healthy: `job run` follows the deployment and has no time limit (Phase 2) | `command` test | 3 | fix | fixed in Phase 2: the test runs `job run -detach`, and each CLI command stops after 2 minutes |
+| Local: `TestTracker_Succeeded_PostStart_Healthy` fails under load, passes on a rerun (Phase 2) | `client/allochealth` test | 6 | to triage | open |
 | Local: `TestConsul_Connect` fails under load, passes on a rerun (Phase 2) | `command/agent/consul` test | 6 | to triage | open |
 | Local: `TestJobDispatchCommand_ACL/dispatch-job_allowed_and_can_monitor_eval_with_read-job` fails in a full run of `command` (Phase 2) | `command` test | 6 | to triage | open |
 | Local: `TestVarPutCommand_KeyWarning/one_good_two_bad` fails in a full run of `command` (Phase 2) | `command` Variables test | 6 | deletion | open: Phase 2 removes Variables |

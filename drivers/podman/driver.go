@@ -301,6 +301,17 @@ func (d *Driver) buildFingerprint() *drivers.Fingerprint {
 			}
 		}
 
+		// Podman can send an info response without a host section
+		// (nomad-driver-podman #415). The driver needs it.
+		if info.Host == nil {
+			d.logger.Error("Podman info has no host section")
+			return &drivers.Fingerprint{
+				Attributes:        attrs,
+				Health:            drivers.HealthStateUnhealthy,
+				HealthDescription: "podman info has no host section",
+			}
+		}
+
 		// keep first received systemInfo in driver struct
 		// it is used to toggle cgroup v1/v2, rootless/rootful behavior
 		d.systemInfo = info
@@ -414,6 +425,9 @@ func BuildContainerNameForTask(taskName string, cfg *drivers.TaskConfig) string 
 
 // StartTask creates and starts a new Container based on the given TaskConfig.
 func (d *Driver) StartTask(cfg *drivers.TaskConfig) (*drivers.TaskHandle, *drivers.DriverNetwork, error) {
+	if d.systemInfo.Host == nil {
+		return nil, nil, fmt.Errorf("podman host information is not available")
+	}
 	rootless := d.systemInfo.Host.Security.Rootless
 
 	if _, ok := d.tasks.Get(cfg.ID); ok {
@@ -1338,8 +1352,16 @@ func (d *Driver) containerMounts(task *drivers.TaskConfig, driverConfig *TaskCon
 	}
 
 	for _, dst := range driverConfig.Tmpfs {
+		// A tmpfs entry can have mount options after a colon, for example
+		// "/tmp:size=64m,mode=1777" (nomad-driver-podman #439).
+		dstPath, opts, hasOpts := strings.Cut(dst, ":")
+		var options []string
+		if hasOpts {
+			options = strings.Split(opts, ",")
+		}
 		bind := spec.Mount{
-			Destination: dst,
+			Destination: dstPath,
+			Options:     options,
 			Type:        "tmpfs",
 		}
 		binds = append(binds, bind)
