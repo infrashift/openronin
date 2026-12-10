@@ -38,7 +38,8 @@ Nomad Variables keep secret and configuration data in the Nomad Raft state. Cons
 - The keyring keeps its root keys, because they sign the workload identities. The core job `variables-rekey`, the `-full` option of `operator root keyring rotate`, the `Full` field of the rotate API and the key state `rekeying` are gone. They only existed to encrypt the variables again with a new key.
 - The client always denies the four template functions. The `function_denylist` of the client cannot allow them again, because the client adds them to each list (`client/allocrunner/taskrunner/template/denylist.go`).
 - `api/variables.go` stays for now. consul-template v0.31.0 imports the `api` module of this tree through the `replace` directive, and its `nomadVar` functions need these types to compile. The server has no Variables endpoint, so these API calls get 404 Not Found. Phase 4 must remove this file together with the update or the fork of consul-template.
-- The ACL `variables` block, and the encryption functions of the keyring (`Encrypt` and `Decrypt`), go in separate commits.
+- The ACL `variables` block and the implicit read access of each workload to the `nomad/jobs/...` paths of its job are gone. The HCL decoder ignores unknown keys, so the parser refuses a `variables` block with an error. Without this check, an old policy loads and does not show that it gives no access.
+- The encryption functions of the keyring (`Encrypt` and `Decrypt`) go in a separate commit.
 
 ## Consequences
 

@@ -81,6 +81,9 @@ change it.
   `nomadVarListSafe` or `nomadVarExists`.
 - The `-full` option of `operator root keyring rotate` and the key state
   `rekeying`. The option only encrypted the variables again with the new key.
+- The `variables` block of ACL policies, and the read access that each
+  workload had to the variables of its job. A policy with a `variables` block
+  does not load.
 - Support for Windows, macOS and FreeBSD.
 - The documentation website (`website/`), the end-to-end tests (`e2e/`), and
   the demo, Terraform and integration files.

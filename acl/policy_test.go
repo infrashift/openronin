@@ -58,19 +58,6 @@ func TestParse(t *testing.T) {
 			namespace "secret" {
 				capabilities = ["deny", "read-logs"]
 			}
-			namespace "apps" {
-				variables {
-					path "jobs/write-does-not-imply-read-or-delete" {
-						capabilities = ["write"]
-					}
-					path "project/read-implies-list" {
-						capabilities = ["read"]
-					}
-					path "project/explicit" {
-						capabilities = ["read", "list", "destroy"]
-					}
-				}
-			}
 			namespace "autoscaler" {
 				policy = "scale"
 			}
@@ -151,32 +138,6 @@ func TestParse(t *testing.T) {
 						},
 					},
 					{
-						Name: "apps",
-						Variables: &VariablesPolicy{
-							Paths: []*VariablesPathPolicy{
-								{
-									PathSpec:     "jobs/write-does-not-imply-read-or-delete",
-									Capabilities: []string{VariablesCapabilityWrite},
-								},
-								{
-									PathSpec: "project/read-implies-list",
-									Capabilities: []string{
-										VariablesCapabilityRead,
-										VariablesCapabilityList,
-									},
-								},
-								{
-									PathSpec: "project/explicit",
-									Capabilities: []string{
-										VariablesCapabilityRead,
-										VariablesCapabilityList,
-										VariablesCapabilityDestroy,
-									},
-								},
-							},
-						},
-					},
-					{
 						Name:   "autoscaler",
 						Policy: PolicyScale,
 						Capabilities: []string{
@@ -250,31 +211,6 @@ func TestParse(t *testing.T) {
 								"read-logs"
 							]
 						}
-					},
-					{
-						"apps": {
-							"variables": [
-								{
-									"path": [
-										{
-											"jobs/write-does-not-imply-read-or-delete": {
-												"capabilities": ["write"],
-											},
-										},
-										{
-											"project/read-implies-list": {
-												"capabilities": ["read"],
-											},
-										},
-										{
-											"project/explicit": {
-												"capabilities": ["read", "list", "destroy"],
-											},
-										},
-									],
-								},
-							],
-						},
 					},
 					{
 						"autoscaler": {
@@ -371,32 +307,6 @@ func TestParse(t *testing.T) {
 						},
 					},
 					{
-						Name: "apps",
-						Variables: &VariablesPolicy{
-							Paths: []*VariablesPathPolicy{
-								{
-									PathSpec:     "jobs/write-does-not-imply-read-or-delete",
-									Capabilities: []string{VariablesCapabilityWrite},
-								},
-								{
-									PathSpec: "project/read-implies-list",
-									Capabilities: []string{
-										VariablesCapabilityRead,
-										VariablesCapabilityList,
-									},
-								},
-								{
-									PathSpec: "project/explicit",
-									Capabilities: []string{
-										VariablesCapabilityRead,
-										VariablesCapabilityList,
-										VariablesCapabilityDestroy,
-									},
-								},
-							},
-						},
-					},
-					{
 						Name:   "autoscaler",
 						Policy: PolicyScale,
 						Capabilities: []string{
@@ -485,28 +395,16 @@ func TestParse(t *testing.T) {
 		{
 			`
 			namespace "dev" {
-			  variables "*" {
-			      capabilities = ["read", "write"]
-			  }
-			}
-			`,
-			"Invalid variable policy: no variable paths in namespace dev",
-			nil,
-		},
-		{
-			`
-			namespace "dev" {
 				policy = "read"
 
 				variables {
-					path {}
 					path "nomad/jobs/example" {
 						capabilities = ["read"]
 					}
 				}
 			}
 			`,
-			"Invalid missing variable path in namespace",
+			"the variables block is not supported",
 			nil,
 		},
 		{
@@ -518,21 +416,21 @@ func TestParse(t *testing.T) {
 							"policy": "read",
 							"variables": [
 								{
-									"paths": [
+									"path": [
 										{
-											"": {
+											"nomad/jobs/example": {
 												"capabilities": ["read"]
 											}
 										}
 									]
-								]
+								}
 							]
 						}
 					}
 				]
 			}
 			`,
-			"no variable paths in namespace dev",
+			"the variables block is not supported",
 			nil,
 		},
 		{

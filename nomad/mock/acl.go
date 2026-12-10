@@ -50,27 +50,6 @@ func NamespacePolicy(namespace string, policy string, capabilities []string) str
 	return policyHCL
 }
 
-// NamespacePolicyWithVariables is a helper for generating the policy hcl for a given
-// namespace. Either policy or capabilities may be nil but not both.
-func NamespacePolicyWithVariables(namespace string, policy string, capabilities []string, svars map[string][]string) string {
-	policyHCL := fmt.Sprintf("namespace %q {", namespace)
-	if policy != "" {
-		policyHCL += fmt.Sprintf("\n\tpolicy = %q", policy)
-	}
-	if len(capabilities) != 0 {
-		for i, s := range capabilities {
-			if !strings.HasPrefix(s, "\"") {
-				capabilities[i] = strconv.Quote(s)
-			}
-		}
-		policyHCL += fmt.Sprintf("\n\tcapabilities = [%v]", strings.Join(capabilities, ","))
-	}
-
-	policyHCL += VariablePolicy(svars)
-	policyHCL += "\n}"
-	return policyHCL
-}
-
 func NodePoolPolicy(pool string, policy string, capabilities []string) string {
 	tmplStr := `
 node_pool "{{.Label}}" {
@@ -103,25 +82,6 @@ node_pool "{{.Label}}" {
 	}
 
 	return buf.String()
-}
-
-// VariablePolicy is a helper for generating the policy hcl for a given
-// variable block inside of a namespace.
-func VariablePolicy(svars map[string][]string) string {
-	policyHCL := ""
-	if len(svars) > 0 {
-		policyHCL = "\n\n\tvariables {"
-		for p, c := range svars {
-			for i, s := range c {
-				if !strings.HasPrefix(s, "\"") {
-					c[i] = strconv.Quote(s)
-				}
-			}
-			policyHCL += fmt.Sprintf("\n\t\tpath %q { capabilities = [%v]}", p, strings.Join(c, ","))
-		}
-		policyHCL += "\n\t}"
-	}
-	return policyHCL
 }
 
 // HostVolumePolicy is a helper for generating the policy hcl for a given
