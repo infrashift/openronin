@@ -488,7 +488,7 @@ func TestJobEndpoint_Register_ConnectIngressGateway_minimum(t *testing.T) {
 	task := out.TaskGroups[0].Tasks[0]
 	r.Equal("connect-ingress-my-ingress-service", task.Name)
 	r.Equal("connect-ingress:my-ingress-service", string(task.Kind))
-	r.Equal("docker", task.Driver)
+	r.Equal("podman", task.Driver)
 	r.NotNil(task.Config)
 
 	// Check the CE fields got set
@@ -605,7 +605,7 @@ func TestJobEndpoint_Register_ConnectIngressGateway_full(t *testing.T) {
 	task := out.TaskGroups[0].Tasks[0]
 	r.Equal("connect-ingress-my-ingress-service", task.Name)
 	r.Equal("connect-ingress:my-ingress-service", string(task.Kind))
-	r.Equal("docker", task.Driver)
+	r.Equal("podman", task.Driver)
 	r.NotNil(task.Config)
 
 	// Check that the ingress service is all set

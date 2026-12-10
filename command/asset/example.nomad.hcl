@@ -286,7 +286,7 @@ job "example" {
     #   }
     #  }
 
-    # The "task" block creates an individual unit of work, such as a Docker
+    # The "task" block creates an individual unit of work, such as a Podman
     # container, web application, or batch processing.
     #
     # For more information and examples on the "task" block, please see
@@ -297,19 +297,19 @@ job "example" {
     task "redis" {
       # The "driver" parameter specifies the task driver that should be used to
       # run the task.
-      driver = "docker"
+      driver = "podman"
 
       # The "config" block specifies the driver configuration, which is passed
       # directly to the driver to start the task. The details of configurations
       # are specific to each driver, so please see specific driver
       # documentation for more information.
       config {
-        image = "redis:7"
+        image = "docker.io/library/redis:7"
         ports = ["db"]
 
         # The "auth_soft_fail" configuration instructs Nomad to try public
         # repositories if the task fails to authenticate when pulling images
-        # and the Docker driver has an "auth" configuration block.
+        # and the Podman driver has an "auth" configuration block.
         auth_soft_fail = true
       }
 

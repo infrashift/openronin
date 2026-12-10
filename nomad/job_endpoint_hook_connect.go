@@ -11,7 +11,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/hashicorp/go-set"
 	"github.com/hashicorp/nomad/client/taskenv"
 	"github.com/hashicorp/nomad/helper/envoy"
 	"github.com/hashicorp/nomad/helper/pointer"
@@ -235,22 +234,10 @@ func injectPort(group *structs.TaskGroup, label string) {
 	})
 }
 
-// groupConnectGuessTaskDriver will scan the tasks in g and try to decide which
-// task driver to use for the default sidecar proxy task definition.
-//
-// If there is at least one podman task and zero docker tasks, use podman.
-// Otherwise default to docker.
-//
-// If the sidecar_task block is set, that takes precedence and this does not apply.
-func groupConnectGuessTaskDriver(g *structs.TaskGroup) string {
-	drivers := set.FromFunc(g.Tasks, func(t *structs.Task) string {
-		return t.Driver
-	})
-	if drivers.Contains("podman") && !drivers.Contains("docker") {
-		return "podman"
-	}
-	return "docker"
-}
+// connectProxyDriver is the task driver of the default sidecar proxy and
+// gateway tasks. OpenRonin uses Podman as its container driver (ADR-0008).
+// A sidecar_task block can set a different driver.
+const connectProxyDriver = "podman"
 
 func groupConnectHook(job *structs.Job, g *structs.TaskGroup) error {
 	// Create an environment interpolator with what we have at submission time.
@@ -276,8 +263,7 @@ func groupConnectHook(job *structs.Job, g *structs.TaskGroup) error {
 
 			// If the task doesn't already exist, create a new one and add it to the job
 			if task == nil {
-				driver := groupConnectGuessTaskDriver(g)
-				task = newConnectSidecarTask(service.Name, driver)
+				task = newConnectSidecarTask(service.Name, connectProxyDriver)
 
 				// If there happens to be a task defined with the same name
 				// append an UUID fragment to the task name
@@ -488,7 +474,7 @@ func newConnectGatewayTask(prefix, service string, netHost, customizedTls bool) 
 		// Name is used in container name so must start with '[A-Za-z0-9]'
 		Name:          fmt.Sprintf("%s-%s", prefix, service),
 		Kind:          structs.NewTaskKind(prefix, service),
-		Driver:        "docker",
+		Driver:        connectProxyDriver,
 		Config:        connectGatewayDriverConfig(netHost),
 		ShutdownDelay: 5 * time.Second,
 		LogConfig: &structs.LogConfig{

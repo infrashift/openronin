@@ -51,6 +51,9 @@ change it.
 
 ### Changed
 
+- Consul Connect: the default sidecar proxy and the gateway tasks use the
+  Podman driver.
+- `job init` writes examples that use the Podman driver.
 - Podman driver: privileged containers, extra capabilities and host volumes
   need a plugin option. Set `allow_privileged = true`, add the capability to
   `allow_caps`, or set `volumes { enabled = true }` (ADR-0020).

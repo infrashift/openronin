@@ -293,7 +293,7 @@ func (*Search) fuzzyMatchesJob(j *structs.Job, text string) map[structs.Context]
 
 			// job|group|task|config.{image,command}
 			switch task.Driver {
-			case "docker":
+			case "podman", "docker":
 				image := getConfigParam(task.Config, "image")
 				if idx := fuzzyIndex(image, text); idx >= 0 {
 					sm[structs.Images] = append(sm[structs.Images], score(image, ns, idx, job, group.Name, task.Name))
