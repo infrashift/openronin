@@ -52,6 +52,8 @@ change it.
 
 - The web UI, the `ui` agent block and the `nomad ui` command. A request to
   `/` or `/ui/` gets 404 Not Found.
+- The one-time token API (`/v1/acl/token/onetime` and
+  `/v1/acl/token/onetime/exchange`). Only the web UI used it.
 - Support for Windows, macOS and FreeBSD.
 - The documentation website (`website/`), the end-to-end tests (`e2e/`), and
   the demo, Terraform and integration files.

@@ -207,10 +207,6 @@ type Config struct {
 	// eligible for GC. This gives users some time to debug volumes.
 	CSIVolumeClaimGCThreshold time.Duration
 
-	// OneTimeTokenGCInterval is how often we dispatch a job to GC
-	// one-time tokens.
-	OneTimeTokenGCInterval time.Duration
-
 	// ACLTokenExpirationGCInterval is how often we dispatch a job to GC
 	// expired ACL tokens.
 	ACLTokenExpirationGCInterval time.Duration
@@ -474,7 +470,6 @@ func DefaultConfig() *Config {
 		CSIPluginGCThreshold:             1 * time.Hour,
 		CSIVolumeClaimGCInterval:         5 * time.Minute,
 		CSIVolumeClaimGCThreshold:        5 * time.Minute,
-		OneTimeTokenGCInterval:           10 * time.Minute,
 		ACLTokenExpirationGCInterval:     5 * time.Minute,
 		ACLTokenExpirationGCThreshold:    1 * time.Hour,
 		RootKeyGCInterval:                10 * time.Minute,

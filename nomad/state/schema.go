@@ -80,7 +80,6 @@ func init() {
 		siTokenAccessorTableSchema,
 		aclPolicyTableSchema,
 		aclTokenTableSchema,
-		oneTimeTokenTableSchema,
 		autopilotConfigTableSchema,
 		schedulerConfigTableSchema,
 		clusterMetaTableSchema,
@@ -1064,32 +1063,6 @@ func indexExpiresFromACLToken(raw interface{}, global bool) ([]byte, error) {
 	var b indexer.IndexBuilder
 	b.Time(*p.ExpirationTime)
 	return b.Bytes(), nil
-}
-
-// oneTimeTokenTableSchema returns the MemDB schema for the tokens table.
-// This table is used to store one-time tokens for ACL tokens
-func oneTimeTokenTableSchema() *memdb.TableSchema {
-	return &memdb.TableSchema{
-		Name: "one_time_token",
-		Indexes: map[string]*memdb.IndexSchema{
-			"secret": {
-				Name:         "secret",
-				AllowMissing: false,
-				Unique:       true,
-				Indexer: &memdb.UUIDFieldIndex{
-					Field: "OneTimeSecretID",
-				},
-			},
-			"id": {
-				Name:         "id",
-				AllowMissing: false,
-				Unique:       true,
-				Indexer: &memdb.UUIDFieldIndex{
-					Field: "AccessorID",
-				},
-			},
-		},
-	}
 }
 
 // singletonRecord can be used to describe tables which should contain only 1 entry.

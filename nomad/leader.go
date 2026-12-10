@@ -48,8 +48,6 @@ var minSchedulerConfigVersion = version.Must(version.NewVersion("0.9.0"))
 
 var minClusterIDVersion = version.Must(version.NewVersion("0.10.4"))
 
-var minOneTimeAuthenticationTokenVersion = version.Must(version.NewVersion("1.1.0"))
-
 // minACLRoleVersion is the Nomad version at which the ACL role table was
 // introduced. It forms the minimum version all federated servers must meet
 // before the feature can be used.
@@ -975,8 +973,6 @@ func (s *Server) schedulePeriodic(stopCh chan struct{}) {
 	defer csiPluginGC.Stop()
 	csiVolumeClaimGC := time.NewTicker(s.config.CSIVolumeClaimGCInterval)
 	defer csiVolumeClaimGC.Stop()
-	oneTimeTokenGC := time.NewTicker(s.config.OneTimeTokenGCInterval)
-	defer oneTimeTokenGC.Stop()
 	rootKeyGC := time.NewTicker(s.config.RootKeyGCInterval)
 	defer rootKeyGC.Stop()
 	variablesRekey := time.NewTicker(s.config.VariablesRekeyInterval)
@@ -1012,14 +1008,6 @@ func (s *Server) schedulePeriodic(stopCh chan struct{}) {
 		case <-csiVolumeClaimGC.C:
 			if index, ok := s.getLatestIndex(); ok {
 				s.evalBroker.Enqueue(s.coreJobEval(structs.CoreJobCSIVolumeClaimGC, index))
-			}
-		case <-oneTimeTokenGC.C:
-			if !ServersMeetMinimumVersion(s.Members(), s.Region(), minOneTimeAuthenticationTokenVersion, false) {
-				continue
-			}
-
-			if index, ok := s.getLatestIndex(); ok {
-				s.evalBroker.Enqueue(s.coreJobEval(structs.CoreJobOneTimeTokenGC, index))
 			}
 		case <-localTokenExpiredGC.C:
 			if index, ok := s.getLatestIndex(); ok {

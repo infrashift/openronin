@@ -149,14 +149,6 @@ func (r *StateRestore) ACLTokenRestore(token *structs.ACLToken) error {
 	return nil
 }
 
-// OneTimeTokenRestore is used to restore a one-time token
-func (r *StateRestore) OneTimeTokenRestore(token *structs.OneTimeToken) error {
-	if err := r.txn.Insert("one_time_token", token); err != nil {
-		return fmt.Errorf("inserting one-time token failed: %v", err)
-	}
-	return nil
-}
-
 func (r *StateRestore) SchedulerConfigRestore(schedConfig *structs.SchedulerConfiguration) error {
 	if err := r.txn.Insert("scheduler_config", schedConfig); err != nil {
 		return fmt.Errorf("inserting scheduler config failed: %s", err)

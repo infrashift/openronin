@@ -110,9 +110,7 @@ const (
 	EventSinkUpsertRequestType                   MessageType = 41
 	EventSinkDeleteRequestType                   MessageType = 42
 	BatchEventSinkUpdateProgressType             MessageType = 43
-	OneTimeTokenUpsertRequestType                MessageType = 44
-	OneTimeTokenDeleteRequestType                MessageType = 45
-	OneTimeTokenExpireRequestType                MessageType = 46
+	// Numbers 44 to 46 were the one-time token types. Do not use them again.
 	ServiceRegistrationUpsertRequestType         MessageType = 47
 	ServiceRegistrationDeleteByIDRequestType     MessageType = 48
 	ServiceRegistrationDeleteByNodeIDRequestType MessageType = 49
@@ -11527,10 +11525,6 @@ const (
 	// or allocs running them. If so, we delete the plugin.
 	CoreJobCSIPluginGC = "csi-plugin-gc"
 
-	// CoreJobOneTimeTokenGC is use for the garbage collection of one-time
-	// tokens. We periodically scan for expired tokens and delete them.
-	CoreJobOneTimeTokenGC = "one-time-token-gc"
-
 	// CoreJobLocalTokenExpiredGC is used for the garbage collection of
 	// expired local ACL tokens. We periodically scan for expired tokens and
 	// delete them.
@@ -12808,53 +12802,6 @@ type ACLTokenUpsertRequest struct {
 type ACLTokenUpsertResponse struct {
 	Tokens []*ACLToken
 	WriteMeta
-}
-
-// OneTimeToken is used to log into the web UI using a token provided by the
-// command line.
-type OneTimeToken struct {
-	OneTimeSecretID string
-	AccessorID      string
-	ExpiresAt       time.Time
-	CreateIndex     uint64
-	ModifyIndex     uint64
-}
-
-// OneTimeTokenUpsertRequest is the request for a UpsertOneTimeToken RPC
-type OneTimeTokenUpsertRequest struct {
-	WriteRequest
-}
-
-// OneTimeTokenUpsertResponse is the response to a UpsertOneTimeToken RPC.
-type OneTimeTokenUpsertResponse struct {
-	OneTimeToken *OneTimeToken
-	WriteMeta
-}
-
-// OneTimeTokenExchangeRequest is a request to swap the one-time token with
-// the backing ACL token
-type OneTimeTokenExchangeRequest struct {
-	OneTimeSecretID string
-	WriteRequest
-}
-
-// OneTimeTokenExchangeResponse is the response to swapping the one-time token
-// with the backing ACL token
-type OneTimeTokenExchangeResponse struct {
-	Token *ACLToken
-	WriteMeta
-}
-
-// OneTimeTokenDeleteRequest is a request to delete a group of one-time tokens
-type OneTimeTokenDeleteRequest struct {
-	AccessorIDs []string
-	WriteRequest
-}
-
-// OneTimeTokenExpireRequest is a request to delete all expired one-time tokens
-type OneTimeTokenExpireRequest struct {
-	Timestamp time.Time
-	WriteRequest
 }
 
 // RpcError is used for serializing errors with a potential error code
