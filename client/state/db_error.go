@@ -8,8 +8,6 @@ import (
 
 	arstate "github.com/hashicorp/nomad/client/allocrunner/state"
 	"github.com/hashicorp/nomad/client/allocrunner/taskrunner/state"
-	dmstate "github.com/hashicorp/nomad/client/devicemanager/state"
-	driverstate "github.com/hashicorp/nomad/client/pluginmanager/drivermanager/state"
 	cstructs "github.com/hashicorp/nomad/client/structs"
 	"github.com/hashicorp/nomad/nomad/structs"
 )
@@ -77,22 +75,6 @@ func (m *ErrDB) DeleteTaskBucket(allocID, taskName string) error {
 }
 
 func (m *ErrDB) DeleteAllocationBucket(allocID string, opts ...WriteOption) error {
-	return fmt.Errorf("Error!")
-}
-
-func (m *ErrDB) PutDevicePluginState(ps *dmstate.PluginState) error {
-	return fmt.Errorf("Error!")
-}
-
-func (m *ErrDB) GetDevicePluginState() (*dmstate.PluginState, error) {
-	return nil, fmt.Errorf("Error!")
-}
-
-func (m *ErrDB) GetDriverPluginState() (*driverstate.PluginState, error) {
-	return nil, fmt.Errorf("Error!")
-}
-
-func (m *ErrDB) PutDriverPluginState(ps *driverstate.PluginState) error {
 	return fmt.Errorf("Error!")
 }
 

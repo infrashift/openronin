@@ -6,13 +6,9 @@ package loader
 import (
 	"context"
 	"fmt"
-	"os"
-	"os/exec"
-	"path/filepath"
 	"sort"
 
 	multierror "github.com/hashicorp/go-multierror"
-	plugin "github.com/hashicorp/go-plugin"
 	version "github.com/hashicorp/go-version"
 	"github.com/hashicorp/nomad/helper/pluginutils/hclspecutils"
 	"github.com/hashicorp/nomad/helper/pluginutils/hclutils"
@@ -52,32 +48,24 @@ func validateConfig(config *PluginLoaderConfig) error {
 	return mErr.ErrorOrNil()
 }
 
-// init initializes the plugin loader by compiling both internal and external
-// plugins and selecting the highest versioned version of any given plugin.
+// init initializes the plugin loader with the in-tree plugins. OpenRonin has
+// no external plugins (ADR-0003).
 func (l *PluginLoader) init(config *PluginLoaderConfig) error {
 	// Create a mapping of name to config
 	configMap := configMap(config.Configs)
+
+	// A plugin block must name an in-tree plugin. Nomad 1.6.1 ignored an
+	// unknown name, because the name could be an external plugin.
+	if err := checkPluginNames(configMap, config.InternalPlugins); err != nil {
+		return err
+	}
 
 	// Initialize the internal plugins
 	internal, err := l.initInternal(config.InternalPlugins, configMap)
 	if err != nil {
 		return fmt.Errorf("failed to fingerprint internal plugins: %v", err)
 	}
-
-	// Scan for eligibile binaries
-	plugins, err := l.scan()
-	if err != nil {
-		return fmt.Errorf("failed to scan plugin directory %q: %v", l.pluginDir, err)
-	}
-
-	// Fingerprint the passed plugins
-	external, err := l.fingerprintPlugins(plugins, configMap)
-	if err != nil {
-		return fmt.Errorf("failed to fingerprint plugins: %v", err)
-	}
-
-	// Merge external and internal plugins
-	l.plugins = l.mergePlugins(internal, external)
+	l.plugins = internal
 
 	// Validate that the configs are valid for the plugins
 	if err := l.validatePluginConfigs(); err != nil {
@@ -213,212 +201,6 @@ func convertVersions(in []string) ([]*version.Version, error) {
 	return converted, nil
 }
 
-// scan scans the plugin directory and retrieves potentially eligible binaries
-func (l *PluginLoader) scan() ([]os.FileInfo, error) {
-	if l.pluginDir == "" {
-		return nil, nil
-	}
-
-	// Capture the list of binaries in the plugins folder
-	f, err := os.Open(l.pluginDir)
-	if err != nil {
-		// There are no plugins to scan
-		if os.IsNotExist(err) {
-			l.logger.Warn("skipping external plugins since plugin_dir doesn't exist")
-			return nil, nil
-		}
-
-		return nil, fmt.Errorf("failed to open plugin directory %q: %v", l.pluginDir, err)
-	}
-	files, err := f.Readdirnames(-1)
-	f.Close()
-	if err != nil {
-		return nil, fmt.Errorf("failed to read plugin directory %q: %v", l.pluginDir, err)
-	}
-
-	var plugins []os.FileInfo
-	for _, f := range files {
-		f = filepath.Join(l.pluginDir, f)
-		s, err := os.Stat(f)
-		if err != nil {
-			return nil, fmt.Errorf("failed to stat file %q: %v", f, err)
-		}
-		if s.IsDir() {
-			l.logger.Warn("skipping subdir in plugin folder", "subdir", f)
-			continue
-		}
-
-		if !executable(f, s) {
-			l.logger.Warn("skipping un-executable file in plugin folder", "file", f)
-			continue
-		}
-		plugins = append(plugins, s)
-	}
-
-	return plugins, nil
-}
-
-// fingerprintPlugins fingerprints all external plugin binaries
-func (l *PluginLoader) fingerprintPlugins(plugins []os.FileInfo, configs map[string]*config.PluginConfig) (map[PluginID]*pluginInfo, error) {
-	var mErr multierror.Error
-	fingerprinted := make(map[PluginID]*pluginInfo, len(plugins))
-	for _, p := range plugins {
-		name := cleanPluginExecutable(p.Name())
-		c := configs[name]
-		info, err := l.fingerprintPlugin(p, c)
-		if err != nil {
-			l.logger.Error("failed to fingerprint plugin", "plugin", name, "error", err)
-			_ = multierror.Append(&mErr, err)
-			continue
-		}
-		if info == nil {
-			// Plugin was skipped for validation reasons
-			continue
-		}
-
-		id := PluginID{
-			Name:       info.baseInfo.Name,
-			PluginType: info.baseInfo.Type,
-		}
-
-		// Detect if we already have seen a version of this plugin
-		if prev, ok := fingerprinted[id]; ok {
-			oldVersion := prev.version
-			selectedVersion := info.version
-			skip := false
-
-			// Determine if we should keep the previous version or override
-			if prev.version.GreaterThan(info.version) {
-				oldVersion = info.version
-				selectedVersion = prev.version
-				skip = true
-			}
-			l.logger.Info("multiple versions of plugin detected",
-				"plugin", info.baseInfo.Name, "older_version", oldVersion, "selected_version", selectedVersion)
-
-			if skip {
-				continue
-			}
-		}
-
-		// Add the plugin
-		fingerprinted[id] = info
-	}
-
-	if err := mErr.ErrorOrNil(); err != nil {
-		return nil, err
-	}
-
-	return fingerprinted, nil
-}
-
-// fingerprintPlugin fingerprints the passed external plugin
-func (l *PluginLoader) fingerprintPlugin(pluginExe os.FileInfo, config *config.PluginConfig) (*pluginInfo, error) {
-	info := &pluginInfo{
-		exePath: filepath.Join(l.pluginDir, pluginExe.Name()),
-	}
-
-	// Build the command
-	cmd := exec.Command(info.exePath)
-	if config != nil {
-		cmd.Args = append(cmd.Args, config.Args...)
-		info.args = config.Args
-		info.config = config.Config
-	}
-
-	// Launch the plugin
-	client := plugin.NewClient(&plugin.ClientConfig{
-		HandshakeConfig: base.Handshake,
-		Plugins: map[string]plugin.Plugin{
-			base.PluginTypeBase: &base.PluginBase{},
-		},
-		Cmd:              cmd,
-		AllowedProtocols: []plugin.Protocol{plugin.ProtocolGRPC},
-		Logger:           l.logger,
-	})
-	defer client.Kill()
-
-	// Connect via RPC
-	rpcClient, err := client.Client()
-	if err != nil {
-		return nil, err
-	}
-
-	// Request the plugin
-	raw, err := rpcClient.Dispense(base.PluginTypeBase)
-	if err != nil {
-		return nil, err
-	}
-
-	// Cast the plugin to the base type
-	bplugin := raw.(base.BasePlugin)
-
-	// Retrieve base plugin information
-	i, err := bplugin.PluginInfo()
-	if err != nil {
-		return nil, fmt.Errorf("failed to get plugin info for plugin %q: %v", info.exePath, err)
-	}
-	info.baseInfo = i
-
-	// Parse and set the plugin version
-	v, err := version.NewVersion(i.PluginVersion)
-	if err != nil {
-		return nil, fmt.Errorf("failed to parse plugin %q (%v) version %q: %v",
-			i.Name, info.exePath, i.PluginVersion, err)
-	}
-	info.version = v
-
-	// Detect the plugin API version to use
-	av, err := l.selectApiVersion(i)
-	if err != nil {
-		return nil, fmt.Errorf("failed to validate API versions %v for plugin %s (%v): %v", i.PluginApiVersions, i.Name, info.exePath, err)
-	}
-	if av == "" {
-		l.logger.Warn("skipping plugin because supported API versions for plugin and Nomad do not overlap", "plugin", i.Name, "path", info.exePath)
-		return nil, nil
-	}
-	info.apiVersion = av
-
-	// Retrieve the schema
-	schema, err := bplugin.ConfigSchema()
-	if err != nil {
-		return nil, fmt.Errorf("failed to get plugin config schema for plugin %q: %v", info.exePath, err)
-	}
-	info.configSchema = schema
-
-	return info, nil
-}
-
-// mergePlugins merges internal and external plugins, preferring the highest
-// version.
-func (l *PluginLoader) mergePlugins(internal, external map[PluginID]*pluginInfo) map[PluginID]*pluginInfo {
-	finalized := make(map[PluginID]*pluginInfo, len(internal))
-
-	// Load the internal plugins
-	for k, v := range internal {
-		finalized[k] = v
-	}
-
-	for k, extPlugin := range external {
-		internal, ok := finalized[k]
-		if ok {
-			// We have overlapping plugins, determine if we should keep the
-			// internal version or override
-			if extPlugin.version.LessThan(internal.version) {
-				l.logger.Info("preferring internal version of plugin",
-					"plugin", extPlugin.baseInfo.Name, "internal_version", internal.version,
-					"external_version", extPlugin.version)
-				continue
-			}
-		}
-
-		// Add external plugin
-		finalized[k] = extPlugin
-	}
-
-	return finalized
-}
-
 // validatePluginConfigs is used to validate each plugins' configuration. If the
 // plugin has a config, it is parsed with the plugins config schema and
 // SetConfig is called to ensure the config is valid.
@@ -502,4 +284,20 @@ func (l *PluginLoader) validatePluginConfig(id PluginID, info *pluginInfo) error
 		return fmt.Errorf("setting config on plugin failed: %v", err)
 	}
 	return nil
+}
+
+// checkPluginNames returns an error for each plugin block that names no
+// in-tree plugin.
+func checkPluginNames(configs map[string]*config.PluginConfig, plugins map[PluginID]*InternalPluginConfig) error {
+	known := make(map[string]bool, len(plugins))
+	for id := range plugins {
+		known[id.Name] = true
+	}
+	var mErr *multierror.Error
+	for name := range configs {
+		if !known[name] {
+			mErr = multierror.Append(mErr, fmt.Errorf("plugin %q is not an in-tree plugin", name))
+		}
+	}
+	return mErr.ErrorOrNil()
 }

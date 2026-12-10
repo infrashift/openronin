@@ -115,7 +115,6 @@ func (c *Command) readConfig() *Config {
 	flags.StringVar(&cmdConfig.BindAddr, "bind", "", "")
 	flags.StringVar(&cmdConfig.Region, "region", "", "")
 	flags.StringVar(&cmdConfig.DataDir, "data-dir", "", "")
-	flags.StringVar(&cmdConfig.PluginDir, "plugin-dir", "", "")
 	flags.StringVar(&cmdConfig.Datacenter, "dc", "", "")
 	flags.StringVar(&cmdConfig.LogLevel, "log-level", "", "")
 	flags.BoolVar(&cmdConfig.LogJson, "log-json", false, "")
@@ -278,12 +277,6 @@ func (c *Command) readConfig() *Config {
 		config.Vault.Namespace = os.Getenv("VAULT_NAMESPACE")
 	}
 
-	// Default the plugin directory to be under that of the data directory if it
-	// isn't explicitly specified.
-	if config.PluginDir == "" && config.DataDir != "" {
-		config.PluginDir = filepath.Join(config.DataDir, "plugins")
-	}
-
 	config.Server.DefaultSchedulerConfig.Canonicalize()
 
 	if !c.IsValidConfig(config, cmdConfig) {
@@ -339,10 +332,9 @@ func (c *Command) IsValidConfig(config, cmdConfig *Config) bool {
 
 	// Verify the paths are absolute.
 	dirs := map[string]string{
-		"data-dir":   config.DataDir,
-		"plugin-dir": config.PluginDir,
-		"alloc-dir":  config.Client.AllocDir,
-		"state-dir":  config.Client.StateDir,
+		"data-dir":  config.DataDir,
+		"alloc-dir": config.Client.AllocDir,
+		"state-dir": config.Client.StateDir,
 	}
 	for k, dir := range dirs {
 		if dir == "" {
@@ -439,8 +431,8 @@ func (c *Command) IsValidConfig(config, cmdConfig *Config) bool {
 		// The config is valid if the top-level data-dir is set or if both
 		// alloc-dir and state-dir are set.
 		if config.Client.Enabled && config.DataDir == "" {
-			if config.Client.AllocDir == "" || config.Client.StateDir == "" || config.PluginDir == "" {
-				c.Ui.Error("Must specify the state, alloc dir, and plugin dir if data-dir is omitted.")
+			if config.Client.AllocDir == "" || config.Client.StateDir == "" {
+				c.Ui.Error("Must specify the state and alloc dir if data-dir is omitted.")
 				return false
 			}
 		}
@@ -602,7 +594,6 @@ func (c *Command) AutocompleteFlags() complete.Flags {
 		"-bind":                          complete.PredictAnything,
 		"-region":                        complete.PredictAnything,
 		"-data-dir":                      complete.PredictDirs("*"),
-		"-plugin-dir":                    complete.PredictDirs("*"),
 		"-dc":                            complete.PredictAnything,
 		"-log-level":                     complete.PredictAnything,
 		"-json-logs":                     complete.PredictNothing,
@@ -1272,10 +1263,6 @@ General Options (clients and servers):
     On client machines this is used to house allocation data such as
     downloaded artifacts used by drivers. On server nodes, the data
     dir is also used to store the replicated log.
-
-  -plugin-dir=<path>
-    The plugin directory is used to discover Nomad plugins. If not specified,
-    the plugin directory defaults to be that of <data-dir>/plugins/.
 
   -dc=<datacenter>
     The name of the datacenter this Nomad agent is a member of. By

@@ -910,7 +910,7 @@ func TestAlloc_ExecStreaming_ACL_WithIsolation_Image(t *testing.T) {
 			},
 		}
 
-		c.PluginLoader = catalog.TestPluginLoaderWithOptions(t, "", map[string]string{}, pluginConfig)
+		c.PluginLoader = catalog.TestPluginLoaderWithOptions(t, map[string]string{}, pluginConfig)
 	})
 	defer cleanupC()
 
@@ -1060,7 +1060,7 @@ func TestAlloc_ExecStreaming_ACL_WithIsolation_Chroot(t *testing.T) {
 			},
 		}
 
-		c.PluginLoader = catalog.TestPluginLoaderWithOptions(t, "", map[string]string{}, pluginConfig)
+		c.PluginLoader = catalog.TestPluginLoaderWithOptions(t, map[string]string{}, pluginConfig)
 	})
 	defer cleanup()
 
@@ -1204,7 +1204,7 @@ func TestAlloc_ExecStreaming_ACL_WithIsolation_None(t *testing.T) {
 			},
 		}
 
-		c.PluginLoader = catalog.TestPluginLoaderWithOptions(t, "", map[string]string{}, pluginConfig)
+		c.PluginLoader = catalog.TestPluginLoaderWithOptions(t, map[string]string{}, pluginConfig)
 	})
 	defer cleanup()
 

@@ -215,7 +215,6 @@
       ]
     }
   ],
-  "plugin_dir": "/tmp/nomad-plugins",
   "ports": [
     {
       "http": 1234,

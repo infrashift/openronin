@@ -110,6 +110,10 @@ change it.
   The server refuses a job with a volume of a type other than `host`. An ACL
   policy with a `plugin` block or a `csi-*` capability does not load. An
   agent configuration with one of the three `csi_*` settings does not load.
+- External task driver and device plugins. The agent loads only the plugins
+  that are part of the binary. The `plugin_dir` setting and the `-plugin-dir`
+  flag are gone. An agent configuration with `plugin_dir` does not load, and
+  a `plugin` block that names no in-tree plugin stops the agent (ADR-0003).
 - Support for Windows, macOS and FreeBSD.
 - The documentation website (`website/`), the end-to-end tests (`e2e/`), and
   the demo, Terraform and integration files.

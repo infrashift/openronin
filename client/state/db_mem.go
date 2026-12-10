@@ -9,8 +9,6 @@ import (
 	"github.com/hashicorp/go-hclog"
 	arstate "github.com/hashicorp/nomad/client/allocrunner/state"
 	"github.com/hashicorp/nomad/client/allocrunner/taskrunner/state"
-	dmstate "github.com/hashicorp/nomad/client/devicemanager/state"
-	driverstate "github.com/hashicorp/nomad/client/pluginmanager/drivermanager/state"
 	cstructs "github.com/hashicorp/nomad/client/structs"
 	"github.com/hashicorp/nomad/nomad/structs"
 )
@@ -33,12 +31,6 @@ type MemDB struct {
 	// alloc_id -> task_name -> value
 	localTaskState map[string]map[string]*state.LocalState
 	taskState      map[string]map[string]*structs.TaskState
-
-	// devicemanager -> plugin-state
-	devManagerPs *dmstate.PluginState
-
-	// drivermanager -> plugin-state
-	driverManagerPs *driverstate.PluginState
 
 	// key -> value or nil
 	nodeMeta map[string]*string
@@ -206,34 +198,6 @@ func (m *MemDB) DeleteAllocationBucket(allocID string, _ ...WriteOption) error {
 	delete(m.taskState, allocID)
 	delete(m.localTaskState, allocID)
 
-	return nil
-}
-
-func (m *MemDB) PutDevicePluginState(ps *dmstate.PluginState) error {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	m.devManagerPs = ps
-	return nil
-}
-
-// GetDevicePluginState stores the device manager's plugin state or returns an
-// error.
-func (m *MemDB) GetDevicePluginState() (*dmstate.PluginState, error) {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	return m.devManagerPs, nil
-}
-
-func (m *MemDB) GetDriverPluginState() (*driverstate.PluginState, error) {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	return m.driverManagerPs, nil
-}
-
-func (m *MemDB) PutDriverPluginState(ps *driverstate.PluginState) error {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	m.driverManagerPs = ps
 	return nil
 }
 

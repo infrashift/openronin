@@ -21,12 +21,11 @@ func TestPluginLoader(t testing.T) loader.PluginCatalog {
 			},
 		},
 	}
-	return TestPluginLoaderWithOptions(t, "", nil, driverConfigs)
+	return TestPluginLoaderWithOptions(t, nil, driverConfigs)
 }
 
 // TestPluginLoaderWithOptions allows configuring the plugin loader fully.
 func TestPluginLoaderWithOptions(t testing.T,
-	pluginDir string,
 	options map[string]string,
 	configs []*config.PluginConfig) loader.PluginCatalog {
 
@@ -64,7 +63,6 @@ func TestPluginLoaderWithOptions(t testing.T,
 	// Build the plugin loader
 	config := &loader.PluginLoaderConfig{
 		Logger:            logger,
-		PluginDir:         "",
 		Configs:           configs,
 		InternalPlugins:   internal,
 		SupportedVersions: loader.AgentSupportedApiVersions,

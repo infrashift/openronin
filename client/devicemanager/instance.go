@@ -12,7 +12,6 @@ import (
 	log "github.com/hashicorp/go-hclog"
 	multierror "github.com/hashicorp/go-multierror"
 	"github.com/hashicorp/nomad/helper/pluginutils/loader"
-	"github.com/hashicorp/nomad/helper/pluginutils/singleton"
 	"github.com/hashicorp/nomad/nomad/structs"
 	"github.com/hashicorp/nomad/plugins/base"
 	bstructs "github.com/hashicorp/nomad/plugins/base/structs"
@@ -40,9 +39,6 @@ type instanceManagerConfig struct {
 	// Loader is the plugin loader
 	Loader loader.PluginCatalog
 
-	// StoreReattach is used to store a plugins reattach config
-	StoreReattach StorePluginReattachFn
-
 	// PluginConfig is the config passed to the launched plugins
 	PluginConfig *base.AgentConfig
 
@@ -69,9 +65,6 @@ type instanceManager struct {
 
 	// loader is the plugin loader
 	loader loader.PluginCatalog
-
-	// storeReattach is used to store a plugins reattach config
-	storeReattach StorePluginReattachFn
 
 	// pluginConfig is the config passed to the launched plugins
 	pluginConfig *base.AgentConfig
@@ -122,7 +115,6 @@ func newInstanceManager(c *instanceManagerConfig) *instanceManager {
 		ctx:                ctx,
 		cancel:             cancel,
 		loader:             c.Loader,
-		storeReattach:      c.StoreReattach,
 		pluginConfig:       c.PluginConfig,
 		id:                 c.Id,
 		fingerprintOutCh:   c.FingerprintOutCh,
@@ -275,23 +267,15 @@ func (i *instanceManager) dispense() (plugin device.DevicePlugin, err error) {
 	i.pluginLock.Lock()
 	defer i.pluginLock.Unlock()
 
-	// See if we already have a running instance
-	if i.plugin != nil && !i.plugin.Exited() {
+	// See if we already have an instance
+	if i.plugin != nil {
 		return i.device, nil
 	}
 
 	// Get an instance of the plugin
 	pluginInstance, err := i.loader.Dispense(i.id.Name, i.id.PluginType, i.pluginConfig, i.logger)
 	if err != nil {
-		// Retry as the error just indicates the singleton has exited
-		if err == singleton.SingletonPluginExited {
-			pluginInstance, err = i.loader.Dispense(i.id.Name, i.id.PluginType, i.pluginConfig, i.logger)
-		}
-
-		// If we still have an error there is a real problem
-		if err != nil {
-			return nil, fmt.Errorf("failed to start plugin: %v", err)
-		}
+		return nil, fmt.Errorf("failed to start plugin: %w", err)
 	}
 
 	// Convert to a fingerprint plugin
@@ -305,11 +289,6 @@ func (i *instanceManager) dispense() (plugin device.DevicePlugin, err error) {
 	i.plugin = pluginInstance
 	i.device = device
 
-	// Store the reattach config
-	if c, ok := pluginInstance.ReattachConfig(); ok {
-		i.storeReattach(c)
-	}
-
 	return device, nil
 }
 
@@ -320,9 +299,8 @@ func (i *instanceManager) cleanup() {
 	defer i.pluginLock.Unlock()
 	defer i.shutdownLock.Unlock()
 
-	if i.plugin != nil && !i.plugin.Exited() {
+	if i.plugin != nil {
 		i.plugin.Kill()
-		i.storeReattach(nil)
 	}
 }
 

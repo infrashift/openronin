@@ -11,10 +11,8 @@ import (
 	"time"
 
 	log "github.com/hashicorp/go-hclog"
-	plugin "github.com/hashicorp/go-plugin"
 	"github.com/hashicorp/nomad/ci"
 	"github.com/hashicorp/nomad/client/pluginmanager"
-	"github.com/hashicorp/nomad/client/state"
 	"github.com/hashicorp/nomad/helper/pluginutils/loader"
 	"github.com/hashicorp/nomad/helper/testlog"
 	"github.com/hashicorp/nomad/nomad/structs"
@@ -40,7 +38,6 @@ func testSetup(t *testing.T) (chan *drivers.Fingerprint, chan *drivers.TaskEvent
 		PluginConfig:        &base.AgentConfig{},
 		Updater:             noopUpdater,
 		EventHandlerFactory: noopEventHandlerFactory,
-		State:               state.NoopDB{},
 		AllowedDrivers:      make(map[string]struct{}),
 		BlockedDrivers:      make(map[string]struct{}),
 	}
@@ -77,14 +74,7 @@ func mockCatalog(drivers map[string]drivers.DriverPlugin) *loader.MockCatalog {
 			if !ok {
 				return nil, fmt.Errorf("driver not found")
 			}
-			return loader.MockBasicExternalPlugin(d, "0.1.0"), nil
-		},
-		ReattachF: func(name, pluginType string, config *plugin.ReattachConfig) (loader.PluginInstance, error) {
-			d, ok := drivers[name]
-			if !ok {
-				return nil, fmt.Errorf("driver not found")
-			}
-			return loader.MockBasicExternalPlugin(d, "0.1.0"), nil
+			return loader.MockBasicPlugin(d, "0.1.0"), nil
 		},
 		CatalogF: func() map[string][]*base.PluginInfoResponse {
 			return cat
@@ -260,7 +250,6 @@ func TestManager_Run_AllowedBlockedDrivers_Combined(t *testing.T) {
 		Loader:       cat,
 		PluginConfig: nil,
 		Updater:      noopUpdater,
-		State:        state.NoopDB{},
 		AllowedDrivers: map[string]struct{}{
 			"mock2": {},
 			"mock3": {},

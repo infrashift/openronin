@@ -50,7 +50,7 @@ func TestClientWithRPCs(t testing.T, cb func(c *config.Config), rpcs map[string]
 
 	// Set the plugin loaders
 	if conf.PluginLoader == nil {
-		conf.PluginLoader = catalog.TestPluginLoaderWithOptions(t, "", conf.Options, nil)
+		conf.PluginLoader = catalog.TestPluginLoaderWithOptions(t, conf.Options, nil)
 	}
 	if conf.PluginSingletonLoader == nil {
 		conf.PluginSingletonLoader = singleton.NewSingletonLoader(logger, conf.PluginLoader)

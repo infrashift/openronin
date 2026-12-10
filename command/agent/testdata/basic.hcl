@@ -10,7 +10,6 @@ name = "my-web"
 
 data_dir = "/tmp/nomad"
 
-plugin_dir = "/tmp/nomad-plugins"
 
 log_level = "ERR"
 

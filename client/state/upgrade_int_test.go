@@ -19,7 +19,6 @@ import (
 	"github.com/hashicorp/nomad/client/config"
 	clientconfig "github.com/hashicorp/nomad/client/config"
 	"github.com/hashicorp/nomad/client/devicemanager"
-	dmstate "github.com/hashicorp/nomad/client/devicemanager/state"
 	"github.com/hashicorp/nomad/client/pluginmanager/drivermanager"
 	regMock "github.com/hashicorp/nomad/client/serviceregistration/mock"
 	. "github.com/hashicorp/nomad/client/state"
@@ -27,7 +26,6 @@ import (
 	"github.com/hashicorp/nomad/helper/boltdd"
 	"github.com/hashicorp/nomad/helper/testlog"
 	"github.com/hashicorp/nomad/nomad/structs"
-	pstructs "github.com/hashicorp/nomad/plugins/shared/structs"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"go.etcd.io/bbolt"
@@ -111,18 +109,6 @@ func TestBoltStateDB_UpgradeOld_Ok(t *testing.T) {
 			for _, alloc := range allocs {
 				checkUpgradedAlloc(t, dir, db, alloc)
 			}
-
-			// Should be nil for all upgrades
-			ps, err := db.GetDevicePluginState()
-			require.NoError(t, err)
-			require.Nil(t, ps)
-
-			ps = &dmstate.PluginState{
-				ReattachConfigs: map[string]*pstructs.ReattachConfig{
-					"test": {Pid: 1},
-				},
-			}
-			require.NoError(t, db.PutDevicePluginState(ps))
 
 			require.NoError(t, db.Close())
 		})

@@ -6,8 +6,6 @@ package state
 import (
 	arstate "github.com/hashicorp/nomad/client/allocrunner/state"
 	"github.com/hashicorp/nomad/client/allocrunner/taskrunner/state"
-	dmstate "github.com/hashicorp/nomad/client/devicemanager/state"
-	driverstate "github.com/hashicorp/nomad/client/pluginmanager/drivermanager/state"
 	cstructs "github.com/hashicorp/nomad/client/structs"
 	"github.com/hashicorp/nomad/nomad/structs"
 )
@@ -71,22 +69,6 @@ func (n NoopDB) DeleteTaskBucket(allocID, taskName string) error {
 
 func (n NoopDB) DeleteAllocationBucket(allocID string, opts ...WriteOption) error {
 	return nil
-}
-
-func (n NoopDB) PutDevicePluginState(ps *dmstate.PluginState) error {
-	return nil
-}
-
-func (n NoopDB) GetDevicePluginState() (*dmstate.PluginState, error) {
-	return nil, nil
-}
-
-func (n NoopDB) PutDriverPluginState(ps *driverstate.PluginState) error {
-	return nil
-}
-
-func (n NoopDB) GetDriverPluginState() (*driverstate.PluginState, error) {
-	return nil, nil
 }
 
 func (n NoopDB) PutNodeMeta(map[string]*string) error {

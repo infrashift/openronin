@@ -11,7 +11,6 @@ import (
 
 	log "github.com/hashicorp/go-hclog"
 	"github.com/hashicorp/nomad/helper/pluginutils/loader"
-	"github.com/hashicorp/nomad/helper/pluginutils/singleton"
 	"github.com/hashicorp/nomad/nomad/structs"
 	"github.com/hashicorp/nomad/plugins/base"
 	bstructs "github.com/hashicorp/nomad/plugins/base/structs"
@@ -39,12 +38,6 @@ type instanceManagerConfig struct {
 	// Loader is the plugin loader
 	Loader loader.PluginCatalog
 
-	// StoreReattach is used to store a plugins reattach config
-	StoreReattach StorePluginReattachFn
-
-	// FetchReattach is used to retrieve a plugin's reattach config
-	FetchReattach FetchPluginReattachFn
-
 	// PluginConfig is the config passed to the launched plugins
 	PluginConfig *base.AgentConfig
 
@@ -71,12 +64,6 @@ type instanceManager struct {
 
 	// loader is the plugin loader
 	loader loader.PluginCatalog
-
-	// storeReattach is used to store a plugins reattach config
-	storeReattach StorePluginReattachFn
-
-	// fetchReattach is used to retrieve a plugin's reattach config
-	fetchReattach FetchPluginReattachFn
 
 	// pluginConfig is the config passed to the launched plugins
 	pluginConfig *base.AgentConfig
@@ -123,8 +110,6 @@ func newInstanceManager(c *instanceManagerConfig) *instanceManager {
 		ctx:                  ctx,
 		cancel:               cancel,
 		loader:               c.Loader,
-		storeReattach:        c.StoreReattach,
-		fetchReattach:        c.FetchReattach,
 		pluginConfig:         c.PluginConfig,
 		id:                   c.ID,
 		updateNodeFromDriver: c.UpdateNodeFromDriver,
@@ -183,40 +168,14 @@ func (i *instanceManager) dispense() (plugin drivers.DriverPlugin, err error) {
 	i.pluginLock.Lock()
 	defer i.pluginLock.Unlock()
 
-	// See if we already have a running instance
-	if i.plugin != nil && !i.plugin.Exited() {
+	// See if we already have an instance
+	if i.plugin != nil {
 		return i.driver, nil
 	}
 
-	var pluginInstance loader.PluginInstance
-	dispenseFn := func() (loader.PluginInstance, error) {
-		return i.loader.Dispense(i.id.Name, i.id.PluginType, i.pluginConfig, i.logger)
-	}
-
-	if reattach, ok := i.fetchReattach(); ok {
-		// Reattach to existing plugin
-		pluginInstance, err = i.loader.Reattach(i.id.Name, i.id.PluginType, reattach)
-
-		// If reattachment fails, get a new plugin instance
-		if err != nil {
-			i.logger.Warn("failed to reattach to plugin, starting new instance", "error", err)
-			pluginInstance, err = dispenseFn()
-		}
-	} else {
-		// Get an instance of the plugin
-		pluginInstance, err = dispenseFn()
-	}
-
+	pluginInstance, err := i.loader.Dispense(i.id.Name, i.id.PluginType, i.pluginConfig, i.logger)
 	if err != nil {
-		// Retry as the error just indicates the singleton has exited
-		if err == singleton.SingletonPluginExited {
-			pluginInstance, err = dispenseFn()
-		}
-
-		// If we still have an error there is a real problem
-		if err != nil {
-			return nil, fmt.Errorf("failed to start plugin: %v", err)
-		}
+		return nil, fmt.Errorf("failed to start plugin: %w", err)
 	}
 
 	// Convert to a driver plugin
@@ -229,13 +188,6 @@ func (i *instanceManager) dispense() (plugin drivers.DriverPlugin, err error) {
 	// Store the plugin and driver
 	i.plugin = pluginInstance
 	i.driver = driver
-
-	// Store the reattach config
-	if c, ok := pluginInstance.ReattachConfig(); ok {
-		if err := i.storeReattach(c); err != nil {
-			i.logger.Error("error storing driver plugin reattach config", "error", err)
-		}
-	}
 
 	return driver, nil
 }
@@ -251,12 +203,7 @@ func (i *instanceManager) cleanup() {
 		return
 	}
 
-	if !i.plugin.Exited() {
-		i.plugin.Kill()
-		if err := i.storeReattach(nil); err != nil {
-			i.logger.Warn("error clearing plugin reattach config from state store", "error", err)
-		}
-	}
+	i.plugin.Kill()
 
 	i.cancel()
 }

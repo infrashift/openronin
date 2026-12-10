@@ -55,9 +55,6 @@ type Config struct {
 	// DataDir is the directory to store our state in
 	DataDir string `hcl:"data_dir"`
 
-	// PluginDir is the directory to lookup plugins.
-	PluginDir string `hcl:"plugin_dir"`
-
 	// LogLevel is the level of the logs to put out
 	LogLevel string `hcl:"log_level"`
 
@@ -1319,9 +1316,6 @@ func (c *Config) Merge(b *Config) *Config {
 	}
 	if b.DataDir != "" {
 		result.DataDir = b.DataDir
-	}
-	if b.PluginDir != "" {
-		result.PluginDir = b.PluginDir
 	}
 	if b.LogLevel != "" {
 		result.LogLevel = b.LogLevel

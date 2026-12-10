@@ -196,7 +196,7 @@ func TestClient_Fingerprint_Periodic(t *testing.T) {
 				},
 			},
 		}
-		c.PluginLoader = catalog.TestPluginLoaderWithOptions(t, "", nil, confs)
+		c.PluginLoader = catalog.TestPluginLoaderWithOptions(t, nil, confs)
 	})
 	defer cleanup()
 
@@ -811,7 +811,7 @@ func TestClient_SaveRestoreState(t *testing.T) {
 	mockService := regMock.NewServiceRegistrationHandler(logger)
 
 	// ensure we use non-shutdown driver instances
-	c1.config.PluginLoader = catalog.TestPluginLoaderWithOptions(t, "", c1.config.Options, nil)
+	c1.config.PluginLoader = catalog.TestPluginLoaderWithOptions(t, c1.config.Options, nil)
 	c1.config.PluginSingletonLoader = singleton.NewSingletonLoader(logger, c1.config.PluginLoader)
 
 	c2, err := NewClient(c1.config, consulCatalog, nil, mockService, nil)

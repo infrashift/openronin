@@ -4,23 +4,14 @@
 package singleton
 
 import (
-	"fmt"
 	"sync"
 
 	log "github.com/hashicorp/go-hclog"
-	plugin "github.com/hashicorp/go-plugin"
 	"github.com/hashicorp/nomad/helper/pluginutils/loader"
 	"github.com/hashicorp/nomad/plugins/base"
 )
 
-var (
-	// SingletonPluginExited is returned when the dispense is called and the
-	// existing plugin has exited. The caller should retry, and this will issue
-	// a new plugin instance.
-	SingletonPluginExited = fmt.Errorf("singleton plugin exited")
-)
-
-// SingletonLoader is used to only load a single external plugin at a time.
+// SingletonLoader keeps one instance of each plugin.
 type SingletonLoader struct {
 	// Loader is the underlying plugin loader that we wrap to give a singleton
 	// behavior.
@@ -54,18 +45,14 @@ func (s *SingletonLoader) Catalog() map[string][]*base.PluginInfoResponse {
 // configure the plugin. If there is an instance of an already running plugin,
 // this is used.
 func (s *SingletonLoader) Dispense(name, pluginType string, config *base.AgentConfig, logger log.Logger) (loader.PluginInstance, error) {
-	return s.getPlugin(false, name, pluginType, logger, config, nil)
+	return s.getPlugin(name, pluginType, logger, config)
 }
 
-// Reattach is used to reattach to a previously launched external plugin.
-func (s *SingletonLoader) Reattach(name, pluginType string, config *plugin.ReattachConfig) (loader.PluginInstance, error) {
-	return s.getPlugin(true, name, pluginType, nil, nil, config)
-}
-
-// getPlugin is a helper that either dispenses or reattaches to a plugin using
-// futures to ensure only a single instance is retrieved
-func (s *SingletonLoader) getPlugin(reattach bool, name, pluginType string, logger log.Logger,
-	nomadConfig *base.AgentConfig, config *plugin.ReattachConfig) (loader.PluginInstance, error) {
+// getPlugin dispenses a plugin. It uses futures so that each plugin has only
+// one instance.
+func (s *SingletonLoader) getPlugin(name, pluginType string, logger log.Logger,
+	nomadConfig *base.AgentConfig,
+) (loader.PluginInstance, error) {
 
 	// Lock the instance map to prevent races
 	s.instanceLock.Lock()
@@ -79,11 +66,7 @@ func (s *SingletonLoader) getPlugin(reattach bool, name, pluginType string, logg
 		f = newFuture()
 		s.instances[id] = f
 
-		if reattach {
-			go s.reattach(f, name, pluginType, config)
-		} else {
-			go s.dispense(f, name, pluginType, nomadConfig, logger)
-		}
+		go s.dispense(f, name, pluginType, nomadConfig, logger)
 	}
 
 	// Unlock so that the created future can be shared
@@ -95,11 +78,6 @@ func (s *SingletonLoader) getPlugin(reattach bool, name, pluginType string, logg
 		return nil, err
 	}
 
-	if i.Exited() {
-		s.clearFuture(id, f)
-		return nil, SingletonPluginExited
-	}
-
 	return i, nil
 }
 
@@ -107,13 +85,6 @@ func (s *SingletonLoader) getPlugin(reattach bool, name, pluginType string, logg
 // desired plugin, setting the results in the future.
 func (s *SingletonLoader) dispense(f *future, name, pluginType string, config *base.AgentConfig, logger log.Logger) {
 	i, err := s.loader.Dispense(name, pluginType, config, logger)
-	f.set(i, err)
-}
-
-// reattach should be called in a go routine to not block and reattaches to the
-// desired plugin, setting the results in the future.
-func (s *SingletonLoader) reattach(f *future, name, pluginType string, config *plugin.ReattachConfig) {
-	i, err := s.loader.Reattach(name, pluginType, config)
 	f.set(i, err)
 }
 

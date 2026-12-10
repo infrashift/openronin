@@ -12,8 +12,6 @@ import (
 	hclog "github.com/hashicorp/go-hclog"
 	arstate "github.com/hashicorp/nomad/client/allocrunner/state"
 	trstate "github.com/hashicorp/nomad/client/allocrunner/taskrunner/state"
-	dmstate "github.com/hashicorp/nomad/client/devicemanager/state"
-	driverstate "github.com/hashicorp/nomad/client/pluginmanager/drivermanager/state"
 	cstructs "github.com/hashicorp/nomad/client/structs"
 	"github.com/hashicorp/nomad/helper/boltdd"
 	"github.com/hashicorp/nomad/nomad/structs"
@@ -35,12 +33,6 @@ allocations/
    |--> task-<name>/
       |--> local_state -> *trstate.LocalState # Local-only state
       |--> task_state  -> *structs.TaskState  # Syncs to servers
-
-devicemanager/
-|--> plugin_state -> *dmstate.PluginState
-
-drivermanager/
-|--> plugin_state -> *driverstate.PluginState
 
 nodemeta/
 |--> meta -> map[string]*string
@@ -87,18 +79,6 @@ var (
 	// allocations -> $allocid -> task-$taskname -> the keys below
 	taskLocalStateKey = []byte("local_state")
 	taskStateKey      = []byte("task_state")
-
-	// devManagerBucket is the bucket name containing all device manager related
-	// data
-	devManagerBucket = []byte("devicemanager")
-
-	// driverManagerBucket is the bucket name containing all driver manager
-	// related data
-	driverManagerBucket = []byte("drivermanager")
-
-	// managerPluginStateKey is the key by which plugin manager plugin state is
-	// stored at
-	managerPluginStateKey = []byte("plugin_state")
 
 	// nodeMetaBucket is the bucket name in which dynamically updated node
 	// metadata is stored
@@ -641,100 +621,6 @@ func getTaskBucket(tx *boltdd.Tx, allocID, taskName string) (*boltdd.Bucket, err
 	}
 
 	return task, nil
-}
-
-// PutDevicePluginState stores the device manager's plugin state or returns an
-// error.
-func (s *BoltStateDB) PutDevicePluginState(ps *dmstate.PluginState) error {
-	return s.db.Update(func(tx *boltdd.Tx) error {
-		// Retrieve the root device manager bucket
-		devBkt, err := tx.CreateBucketIfNotExists(devManagerBucket)
-		if err != nil {
-			return err
-		}
-
-		return devBkt.Put(managerPluginStateKey, ps)
-	})
-}
-
-// GetDevicePluginState stores the device manager's plugin state or returns an
-// error.
-func (s *BoltStateDB) GetDevicePluginState() (*dmstate.PluginState, error) {
-	var ps *dmstate.PluginState
-
-	err := s.db.View(func(tx *boltdd.Tx) error {
-		devBkt := tx.Bucket(devManagerBucket)
-		if devBkt == nil {
-			// No state, return
-			return nil
-		}
-
-		// Restore Plugin State if it exists
-		ps = &dmstate.PluginState{}
-		if err := devBkt.Get(managerPluginStateKey, ps); err != nil {
-			if !boltdd.IsErrNotFound(err) {
-				return fmt.Errorf("failed to read device manager plugin state: %v", err)
-			}
-
-			// Key not found, reset ps to nil
-			ps = nil
-		}
-
-		return nil
-	})
-
-	if err != nil {
-		return nil, err
-	}
-
-	return ps, nil
-}
-
-// PutDriverPluginState stores the driver manager's plugin state or returns an
-// error.
-func (s *BoltStateDB) PutDriverPluginState(ps *driverstate.PluginState) error {
-	return s.db.Update(func(tx *boltdd.Tx) error {
-		// Retrieve the root driver manager bucket
-		driverBkt, err := tx.CreateBucketIfNotExists(driverManagerBucket)
-		if err != nil {
-			return err
-		}
-
-		return driverBkt.Put(managerPluginStateKey, ps)
-	})
-}
-
-// GetDriverPluginState stores the driver manager's plugin state or returns an
-// error.
-func (s *BoltStateDB) GetDriverPluginState() (*driverstate.PluginState, error) {
-	var ps *driverstate.PluginState
-
-	err := s.db.View(func(tx *boltdd.Tx) error {
-		driverBkt := tx.Bucket(driverManagerBucket)
-		if driverBkt == nil {
-			// No state, return
-			return nil
-		}
-
-		// Restore Plugin State if it exists
-		ps = &driverstate.PluginState{}
-		if err := driverBkt.Get(managerPluginStateKey, ps); err != nil {
-			if !boltdd.IsErrNotFound(err) {
-				return fmt.Errorf("failed to read driver manager plugin state: %v", err)
-			}
-
-			// Key not found, reset ps to nil
-			ps = nil
-		}
-
-		return nil
-	})
-
-	if err != nil {
-		return nil, err
-	}
-
-	return ps, nil
 }
 
 // PutNodeMeta sets dynamic node metadata for merging with the copy from the
