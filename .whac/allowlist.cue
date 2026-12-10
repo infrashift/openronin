@@ -41,3 +41,13 @@ allowlist: fingerprints: "whac1:f066d5b706e9b316003df424df259a972fa5552a26a77054
 
 allowlist: fingerprints: "whac1:04075ab5c2aa77410e32faf152becbf12c9fc075e8add51ace1721b29729ed55": "Test fixture in drivers/podman/registry/fileconfig_test.go:76:14: base64 of a fake user:password pair (user1:pass1 and similar) (also in drivers/podman/registry/tests/auth.json) from the imported Podman driver tests; it protects no system."
 
+
+allowlist: fingerprints: "whac1:cc2dd40353a25a5196e2343f76a5ae240c0068fcbc21a28b6aaa983eb77ae21c": "Name, not a value, in nomad/state/events.go:34: a Raft message type constant or a state table name. gofmt aligned the line again after Phase 2 removed entries."
+
+allowlist: fingerprints: "whac1:f9698fd80911ff217bf87011994bd0e41cf379917a04d9b6b311a79b8bd9ed56": "Name, not a value, in nomad/state/events.go:35: a Raft message type constant or a state table name. gofmt aligned the line again after Phase 2 removed entries."
+
+allowlist: fingerprints: "whac1:6b61e229bd01fbee9831f79cccb01a6b86c3989b4d16106cbf98b673d6e2a4cc": "Name, not a value, in nomad/state/events.go:40: a Raft message type constant or a state table name. gofmt aligned the line again after Phase 2 removed entries."
+
+allowlist: fingerprints: "whac1:ff09e4571ba7524a32c606f17c09b841494a272ae14a393e44c4f5fa70226489": "Name, not a value, in nomad/state/events.go:41: a Raft message type constant or a state table name. gofmt aligned the line again after Phase 2 removed entries."
+
+allowlist: fingerprints: "whac1:4e98a045c577b07e213db8b471e308b9f253d29176cc941b58b70c2fa56211d0": "Name, not a value, in nomad/state/schema.go:23: a Raft message type constant or a state table name. gofmt aligned the line again after Phase 2 removed entries."

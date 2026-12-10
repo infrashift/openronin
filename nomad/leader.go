@@ -68,11 +68,6 @@ var minACLJWTAuthMethodVersion = version.Must(version.NewVersion("1.5.4"))
 // must meet before the feature can be used.
 var minACLBindingRuleVersion = version.Must(version.NewVersion("1.5.0"))
 
-// minNomadServiceRegistrationVersion is the Nomad version at which the service
-// registrations table was introduced. It forms the minimum version all local
-// servers must meet before the feature can be used.
-var minNomadServiceRegistrationVersion = version.Must(version.NewVersion("1.3.0"))
-
 // Any writes to node pools requires that all servers are on version 1.6.0 to
 // prevent older versions of the server from crashing.
 var minNodePoolsVersion = version.Must(version.NewVersion("1.6.0"))

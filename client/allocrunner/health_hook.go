@@ -13,7 +13,6 @@ import (
 	"github.com/hashicorp/nomad/client/allochealth"
 	"github.com/hashicorp/nomad/client/allocrunner/interfaces"
 	"github.com/hashicorp/nomad/client/serviceregistration"
-	"github.com/hashicorp/nomad/client/serviceregistration/checks/checkstore"
 	cstructs "github.com/hashicorp/nomad/client/structs"
 	"github.com/hashicorp/nomad/client/taskenv"
 	"github.com/hashicorp/nomad/nomad/structs"
@@ -39,9 +38,6 @@ type allocHealthWatcherHook struct {
 
 	// consul client used to monitor Consul service health checks
 	consul serviceregistration.Handler
-
-	// checkStore is used to monitor Nomad service health checks
-	checkStore checkstore.Shim
 
 	// listener is given to trackers to listen for alloc updates and closed
 	// when the alloc is destroyed.
@@ -89,7 +85,6 @@ func newAllocHealthWatcherHook(
 	hs healthSetter,
 	listener *cstructs.AllocListener,
 	consul serviceregistration.Handler,
-	checkStore checkstore.Shim,
 ) interfaces.RunnerHook {
 
 	// Neither deployments nor migrations care about the health of
@@ -109,7 +104,6 @@ func newAllocHealthWatcherHook(
 		cancelFn:              func() {}, // initialize to prevent nil func panics
 		watchDone:             closedDone,
 		consul:                consul,
-		checkStore:            checkStore,
 		healthSetter:          hs,
 		listener:              listener,
 	}
@@ -158,7 +152,7 @@ func (h *allocHealthWatcherHook) init() error {
 	h.logger.Trace("watching", "deadline", deadline, "checks", useChecks, "min_healthy_time", minHealthyTime)
 	// Create a new tracker, start it, and watch for health results.
 	tracker := allochealth.NewTracker(
-		ctx, h.logger, h.alloc, h.listener, h.taskEnvBuilder, h.consul, h.checkStore, minHealthyTime, useChecks,
+		ctx, h.logger, h.alloc, h.listener, h.taskEnvBuilder, h.consul, minHealthyTime, useChecks,
 	)
 	tracker.Start()
 

@@ -9,11 +9,6 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestAllocServiceRegistrationsRequest_StaleReadSupport(t *testing.T) {
-	req := &AllocServiceRegistrationsRequest{}
-	require.True(t, req.IsRead())
-}
-
 func Test_Allocation_ServiceProviderNamespace(t *testing.T) {
 	testCases := []struct {
 		inputAllocation *Allocation
@@ -61,78 +56,6 @@ func Test_Allocation_ServiceProviderNamespace(t *testing.T) {
 			},
 			expectedOutput: "",
 			name:           "consul task service",
-		},
-		{
-			inputAllocation: &Allocation{
-				Job: &Job{
-					Namespace: "platform",
-					TaskGroups: []*TaskGroup{
-						{
-							Name: "test-group",
-							Services: []*Service{
-								{
-									Provider: ServiceProviderNomad,
-								},
-							},
-						},
-					},
-				},
-				TaskGroup: "test-group",
-			},
-			expectedOutput: "platform",
-			name:           "nomad task group service",
-		},
-		{
-			inputAllocation: &Allocation{
-				Job: &Job{
-					Namespace: "platform",
-					TaskGroups: []*TaskGroup{
-						{
-							Name: "test-group",
-							Tasks: []*Task{
-								{
-									Services: []*Service{
-										{
-											Provider: ServiceProviderNomad,
-										},
-									},
-								},
-							},
-						},
-					},
-				},
-				TaskGroup: "test-group",
-			},
-			expectedOutput: "platform",
-			name:           "nomad task service",
-		},
-		{
-			inputAllocation: &Allocation{
-				Job: &Job{
-					Namespace: "platform",
-					TaskGroups: []*TaskGroup{
-						{
-							Name: "test-group",
-							Tasks: []*Task{
-								{
-									Name: "task1",
-								},
-								{
-									Name: "task2",
-									Services: []*Service{
-										{
-											Provider: ServiceProviderNomad,
-										},
-									},
-								},
-							},
-						},
-					},
-				},
-				TaskGroup: "test-group",
-			},
-			expectedOutput: "platform",
-			name:           "multiple tasks with service not in first",
 		},
 	}
 

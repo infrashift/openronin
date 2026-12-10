@@ -31,7 +31,6 @@ import (
 	"github.com/hashicorp/nomad/client/pluginmanager/csimanager"
 	"github.com/hashicorp/nomad/client/pluginmanager/drivermanager"
 	"github.com/hashicorp/nomad/client/serviceregistration"
-	"github.com/hashicorp/nomad/client/serviceregistration/wrapper"
 	cstate "github.com/hashicorp/nomad/client/state"
 	cstructs "github.com/hashicorp/nomad/client/structs"
 	"github.com/hashicorp/nomad/client/taskenv"
@@ -260,9 +259,9 @@ type TaskRunner struct {
 	networkIsolationLock sync.Mutex
 	networkIsolationSpec *drivers.NetworkIsolationSpec
 
-	// serviceRegWrapper is the handler wrapper that is used by service hooks
-	// to perform service and check registration and deregistration.
-	serviceRegWrapper *wrapper.HandlerWrapper
+	// serviceRegHandler is the Consul service handler. The service hooks use it to
+	// register and deregister services and checks.
+	serviceRegHandler serviceregistration.Handler
 
 	// getter is an interface for retrieving artifacts.
 	getter cinterfaces.ArtifactGetter
@@ -328,9 +327,9 @@ type Config struct {
 	// ShutdownDelayCancelFn should only be used in testing.
 	ShutdownDelayCancelFn context.CancelFunc
 
-	// ServiceRegWrapper is the handler wrapper that is used by service hooks
-	// to perform service and check registration and deregistration.
-	ServiceRegWrapper *wrapper.HandlerWrapper
+	// ServiceRegHandler is the Consul service handler. The service hooks use it to
+	// register and deregister services and checks.
+	ServiceRegHandler serviceregistration.Handler
 
 	// Getter is an interface for retrieving artifacts.
 	Getter cinterfaces.ArtifactGetter
@@ -397,7 +396,7 @@ func NewTaskRunner(config *Config) (*TaskRunner, error) {
 		startConditionMetCh:    config.StartConditionMetCh,
 		shutdownDelayCtx:       config.ShutdownDelayCtx,
 		shutdownDelayCancelFn:  config.ShutdownDelayCancelFn,
-		serviceRegWrapper:      config.ServiceRegWrapper,
+		serviceRegHandler:      config.ServiceRegHandler,
 		getter:                 config.Getter,
 	}
 

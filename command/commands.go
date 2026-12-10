@@ -270,11 +270,6 @@ func Commands(metaPtr *Meta, agentUi cli.Ui) map[string]cli.CommandFactory {
 				Meta: meta,
 			}, nil
 		},
-		"alloc checks": func() (cli.Command, error) {
-			return &AllocChecksCommand{
-				Meta: meta,
-			}, nil
-		},
 		"alloc status": func() (cli.Command, error) {
 			return &AllocStatusCommand{
 				Meta: meta,
@@ -884,26 +879,6 @@ func Commands(metaPtr *Meta, agentUi cli.Ui) map[string]cli.CommandFactory {
 		},
 		"server-members": func() (cli.Command, error) {
 			return &ServerMembersCommand{
-				Meta: meta,
-			}, nil
-		},
-		"service": func() (cli.Command, error) {
-			return &ServiceCommand{
-				Meta: meta,
-			}, nil
-		},
-		"service list": func() (cli.Command, error) {
-			return &ServiceListCommand{
-				Meta: meta,
-			}, nil
-		},
-		"service info": func() (cli.Command, error) {
-			return &ServiceInfoCommand{
-				Meta: meta,
-			}, nil
-		},
-		"service delete": func() (cli.Command, error) {
-			return &ServiceDeleteCommand{
 				Meta: meta,
 			}, nil
 		},

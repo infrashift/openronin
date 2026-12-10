@@ -13,10 +13,8 @@ import (
 	"github.com/hashicorp/consul/api"
 	"github.com/hashicorp/go-hclog"
 	"github.com/hashicorp/nomad/client/serviceregistration"
-	"github.com/hashicorp/nomad/client/serviceregistration/checks/checkstore"
 	cstructs "github.com/hashicorp/nomad/client/structs"
 	"github.com/hashicorp/nomad/client/taskenv"
-	"github.com/hashicorp/nomad/helper"
 	"github.com/hashicorp/nomad/nomad/structs"
 	"golang.org/x/exp/maps"
 )
@@ -25,7 +23,7 @@ const (
 	// AllocHealthEventSource is the source used for emitting task events
 	AllocHealthEventSource = "Alloc Unhealthy"
 
-	// checkLookupInterval is the pace at which we check if the Consul or Nomad
+	// checkLookupInterval is the pace at which we check if the Consul
 	// checks for an allocation are healthy or unhealthy.
 	checkLookupInterval = 500 * time.Millisecond
 )
@@ -51,25 +49,18 @@ type Tracker struct {
 	// if the Consul checks are healthy or unhealthy.
 	checkLookupInterval time.Duration
 
-	// useChecks specifies whether to consider Consul and Nomad service checks.
+	// useChecks specifies whether to consider Consul service checks.
 	useChecks bool
 
 	// consulCheckCount is the total number of Consul service checks in the task
 	// group including task level checks.
 	consulCheckCount int
 
-	// nomadCheckCount is the total the number of Nomad service checks in the task
-	// group including task level checks.
-	nomadCheckCount int
-
 	// allocUpdates is a listener for retrieving new alloc updates
 	allocUpdates *cstructs.AllocListener
 
 	// consulClient is used to look up the status of Consul service checks
 	consulClient serviceregistration.Handler
-
-	// checkStore is used to lookup the status of Nomad service checks
-	checkStore checkstore.Shim
 
 	// healthy is used to signal whether we have determined the allocation to be
 	// healthy or unhealthy
@@ -87,7 +78,7 @@ type Tracker struct {
 	lock sync.Mutex
 
 	// tasksHealthy marks whether all the tasks have met their health check
-	// (disregards Consul and Nomad checks)
+	// (disregards Consul checks)
 	tasksHealthy bool
 
 	// allocFailed marks whether the allocation failed
@@ -113,7 +104,6 @@ type Tracker struct {
 // Depending on job configuration, an allocation's health takes into consideration
 // - An alloc listener
 // - Consul checks (via consul API)
-// - Nomad checks (via client state)
 func NewTracker(
 	parentCtx context.Context,
 	logger hclog.Logger,
@@ -121,7 +111,6 @@ func NewTracker(
 	allocUpdates *cstructs.AllocListener,
 	taskEnvBuilder *taskenv.Builder,
 	consulClient serviceregistration.Handler,
-	checkStore checkstore.Shim,
 	minHealthyTime time.Duration,
 	useChecks bool,
 ) *Tracker {
@@ -135,7 +124,6 @@ func NewTracker(
 		useChecks:           useChecks,
 		allocUpdates:        allocUpdates,
 		consulClient:        consulClient,
-		checkStore:          checkStore,
 		checkLookupInterval: checkLookupInterval,
 		logger:              logger,
 		lifecycleTasks:      map[string]string{},
@@ -157,29 +145,23 @@ func NewTracker(
 
 		t.taskEnvs[task.Name] = taskEnvBuilder.UpdateTask(alloc, task).Build()
 
-		c, n := countChecks(task.Services)
-		t.consulCheckCount += c
-		t.nomadCheckCount += n
+		t.consulCheckCount += countChecks(task.Services)
 	}
 
-	c, n := countChecks(t.tg.Services)
-	t.consulCheckCount += c
-	t.nomadCheckCount += n
+	t.consulCheckCount += countChecks(t.tg.Services)
 
 	t.ctx, t.cancelFn = context.WithCancel(parentCtx)
 	return t
 }
 
-func countChecks(services []*structs.Service) (consul, nomad int) {
+// countChecks returns the number of checks of the services. Consul is the only
+// service provider (ADR-0007).
+func countChecks(services []*structs.Service) int {
+	n := 0
 	for _, service := range services {
-		switch service.Provider {
-		case structs.ServiceProviderNomad:
-			nomad += len(service.Checks)
-		default:
-			consul += len(service.Checks)
-		}
+		n += len(service.Checks)
 	}
-	return
+	return n
 }
 
 // Start starts the watcher.
@@ -191,8 +173,6 @@ func (t *Tracker) Start() {
 		return
 	case t.consulCheckCount > 0:
 		go t.watchConsulEvents()
-	case t.nomadCheckCount > 0:
-		go t.watchNomadEvents()
 	}
 }
 
@@ -255,13 +235,6 @@ func (t *Tracker) setTaskHealth(healthy, terminal bool) {
 		return
 	}
 
-	// If we are marked healthy but also require Nomad checks to be healthy and
-	// they are not yet, return, unless the task is terminal.
-	usesNomadChecks := t.useChecks && t.nomadCheckCount > 0
-	if !terminal && healthy && usesNomadChecks && !t.checksHealthy {
-		return
-	}
-
 	select {
 	case t.healthy <- healthy:
 		// nothing
@@ -274,10 +247,6 @@ func (t *Tracker) setTaskHealth(healthy, terminal bool) {
 
 // setCheckHealth is used to mark the checks as either healthy or unhealthy.
 // returns true if health is propagated and no more health monitoring is needed
-//
-// todo: this is currently being shared by watchConsulEvents and watchNomadEvents
-// and must be split up if/when we support registering services (and thus checks)
-// of different providers.
 func (t *Tracker) setCheckHealth(healthy bool) bool {
 	t.lock.Lock()
 	defer t.lock.Unlock()
@@ -451,8 +420,6 @@ func (h *healthyFuture) C() <-chan time.Time {
 // checks. If all checks report healthy the watcher will exit after the
 // MinHealthyTime has been reached, otherwise the watcher will continue to
 // check unhealthy checks until the ctx is cancelled.
-//
-// Does not watch Nomad service checks; see watchNomadEvents for those.
 func (t *Tracker) watchConsulEvents() {
 
 	// checkTicker is the ticker that triggers us to look at the checks in Consul
@@ -600,86 +567,6 @@ func evaluateConsulChecks(services []*structs.Service, registrations *servicereg
 
 	// All checks are present and healthy.
 	return true
-}
-
-// watchNomadEvents is a watcher for the health of the allocation's Nomad checks.
-// If all checks report healthy the watcher will exit after the MinHealthyTime has
-// been reached, otherwise the watcher will continue to check unhealthy checks until
-// the ctx is cancelled.
-//
-// Does not watch Consul service checks; see watchConsulEvents for those.
-func (t *Tracker) watchNomadEvents() {
-	// checkTicker is the ticker that triggers us to look at the checks in Nomad
-	checkTicker, cancel := helper.NewSafeTimer(t.checkLookupInterval)
-	defer cancel()
-
-	// waiter is used to fire when the checks have been healthy for the MinHealthyTime
-	waiter := newHealthyFuture()
-
-	// allocID of the allocation we are watching checks for
-	allocID := t.alloc.ID
-
-	// primed marks whether the healthy waiter has been set
-	primed := false
-
-	// latest set of nomad check results
-	var results map[structs.CheckID]*structs.CheckQueryResult
-
-	for {
-		select {
-
-		// tracker has been canceled, so stop waiting
-		case <-t.ctx.Done():
-			return
-
-		// it is time to check the checks
-		case <-checkTicker.C:
-			results = t.checkStore.List(allocID)
-			checkTicker.Reset(t.checkLookupInterval)
-
-		// enough time has passed with healthy checks
-		case <-waiter.C():
-			if t.setCheckHealth(true) { // todo(shoenig) this needs to be split between Consul and Nomad
-				return // final health set and propagated
-			}
-			// checks are healthy but tasks are unhealthy, reset and wait
-			primed = false
-		}
-
-		// scan to see if any checks are failing
-		passing := true
-		for _, result := range results {
-			switch result.Status {
-			case structs.CheckSuccess:
-				continue
-			case structs.CheckFailure:
-				if result.Mode == structs.Readiness {
-					continue
-				}
-				passing = false
-			default:
-				// i.e. pending check; do not consider healthy or ready
-				passing = false
-			}
-
-			if !passing {
-				break // 1+ check is failing; no need to continue
-			}
-		}
-
-		if !passing {
-			// at least one check is failing, transition to unhealthy
-			t.setCheckHealth(false)
-			primed = false
-			waiter.disable()
-		}
-
-		if passing && !primed {
-			// healthy but not yet primed, set timer to wait
-			primed = true
-			waiter.wait(t.minHealthyTime)
-		}
-	}
 }
 
 // taskHealthState captures all known health information about a task. It is

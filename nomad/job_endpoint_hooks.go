@@ -13,10 +13,8 @@ import (
 )
 
 const (
-	attrVaultVersion      = `${attr.vault.version}`
-	attrConsulVersion     = `${attr.consul.version}`
-	attrNomadVersion      = `${attr.nomad.version}`
-	attrNomadServiceDisco = `${attr.nomad.service_discovery}`
+	attrVaultVersion  = `${attr.vault.version}`
+	attrConsulVersion = `${attr.consul.version}`
 )
 
 var (
@@ -35,28 +33,6 @@ var (
 	consulServiceDiscoveryConstraint = &structs.Constraint{
 		LTarget: attrConsulVersion,
 		RTarget: ">= 1.7.0",
-		Operand: structs.ConstraintSemver,
-	}
-
-	// nativeServiceDiscoveryConstraint is the constraint injected into task
-	// groups that utilise Nomad's native service discovery feature. This is
-	// needed, as operators can disable the client functionality, and therefore
-	// we need to ensure task groups are placed where they can run
-	// successfully.
-	nativeServiceDiscoveryConstraint = &structs.Constraint{
-		LTarget: attrNomadServiceDisco,
-		RTarget: "true",
-		Operand: "=",
-	}
-
-	// nativeServiceDiscoveryChecksConstraint is the constraint injected into task
-	// groups that utilize Nomad's native service discovery checks feature. This
-	// is needed, as operators can have versions of Nomad pre-v1.4 mixed into a
-	// cluster with v1.4 servers, causing jobs to be placed on incompatible
-	// clients.
-	nativeServiceDiscoveryChecksConstraint = &structs.Constraint{
-		LTarget: attrNomadVersion,
-		RTarget: ">= 1.4.0",
 		Operand: structs.ConstraintSemver,
 	}
 )
@@ -164,15 +140,11 @@ func (jobImpliedConstraints) Mutate(j *structs.Job) (*structs.Job, []error, erro
 	// Get the required signals
 	signals := j.RequiredSignals()
 
-	// Identify which task groups are utilising Nomad native service discovery.
-	nativeServiceDisco := j.RequiredNativeServiceDiscovery()
-
 	// Identify which task groups are utilising Consul service discovery.
 	consulServiceDisco := j.RequiredConsulServiceDiscovery()
 
 	// Hot path
-	if len(signals) == 0 && len(vaultBlocks) == 0 &&
-		nativeServiceDisco.Empty() && len(consulServiceDisco) == 0 {
+	if len(signals) == 0 && len(vaultBlocks) == 0 && len(consulServiceDisco) == 0 {
 		return j, nil, nil
 	}
 
@@ -193,16 +165,6 @@ func (jobImpliedConstraints) Mutate(j *structs.Job) (*structs.Job, []error, erro
 			required := helper.UniqueMapSliceValues(tgSignals)
 			sigConstraint := getSignalConstraint(required)
 			mutateConstraint(constraintMatcherFull, tg, sigConstraint)
-		}
-
-		// If the task group utilises Nomad service discovery, run the mutator.
-		if nativeServiceDisco.Basic.Contains(tg.Name) {
-			mutateConstraint(constraintMatcherFull, tg, nativeServiceDiscoveryConstraint)
-		}
-
-		// If the task group utilizes NSD checks, run the mutator.
-		if nativeServiceDisco.Checks.Contains(tg.Name) {
-			mutateConstraint(constraintMatcherFull, tg, nativeServiceDiscoveryChecksConstraint)
 		}
 
 		// If the task group utilises Consul service discovery, run the mutator.

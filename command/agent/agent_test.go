@@ -720,14 +720,6 @@ func TestAgent_ClientConfig_discovery(t *testing.T) {
 	if c.Node.HTTPAddr != expectedHttpAddr {
 		t.Fatalf("Expected http addr: %v, got: %v", expectedHttpAddr, c.Node.HTTPAddr)
 	}
-
-	// Test the default, and then custom setting of the client service
-	// discovery boolean.
-	require.True(t, c.NomadServiceDiscovery)
-	conf.Client.NomadServiceDiscovery = pointer.Of(false)
-	c, err = a.clientConfig()
-	require.NoError(t, err)
-	require.False(t, c.NomadServiceDiscovery)
 }
 
 func TestAgent_ClientConfig_JobMaxSourceSize(t *testing.T) {

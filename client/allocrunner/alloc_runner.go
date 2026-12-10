@@ -27,8 +27,6 @@ import (
 	"github.com/hashicorp/nomad/client/pluginmanager/csimanager"
 	"github.com/hashicorp/nomad/client/pluginmanager/drivermanager"
 	"github.com/hashicorp/nomad/client/serviceregistration"
-	"github.com/hashicorp/nomad/client/serviceregistration/checks/checkstore"
-	"github.com/hashicorp/nomad/client/serviceregistration/wrapper"
 	cstate "github.com/hashicorp/nomad/client/state"
 	cstructs "github.com/hashicorp/nomad/client/structs"
 	"github.com/hashicorp/nomad/client/vaultclient"
@@ -191,12 +189,9 @@ type allocRunner struct {
 	// hooks to communicate with Nomad Servers.
 	rpcClient config.RPCer
 
-	// serviceRegWrapper is the handler wrapper that is used by service hooks
-	// to perform service and check registration and deregistration.
-	serviceRegWrapper *wrapper.HandlerWrapper
-
-	// checkStore contains check status information
-	checkStore checkstore.Shim
+	// serviceRegHandler is the Consul service handler. The service hooks use it to
+	// register and deregister services and checks.
+	serviceRegHandler serviceregistration.Handler
 
 	// getter is an interface for retrieving artifacts.
 	getter cinterfaces.ArtifactGetter
@@ -238,8 +233,7 @@ func NewAllocRunner(config *config.AllocRunnerConfig) (interfaces.AllocRunner, e
 		driverManager:            config.DriverManager,
 		serversContactedCh:       config.ServersContactedCh,
 		rpcClient:                config.RPCClient,
-		serviceRegWrapper:        config.ServiceRegWrapper,
-		checkStore:               config.CheckStore,
+		serviceRegHandler:        config.ServiceRegHandler,
 		getter:                   config.Getter,
 		hookResources:            cstructs.NewAllocHookResources(),
 	}
@@ -295,7 +289,7 @@ func (ar *allocRunner) initTaskRunners(tasks []*structs.Task) error {
 			ServersContactedCh:  ar.serversContactedCh,
 			StartConditionMetCh: ar.taskCoordinator.StartConditionForTask(task),
 			ShutdownDelayCtx:    ar.shutdownDelayCtx,
-			ServiceRegWrapper:   ar.serviceRegWrapper,
+			ServiceRegHandler:   ar.serviceRegHandler,
 			Getter:              ar.getter,
 			AllocHookResources:  ar.hookResources,
 		}

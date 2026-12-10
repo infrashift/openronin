@@ -8,12 +8,16 @@ import (
 	"golang.org/x/exp/slices"
 )
 
-// removedFunctions returns the template functions that read Nomad
-// Variables. OpenRonin removed Variables (ADR-0006), so a template can
-// never call them, whatever the function_denylist of the client says.
+// removedFunctions returns the template functions that read Nomad Variables
+// or Nomad services. OpenRonin removed both features (ADR-0006 and ADR-0007),
+// so a template can never call them, whatever the function_denylist of the
+// client says. consul-template v0.31.0 has exactly these six Nomad functions.
 func removedFunctions() []string {
-	removed := []string{"nomadVar", "nomadVarList", "nomadVarListSafe", "nomadVarExists"}
-	assert.That(len(removed) == 4, "Nomad 1.6.1 has four Variables functions")
+	removed := []string{
+		"nomadVar", "nomadVarList", "nomadVarListSafe", "nomadVarExists",
+		"nomadService", "nomadServices",
+	}
+	assert.That(len(removed) == 6, "consul-template v0.31.0 has six Nomad functions")
 	assert.That(!slices.Contains(removed, ""), "each name must be set")
 	return removed
 }

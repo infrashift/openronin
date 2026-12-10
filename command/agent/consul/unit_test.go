@@ -126,6 +126,26 @@ func setupFake(t *testing.T) *testFakeCtx {
 	}
 }
 
+// TestConsul_UpdateWorkload_NoServices checks that an update with no old and
+// no new services does nothing. Before ADR-0007, the provider wrapper skipped
+// this update. Now the Consul handler skips it.
+func TestConsul_UpdateWorkload_NoServices(t *testing.T) {
+	ci.Parallel(t)
+
+	ctx := setupFake(t)
+	old := ctx.Workload.Copy()
+	old.Services = nil
+	newWorkload := ctx.Workload.Copy()
+	newWorkload.Services = nil
+
+	must.NoError(t, ctx.ServiceClient.UpdateWorkload(old, newWorkload))
+
+	reg, err := ctx.ServiceClient.AllocRegistrations(newWorkload.AllocInfo.AllocID)
+	must.NoError(t, err)
+	must.Nil(t, reg, must.Sprint("an empty update must not add a registration"))
+	must.ErrorIs(t, ctx.syncOnce(syncNewOps), errNoOps)
+}
+
 func TestConsul_ChangeTags(t *testing.T) {
 	ci.Parallel(t)
 

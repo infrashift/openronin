@@ -20,7 +20,6 @@ const (
 	TopicJob        Topic = "Job"
 	TopicNode       Topic = "Node"
 	TopicNodePool   Topic = "NodePool"
-	TopicService    Topic = "Service"
 	TopicAll        Topic = "*"
 )
 
@@ -110,24 +109,13 @@ func (e *Event) NodePool() (*NodePool, error) {
 	return out.NodePool, nil
 }
 
-// Service returns a ServiceRegistration struct from a given event payload. If
-// the Event Topic is Service this will return a valid ServiceRegistration.
-func (e *Event) Service() (*ServiceRegistration, error) {
-	out, err := e.decodePayload()
-	if err != nil {
-		return nil, err
-	}
-	return out.Service, nil
-}
-
 type eventPayload struct {
-	Allocation *Allocation          `mapstructure:"Allocation"`
-	Deployment *Deployment          `mapstructure:"Deployment"`
-	Evaluation *Evaluation          `mapstructure:"Evaluation"`
-	Job        *Job                 `mapstructure:"Job"`
-	Node       *Node                `mapstructure:"Node"`
-	NodePool   *NodePool            `mapstructure:"NodePool"`
-	Service    *ServiceRegistration `mapstructure:"Service"`
+	Allocation *Allocation `mapstructure:"Allocation"`
+	Deployment *Deployment `mapstructure:"Deployment"`
+	Evaluation *Evaluation `mapstructure:"Evaluation"`
+	Job        *Job        `mapstructure:"Job"`
+	Node       *Node       `mapstructure:"Node"`
+	NodePool   *NodePool   `mapstructure:"NodePool"`
 }
 
 func (e *Event) decodePayload() (*eventPayload, error) {

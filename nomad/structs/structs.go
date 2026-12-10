@@ -111,10 +111,8 @@ const (
 	EventSinkDeleteRequestType                   MessageType = 42
 	BatchEventSinkUpdateProgressType             MessageType = 43
 	// Numbers 44 to 46 were the one-time token types. Do not use them again.
-	ServiceRegistrationUpsertRequestType         MessageType = 47
-	ServiceRegistrationDeleteByIDRequestType     MessageType = 48
-	ServiceRegistrationDeleteByNodeIDRequestType MessageType = 49
-	// Number 50 was the Variables type. Do not use it again.
+	// Numbers 47 to 49 were the native service discovery types and number 50
+	// was the Variables type. Do not use them again.
 	RootKeyMetaUpsertRequestType     MessageType = 51
 	RootKeyMetaDeleteRequestType     MessageType = 52
 	ACLRolesUpsertRequestType        MessageType = 53
@@ -6587,14 +6585,6 @@ func (tg *TaskGroup) Canonicalize(job *Job) {
 	}
 }
 
-// NomadServices returns a list of all group and task - level services in tg that
-// are making use of the nomad service provider.
-func (tg *TaskGroup) NomadServices() []*Service {
-	return tg.filterServices(func(s *Service) bool {
-		return s.Provider == ServiceProviderNomad
-	})
-}
-
 func (tg *TaskGroup) ConsulServices() []*Service {
 	return tg.filterServices(func(s *Service) bool {
 		return s.Provider == ServiceProviderConsul || s.Provider == ""
@@ -6913,10 +6903,6 @@ func (tg *TaskGroup) validateServices() error {
 	// Accumulate IDs that are duplicates
 	idDuplicateSet := set.New[unique](0)
 
-	// Accumulate the providers used for this task group. Currently, Nomad only
-	// allows the use of a single service provider within a task group.
-	providerSet := set.New[string](1)
-
 	// Create a map of known tasks and their services so we can compare
 	// vs the group-level services and checks
 	for _, task := range tg.Tasks {
@@ -6950,9 +6936,6 @@ func (tg *TaskGroup) validateServices() error {
 				// accumulate duplicates for a single error later on
 				idDuplicateSet.Insert(id)
 			}
-
-			// Track that we have seen this service provider
-			providerSet.Insert(service.Provider)
 		}
 	}
 
@@ -6964,9 +6947,6 @@ func (tg *TaskGroup) validateServices() error {
 			// accumulate duplicates for a single error later on
 			idDuplicateSet.Insert(id)
 		}
-
-		// Track that we have seen this service provider
-		providerSet.Insert(service.Provider)
 
 		if err := service.Validate(); err != nil {
 			outer := fmt.Errorf("Service[%d] %s validation failed: %s", i, service.Name, err)
@@ -7010,14 +6990,6 @@ func (tg *TaskGroup) validateServices() error {
 				),
 			),
 		)
-	}
-
-	// The initial feature release of native service discovery only allows for
-	// a single service provider to be used across all services in a task
-	// group.
-	if providerSet.Size() > 1 {
-		mErr.Errors = append(mErr.Errors,
-			errors.New("Multiple service providers used: task group services must use the same provider"))
 	}
 
 	return mErr.ErrorOrNil()

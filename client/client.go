@@ -38,9 +38,6 @@ import (
 	"github.com/hashicorp/nomad/client/pluginmanager/drivermanager"
 	"github.com/hashicorp/nomad/client/servers"
 	"github.com/hashicorp/nomad/client/serviceregistration"
-	"github.com/hashicorp/nomad/client/serviceregistration/checks/checkstore"
-	"github.com/hashicorp/nomad/client/serviceregistration/nsd"
-	"github.com/hashicorp/nomad/client/serviceregistration/wrapper"
 	"github.com/hashicorp/nomad/client/state"
 	"github.com/hashicorp/nomad/client/stats"
 	cstructs "github.com/hashicorp/nomad/client/structs"
@@ -221,18 +218,9 @@ type Client struct {
 	// and checks.
 	consulService serviceregistration.Handler
 
-	// nomadService is the Nomad handler implementation for managing service
-	// registrations.
-	nomadService serviceregistration.Handler
-
-	// checkStore is used to store group and task checks and their current pass/fail
-	// status.
-	checkStore checkstore.Shim
-
-	// serviceRegWrapper wraps the consulService and nomadService
-	// implementations so that the alloc and task runner service hooks can call
-	// this without needing to identify which backend provider should be used.
-	serviceRegWrapper *wrapper.HandlerWrapper
+	// serviceRegHandler is the handler that the alloc and task runner service
+	// hooks use. Consul is the only service provider (ADR-0007).
+	serviceRegHandler serviceregistration.Handler
 
 	// consulProxies is Nomad's custom Consul client for looking up supported
 	// envoy versions
@@ -483,11 +471,7 @@ func NewClient(cfg *config.Config, consulCatalog consul.CatalogAPI, consulProxie
 	c.devicemanager = devManager
 	c.pluginManagers.RegisterAndRun(devManager)
 
-	// Set up the service registration wrapper using the Consul and Nomad
-	// implementations. The Nomad implementation is only ever used on the
-	// client, so we do that here rather than within the agent.
-	c.setupNomadServiceRegistrationHandler()
-	c.serviceRegWrapper = wrapper.NewHandlerWrapper(c.logger, c.consulService, c.nomadService)
+	c.serviceRegHandler = c.consulService
 
 	// Batching of initial fingerprints is done to reduce the number of node
 	// updates sent to the server on startup.
@@ -679,9 +663,6 @@ func (c *Client) init() error {
 	// startup the CPUSet manager
 	c.cpusetManager.Init()
 
-	// setup the nsd check store
-	c.checkStore = checkstore.NewStore(c.logger, c.stateDB)
-
 	return nil
 }
 
@@ -851,13 +832,6 @@ func (c *Client) Shutdown() error {
 		}
 	}
 	arGroup.Wait()
-
-	// Assert the implementation, so we can trigger the shutdown call. This is
-	// the only place this occurs, so it's OK to store the interface rather
-	// than the implementation.
-	if h, ok := c.nomadService.(*nsd.ServiceRegistrationHandler); ok {
-		h.Shutdown()
-	}
 
 	// Shutdown the plugin managers
 	c.pluginManagers.Shutdown()
@@ -1225,8 +1199,7 @@ func (c *Client) restoreState() error {
 			DeviceManager:       c.devicemanager,
 			DriverManager:       c.drivermanager,
 			ServersContactedCh:  c.serversContactedCh,
-			ServiceRegWrapper:   c.serviceRegWrapper,
-			CheckStore:          c.checkStore,
+			ServiceRegHandler:   c.serviceRegHandler,
 			RPCClient:           c,
 			Getter:              c.getter,
 		}
@@ -2699,8 +2672,7 @@ func (c *Client) addAlloc(alloc *structs.Allocation, migrateToken string) error 
 		CpusetManager:       c.cpusetManager,
 		DeviceManager:       c.devicemanager,
 		DriverManager:       c.drivermanager,
-		ServiceRegWrapper:   c.serviceRegWrapper,
-		CheckStore:          c.checkStore,
+		ServiceRegHandler:   c.serviceRegHandler,
 		RPCClient:           c,
 		Getter:              c.getter,
 	}
@@ -2746,23 +2718,6 @@ func (c *Client) setupVaultClient() error {
 	c.vaultClient.Start()
 
 	return nil
-}
-
-// setupNomadServiceRegistrationHandler sets up the registration handler to use
-// for native service discovery.
-func (c *Client) setupNomadServiceRegistrationHandler() {
-	cfg := nsd.ServiceRegistrationHandlerCfg{
-		Datacenter: c.Datacenter(),
-		Enabled:    c.GetConfig().NomadServiceDiscovery,
-		NodeID:     c.NodeID(),
-		NodeSecret: c.secretNodeID(),
-		Region:     c.Region(),
-		RPCFn:      c.RPC,
-		CheckWatcher: serviceregistration.NewCheckWatcher(
-			c.logger, nsd.NewStatusGetter(c.checkStore),
-		),
-	}
-	c.nomadService = nsd.NewServiceRegistrationHandler(c.logger, &cfg)
 }
 
 // deriveToken takes in an allocation and a set of tasks and derives vault

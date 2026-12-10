@@ -57,9 +57,9 @@ const (
 	CSIVolumeSnapshot                    SnapshotType = 18
 	ScalingEventsSnapshot                SnapshotType = 19
 	EventSinkSnapshot                    SnapshotType = 20
-	ServiceRegistrationSnapshot          SnapshotType = 21
 
-	// Numbers 22 and 23 were the Variables types. Do not use them again.
+	// Number 21 was the native service discovery type and numbers 22 and 23
+	// were the Variables types. Do not use them again.
 
 	RootKeyMetaSnapshot    SnapshotType = 24
 	ACLRoleSnapshot        SnapshotType = 25
@@ -289,12 +289,6 @@ func (n *nomadFSM) Apply(log *raft.Log) interface{} {
 		structs.EventSinkDeleteRequestType,
 		structs.BatchEventSinkUpdateProgressType:
 		return nil
-	case structs.ServiceRegistrationUpsertRequestType:
-		return n.applyUpsertServiceRegistrations(msgType, buf[1:], log.Index)
-	case structs.ServiceRegistrationDeleteByIDRequestType:
-		return n.applyDeleteServiceRegistrationByID(msgType, buf[1:], log.Index)
-	case structs.ServiceRegistrationDeleteByNodeIDRequestType:
-		return n.applyDeleteServiceRegistrationByNodeID(msgType, buf[1:], log.Index)
 	case structs.RootKeyMetaUpsertRequestType:
 		return n.applyRootKeyMetaUpsert(msgType, buf[1:], log.Index)
 	case structs.RootKeyMetaDeleteRequestType:
@@ -1669,18 +1663,6 @@ func (n *nomadFSM) restoreImpl(old io.ReadCloser, filter *FSMFilter) error {
 		case EventSinkSnapshot:
 			return nil
 
-		case ServiceRegistrationSnapshot:
-			serviceRegistration := new(structs.ServiceRegistration)
-			if err := dec.Decode(serviceRegistration); err != nil {
-				return err
-			}
-			if filter.Include(serviceRegistration) {
-				// Perform the restoration.
-				if err := restore.ServiceRegistrationRestore(serviceRegistration); err != nil {
-					return err
-				}
-			}
-
 		case RootKeyMetaSnapshot:
 			keyMeta := new(structs.RootKeyMeta)
 			if err := dec.Decode(keyMeta); err != nil {
@@ -1945,51 +1927,6 @@ func (n *nomadFSM) applyUpsertScalingEvent(buf []byte, index uint64) interface{}
 	return nil
 }
 
-func (n *nomadFSM) applyUpsertServiceRegistrations(msgType structs.MessageType, buf []byte, index uint64) interface{} {
-	defer metrics.MeasureSince([]string{"nomad", "fsm", "apply_service_registration_upsert"}, time.Now())
-	var req structs.ServiceRegistrationUpsertRequest
-	if err := structs.Decode(buf, &req); err != nil {
-		panic(fmt.Errorf("failed to decode request: %v", err))
-	}
-
-	if err := n.state.UpsertServiceRegistrations(msgType, index, req.Services); err != nil {
-		n.logger.Error("UpsertServiceRegistrations failed", "error", err)
-		return err
-	}
-
-	return nil
-}
-
-func (n *nomadFSM) applyDeleteServiceRegistrationByID(msgType structs.MessageType, buf []byte, index uint64) interface{} {
-	defer metrics.MeasureSince([]string{"nomad", "fsm", "apply_service_registration_delete_id"}, time.Now())
-	var req structs.ServiceRegistrationDeleteByIDRequest
-	if err := structs.Decode(buf, &req); err != nil {
-		panic(fmt.Errorf("failed to decode request: %v", err))
-	}
-
-	if err := n.state.DeleteServiceRegistrationByID(msgType, index, req.RequestNamespace(), req.ID); err != nil {
-		n.logger.Error("DeleteServiceRegistrationByID failed", "error", err)
-		return err
-	}
-
-	return nil
-}
-
-func (n *nomadFSM) applyDeleteServiceRegistrationByNodeID(msgType structs.MessageType, buf []byte, index uint64) interface{} {
-	defer metrics.MeasureSince([]string{"nomad", "fsm", "apply_service_registration_delete_node_id"}, time.Now())
-	var req structs.ServiceRegistrationDeleteByNodeIDRequest
-	if err := structs.Decode(buf, &req); err != nil {
-		panic(fmt.Errorf("failed to decode request: %v", err))
-	}
-
-	if err := n.state.DeleteServiceRegistrationByNodeID(msgType, index, req.NodeID); err != nil {
-		n.logger.Error("DeleteServiceRegistrationByNodeID failed", "error", err)
-		return err
-	}
-
-	return nil
-}
-
 func (n *nomadFSM) applyACLRolesUpsert(msgType structs.MessageType, buf []byte, index uint64) interface{} {
 	defer metrics.MeasureSince([]string{"nomad", "fsm", "apply_acl_role_upsert"}, time.Now())
 	var req structs.ACLRolesUpsertRequest
@@ -2239,10 +2176,6 @@ func (s *nomadSnapshot) Persist(sink raft.SnapshotSink) error {
 		return err
 	}
 	if err := s.persistClusterMetadata(sink, encoder); err != nil {
-		sink.Cancel()
-		return err
-	}
-	if err := s.persistServiceRegistrations(sink, encoder); err != nil {
 		sink.Cancel()
 		return err
 	}
@@ -2812,33 +2745,6 @@ func (s *nomadSnapshot) persistCSIVolumes(sink raft.SnapshotSink,
 		}
 	}
 	return nil
-}
-
-func (s *nomadSnapshot) persistServiceRegistrations(sink raft.SnapshotSink,
-	encoder *codec.Encoder) error {
-
-	// Get all the service registrations.
-	ws := memdb.NewWatchSet()
-	serviceRegs, err := s.snap.GetServiceRegistrations(ws)
-	if err != nil {
-		return err
-	}
-
-	for {
-		// Get the next item.
-		for raw := serviceRegs.Next(); raw != nil; raw = serviceRegs.Next() {
-
-			// Prepare the request struct.
-			reg := raw.(*structs.ServiceRegistration)
-
-			// Write out a service registration snapshot.
-			sink.Write([]byte{byte(ServiceRegistrationSnapshot)})
-			if err := encoder.Encode(reg); err != nil {
-				return err
-			}
-		}
-		return nil
-	}
 }
 
 func (s *nomadSnapshot) persistRootKeyMeta(sink raft.SnapshotSink,

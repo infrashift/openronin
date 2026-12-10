@@ -123,17 +123,6 @@ func (a *Allocations) Stats(alloc *Allocation, q *QueryOptions) (*AllocResourceU
 	return &resp, err
 }
 
-// Checks gets status information for nomad service checks that exist in the allocation.
-//
-// Note: for cluster topologies where API consumers don't have network access to
-// Nomad clients, set api.ClientConnTimeout to a small value (ex 1ms) to avoid
-// long pauses on this API call.
-func (a *Allocations) Checks(allocID string, q *QueryOptions) (AllocCheckStatuses, error) {
-	var resp AllocCheckStatuses
-	_, err := a.client.query("/v1/client/allocation/"+allocID+"/checks", &resp, q)
-	return resp, err
-}
-
 // GC forces a garbage collection of client state for an allocation.
 //
 // Note: for cluster topologies where API consumers don't have network access to
@@ -233,14 +222,6 @@ func (a *Allocations) Signal(alloc *Allocation, q *QueryOptions, task, signal st
 	var resp GenericResponse
 	_, err := a.client.putQuery("/v1/client/allocation/"+alloc.ID+"/signal", &req, &resp, q)
 	return err
-}
-
-// Services is used to return a list of service registrations associated to the
-// specified allocID.
-func (a *Allocations) Services(allocID string, q *QueryOptions) ([]*ServiceRegistration, *QueryMeta, error) {
-	var resp []*ServiceRegistration
-	qm, err := a.client.query("/v1/allocation/"+allocID+"/services", &resp, q)
-	return resp, qm, err
 }
 
 // Allocation is used for serialization of allocations.

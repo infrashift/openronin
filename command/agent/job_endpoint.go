@@ -18,10 +18,6 @@ import (
 	"golang.org/x/exp/slices"
 )
 
-// jobNotFoundErr is an error string which can be used as the return string
-// alongside a 404 when a job is not found.
-const jobNotFoundErr = "job not found"
-
 func (s *HTTPServer) JobsRequest(resp http.ResponseWriter, req *http.Request) (interface{}, error) {
 	switch req.Method {
 	case "GET":
@@ -103,9 +99,6 @@ func (s *HTTPServer) JobSpecificRequest(resp http.ResponseWriter, req *http.Requ
 	case strings.HasSuffix(path, "/scale"):
 		jobID := strings.TrimSuffix(path, "/scale")
 		return s.jobScale(resp, req, jobID)
-	case strings.HasSuffix(path, "/services"):
-		jobID := strings.TrimSuffix(path, "/services")
-		return s.jobServiceRegistrations(resp, req, jobID)
 	case strings.HasSuffix(path, "/submission"):
 		jobID := strings.TrimSuffix(path, "/submission")
 		return s.jobSubmissionCRUD(resp, req, jobID)
@@ -782,38 +775,6 @@ func (s *HTTPServer) JobsParseRequest(resp http.ResponseWriter, req *http.Reques
 		jobStruct.Canonicalize()
 	}
 	return jobStruct, nil
-}
-
-// jobServiceRegistrations returns a list of all service registrations assigned
-// to the job identifier. It is callable via the
-// /v1/job/:jobID/services HTTP API and uses the
-// structs.JobServiceRegistrationsRPCMethod RPC method.
-func (s *HTTPServer) jobServiceRegistrations(resp http.ResponseWriter, req *http.Request, jobID string) (interface{}, error) {
-
-	// The endpoint only supports GET requests.
-	if req.Method != http.MethodGet {
-		return nil, CodedError(http.StatusMethodNotAllowed, ErrInvalidMethod)
-	}
-
-	// Set up the request args and parse this to ensure the query options are
-	// set.
-	args := structs.JobServiceRegistrationsRequest{JobID: jobID}
-	if s.parse(resp, req, &args.Region, &args.QueryOptions) {
-		return nil, nil
-	}
-
-	// Perform the RPC request.
-	var reply structs.JobServiceRegistrationsResponse
-	if err := s.agent.RPC(structs.JobServiceRegistrationsRPCMethod, &args, &reply); err != nil {
-		return nil, err
-	}
-
-	setMeta(resp, &reply.QueryMeta)
-
-	if reply.Services == nil {
-		return nil, CodedError(http.StatusNotFound, jobNotFoundErr)
-	}
-	return reply.Services, nil
 }
 
 func apiJobSubmissionToStructs(submission *api.JobSubmission) *structs.JobSubmission {

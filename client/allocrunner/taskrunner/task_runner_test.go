@@ -32,7 +32,6 @@ import (
 	"github.com/hashicorp/nomad/client/lib/cgutil"
 	"github.com/hashicorp/nomad/client/pluginmanager/drivermanager"
 	regMock "github.com/hashicorp/nomad/client/serviceregistration/mock"
-	"github.com/hashicorp/nomad/client/serviceregistration/wrapper"
 	cstate "github.com/hashicorp/nomad/client/state"
 	ctestutil "github.com/hashicorp/nomad/client/testutil"
 	"github.com/hashicorp/nomad/client/vaultclient"
@@ -130,8 +129,7 @@ func testTaskRunnerConfig(t *testing.T, alloc *structs.Allocation, taskName stri
 
 	// Set up the Nomad and Consul registration providers along with the wrapper.
 	consulRegMock := regMock.NewServiceRegistrationHandler(logger)
-	nomadRegMock := regMock.NewServiceRegistrationHandler(logger)
-	wrapperMock := wrapper.NewHandlerWrapper(logger, consulRegMock, nomadRegMock)
+	wrapperMock := consulRegMock
 
 	conf := &Config{
 		Alloc:                 alloc,
@@ -150,7 +148,7 @@ func testTaskRunnerConfig(t *testing.T, alloc *structs.Allocation, taskName stri
 		StartConditionMetCh:   closedCh,
 		ShutdownDelayCtx:      shutdownDelayCtx,
 		ShutdownDelayCancelFn: shutdownDelayCancelFn,
-		ServiceRegWrapper:     wrapperMock,
+		ServiceRegHandler:     wrapperMock,
 		Getter:                getter.TestSandbox(t),
 	}
 
@@ -1347,7 +1345,7 @@ func TestTaskRunner_CheckWatcher_Restart(t *testing.T) {
 	defer consulClient.Shutdown()
 
 	conf.Consul = consulClient
-	conf.ServiceRegWrapper = wrapper.NewHandlerWrapper(conf.Logger, consulClient, nil)
+	conf.ServiceRegHandler = consulClient
 
 	tr, err := NewTaskRunner(conf)
 	require.NoError(t, err)
@@ -2038,7 +2036,7 @@ func TestTaskRunner_DriverNetwork(t *testing.T) {
 	go consulClient.Run()
 
 	conf.Consul = consulClient
-	conf.ServiceRegWrapper = wrapper.NewHandlerWrapper(conf.Logger, consulClient, nil)
+	conf.ServiceRegHandler = consulClient
 
 	tr, err := NewTaskRunner(conf)
 	require.NoError(t, err)

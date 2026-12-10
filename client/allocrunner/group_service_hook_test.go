@@ -10,7 +10,6 @@ import (
 	"github.com/hashicorp/nomad/ci"
 	"github.com/hashicorp/nomad/client/allocrunner/interfaces"
 	regMock "github.com/hashicorp/nomad/client/serviceregistration/mock"
-	"github.com/hashicorp/nomad/client/serviceregistration/wrapper"
 	"github.com/hashicorp/nomad/client/taskenv"
 	agentconsul "github.com/hashicorp/nomad/command/agent/consul"
 	"github.com/hashicorp/nomad/helper/pointer"
@@ -41,14 +40,11 @@ func TestGroupServiceHook_NoGroupServices(t *testing.T) {
 
 	consulMockClient := regMock.NewServiceRegistrationHandler(logger)
 
-	regWrapper := wrapper.NewHandlerWrapper(
-		logger,
-		consulMockClient,
-		regMock.NewServiceRegistrationHandler(logger))
+	regWrapper := consulMockClient
 
 	h := newGroupServiceHook(groupServiceHookConfig{
 		alloc:             alloc,
-		serviceRegWrapper: regWrapper,
+		serviceRegHandler: regWrapper,
 		restarter:         agentconsul.NoopRestarter(),
 		taskEnvBuilder:    taskenv.NewBuilder(mock.Node(), alloc, nil, alloc.Job.Region),
 		logger:            logger,
@@ -81,15 +77,11 @@ func TestGroupServiceHook_ShutdownDelayUpdate(t *testing.T) {
 	logger := testlog.HCLogger(t)
 	consulMockClient := regMock.NewServiceRegistrationHandler(logger)
 
-	regWrapper := wrapper.NewHandlerWrapper(
-		logger,
-		consulMockClient,
-		regMock.NewServiceRegistrationHandler(logger),
-	)
+	regWrapper := consulMockClient
 
 	h := newGroupServiceHook(groupServiceHookConfig{
 		alloc:             alloc,
-		serviceRegWrapper: regWrapper,
+		serviceRegHandler: regWrapper,
 		restarter:         agentconsul.NoopRestarter(),
 		taskEnvBuilder:    taskenv.NewBuilder(mock.Node(), alloc, nil, alloc.Job.Region),
 		logger:            logger,
@@ -123,14 +115,11 @@ func TestGroupServiceHook_GroupServices(t *testing.T) {
 	logger := testlog.HCLogger(t)
 	consulMockClient := regMock.NewServiceRegistrationHandler(logger)
 
-	regWrapper := wrapper.NewHandlerWrapper(
-		logger,
-		consulMockClient,
-		regMock.NewServiceRegistrationHandler(logger))
+	regWrapper := consulMockClient
 
 	h := newGroupServiceHook(groupServiceHookConfig{
 		alloc:             alloc,
-		serviceRegWrapper: regWrapper,
+		serviceRegHandler: regWrapper,
 		restarter:         agentconsul.NoopRestarter(),
 		taskEnvBuilder:    taskenv.NewBuilder(mock.Node(), alloc, nil, alloc.Job.Region),
 		logger:            logger,
@@ -150,54 +139,6 @@ func TestGroupServiceHook_GroupServices(t *testing.T) {
 	must.Eq(t, "update", ops[1].Op) // Update
 	must.Eq(t, "remove", ops[2].Op) // Postrun
 	must.Eq(t, "add", ops[3].Op)    // Restart -> preRun
-}
-
-// TestGroupServiceHook_GroupServices_Nomad asserts group service hooks with
-// group services does not error when using the Nomad provider.
-func TestGroupServiceHook_GroupServices_Nomad(t *testing.T) {
-	ci.Parallel(t)
-
-	// Create a mock alloc, and add a group service using provider Nomad.
-	alloc := mock.Alloc()
-	alloc.Job.TaskGroups[0].Services = []*structs.Service{
-		{
-			Name:     "nomad-provider-service",
-			Provider: structs.ServiceProviderNomad,
-		},
-	}
-
-	// Create our base objects and our subsequent wrapper.
-	logger := testlog.HCLogger(t)
-	consulMockClient := regMock.NewServiceRegistrationHandler(logger)
-	nomadMockClient := regMock.NewServiceRegistrationHandler(logger)
-
-	regWrapper := wrapper.NewHandlerWrapper(logger, consulMockClient, nomadMockClient)
-
-	h := newGroupServiceHook(groupServiceHookConfig{
-		alloc:             alloc,
-		serviceRegWrapper: regWrapper,
-		restarter:         agentconsul.NoopRestarter(),
-		taskEnvBuilder:    taskenv.NewBuilder(mock.Node(), alloc, nil, alloc.Job.Region),
-		logger:            logger,
-	})
-	must.NoError(t, h.Prerun())
-
-	// Trigger our hook requests.
-	req := &interfaces.RunnerUpdateRequest{Alloc: alloc}
-	must.NoError(t, h.Update(req))
-	must.NoError(t, h.Postrun())
-	must.NoError(t, h.PreTaskRestart())
-
-	// Ensure the Nomad mock provider has the expected operations.
-	ops := nomadMockClient.GetOps()
-	must.Len(t, 4, ops)
-	must.Eq(t, "add", ops[0].Op)    // Prerun
-	must.Eq(t, "update", ops[1].Op) // Update
-	must.Eq(t, "remove", ops[2].Op) // Postrun
-	must.Eq(t, "add", ops[3].Op)    // Restart -> preRun
-
-	// Ensure the Consul mock provider has zero operations.
-	must.SliceEmpty(t, consulMockClient.GetOps())
 }
 
 // TestGroupServiceHook_Error asserts group service hooks with group
@@ -222,14 +163,11 @@ func TestGroupServiceHook_NoNetwork(t *testing.T) {
 
 	consulMockClient := regMock.NewServiceRegistrationHandler(logger)
 
-	regWrapper := wrapper.NewHandlerWrapper(
-		logger,
-		consulMockClient,
-		regMock.NewServiceRegistrationHandler(logger))
+	regWrapper := consulMockClient
 
 	h := newGroupServiceHook(groupServiceHookConfig{
 		alloc:             alloc,
-		serviceRegWrapper: regWrapper,
+		serviceRegHandler: regWrapper,
 		restarter:         agentconsul.NoopRestarter(),
 		taskEnvBuilder:    taskenv.NewBuilder(mock.Node(), alloc, nil, alloc.Job.Region),
 		logger:            logger,
@@ -270,14 +208,11 @@ func TestGroupServiceHook_getWorkloadServices(t *testing.T) {
 
 	consulMockClient := regMock.NewServiceRegistrationHandler(logger)
 
-	regWrapper := wrapper.NewHandlerWrapper(
-		logger,
-		consulMockClient,
-		regMock.NewServiceRegistrationHandler(logger))
+	regWrapper := consulMockClient
 
 	h := newGroupServiceHook(groupServiceHookConfig{
 		alloc:             alloc,
-		serviceRegWrapper: regWrapper,
+		serviceRegHandler: regWrapper,
 		restarter:         agentconsul.NoopRestarter(),
 		taskEnvBuilder:    taskenv.NewBuilder(mock.Node(), alloc, nil, alloc.Job.Region),
 		logger:            logger,

@@ -5,7 +5,6 @@ package structs
 
 import (
 	"crypto/sha1"
-	"encoding/binary"
 	"errors"
 	"fmt"
 	"hash"
@@ -335,62 +334,6 @@ func (sc *ServiceCheck) validateCommon(allowableTypes []string) error {
 	return nil
 }
 
-// validate a Service's ServiceCheck in the context of the Nomad provider.
-func (sc *ServiceCheck) validateNomad() error {
-	allowable := []string{ServiceCheckTCP, ServiceCheckHTTP}
-	if err := sc.validateCommon(allowable); err != nil {
-		return err
-	}
-
-	// expose is connect (consul) specific
-	if sc.Expose {
-		return fmt.Errorf("expose may only be set for Consul service checks")
-	}
-
-	// nomad checks do not have warnings
-	if sc.OnUpdate == OnUpdateIgnoreWarn {
-		return fmt.Errorf("on_update may only be set to ignore_warnings for Consul service checks")
-	}
-
-	// below are temporary limitations on checks in nomad
-	// https://github.com/hashicorp/team-nomad/issues/354
-
-	// check_restart.ignore_warnings is not a thing in Nomad (which has no warnings in checks)
-	if sc.CheckRestart != nil {
-		if sc.CheckRestart.IgnoreWarnings {
-			return fmt.Errorf("ignore_warnings on check_restart only supported for Consul service checks")
-		}
-	}
-
-	// address_mode="driver" not yet supported on nomad
-	if sc.AddressMode == "driver" {
-		return fmt.Errorf("address_mode = driver may only be set for Consul service checks")
-	}
-
-	if sc.Type == "http" {
-		if sc.Method != "" && !helper.IsMethodHTTP(sc.Method) {
-			return fmt.Errorf("method type %q not supported in Nomad http check", sc.Method)
-		}
-	}
-
-	// success_before_passing is consul only
-	if sc.SuccessBeforePassing != 0 {
-		return fmt.Errorf("success_before_passing may only be set for Consul service checks")
-	}
-
-	// failures_before_critical is consul only
-	if sc.FailuresBeforeCritical != 0 {
-		return fmt.Errorf("failures_before_critical may only be set for Consul service checks")
-	}
-
-	// tls_server_name is consul only
-	if sc.TLSServerName != "" {
-		return fmt.Errorf("tls_server_name may only be set for Consul service checks")
-	}
-
-	return nil
-}
-
 // validate a Service's ServiceCheck in the context of the Consul provider.
 func (sc *ServiceCheck) validateConsul() error {
 	allowable := []string{ServiceCheckGRPC, ServiceCheckTCP, ServiceCheckHTTP, ServiceCheckScript}
@@ -515,10 +458,6 @@ func hashIntIfNonZero(h hash.Hash, name string, i int) {
 	}
 }
 
-func hashDuration(h hash.Hash, dur time.Duration) {
-	_ = binary.Write(h, binary.LittleEndian, dur)
-}
-
 func hashHeader(h hash.Hash, m map[string][]string) {
 	// maintain backwards compatibility for ID stability
 	// using the %v formatter on a map with string keys produces consistent
@@ -542,11 +481,6 @@ const (
 	// ServiceProviderConsul is the default service provider and the way Nomad
 	// worked before native service discovery.
 	ServiceProviderConsul = "consul"
-
-	// ServiceProviderNomad is the native service discovery provider. At the
-	// time of writing, there are a number of restrictions around its
-	// functionality and use.
-	ServiceProviderNomad = "nomad"
 )
 
 // Service represents a Consul service definition
@@ -605,9 +539,8 @@ type Service struct {
 	// during an update
 	OnUpdate string
 
-	// Provider dictates which service discovery provider to use. This can be
-	// either ServiceProviderConsul or ServiceProviderNomad and defaults to the former when
-	// left empty by the operator.
+	// Provider is the service discovery provider. It must be
+	// ServiceProviderConsul, the default when it is empty (ADR-0007).
 	Provider string
 }
 
@@ -682,13 +615,8 @@ func (s *Service) Canonicalize(job, taskGroup, task, jobNamespace string) {
 	// Consul API returns "default" whether the namespace is empty or set as
 	// such, so we coerce our copy of the service to be the same if using the
 	// consul provider.
-	//
-	// When using ServiceProviderNomad, set the namespace to that of the job. This
-	// makes modifications and diffs on the service correct.
 	if s.Namespace == "" && s.Provider == ServiceProviderConsul {
 		s.Namespace = "default"
-	} else if s.Provider == ServiceProviderNomad {
-		s.Namespace = jobNamespace
 	}
 }
 
@@ -729,11 +657,10 @@ func (s *Service) Validate() error {
 	switch s.Provider {
 	case ServiceProviderConsul:
 		s.validateConsulService(&mErr)
-	case ServiceProviderNomad:
-		s.validateNomadService(&mErr)
 	default:
-		mErr.Errors = append(mErr.Errors, fmt.Errorf("Service provider must be %q, or %q; not %q",
-			ServiceProviderConsul, ServiceProviderNomad, s.Provider))
+		// OpenRonin has no Nomad service provider (ADR-0007).
+		mErr.Errors = append(mErr.Errors, fmt.Errorf("Service provider must be %q; not %q",
+			ServiceProviderConsul, s.Provider))
 	}
 
 	return mErr.ErrorOrNil()
@@ -782,29 +709,6 @@ func (s *Service) validateConsulService(mErr *multierror.Error) {
 		if s.Connect.IsNative() && len(s.TaskName) == 0 {
 			mErr.Errors = append(mErr.Errors, fmt.Errorf("Service %s is Connect Native and requires setting the task", s.Name))
 		}
-	}
-}
-
-// validateNomadService performs validation on a service which is using the
-// nomad provider.
-func (s *Service) validateNomadService(mErr *multierror.Error) {
-	// check checks
-	for _, c := range s.Checks {
-		// validate the check port
-		if err := s.validateCheckPort(c); err != nil {
-			mErr.Errors = append(mErr.Errors, err)
-			continue
-		}
-
-		// validate the nomad check
-		if err := c.validateNomad(); err != nil {
-			mErr.Errors = append(mErr.Errors, err)
-		}
-	}
-
-	// Services using the Nomad provider do not support Consul connect.
-	if s.Connect != nil {
-		mErr.Errors = append(mErr.Errors, errors.New("Service with provider nomad cannot include Connect blocks"))
 	}
 }
 

@@ -1554,27 +1554,6 @@ func TestTaskGroup_Validate(t *testing.T) {
 			jobType: JobTypeService,
 		},
 		{
-			name: "services inside group using different providers",
-			tg: &TaskGroup{
-				Name: "group-a",
-				Services: []*Service{
-					{
-						Name:     "service-a",
-						Provider: "nomad",
-					},
-					{
-						Name:     "service-b",
-						Provider: "consul",
-					},
-				},
-				Tasks: []*Task{{Name: "task-a"}},
-			},
-			expErr: []string{
-				"Multiple service providers used: task group services must use the same provider",
-			},
-			jobType: JobTypeService,
-		},
-		{
 			name: "conflicting progress deadline and kill timeout",
 			tg: &TaskGroup{
 				Name:  "web",
@@ -1623,33 +1602,6 @@ func TestTaskGroup_Validate(t *testing.T) {
 				ReschedulePolicy: NewReschedulePolicy(JobTypeService),
 				Migrate:          DefaultMigrateStrategy(),
 				EphemeralDisk:    DefaultEphemeralDisk(),
-			},
-			jobType: JobTypeService,
-		},
-		{
-			name: "service and task using different provider",
-			tg: &TaskGroup{
-				Name: "group-a",
-				Services: []*Service{
-					{
-						Name:     "service-a",
-						Provider: "nomad",
-					},
-				},
-				Tasks: []*Task{
-					{
-						Name: "task-a",
-						Services: []*Service{
-							{
-								Name:     "service-b",
-								Provider: "consul",
-							},
-						},
-					},
-				},
-			},
-			expErr: []string{
-				"Multiple service providers used: task group services must use the same provider",
 			},
 			jobType: JobTypeService,
 		},
@@ -3993,23 +3945,6 @@ func TestService_Canonicalize(t *testing.T) {
 				TaskName:  "redis",
 			},
 			name: "interpolate base in name",
-		},
-		{
-			inputService: &Service{
-				Name:     "db",
-				Provider: "nomad",
-			},
-			inputJob:          "example",
-			inputTaskGroup:    "cache",
-			inputTask:         "redis",
-			inputJobNamespace: "platform",
-			expectedOutputService: &Service{
-				Name:      "db",
-				Provider:  "nomad",
-				Namespace: "platform",
-				TaskName:  "redis",
-			},
-			name: "nomad provider",
 		},
 	}
 

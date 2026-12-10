@@ -9,7 +9,6 @@ import (
 	dmstate "github.com/hashicorp/nomad/client/devicemanager/state"
 	"github.com/hashicorp/nomad/client/dynamicplugins"
 	driverstate "github.com/hashicorp/nomad/client/pluginmanager/drivermanager/state"
-	"github.com/hashicorp/nomad/client/serviceregistration/checks"
 	cstructs "github.com/hashicorp/nomad/client/structs"
 	"github.com/hashicorp/nomad/nomad/structs"
 )
@@ -104,18 +103,6 @@ type StateDB interface {
 
 	// PutDynamicPluginRegistryState is used to store the dynamic plugin manager's state.
 	PutDynamicPluginRegistryState(state *dynamicplugins.RegistryState) error
-
-	// PutCheckResult sets the query result for the check implied in qr.
-	PutCheckResult(allocID string, qr *structs.CheckQueryResult) error
-
-	// DeleteCheckResults removes the given set of check results.
-	DeleteCheckResults(allocID string, checkIDs []structs.CheckID) error
-
-	// PurgeCheckResults removes all check results of the given allocation.
-	PurgeCheckResults(allocID string) error
-
-	// GetCheckResults is used to restore the set of check results on this Client.
-	GetCheckResults() (checks.ClientResults, error)
 
 	// PutNodeMeta sets dynamic node metadata for merging with the copy from the
 	// Client's config.

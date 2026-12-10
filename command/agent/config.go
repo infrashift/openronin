@@ -327,12 +327,6 @@ type ClientConfig struct {
 	// doest not exist Nomad will attempt to create it during startup. Defaults to '/nomad'
 	CgroupParent string `hcl:"cgroup_parent"`
 
-	// NomadServiceDiscovery is a boolean parameter which allows operators to
-	// enable/disable to Nomad native service discovery feature on the client.
-	// This parameter is exposed via the Nomad fingerprinter and used to ensure
-	// correct scheduling decisions on allocations which require this.
-	NomadServiceDiscovery *bool `hcl:"nomad_service_discovery"`
-
 	// Artifact contains the configuration for artifacts.
 	Artifact *config.ArtifactConfig `hcl:"artifact"`
 
@@ -359,7 +353,6 @@ func (c *ClientConfig) Copy() *ClientConfig {
 	nc.ServerJoin = c.ServerJoin.Copy()
 	nc.HostVolumes = helper.CopySlice(c.HostVolumes)
 	nc.HostNetworks = helper.CopySlice(c.HostNetworks)
-	nc.NomadServiceDiscovery = pointer.Copy(c.NomadServiceDiscovery)
 	nc.Artifact = c.Artifact.Copy()
 	nc.Drain = c.Drain.Copy()
 	nc.ExtraKeysHCL = slices.Clone(c.ExtraKeysHCL)
@@ -1203,7 +1196,6 @@ func DevConfig(mode *devModeConfig) *Config {
 	}
 	conf.Client.Options[fingerprint.TightenNetworkTimeoutsConfig] = "true"
 	conf.Client.BindWildcardDefaultHostNetwork = true
-	conf.Client.NomadServiceDiscovery = pointer.Of(true)
 	conf.Telemetry.PrometheusMetrics = true
 	conf.Telemetry.PublishAllocationMetrics = true
 	conf.Telemetry.PublishNodeMetrics = true
@@ -1255,7 +1247,6 @@ func DefaultConfig() *Config {
 			BindWildcardDefaultHostNetwork: true,
 			CNIPath:                        "/opt/cni/bin",
 			CNIConfigDir:                   "/opt/cni/config",
-			NomadServiceDiscovery:          pointer.Of(true),
 			Artifact:                       config.DefaultArtifactConfig(),
 			Drain:                          nil,
 		},
@@ -2125,12 +2116,6 @@ func (a *ClientConfig) Merge(b *ClientConfig) *ClientConfig {
 
 	if b.BindWildcardDefaultHostNetwork {
 		result.BindWildcardDefaultHostNetwork = true
-	}
-
-	// This value is a pointer, therefore if it is not nil the user has
-	// supplied an override value.
-	if b.NomadServiceDiscovery != nil {
-		result.NomadServiceDiscovery = b.NomadServiceDiscovery
 	}
 
 	if b.CgroupParent != "" {

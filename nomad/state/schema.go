@@ -12,17 +12,17 @@ import (
 	"github.com/hashicorp/nomad/nomad/structs"
 )
 
-const (
-	tableIndex = "index"
+const tableIndex = "index"
 
-	TableNamespaces           = "namespaces"
-	TableNodePools            = "node_pools"
-	TableServiceRegistrations = "service_registrations"
-	TableRootKeyMeta          = "root_key_meta"
-	TableACLRoles             = "acl_roles"
-	TableACLAuthMethods       = "acl_auth_methods"
-	TableACLBindingRules      = "acl_binding_rules"
-	TableAllocs               = "allocs"
+// The names of the state tables.
+const (
+	TableNamespaces      = "namespaces"
+	TableNodePools       = "node_pools"
+	TableRootKeyMeta     = "root_key_meta"
+	TableACLRoles        = "acl_roles"
+	TableACLAuthMethods  = "acl_auth_methods"
+	TableACLBindingRules = "acl_binding_rules"
+	TableAllocs          = "allocs"
 )
 
 const (
@@ -86,7 +86,6 @@ func init() {
 		scalingPolicyTableSchema,
 		scalingEventTableSchema,
 		namespaceTableSchema,
-		serviceRegistrationsTableSchema,
 		variablesRootKeyMetaSchema,
 		aclRolesTableSchema,
 		aclAuthMethodsTableSchema,
@@ -1325,83 +1324,6 @@ func namespaceTableSchema() *memdb.TableSchema {
 				Unique:       false,
 				Indexer: &memdb.StringFieldIndex{
 					Field: "Quota",
-				},
-			},
-		},
-	}
-}
-
-// serviceRegistrationsTableSchema returns the MemDB schema for Nomad native
-// service registrations.
-func serviceRegistrationsTableSchema() *memdb.TableSchema {
-	return &memdb.TableSchema{
-		Name: TableServiceRegistrations,
-		Indexes: map[string]*memdb.IndexSchema{
-			// The serviceID in combination with namespace forms a unique
-			// identifier for a service registration. This is used to look up
-			// and delete services in individual isolation.
-			indexID: {
-				Name:         indexID,
-				AllowMissing: false,
-				Unique:       true,
-				Indexer: &memdb.CompoundIndex{
-					Indexes: []memdb.Indexer{
-						&memdb.StringFieldIndex{
-							Field: "Namespace",
-						},
-						&memdb.StringFieldIndex{
-							Field: "ID",
-						},
-					},
-				},
-			},
-			indexServiceName: {
-				Name:         indexServiceName,
-				AllowMissing: false,
-				Unique:       false,
-				Indexer: &memdb.CompoundIndex{
-					Indexes: []memdb.Indexer{
-						&memdb.StringFieldIndex{
-							Field: "Namespace",
-						},
-						&memdb.StringFieldIndex{
-							Field: "ServiceName",
-						},
-					},
-				},
-			},
-			indexJob: {
-				Name:         indexJob,
-				AllowMissing: false,
-				Unique:       false,
-				Indexer: &memdb.CompoundIndex{
-					Indexes: []memdb.Indexer{
-						&memdb.StringFieldIndex{
-							Field: "Namespace",
-						},
-						&memdb.StringFieldIndex{
-							Field: "JobID",
-						},
-					},
-				},
-			},
-			// The nodeID index allows lookups and deletions to be performed
-			// for an entire node. This is primarily used when a node becomes
-			// lost.
-			indexNodeID: {
-				Name:         indexNodeID,
-				AllowMissing: false,
-				Unique:       false,
-				Indexer: &memdb.StringFieldIndex{
-					Field: "NodeID",
-				},
-			},
-			indexAllocID: {
-				Name:         indexAllocID,
-				AllowMissing: false,
-				Unique:       false,
-				Indexer: &memdb.StringFieldIndex{
-					Field: "AllocID",
 				},
 			},
 		},

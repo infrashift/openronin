@@ -20,9 +20,7 @@ import (
 	"github.com/hashicorp/nomad/client/devicemanager"
 	"github.com/hashicorp/nomad/client/lib/cgutil"
 	"github.com/hashicorp/nomad/client/pluginmanager/drivermanager"
-	"github.com/hashicorp/nomad/client/serviceregistration/checks/checkstore"
 	"github.com/hashicorp/nomad/client/serviceregistration/mock"
-	"github.com/hashicorp/nomad/client/serviceregistration/wrapper"
 	"github.com/hashicorp/nomad/client/state"
 	"github.com/hashicorp/nomad/client/vaultclient"
 	"github.com/hashicorp/nomad/nomad/structs"
@@ -73,7 +71,6 @@ func testAllocRunnerConfig(t *testing.T, alloc *structs.Allocation) (*config.All
 	clientConf, cleanup := clientconfig.TestClientConfig(t)
 
 	consulRegMock := mock.NewServiceRegistrationHandler(clientConf.Logger)
-	nomadRegMock := mock.NewServiceRegistrationHandler(clientConf.Logger)
 
 	stateDB := new(state.NoopDB)
 
@@ -93,8 +90,7 @@ func testAllocRunnerConfig(t *testing.T, alloc *structs.Allocation) (*config.All
 		DriverManager:      drivermanager.TestDriverManager(t),
 		CpusetManager:      new(cgutil.NoopCpusetManager),
 		ServersContactedCh: make(chan struct{}),
-		ServiceRegWrapper:  wrapper.NewHandlerWrapper(clientConf.Logger, consulRegMock, nomadRegMock),
-		CheckStore:         checkstore.NewStore(clientConf.Logger, stateDB),
+		ServiceRegHandler:  consulRegMock,
 		Getter:             getter.TestSandbox(t),
 	}
 

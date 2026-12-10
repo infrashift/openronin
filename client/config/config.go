@@ -300,10 +300,6 @@ type Config struct {
 	// ReservableCores if set overrides the set of reservable cores reported in fingerprinting.
 	ReservableCores []uint16
 
-	// NomadServiceDiscovery determines whether the Nomad native service
-	// discovery client functionality is enabled.
-	NomadServiceDiscovery bool
-
 	// TemplateDialer is our custom HTTP dialer for consul-template. This is
 	// used for template functions which require access to the Nomad API.
 	TemplateDialer *bufconndialer.BufConnWrapper

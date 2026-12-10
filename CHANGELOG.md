@@ -84,6 +84,16 @@ change it.
 - The `variables` block of ACL policies, and the read access that each
   workload had to the variables of its job. A policy with a `variables` block
   does not load.
+- Nomad native service discovery. Use Consul. These parts are gone:
+  - `provider = "nomad"` services and the client service checks
+  - the `service` and `alloc checks` commands
+  - `/v1/services`, `/v1/service/` and the `services` endpoints of jobs and
+    allocations
+  - the `checks` endpoint of client allocations
+  - the `Service` event topic and the `nomad_service_discovery` client option
+
+  The server refuses a job with a `provider = "nomad"` service. Templates
+  cannot call `nomadService` or `nomadServices`.
 - Support for Windows, macOS and FreeBSD.
 - The documentation website (`website/`), the end-to-end tests (`e2e/`), and
   the demo, Terraform and integration files.

@@ -128,7 +128,7 @@ func (tr *TaskRunner) initHooks() {
 		alloc:             tr.Alloc(),
 		task:              tr.Task(),
 		providerNamespace: serviceProviderNamespace,
-		serviceRegWrapper: tr.serviceRegWrapper,
+		serviceRegHandler: tr.serviceRegHandler,
 		restarter:         tr,
 		logger:            hookLogger,
 	}))

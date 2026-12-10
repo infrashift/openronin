@@ -87,12 +87,8 @@ func (s *HTTPServer) AllocSpecificRequest(resp http.ResponseWriter, req *http.Re
 	}
 
 	switch tokens[1] {
-	case "checks":
-		return s.allocChecks(allocID, resp, req)
 	case "stop":
 		return s.allocStop(allocID, resp, req)
-	case "services":
-		return s.allocServiceRegistrations(resp, req, allocID)
 	}
 
 	return nil, CodedError(404, resourceNotFoundErr)
@@ -174,39 +170,6 @@ func (s *HTTPServer) allocStop(allocID string, resp http.ResponseWriter, req *ht
 	return &out, nil
 }
 
-// allocServiceRegistrations returns a list of all service registrations
-// assigned to the job identifier. It is callable via the
-// /v1/allocation/:alloc_id/services HTTP API and uses the
-// structs.AllocServiceRegistrationsRPCMethod RPC method.
-func (s *HTTPServer) allocServiceRegistrations(
-	resp http.ResponseWriter, req *http.Request, allocID string) (interface{}, error) {
-
-	// The endpoint only supports GET requests.
-	if req.Method != http.MethodGet {
-		return nil, CodedError(http.StatusMethodNotAllowed, ErrInvalidMethod)
-	}
-
-	// Set up the request args and parse this to ensure the query options are
-	// set.
-	args := structs.AllocServiceRegistrationsRequest{AllocID: allocID}
-	if s.parse(resp, req, &args.Region, &args.QueryOptions) {
-		return nil, nil
-	}
-
-	// Perform the RPC request.
-	var reply structs.AllocServiceRegistrationsResponse
-	if err := s.agent.RPC(structs.AllocServiceRegistrationsRPCMethod, &args, &reply); err != nil {
-		return nil, err
-	}
-
-	setMeta(resp, &reply.QueryMeta)
-
-	if reply.Services == nil {
-		return nil, CodedError(http.StatusNotFound, allocNotFoundErr)
-	}
-	return reply.Services, nil
-}
-
 func (s *HTTPServer) ClientAllocRequest(resp http.ResponseWriter, req *http.Request) (interface{}, error) {
 	reqSuffix := strings.TrimPrefix(req.URL.Path, "/v1/client/allocation/")
 
@@ -218,8 +181,6 @@ func (s *HTTPServer) ClientAllocRequest(resp http.ResponseWriter, req *http.Requ
 	}
 	allocID := tokens[0]
 	switch tokens[1] {
-	case "checks":
-		return s.allocChecks(allocID, resp, req)
 	case "stats":
 		return s.allocStats(allocID, resp, req)
 	case "exec":
@@ -442,39 +403,6 @@ func (s *HTTPServer) allocStats(allocID string, resp http.ResponseWriter, req *h
 	}
 
 	return reply.Stats, rpcErr
-}
-
-func (s *HTTPServer) allocChecks(allocID string, resp http.ResponseWriter, req *http.Request) (any, error) {
-	// Build the request and parse the ACL token
-	args := cstructs.AllocChecksRequest{
-		AllocID: allocID,
-	}
-	s.parse(resp, req, &args.QueryOptions.Region, &args.QueryOptions)
-
-	// Determine the handler to use
-	useLocalClient, useClientRPC, useServerRPC := s.rpcHandlerForAlloc(allocID)
-
-	// Make the RPC
-	var reply cstructs.AllocChecksResponse
-	var rpcErr error
-	switch {
-	case useLocalClient:
-		rpcErr = s.agent.Client().ClientRPC("Allocations.Checks", &args, &reply)
-	case useClientRPC:
-		rpcErr = s.agent.Client().RPC("ClientAllocations.Checks", &args, &reply)
-	case useServerRPC:
-		rpcErr = s.agent.Server().RPC("ClientAllocations.Checks", &args, &reply)
-	default:
-		rpcErr = CodedError(400, "No local Node and node_id not provided")
-	}
-
-	if rpcErr != nil {
-		if structs.IsErrNoNodeConn(rpcErr) || structs.IsErrUnknownAllocation(rpcErr) {
-			rpcErr = CodedError(404, rpcErr.Error())
-		}
-	}
-
-	return reply.Results, rpcErr
 }
 
 func (s *HTTPServer) allocExec(allocID string, resp http.ResponseWriter, req *http.Request) (interface{}, error) {

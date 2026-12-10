@@ -4,7 +4,6 @@
 package state
 
 import (
-	"bytes"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -16,7 +15,6 @@ import (
 	dmstate "github.com/hashicorp/nomad/client/devicemanager/state"
 	"github.com/hashicorp/nomad/client/dynamicplugins"
 	driverstate "github.com/hashicorp/nomad/client/pluginmanager/drivermanager/state"
-	"github.com/hashicorp/nomad/client/serviceregistration/checks"
 	cstructs "github.com/hashicorp/nomad/client/structs"
 	"github.com/hashicorp/nomad/helper/boltdd"
 	"github.com/hashicorp/nomad/nomad/structs"
@@ -39,8 +37,6 @@ allocations/
    |--> task-<name>/
       |--> local_state -> *trstate.LocalState # Local-only state
       |--> task_state  -> *structs.TaskState  # Syncs to servers
-   |--> checks/
-      |--> check-<id> -> *structs.CheckState # Syncs to servers
 
 devicemanager/
 |--> plugin_state -> *dmstate.PluginState
@@ -94,9 +90,6 @@ var (
 	acknowledgedStateKey = []byte("acknowledged_state")
 
 	allocVolumeKey = []byte("alloc_volume")
-
-	// checkResultsBucket is the bucket name in which check query results are stored
-	checkResultsBucket = []byte("check_results")
 
 	// allocations -> $allocid -> task-$taskname -> the keys below
 	taskLocalStateKey = []byte("local_state")
@@ -855,71 +848,6 @@ func (s *BoltStateDB) GetDynamicPluginRegistryState() (*dynamicplugins.RegistryS
 	}
 
 	return ps, nil
-}
-
-func keyForCheck(allocID string, checkID structs.CheckID) []byte {
-	return []byte(fmt.Sprintf("%s_%s", allocID, checkID))
-}
-
-// PutCheckResult puts qr into the state store.
-func (s *BoltStateDB) PutCheckResult(allocID string, qr *structs.CheckQueryResult) error {
-	return s.db.Update(func(tx *boltdd.Tx) error {
-		bkt, err := tx.CreateBucketIfNotExists(checkResultsBucket)
-		if err != nil {
-			return err
-		}
-		key := keyForCheck(allocID, qr.ID)
-		return bkt.Put(key, qr)
-	})
-}
-
-// GetCheckResults gets the check results associated with allocID from the state store.
-func (s *BoltStateDB) GetCheckResults() (checks.ClientResults, error) {
-	m := make(checks.ClientResults)
-
-	err := s.db.View(func(tx *boltdd.Tx) error {
-		bkt := tx.Bucket(checkResultsBucket)
-		if bkt == nil {
-			return nil // nothing set yet
-		}
-
-		if err := boltdd.Iterate(bkt, nil, func(key []byte, qr structs.CheckQueryResult) {
-			parts := bytes.SplitN(key, []byte("_"), 2)
-			allocID, _ := parts[0], parts[1]
-			m.Insert(string(allocID), &qr)
-		}); err != nil {
-			return err
-		}
-		return nil
-	})
-	return m, err
-}
-
-func (s *BoltStateDB) DeleteCheckResults(allocID string, checkIDs []structs.CheckID) error {
-	return s.db.Update(func(tx *boltdd.Tx) error {
-		bkt := tx.Bucket(checkResultsBucket)
-		if bkt == nil {
-			return nil // nothing set yet
-		}
-
-		for _, id := range checkIDs {
-			key := keyForCheck(allocID, id)
-			if err := bkt.Delete(key); err != nil {
-				return err
-			}
-		}
-		return nil
-	})
-}
-
-func (s *BoltStateDB) PurgeCheckResults(allocID string) error {
-	return s.db.Update(func(tx *boltdd.Tx) error {
-		bkt := tx.Bucket(checkResultsBucket)
-		if bkt == nil {
-			return nil // nothing set yet
-		}
-		return bkt.DeletePrefix([]byte(allocID + "_"))
-	})
 }
 
 // PutNodeMeta sets dynamic node metadata for merging with the copy from the

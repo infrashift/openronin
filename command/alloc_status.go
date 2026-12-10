@@ -207,12 +207,6 @@ func (c *AllocStatusCommand) Run(args []string) int {
 			c.Ui.Output("")
 			c.Ui.Output(formatAllocNetworkInfo(alloc))
 		}
-
-		// add allocation nomad service discovery checks
-		if checkOutput := formatAllocNomadServiceChecks(alloc.ID, client); checkOutput != "" {
-			c.Ui.Output("")
-			c.Ui.Output(checkOutput)
-		}
 	}
 
 	if short {
@@ -366,27 +360,6 @@ func formatAllocNetworkInfo(alloc *api.Allocation) string {
 	}
 
 	return fmt.Sprintf("Allocation Addresses%s:\n%s", mode, formatList(addrs))
-}
-
-func formatAllocNomadServiceChecks(allocID string, client *api.Client) string {
-	statuses, err := client.Allocations().Checks(allocID, nil)
-	if err != nil {
-		return ""
-	} else if len(statuses) == 0 {
-		return ""
-	}
-	results := []string{"Service|Task|Name|Mode|Status"}
-	for _, status := range statuses {
-		task := "(group)"
-		if status.Task != "" {
-			task = status.Task
-		}
-		// check | group | mode | status
-		s := fmt.Sprintf("%s|%s|%s|%s|%s", status.Service, task, status.Check, status.Mode, status.Status)
-		results = append(results, s)
-	}
-	sort.Strings(results[1:])
-	return fmt.Sprintf("Nomad Service Checks:\n%s", formatList(results))
 }
 
 // futureEvalTimePretty returns when the eval is eligible to reschedule

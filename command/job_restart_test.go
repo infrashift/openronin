@@ -1125,10 +1125,6 @@ func TestJobRestartCommand_shutdownDelay_reschedule(t *testing.T) {
 			job.TaskGroups[0].Count = pointer.Of(2)
 			job.TaskGroups[0].Tasks[0].Config["run_for"] = "10m"
 			job.TaskGroups[0].Tasks[0].ShutdownDelay = shutdownDelay
-			job.TaskGroups[0].Tasks[0].Services = []*api.Service{{
-				Name:     "service",
-				Provider: "nomad",
-			}}
 
 			resp, _, err := client.Jobs().Register(job, nil)
 			must.NoError(t, err)
