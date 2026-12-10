@@ -353,11 +353,6 @@ func Commands(metaPtr *Meta, agentUi cli.Ui) map[string]cli.CommandFactory {
 				Meta: meta,
 			}, nil
 		},
-		"deployment unblock": func() (cli.Command, error) {
-			return &DeploymentUnblockCommand{
-				Meta: meta,
-			}, nil
-		},
 		"eval": func() (cli.Command, error) {
 			return &EvalCommand{
 				Meta: meta,
@@ -508,16 +503,6 @@ func Commands(metaPtr *Meta, agentUi cli.Ui) map[string]cli.CommandFactory {
 		},
 		"job validate": func() (cli.Command, error) {
 			return &JobValidateCommand{
-				Meta: meta,
-			}, nil
-		},
-		"license": func() (cli.Command, error) {
-			return &LicenseCommand{
-				Meta: meta,
-			}, nil
-		},
-		"license get": func() (cli.Command, error) {
-			return &LicenseGetCommand{
 				Meta: meta,
 			}, nil
 		},
@@ -842,80 +827,6 @@ func Commands(metaPtr *Meta, agentUi cli.Ui) map[string]cli.CommandFactory {
 			}, nil
 		},
 
-		"quota": func() (cli.Command, error) {
-			return &QuotaCommand{
-				Meta: meta,
-			}, nil
-		},
-
-		"quota apply": func() (cli.Command, error) {
-			return &QuotaApplyCommand{
-				Meta: meta,
-			}, nil
-		},
-
-		"quota delete": func() (cli.Command, error) {
-			return &QuotaDeleteCommand{
-				Meta: meta,
-			}, nil
-		},
-
-		"quota init": func() (cli.Command, error) {
-			return &QuotaInitCommand{
-				Meta: meta,
-			}, nil
-		},
-
-		"quota inspect": func() (cli.Command, error) {
-			return &QuotaInspectCommand{
-				Meta: meta,
-			}, nil
-		},
-
-		"quota list": func() (cli.Command, error) {
-			return &QuotaListCommand{
-				Meta: meta,
-			}, nil
-		},
-
-		"quota status": func() (cli.Command, error) {
-			return &QuotaStatusCommand{
-				Meta: meta,
-			}, nil
-		},
-
-		"recommendation": func() (cli.Command, error) {
-			return &RecommendationCommand{
-				Meta: meta,
-			}, nil
-		},
-		"recommendation apply": func() (cli.Command, error) {
-			return &RecommendationApplyCommand{
-				RecommendationAutocompleteCommand: RecommendationAutocompleteCommand{
-					Meta: meta,
-				},
-			}, nil
-		},
-		"recommendation dismiss": func() (cli.Command, error) {
-			return &RecommendationDismissCommand{
-				RecommendationAutocompleteCommand: RecommendationAutocompleteCommand{
-					Meta: meta,
-				},
-			}, nil
-		},
-		"recommendation info": func() (cli.Command, error) {
-			return &RecommendationInfoCommand{
-				RecommendationAutocompleteCommand: RecommendationAutocompleteCommand{
-					Meta: meta,
-				},
-			}, nil
-		},
-		"recommendation list": func() (cli.Command, error) {
-			return &RecommendationListCommand{
-				Meta: meta,
-			}, nil
-		},
-
 		"run": func() (cli.Command, error) {
 			return &JobRunCommand{
 				Meta: meta,
@@ -938,31 +849,6 @@ func Commands(metaPtr *Meta, agentUi cli.Ui) map[string]cli.CommandFactory {
 		},
 		"scaling policy list": func() (cli.Command, error) {
 			return &ScalingPolicyListCommand{
-				Meta: meta,
-			}, nil
-		},
-		"sentinel": func() (cli.Command, error) {
-			return &SentinelCommand{
-				Meta: meta,
-			}, nil
-		},
-		"sentinel list": func() (cli.Command, error) {
-			return &SentinelListCommand{
-				Meta: meta,
-			}, nil
-		},
-		"sentinel apply": func() (cli.Command, error) {
-			return &SentinelApplyCommand{
-				Meta: meta,
-			}, nil
-		},
-		"sentinel delete": func() (cli.Command, error) {
-			return &SentinelDeleteCommand{
-				Meta: meta,
-			}, nil
-		},
-		"sentinel read": func() (cli.Command, error) {
-			return &SentinelReadCommand{
 				Meta: meta,
 			}, nil
 		},
@@ -1241,10 +1127,6 @@ func Commands(metaPtr *Meta, agentUi cli.Ui) map[string]cli.CommandFactory {
 	}
 
 	for k, v := range deprecated {
-		all[k] = v
-	}
-
-	for k, v := range EntCommands(metaPtr, agentUi) {
 		all[k] = v
 	}
 

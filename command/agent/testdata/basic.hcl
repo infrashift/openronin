@@ -161,8 +161,6 @@ server {
       service_scheduler_enabled = true
     }
   }
-
-  license_path = "/tmp/nomad.hclic"
 }
 
 acl {
@@ -213,10 +211,6 @@ leave_on_terminate = true
 enable_syslog = true
 
 syslog_facility = "LOCAL1"
-
-disable_update_check = true
-
-disable_anonymous_signature = true
 
 http_api_response_headers {
   Access-Control-Allow-Origin = "*"
@@ -272,18 +266,6 @@ tls {
   tls_prefer_server_cipher_suites = true
   tls_cipher_suites               = "TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256"
   tls_min_version                 = "tls12"
-}
-
-sentinel {
-  import "foo" {
-    path = "foo"
-    args = ["a", "b", "c"]
-  }
-
-  import "bar" {
-    path = "bar"
-    args = ["x", "y", "z"]
-  }
 }
 
 autopilot {

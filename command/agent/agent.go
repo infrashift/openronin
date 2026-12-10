@@ -11,7 +11,6 @@ import (
 	"net"
 	"os"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"sync"
 	"time"
@@ -74,9 +73,6 @@ type Agent struct {
 	auditor    event.Auditor
 	httpLogger log.Logger
 	logOutput  io.Writer
-
-	// EnterpriseAgent holds information and methods for enterprise functionality
-	EnterpriseAgent *EnterpriseAgent
 
 	// consulService is Nomad's custom Consul client for managing services
 	// and checks.
@@ -153,9 +149,8 @@ func NewAgent(config *Config, logger log.InterceptLogger, logOutput io.Writer, i
 		return nil, err
 	}
 
-	if err := a.setupEnterpriseAgent(logger); err != nil {
-		return nil, err
-	}
+	// The audit logging of the roadmap replaces this auditor.
+	a.auditor = &noOpAuditor{}
 	if a.client == nil && a.server == nil {
 		return nil, fmt.Errorf("must have at least client or server mode enabled")
 	}
@@ -277,9 +272,6 @@ func convertServerConfig(agentConfig *Config) (*nomad.Config, error) {
 	}
 	if agentConfig.ACL.TokenMaxExpirationTTL != 0 {
 		conf.ACLTokenMaxExpirationTTL = agentConfig.ACL.TokenMaxExpirationTTL
-	}
-	if agentConfig.Sentinel != nil {
-		conf.SentinelConfig = agentConfig.Sentinel
 	}
 	if agentConfig.Server.NonVotingServer {
 		conf.NonVoter = true
@@ -551,14 +543,6 @@ func convertServerConfig(agentConfig *Config) (*nomad.Config, error) {
 		} else {
 			conf.NodePlanRejectionWindow = planRejectConf.NodeWindow
 		}
-	}
-
-	// Add Enterprise license configs
-	conf.LicenseConfig = &nomad.LicenseConfig{
-		BuildDate:         agentConfig.Version.BuildDate,
-		AdditionalPubKeys: agentConfig.Server.licenseAdditionalPublicKeys,
-		LicenseEnvBytes:   agentConfig.Server.LicenseEnv,
-		LicensePath:       agentConfig.Server.LicensePath,
 	}
 
 	// Add the search configuration
@@ -1057,12 +1041,6 @@ func (a *Agent) setupClient() error {
 		return fmt.Errorf("client setup failed: %v", err)
 	}
 
-	// Reserve some ports for the plugins if we are on Windows
-	if runtime.GOOS == "windows" {
-		if err := a.reservePortsForClient(conf); err != nil {
-			return err
-		}
-	}
 	if conf.StateDBFactory == nil {
 		conf.StateDBFactory = state.GetStateDBFactory(conf.DevMode)
 	}
@@ -1140,23 +1118,6 @@ func (a *Agent) agentHTTPCheck(server bool) *structs.ServiceCheck {
 	check.Protocol = "https"
 	check.TLSSkipVerify = true
 	return &check
-}
-
-// reservePortsForClient reserves a range of ports for the client to use when
-// it creates various plugins for log collection, executors, drivers, etc
-func (a *Agent) reservePortsForClient(conf *clientconfig.Config) error {
-	if conf.Node.ReservedResources == nil {
-		conf.Node.ReservedResources = &structs.NodeReservedResources{}
-	}
-
-	res := conf.Node.ReservedResources.Networks.ReservedHostPorts
-	if res == "" {
-		res = fmt.Sprintf("%d-%d", conf.ClientMinPort, conf.ClientMaxPort)
-	} else {
-		res += fmt.Sprintf(",%d-%d", conf.ClientMinPort, conf.ClientMaxPort)
-	}
-	conf.Node.ReservedResources.Networks.ReservedHostPorts = res
-	return nil
 }
 
 // Leave is used gracefully exit. Clients will inform servers
@@ -1304,7 +1265,7 @@ func (a *Agent) Reload(newConfig *Config) error {
 
 	// Update eventer config
 	if newConfig.Audit != nil {
-		if err := a.entReloadEventer(newConfig.Audit); err != nil {
+		if err := a.reloadAuditor(newConfig.Audit); err != nil {
 			return err
 		}
 	}

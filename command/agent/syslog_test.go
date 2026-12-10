@@ -5,7 +5,6 @@ package agent
 
 import (
 	"os"
-	"runtime"
 	"testing"
 
 	gsyslog "github.com/hashicorp/go-syslog"
@@ -15,9 +14,6 @@ import (
 
 func TestSyslogFilter(t *testing.T) {
 	ci.Parallel(t)
-	if runtime.GOOS == "windows" {
-		t.Skip("Syslog not supported on Windows")
-	}
 	if os.Getenv("TRAVIS") == "true" {
 		t.Skip("Syslog not supported on travis-ci")
 	}

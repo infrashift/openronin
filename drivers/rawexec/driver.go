@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"runtime"
 	"strconv"
 	"syscall"
 	"time"
@@ -327,9 +326,9 @@ func (d *Driver) StartTask(cfg *drivers.TaskConfig) (*drivers.TaskHandle, *drive
 		return nil, nil, fmt.Errorf("failed to create executor: %v", err)
 	}
 
-	// Only use cgroups when running as root on linux - Doing so in other cases
-	// will cause an error.
-	useCgroups := !d.config.NoCgroups && runtime.GOOS == "linux" && syscall.Geteuid() == 0
+	// Use cgroups only when the user is root. For other users, cgroups
+	// cause an error.
+	useCgroups := !d.config.NoCgroups && syscall.Geteuid() == 0
 
 	execCmd := &executor.ExecCommand{
 		Cmd:                driverConfig.Command,

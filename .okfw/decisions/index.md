@@ -17,4 +17,9 @@
 * [ADR-0011: Build system and quality gates](adr-0011-build-system-and-quality-gates--01a25e197e89.md) - zmake is the default with Make parity, and semscope, lexiscope, golangci-lint, whac and govulncheck gate each change.
 * [ADR-0012: Fix CVEs, then bugs](adr-0012-fix-cves-then-bugs--01a25e197e95.md) - After the removals, fix the applicable CVEs first and the valid bugs second, each with a test.
 * [ADR-0013: Assertions only for program invariants](adr-0013-assertions-only-for-program-invariants--01a25e2d5124.md) - assert.That checks invariants that the program controls; outside data gets an error.
+* [ADR-0014: Remove the codecgen encoder](adr-0014-remove-the-codecgen-encoder--01a25e45ef5e.md) - All builds use the go-msgpack reflection encoder, which obeys the json tag; this closes CVE-2024-12678.
+* [ADR-0015: Small Go helpers for logmon and executor](adr-0015-small-go-helpers-for-logmon-and-executor--01a25e5f2b67.md) - Replace the logmon and executor processes of each task with small Go programs.
+* [ADR-0016: Remove the Enterprise stubs](adr-0016-remove-the-enterprise-stubs--01a25ead2de1.md) - Remove the Nomad Enterprise commands, routes, settings and multiregion code; keep the quota, audit and autopilot hooks.
+* [ADR-0017: First release is v0.1.0](adr-0017-first-release-is-v0-1-0--01a25e85a325.md) - Each release has a SemVer and a CalVer (YYYYMM.N); the first is 0.1.0+YYYYMM.1.
+* [ADR-0018: No update check](adr-0018-no-update-check--01a25e8f3faf.md) - OpenRonin agents do not connect to HashiCorp; OpenRonin removes the go-checkpoint update check.
 

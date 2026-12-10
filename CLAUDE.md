@@ -24,6 +24,9 @@ the CVE register and the bug register. Read `.okfw/index.md` first.
   Start the next phase only when the current phase passes.
 - Update the OKF wiki in the same change: the registers, the decisions and
   the LOC metric (`zmake loc`).
+- Add a line to `CHANGELOG.md` under `## [Unreleased]` for each change that a
+  user can see (Keep a Changelog 1.1.0, ADR-0017). Do not change
+  `CHANGELOG-HashiCorp-Nomad-1.6.1.md`.
 
 <!-- BEGIN okfw -->
 ## Project knowledge base (okfw)

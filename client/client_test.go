@@ -8,7 +8,6 @@ import (
 	"net"
 	"os"
 	"path/filepath"
-	"runtime"
 	"sort"
 	"testing"
 	"time"
@@ -1461,10 +1460,6 @@ func TestClient_UpdateNodeFromDevicesAccumulates(t *testing.T) {
 // network interfaces take precedence over fingerprinted ones.
 func TestClient_UpdateNodeFromFingerprintKeepsConfig(t *testing.T) {
 	ci.Parallel(t)
-	if runtime.GOOS != "linux" {
-		t.Skip("assertions assume linux platform")
-	}
-
 	// Client without network configured updates to match fingerprint
 	client, cleanup := TestClient(t, nil)
 	defer cleanup()
@@ -1540,13 +1535,7 @@ func TestClient_UpdateNodeFromFingerprintKeepsConfig(t *testing.T) {
 func Test_UpdateNodeFromFingerprintMultiIP(t *testing.T) {
 	ci.Parallel(t)
 
-	var dev string
-	switch runtime.GOOS {
-	case "linux":
-		dev = "lo"
-	case "darwin":
-		dev = "lo0"
-	}
+	dev := "lo"
 
 	// Client without network configured updates to match fingerprint
 	client, cleanup := TestClient(t, func(c *config.Config) {

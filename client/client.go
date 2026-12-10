@@ -318,9 +318,6 @@ type Client struct {
 	// cpusetManager configures cpusets on supported platforms
 	cpusetManager cgutil.CpusetManager
 
-	// EnterpriseClient is used to set and check enterprise features for clients
-	EnterpriseClient *EnterpriseClient
-
 	// getter is an interface for retrieving artifacts.
 	getter cinterfaces.ArtifactGetter
 }
@@ -384,7 +381,6 @@ func NewClient(cfg *config.Config, consulCatalog consul.CatalogAPI, consulProxie
 		registeredOnce:       sync.Once{},
 		cpusetManager:        cgutil.CreateCPUSetManager(cfg.CgroupParent, cfg.ReservableCores, logger),
 		getter:               getter.New(cfg.Artifact, logger),
-		EnterpriseClient:     newEnterpriseClient(logger),
 		allocrunnerFactory:   cfg.AllocRunnerFactory,
 	}
 
@@ -2108,7 +2104,6 @@ func (c *Client) updateNodeStatus() error {
 		c.triggerDiscovery()
 	}
 
-	c.EnterpriseClient.SetFeatures(resp.Features)
 	return nil
 }
 

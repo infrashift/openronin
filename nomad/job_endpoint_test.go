@@ -1910,13 +1910,9 @@ func TestJobEndpoint_Register_Vault_MultiNamespaces(t *testing.T) {
 	// Fetch the response
 	var resp structs.JobRegisterResponse
 	err := msgpackrpc.CallWithCodec(codec, "Job.Register", req, &resp)
-	// OSS or Ent check
-	if err != nil && s1.EnterpriseState.Features() == 0 {
-		// errors.Is cannot be used because the RPC call break error wrapping.
-		require.Contains(t, err.Error(), ErrMultipleNamespaces.Error())
-	} else {
-		require.NoError(t, err)
-	}
+	// The RPC call removes the error chain, so errors.Is does not work here.
+	require.Error(t, err)
+	require.Contains(t, err.Error(), ErrMultipleNamespaces.Error())
 }
 
 // TestJobEndpoint_Register_SemverConstraint asserts that semver ordering is

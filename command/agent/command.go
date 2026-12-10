@@ -22,7 +22,6 @@ import (
 	"github.com/armon/go-metrics/circonus"
 	"github.com/armon/go-metrics/datadog"
 	"github.com/armon/go-metrics/prometheus"
-	checkpoint "github.com/hashicorp/go-checkpoint"
 	discover "github.com/hashicorp/go-discover"
 	hclog "github.com/hashicorp/go-hclog"
 	gsyslog "github.com/hashicorp/go-syslog"
@@ -31,7 +30,6 @@ import (
 	flaghelper "github.com/hashicorp/nomad/helper/flags"
 	gatedwriter "github.com/hashicorp/nomad/helper/gated-writer"
 	"github.com/hashicorp/nomad/helper/logging"
-	"github.com/hashicorp/nomad/helper/winsvc"
 	"github.com/hashicorp/nomad/nomad/structs"
 	"github.com/hashicorp/nomad/nomad/structs/config"
 	"github.com/hashicorp/nomad/version"
@@ -228,9 +226,6 @@ func (c *Command) readConfig() *Config {
 		config = DefaultConfig()
 	}
 
-	// Merge in the enterprise overlay
-	config = config.Merge(DefaultEntConfig())
-
 	for _, path := range configPath {
 		current, err := LoadConfig(path)
 		if err != nil {
@@ -287,12 +282,6 @@ func (c *Command) readConfig() *Config {
 	// isn't explicitly specified.
 	if config.PluginDir == "" && config.DataDir != "" {
 		config.PluginDir = filepath.Join(config.DataDir, "plugins")
-	}
-
-	// License configuration options
-	config.Server.LicenseEnv = os.Getenv("NOMAD_LICENSE")
-	if config.Server.LicensePath == "" {
-		config.Server.LicensePath = os.Getenv("NOMAD_LICENSE_PATH")
 	}
 
 	config.Server.DefaultSchedulerConfig.Canonicalize()
@@ -583,51 +572,7 @@ func (c *Command) setupAgent(config *Config, logger hclog.InterceptLogger, logOu
 	}
 	c.httpServers = httpServers
 
-	// If DisableUpdateCheck is not enabled, set up update checking
-	// (DisableUpdateCheck is false by default)
-	if config.DisableUpdateCheck != nil && !*config.DisableUpdateCheck {
-		version := config.Version.Version
-		if config.Version.VersionPrerelease != "" {
-			version += fmt.Sprintf("-%s", config.Version.VersionPrerelease)
-		}
-		updateParams := &checkpoint.CheckParams{
-			Product: "nomad",
-			Version: version,
-		}
-		if !config.DisableAnonymousSignature {
-			updateParams.SignatureFile = filepath.Join(config.DataDir, "checkpoint-signature")
-		}
-
-		// Schedule a periodic check with expected interval of 24 hours
-		checkpoint.CheckInterval(updateParams, 24*time.Hour, c.checkpointResults)
-
-		// Do an immediate check within the next 30 seconds
-		go func() {
-			time.Sleep(helper.RandomStagger(30 * time.Second))
-			c.checkpointResults(checkpoint.Check(updateParams))
-		}()
-	}
-
 	return nil
-}
-
-// checkpointResults is used to handler periodic results from our update checker
-func (c *Command) checkpointResults(results *checkpoint.CheckResponse, err error) {
-	if err != nil {
-		c.Ui.Error(fmt.Sprintf("Failed to check for updates: %v", err))
-		return
-	}
-	if results.Outdated {
-		c.Ui.Error(fmt.Sprintf("Newer Nomad version available: %s (currently running: %s)", results.CurrentVersion, c.Version.VersionNumber()))
-	}
-	for _, alert := range results.Alerts {
-		switch alert.Level {
-		case "info":
-			c.Ui.Info(fmt.Sprintf("Bulletin [%s]: %s (%s)", alert.Level, alert.Message, alert.URL))
-		default:
-			c.Ui.Error(fmt.Sprintf("Bulletin [%s]: %s (%s)", alert.Level, alert.Message, alert.URL))
-		}
-	}
 }
 
 func (c *Command) AutocompleteFlags() complete.Flags {
@@ -930,8 +875,6 @@ WAIT:
 	select {
 	case s := <-signalCh:
 		sig = s
-	case <-winsvc.ShutdownChannel():
-		sig = os.Interrupt
 	case <-c.ShutdownCh:
 		sig = os.Interrupt
 	case <-c.retryJoinErrCh:

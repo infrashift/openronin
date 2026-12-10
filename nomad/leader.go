@@ -433,11 +433,6 @@ func (s *Server) establishLeadership(stopCh chan struct{}) error {
 		}
 	}
 
-	// Setup any enterprise systems required.
-	if err := s.establishEnterpriseLeadership(stopCh); err != nil {
-		return err
-	}
-
 	// Cleanup orphaned Vault token accessors
 	if err := s.revokeVaultAccessorsOnRestore(); err != nil {
 		return err
@@ -1459,11 +1454,6 @@ func (s *Server) revokeLeadership() error {
 
 	// Disable the volume watcher
 	s.volumeWatcher.SetEnabled(false, nil, "")
-
-	// Disable any enterprise systems required.
-	if err := s.revokeEnterpriseLeadership(); err != nil {
-		return err
-	}
 
 	// Clear the heartbeat timers on either shutdown or step down,
 	// since we are no longer responsible for TTL expirations.

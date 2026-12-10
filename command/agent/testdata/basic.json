@@ -169,8 +169,6 @@
   ],
   "data_dir": "/tmp/nomad",
   "datacenter": "dc2",
-  "disable_anonymous_signature": true,
-  "disable_update_check": true,
   "enable_debug": true,
   "enable_syslog": true,
   "http_api_response_headers": [
@@ -226,36 +224,6 @@
     }
   ],
   "region": "foobar",
-  "sentinel": [
-    {
-      "import": [
-        {
-          "foo": [
-            {
-              "args": [
-                "a",
-                "b",
-                "c"
-              ],
-              "path": "foo"
-            }
-          ]
-        },
-        {
-          "bar": [
-            {
-              "args": [
-                "x",
-                "y",
-                "z"
-              ],
-              "path": "bar"
-            }
-          ]
-        }
-      ]
-    }
-  ],
   "server": [
     {
       "acl_token_gc_threshold": "12h",
@@ -321,7 +289,6 @@
         }]
       }],
       "upgrade_version": "0.8.0",
-      "license_path": "/tmp/nomad.hclic",
       "job_default_priority": 100,
       "job_max_priority": 200
     }

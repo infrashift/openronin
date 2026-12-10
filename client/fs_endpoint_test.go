@@ -12,7 +12,6 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
-	"runtime"
 	"strings"
 	"sync"
 	"testing"
@@ -1575,11 +1574,7 @@ func TestFS_streamFile_NoFile(t *testing.T) {
 	err := c.endpoints.FileSystem.streamFile(
 		context.Background(), 0, "foo", 0, ad, framer, nil, false)
 	require.Error(t, err)
-	if runtime.GOOS == "windows" {
-		require.Contains(t, err.Error(), "cannot find the file")
-	} else {
-		require.Contains(t, err.Error(), "no such file")
-	}
+	require.Contains(t, err.Error(), "no such file")
 }
 
 func TestFS_streamFile_Modify(t *testing.T) {
@@ -1759,10 +1754,6 @@ func TestFS_streamFile_Truncate(t *testing.T) {
 
 func TestFS_streamImpl_Delete(t *testing.T) {
 	ci.Parallel(t)
-	if runtime.GOOS == "windows" {
-		t.Skip("Windows does not allow us to delete a file while it is open")
-	}
-
 	c, cleanup := TestClient(t, nil)
 	defer cleanup()
 

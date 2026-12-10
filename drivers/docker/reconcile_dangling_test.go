@@ -175,7 +175,6 @@ var (
 func TestDanglingContainerRemoval_network(t *testing.T) {
 	ci.Parallel(t)
 	testutil.DockerCompatible(t)
-	testutil.RequireLinux(t) // bridge implies linux
 
 	dd := dockerDriverHarness(t, nil).Impl().(*Driver)
 	reconciler := newReconciler(dd)

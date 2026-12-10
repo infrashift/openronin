@@ -20,3 +20,5 @@ allowlist: fingerprints: "whac1:b83a87c10e874790e3b0c374d64d93e7f81dcb46f5a2f885
 allowlist: fingerprints: "whac1:a65ad544b44295c4ea674d96023de6bfb1278cb6e07b39868c3b85fc8738118c": "Test-only TLS key for helper/tlsutil/testdata/regionFoo-server-nomad-key.pem; the key protects no real system (helper/tlsutil/testdata/README.md)."
 
 allowlist: fingerprints: "whac1:e785abee9e7f9bc344791dbc3cce18865bf183e1557830c3e6dd9ff759dde3dc": "Test-only TLS key for helper/tlsutil/testdata/whitespace-agent-ca-key.pem; the key protects no real system (helper/tlsutil/testdata/README.md)."
+
+allowlist: fingerprints: "whac1:76f6d22a5ff2577c1fecf47f865ee34ef7dc1d24ac023f8aeff6eb733495ac46": "Fake workload identity in the CVE-2024-12678 regression test (nomad/structs/encoding_secrets_test.go); it is not a real token."

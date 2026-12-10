@@ -33,3 +33,7 @@ This register lists the upstream bugs that can apply to Nomad 1.6.1. Phase 2c fi
 | Local: `TestHTTP_FreshClientAllocMetrics` fails under load (Phase 0) | `command/agent` metrics test | 6 | fix | fixed in Phase 0: the test ran in parallel, but go-metrics uses one global sink |
 | Local: `TestLogmon_Start_restart` fails under load, passes on a rerun (Phase 0) | `client/logmon` test | 6 | to triage | open |
 | Local: `TestHTTP_Alloc_Port_Response` fails under load, passes on a rerun (Phase 0) | `command/agent` test | 6 | to triage | open |
+| Local: `TestServer_Reload_VaultConfig` fails one time in two, alone (Phase 1) | `command/agent` test | 6 | to triage | open |
+| Local: `TestEquivalentToHCL1` fails at `515895c`: HCL1 and HCL2 give different template `Uid`, `Gid` and constraint `RTarget` values (Phase 1) | `jobspec2` test | 6 | deletion | open: Phase 2 removes HCL1 and this test. No test group in `ci/test-core.json` has `jobspec2`, so the gate did not run it. After Phase 2, add `jobspec2` to the `quick` group |
+| Local: `TestChecker_Do_TCP/tcp_ok` fails under load, passes on a rerun (Phase 1) | `client/serviceregistration/checks` test | 6 | deletion | open: Phase 2 removes the checks of the Nomad service provider |
+| Local: about 193 `command` tests stop their server with `defer` before their parallel subtests start (Phase 1) | `command` tests | 6 | fix | worked around: `scripts/test.sh` sets `CI=true`, as Nomad 1.6.1 CI did. Then `ci.Parallel` does not run them in parallel |

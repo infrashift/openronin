@@ -5,10 +5,8 @@ package command
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"os"
-	"runtime"
 	"sort"
 	"strings"
 	"time"
@@ -185,7 +183,7 @@ func (c *DeploymentStatusCommand) Run(args []string) int {
 
 		return 0
 	}
-	c.Ui.Output(c.Colorize().Color(formatDeployment(client, deploy, length)))
+	c.Ui.Output(c.Colorize().Color(formatDeployment(deploy, length)))
 	return 0
 }
 
@@ -198,11 +196,6 @@ func (c *DeploymentStatusCommand) monitor(client *api.Client, deployID string, i
 }
 
 func isStdoutTerminal() bool {
-	// TODO if/when glint offers full Windows support take out the runtime check
-	if runtime.GOOS == "windows" {
-		return false
-	}
-
 	// glint checks if the writer is a tty with additional
 	// checks (e.g. terminal has non-0 size)
 	r := &glint.TerminalRenderer{
@@ -249,6 +242,7 @@ func (c *DeploymentStatusCommand) ttyMonitor(client *api.Client, deployID string
 	var endSpinner *glint.LayoutComponent
 
 UPDATE:
+	// semscope: allow(NASA-P10-02) The loop ends when the deployment stops or the user stops the command. Each pass waits for a change of the deployment.
 	for {
 		var deploy *api.Deployment
 		var meta *api.QueryMeta
@@ -267,7 +261,7 @@ UPDATE:
 			glint.Text(""),
 			glint.Text(formatTime(time.Now())),
 			// Use colorize to render bold text in formatDeployment function
-			glint.Text(c.Colorize().Color(formatDeployment(client, deploy, length))),
+			glint.Text(c.Colorize().Color(formatDeployment(deploy, length))),
 		)
 
 		if verbose {
@@ -353,7 +347,7 @@ UPDATE:
 				glint.Text(fmt.Sprintf("✓ Deployment %q %s", limit(deployID, length), status)),
 			).Row().MarginLeft(2)
 			break UPDATE
-		case api.DeploymentStatusCancelled, api.DeploymentStatusBlocked:
+		case api.DeploymentStatusCancelled:
 			endSpinner = glint.Layout(
 				glint.Text(fmt.Sprintf("! Deployment %q %s", limit(deployID, length), status)),
 			).Row().MarginLeft(2)
@@ -388,6 +382,7 @@ func (c *DeploymentStatusCommand) defaultMonitor(client *api.Client, deployID st
 		WaitTime:   wait,
 	}
 
+	// semscope: allow(NASA-P10-02) The loop ends when the deployment stops or the user stops the command. Each pass waits for a change of the deployment.
 	for {
 		var deploy *api.Deployment
 		var meta *api.QueryMeta
@@ -399,7 +394,7 @@ func (c *DeploymentStatusCommand) defaultMonitor(client *api.Client, deployID st
 
 		status = deploy.Status
 		info := formatTime(time.Now())
-		info += fmt.Sprintf("\n%s", formatDeployment(client, deploy, length))
+		info += fmt.Sprintf("\n%s", formatDeployment(deploy, length))
 
 		if verbose {
 			info += "\n\n[bold]Allocations[reset]\n"
@@ -451,7 +446,7 @@ func (c *DeploymentStatusCommand) defaultMonitor(client *api.Client, deployID st
 			}
 			return
 
-		case api.DeploymentStatusSuccessful, api.DeploymentStatusCancelled, api.DeploymentStatusBlocked:
+		case api.DeploymentStatusSuccessful, api.DeploymentStatusCancelled:
 			return
 		default:
 			q.WaitIndex = meta.LastIndex
@@ -497,7 +492,7 @@ func getDeployment(client *api.Deployments, dID string) (match *api.Deployment, 
 	}
 }
 
-func formatDeployment(c *api.Client, d *api.Deployment, uuidLength int) string {
+func formatDeployment(d *api.Deployment, uuidLength int) string {
 	if d == nil {
 		return "No deployment found"
 	}
@@ -512,91 +507,12 @@ func formatDeployment(c *api.Client, d *api.Deployment, uuidLength int) string {
 
 	base := formatKV(high)
 
-	// Fetch and Format Multi-region info
-	if d.IsMultiregion {
-		regions, err := fetchMultiRegionDeployments(c, d)
-		if err != nil {
-			base += "\n\nError fetching multiregion deployment\n\n"
-			base += fmt.Sprintf("%v\n\n", err)
-		} else if len(regions) > 0 {
-			base += "\n\n[bold]Multiregion Deployment[reset]\n"
-			base += formatMultiregionDeployment(regions, uuidLength)
-		}
-	}
-
 	if len(d.TaskGroups) == 0 {
 		return base
 	}
 	base += "\n\n[bold]Deployed[reset]\n"
 	base += formatDeploymentGroups(d, uuidLength)
 	return base
-}
-
-type regionResult struct {
-	region string
-	d      *api.Deployment
-	err    error
-}
-
-func fetchMultiRegionDeployments(c *api.Client, d *api.Deployment) (map[string]*api.Deployment, error) {
-	results := make(map[string]*api.Deployment)
-
-	job, _, err := c.Jobs().Info(d.JobID, &api.QueryOptions{})
-	if err != nil {
-		return nil, fmt.Errorf("Error fetching job: %v", err)
-	}
-
-	requests := make(chan regionResult, len(job.Multiregion.Regions))
-	for i := 0; i < cap(requests); i++ {
-		go func(itr int) {
-			region := job.Multiregion.Regions[itr]
-			d, err := fetchRegionDeployment(c, d, region)
-			requests <- regionResult{d: d, err: err, region: region.Name}
-		}(i)
-	}
-	for i := 0; i < cap(requests); i++ {
-		res := <-requests
-		if res.err != nil {
-			key := fmt.Sprintf("%s (error)", res.region)
-			results[key] = &api.Deployment{}
-			continue
-		}
-		results[res.region] = res.d
-
-	}
-	return results, nil
-}
-
-func fetchRegionDeployment(c *api.Client, d *api.Deployment, region *api.MultiregionRegion) (*api.Deployment, error) {
-	if region == nil {
-		return nil, errors.New("Region not found")
-	}
-
-	opts := &api.QueryOptions{Region: region.Name}
-	deploys, _, err := c.Jobs().Deployments(d.JobID, false, opts)
-	if err != nil {
-		return nil, fmt.Errorf("Error fetching deployments for job %s: %v", d.JobID, err)
-	}
-	for _, dep := range deploys {
-		if dep.JobVersion == d.JobVersion {
-			return dep, nil
-		}
-	}
-	return nil, fmt.Errorf("Could not find job version %d for region", d.JobVersion)
-}
-
-func formatMultiregionDeployment(regions map[string]*api.Deployment, uuidLength int) string {
-	rowString := "Region|ID|Status"
-	rows := make([]string, len(regions)+1)
-	rows[0] = rowString
-	i := 1
-	for k, v := range regions {
-		row := fmt.Sprintf("%s|%s|%s", k, limit(v.ID, uuidLength), v.Status)
-		rows[i] = row
-		i++
-	}
-	sort.Strings(rows)
-	return formatList(rows)
 }
 
 func formatDeploymentGroups(d *api.Deployment, uuidLength int) string {

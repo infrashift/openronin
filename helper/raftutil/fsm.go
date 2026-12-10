@@ -210,8 +210,6 @@ func StateAsMap(store *state.StateStore) map[string][]interface{} {
 		"VaultAccessors":   toArray(store.VaultAccessors(nil)),
 	}
 
-	insertEnterpriseState(result, store)
-
 	return result
 
 }

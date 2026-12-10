@@ -20,7 +20,8 @@ description: "The phases of the OpenRonin fork and the clean-room features after
 | 2 | Feature removals: UI, Java, Docker (Podman replaces it), HCL1 job files, Variables, native service discovery, external plugins, compatibility code |
 | 2b | CVE fixes. See [CVE register](/security/cve-register--01a25e197df7.md) |
 | 2c | Bug fixes. See [Bug register](/bugs/bug-register--01a25e197e00.md) |
-| 3 | Rename to OpenRonin |
+| 2d | Small Go helpers for `logmon` and `executor`. Step 1: make a prototype and measure it. See [ADR-0015](/decisions/adr-0015-small-go-helpers-for-logmon-and-executor--01a25e5f2b67.md) |
+| 3 | Rename to OpenRonin. Set the version to v0.1.0. See [ADR-0017](/decisions/adr-0017-first-release-is-v0-1-0--01a25e85a325.md) |
 | 4 | Go 1.27 and dependency upgrades |
 | 5 | CUE replaces HCL |
 

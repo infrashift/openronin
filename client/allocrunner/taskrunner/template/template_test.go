@@ -12,7 +12,6 @@ import (
 	"path/filepath"
 	"reflect"
 	"regexp"
-	"runtime"
 	"sort"
 	"strconv"
 	"strings"
@@ -2554,10 +2553,6 @@ func TestTaskTemplateManager_writeToFile_Disabled(t *testing.T) {
 // TestTaskTemplateManager_writeToFile asserts the consul-template function
 // writeToFile can be enabled.
 func TestTaskTemplateManager_writeToFile(t *testing.T) {
-	if runtime.GOOS != "linux" {
-		t.Skip("username and group lookup assume linux platform")
-	}
-
 	ci.Parallel(t)
 
 	cu, err := users.Current()

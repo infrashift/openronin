@@ -50,9 +50,6 @@ func (s *HTTPServer) DeploymentSpecificRequest(resp http.ResponseWriter, req *ht
 	case strings.HasPrefix(path, "allocation-health/"):
 		deploymentID := strings.TrimPrefix(path, "allocation-health/")
 		return s.deploymentSetAllocHealth(resp, req, deploymentID)
-	case strings.HasPrefix(path, "unblock/"):
-		deploymentID := strings.TrimPrefix(path, "unblock/")
-		return s.deploymentUnblock(resp, req, deploymentID)
 	default:
 		return s.deploymentQuery(resp, req, path)
 	}
@@ -120,31 +117,6 @@ func (s *HTTPServer) deploymentPromote(resp http.ResponseWriter, req *http.Reque
 
 	var out structs.DeploymentUpdateResponse
 	if err := s.agent.RPC("Deployment.Promote", &promoteRequest, &out); err != nil {
-		return nil, err
-	}
-	setIndex(resp, out.Index)
-	return out, nil
-}
-
-func (s *HTTPServer) deploymentUnblock(resp http.ResponseWriter, req *http.Request, deploymentID string) (interface{}, error) {
-	if req.Method != http.MethodPut && req.Method != http.MethodPost {
-		return nil, CodedError(http.StatusMethodNotAllowed, ErrInvalidMethod)
-	}
-
-	var unblockRequest structs.DeploymentUnblockRequest
-	if err := decodeBody(req, &unblockRequest); err != nil {
-		return nil, CodedError(http.StatusBadRequest, err.Error())
-	}
-	if unblockRequest.DeploymentID == "" {
-		return nil, CodedError(http.StatusBadRequest, "DeploymentID must be specified")
-	}
-	if unblockRequest.DeploymentID != deploymentID {
-		return nil, CodedError(http.StatusBadRequest, "Deployment ID does not match")
-	}
-	s.parseWriteRequest(req, &unblockRequest.WriteRequest)
-
-	var out structs.DeploymentUpdateResponse
-	if err := s.agent.RPC("Deployment.Unblock", &unblockRequest, &out); err != nil {
 		return nil, err
 	}
 	setIndex(resp, out.Index)

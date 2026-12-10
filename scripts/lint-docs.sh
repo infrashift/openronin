@@ -19,13 +19,15 @@ terms=(
   keyring Keyring allocation Allocation authentication registration
   specification regression integration encryption rotation replication
   admission submission Sizing voting scheduler namespace driver
-  deployment configuration
+  deployment configuration reflection evaluation Evaluation
 )
 
 args=(--fail-on warning)
 for t in "${terms[@]}"; do args+=(--allow-term "$t"); done
 
 # okfw install writes CLAUDE.md and .claude/. The scans skip them.
+# CHANGELOG-HashiCorp-Nomad-1.6.1.md is the Nomad changelog as HashiCorp wrote
+# it. It is an archive: do not change it. The scans skip it.
 go_cmd="${GO:-$tools/go/bin/go}"
 status=0
 
@@ -47,7 +49,7 @@ changed=()
 while IFS= read -r p; do
   [[ -n "$p" && -e "$p" ]] && changed+=("$p")
 done < <( { git diff --name-only --diff-filter=AMR "$fork_base" -- '*.md' '*.go'; git ls-files --others --exclude-standard -- '*.md' '*.go'; } \
-  | grep -vE '^(\.okfw|docs|\.claude)/|^CLAUDE\.md$' | sort -u)
+  | grep -vE '^(\.okfw|docs|\.claude)/|^CLAUDE\.md$|^CHANGELOG-HashiCorp-Nomad-1\.6\.1\.md$' | sort -u)
 
 if [[ ${#changed[@]} -gt 0 ]]; then
   echo "==> lexiscope: ratchet scan of ${#changed[@]} changed file(s)"

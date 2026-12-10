@@ -22,7 +22,7 @@ description: "How semscope and golangci-lint apply each NASA Power of 10 rule to
 | Rule | Setting | Other checks |
 |---|---|---|
 | 01 no goto, no recursion | Error | — |
-| 02 bounded loops | Error. A service event loop needs a comment that gives the reason. | A retry loop needs a maximum count or a deadline |
+| 02 bounded loops | Error. A service event loop needs a comment that gives the reason: `// semscope: allow(NASA-P10-02) <reason>` on the line above the loop. | A retry loop needs a maximum count or a deadline |
 | 03 no dynamic allocation | Warning. Go has a garbage collector. | Preallocate, use bounded channels |
 | 04 functions of 60 lines or less | Error | `funlen`, `gocognit`, `nestif` |
 | 05 two assertions in each function (average) | Error | No `panic` in request paths |
@@ -48,3 +48,7 @@ See [ADR-0013](/decisions/adr-0013-assertions-only-for-program-invariants--01a25
 See [LOC and findings baseline](/metrics/loc-and-findings-baseline--01a25e197e1c.md).
 
 Related: [ADR-0011](/decisions/adr-0011-build-system-and-quality-gates--01a25e197e89.md).
+
+## Open work: the semgrep rules
+
+Nomad 1.6.1 has 11 semgrep rules in `.semgrep/`. Some rules protect security. For example, `rpc_endpoint.yml` makes sure that each RPC endpoint does an ACL check. OpenRonin does not run semgrep. Do not delete these rules. Write each rule again as a semscope rule in `.semscope/`, then delete the semgrep file.

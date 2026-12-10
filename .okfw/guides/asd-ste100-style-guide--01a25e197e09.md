@@ -28,7 +28,7 @@ description: "The ASD-STE100 rules for OpenRonin documents and code comments, an
 
 ## Technical terms
 
-Add each project technical term to the `--allow-term` list in `scripts/lint-docs.sh`. Examples: allocation, scheduler, namespace, driver, client, server.
+Add each project technical term to the `--allow-term` list in `scripts/lint-docs.sh`. Examples: allocation, evaluation, scheduler, namespace, driver, client, server.
 
 ## Dictionary
 

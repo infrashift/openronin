@@ -70,20 +70,6 @@ const (
 	NamespaceSnapshot SnapshotType = 64
 )
 
-// LogApplier is the definition of a function that can apply a Raft log
-type LogApplier func(buf []byte, index uint64) interface{}
-
-// LogAppliers is a mapping of the Raft MessageType to the appropriate log
-// applier
-type LogAppliers map[structs.MessageType]LogApplier
-
-// SnapshotRestorer is the definition of a function that can apply a Raft log
-type SnapshotRestorer func(restore *state.StateRestore, dec *codec.Decoder) error
-
-// SnapshotRestorers is a mapping of the SnapshotType to the appropriate
-// snapshot restorer.
-type SnapshotRestorers map[SnapshotType]SnapshotRestorer
-
 // nomadFSM implements a finite state machine that is used
 // along with Raft to provide strong consistency. We implement
 // this outside the Server to avoid exposing this outside the package.
@@ -97,12 +83,6 @@ type nomadFSM struct {
 
 	// config is the FSM config
 	config *FSMConfig
-
-	// enterpriseAppliers holds the set of enterprise only LogAppliers
-	enterpriseAppliers LogAppliers
-
-	// enterpriseRestorers holds the set of enterprise only snapshot restorers
-	enterpriseRestorers SnapshotRestorers
 
 	// stateLock is only used to protect outside callers to State() from
 	// racing with Restore(), which is called by Raft (it puts in a totally
@@ -165,22 +145,14 @@ func NewFSM(config *FSMConfig) (*nomadFSM, error) {
 	}
 
 	fsm := &nomadFSM{
-		evalBroker:          config.EvalBroker,
-		periodicDispatcher:  config.Periodic,
-		blockedEvals:        config.Blocked,
-		logger:              config.Logger.Named("fsm"),
-		config:              config,
-		state:               state,
-		timetable:           NewTimeTable(timeTableGranularity, timeTableLimit),
-		enterpriseAppliers:  make(map[structs.MessageType]LogApplier, 8),
-		enterpriseRestorers: make(map[SnapshotType]SnapshotRestorer, 8),
+		evalBroker:         config.EvalBroker,
+		periodicDispatcher: config.Periodic,
+		blockedEvals:       config.Blocked,
+		logger:             config.Logger.Named("fsm"),
+		config:             config,
+		state:              state,
+		timetable:          NewTimeTable(timeTableGranularity, timeTableLimit),
 	}
-
-	// Register all the log applier functions
-	fsm.registerLogAppliers()
-
-	// Register all the snapshot restorer functions
-	fsm.registerSnapshotRestorers()
 
 	return fsm, nil
 }
@@ -346,11 +318,6 @@ func (n *nomadFSM) Apply(log *raft.Log) interface{} {
 		return n.applyACLBindingRulesUpsert(buf[1:], log.Index)
 	case structs.ACLBindingRulesDeleteRequestType:
 		return n.applyACLBindingRulesDelete(buf[1:], log.Index)
-	}
-
-	// Check enterprise only message types.
-	if applier, ok := n.enterpriseAppliers[msgType]; ok {
-		return applier(buf[1:], log.Index)
 	}
 
 	// We didn't match anything, either panic or ignore
@@ -671,40 +638,10 @@ func (n *nomadFSM) applyUpsertJob(msgType structs.MessageType, buf []byte, index
 		}
 	}
 
-	if req.Deployment != nil {
-		// Cancel any preivous deployment.
-		lastDeployment, err := n.state.LatestDeploymentByJobID(ws, req.Job.Namespace, req.Job.ID)
-		if err != nil {
-			return fmt.Errorf("failed to retrieve latest deployment: %v", err)
-		}
-		if lastDeployment != nil && lastDeployment.Active() {
-			activeDeployment := lastDeployment.Copy()
-			activeDeployment.Status = structs.DeploymentStatusCancelled
-			activeDeployment.StatusDescription = structs.DeploymentStatusDescriptionNewerJob
-			if err := n.state.UpsertDeployment(index, activeDeployment); err != nil {
-				return err
-			}
-		}
-
-		// Update the deployment with the latest job indexes.
-		req.Deployment.JobCreateIndex = req.Job.CreateIndex
-		req.Deployment.JobModifyIndex = req.Job.ModifyIndex
-		req.Deployment.JobSpecModifyIndex = req.Job.JobModifyIndex
-		req.Deployment.JobVersion = req.Job.Version
-
-		if err := n.state.UpsertDeployment(index, req.Deployment); err != nil {
-			return err
-		}
-	}
-
 	// COMPAT: Prior to Nomad 0.12.x evaluations were submitted in a separate Raft log,
 	// so this may be nil during server upgrades.
 	if req.Eval != nil {
 		req.Eval.JobModifyIndex = index
-
-		if req.Deployment != nil {
-			req.Eval.DeploymentID = req.Deployment.ID
-		}
 
 		if err := n.upsertEvals(msgType, index, []*structs.Evaluation{req.Eval}); err != nil {
 			return err
@@ -1537,6 +1474,7 @@ func (n *nomadFSM) restoreImpl(old io.ReadCloser, filter *FSMFilter) error {
 
 	// Populate the new state
 	msgType := make([]byte, 1)
+	// semscope: allow(NASA-P10-02) The loop ends at the end of the snapshot. Raft gives a snapshot of known size.
 	for {
 		// Read the message type
 		_, err := old.Read(msgType)
@@ -1875,16 +1813,7 @@ func (n *nomadFSM) restoreImpl(old io.ReadCloser, filter *FSMFilter) error {
 			}
 
 		default:
-			// Check if this is an enterprise only object being restored
-			restorer, ok := n.enterpriseRestorers[snapType]
-			if !ok {
-				return fmt.Errorf("Unrecognized snapshot type: %v", msgType)
-			}
-
-			// Restore the enterprise only object
-			if err := restorer(restore, dec); err != nil {
-				return err
-			}
+			return fmt.Errorf("unrecognized snapshot type: %v", msgType)
 		}
 	}
 
@@ -2397,10 +2326,6 @@ func (s *nomadSnapshot) Persist(sink raft.SnapshotSink) error {
 		return err
 	}
 	if err := s.persistNamespaces(sink, encoder); err != nil {
-		sink.Cancel()
-		return err
-	}
-	if err := s.persistEnterpriseTables(sink, encoder); err != nil {
 		sink.Cancel()
 		return err
 	}

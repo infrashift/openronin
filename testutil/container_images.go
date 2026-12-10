@@ -5,7 +5,6 @@ package testutil
 
 import (
 	"os"
-	"runtime"
 )
 
 const (
@@ -34,10 +33,5 @@ func TestBusyboxImage() string {
 	// otherwise, figure it out
 	name := "busybox"
 	tag := "1"
-	if runtime.GOOS == "windows" {
-		// this image is maintained in https://github.com/hashicorp/busybox-windows
-		name = "hashicorpdev/busybox-windows"
-		tag = "server2016-0.1"
-	}
 	return TestDockerImage(name, tag)
 }

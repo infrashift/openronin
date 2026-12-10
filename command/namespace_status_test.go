@@ -13,7 +13,6 @@ import (
 	"github.com/mitchellh/cli"
 	"github.com/posener/complete"
 	"github.com/shoenig/test/must"
-	"github.com/stretchr/testify/assert"
 )
 
 func TestNamespaceStatusCommand_Implements(t *testing.T) {
@@ -89,47 +88,6 @@ func TestNamespaceStatusCommand_Run(t *testing.T) {
 
 	ui.OutputWriter.Reset()
 	ui.ErrorWriter.Reset()
-}
-
-func TestNamespaceStatusCommand_Run_Quota(t *testing.T) {
-	ci.Parallel(t)
-
-	// Create a server
-	srv, client, url := testServer(t, true, nil)
-	defer srv.Shutdown()
-
-	if !srv.Enterprise {
-		t.Skip("Skipping enterprise-only quota test")
-	}
-
-	ui := cli.NewMockUi()
-	cmd := &NamespaceStatusCommand{Meta: Meta{Ui: ui}}
-
-	// Create a quota to delete
-	qs := testQuotaSpec()
-	_, err := client.Quotas().Register(qs, nil)
-	assert.Nil(t, err)
-
-	// Create a namespace
-	ns := &api.Namespace{
-		Name:  "foo",
-		Quota: qs.Name,
-	}
-	_, err = client.Namespaces().Register(ns, nil)
-	assert.Nil(t, err)
-
-	// Check status on namespace
-	code := cmd.Run([]string{"-address=" + url, ns.Name})
-	must.Zero(t, code)
-
-	out := ui.OutputWriter.String()
-
-	// Check for basic spec
-	must.StrContains(t, out, "= foo")
-
-	// Check for usage
-	must.StrContains(t, out, "0 / 100")
-
 }
 
 func TestNamespaceStatusCommand_AutocompleteArgs(t *testing.T) {

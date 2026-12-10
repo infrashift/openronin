@@ -37,6 +37,8 @@ OpenRonin uses the infrashift toolchain: zmake, semscope, lexiscope, whac, okfw 
 - Old code becomes clean one package at a time.
 - `testutil.NewTestServer` runs the `nomad` binary that it finds on `PATH`. If you run `go test` without the tasks, put `bin/` first on `PATH`. If you do not, the tests can run a different Nomad build. In Phase 0, a Nomad v1.11.3 binary in `~/.local/bin` caused a false test failure.
 - The gates run as a user that is not root. Tests that make cgroups need root, so they skip. Run them with `sudo -E` to get full cover.
+- The `test` task runs only the `quick` group. The `client` and `drivers` groups need root. Without root, 41 taskrunner tests fail before and after each change. Run these groups with `sudo -E` before you merge a change to the client or to a driver.
+- `scripts/test.sh` sets `CI=true`, as Nomad 1.6.1 CI did. When `CI` is true, `ci.Parallel` does not run tests in parallel. Many tests stop their server with `defer` before their parallel subtests start, so these tests fail in parallel mode. If you run `go test` without the tasks, set `CI=true`.
 
 ## Phase 0 test findings
 

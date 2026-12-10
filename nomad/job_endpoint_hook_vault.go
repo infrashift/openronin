@@ -95,3 +95,16 @@ func (jobVaultHook) validatePolicies(
 
 	return nil
 }
+
+// validateNamespaces returns an error if the job contains multiple Vault
+// namespaces.
+func (jobVaultHook) validateNamespaces(
+	blocks map[string]map[string]*structs.Vault,
+	_ *vapi.Secret,
+) error {
+	requestedNamespaces := structs.VaultNamespaceSet(blocks)
+	if len(requestedNamespaces) > 0 {
+		return fmt.Errorf("%w, Namespaces: %s", ErrMultipleNamespaces, strings.Join(requestedNamespaces, ", "))
+	}
+	return nil
+}

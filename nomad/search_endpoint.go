@@ -26,10 +26,10 @@ const (
 	truncateLimit = 20
 )
 
-var (
-	// ossContexts are the oss contexts which are searched to find matches
-	// for a given prefix
-	ossContexts = []structs.Context{
+// allContexts returns a new list of the contexts that a search for "all"
+// examines.
+func allContexts() []structs.Context {
+	return []structs.Context{
 		structs.Allocs,
 		structs.Jobs,
 		structs.Nodes,
@@ -42,7 +42,7 @@ var (
 		structs.Variables,
 		structs.Namespaces,
 	}
-)
+}
 
 // Search endpoint is used to look up matches for a given prefix and context
 type Search struct {
@@ -91,13 +91,8 @@ func (s *Search) getPrefixMatches(iter memdb.ResultIterator, prefix string) ([]s
 		case *structs.VariableEncrypted:
 			id = t.Path
 		default:
-			matchID, ok := getEnterpriseMatch(raw)
-			if !ok {
-				s.logger.Error("unexpected type for resources context", "type", fmt.Sprintf("%T", t))
-				continue
-			}
-
-			id = matchID
+			s.logger.Error("unexpected type for resources context", "type", fmt.Sprintf("%T", t))
+			continue
 		}
 
 		if !strings.HasPrefix(id, prefix) {
@@ -424,7 +419,7 @@ func getResourceIter(context structs.Context, aclObj *acl.ACL, namespace, prefix
 		}
 		return memdb.NewFilterIterator(iter, nsCapFilter(aclObj)), nil
 	default:
-		return getEnterpriseResourceIter(context, aclObj, namespace, prefix, ws, store)
+		return nil, fmt.Errorf("context must be one of %v or 'all' for all contexts; got %q", allContexts(), context)
 	}
 }
 
@@ -488,7 +483,7 @@ func getFuzzyResourceIterator(context structs.Context, aclObj *acl.ACL, namespac
 		return nsCapIterFilter(iter, err, aclObj)
 
 	default:
-		return getEnterpriseFuzzyResourceIter(context, aclObj, namespace, ws, store)
+		return nil, fmt.Errorf("context must be one of %v or 'all' for all contexts; got %q", allContexts(), context)
 	}
 }
 
@@ -686,7 +681,7 @@ func sufficientSearchPerms(aclObj *acl.ACL, namespace string, context structs.Co
 	case structs.Namespaces:
 		return aclObj.AllowNamespace(namespace)
 	case structs.Allocs, structs.Deployments, structs.Evals, structs.Jobs,
-		structs.ScalingPolicies, structs.Recommendations:
+		structs.ScalingPolicies:
 		return aclObj.AllowNsOp(namespace, acl.NamespaceCapabilityReadJob)
 	case structs.Volumes:
 		return acl.NamespaceValidator(acl.NamespaceCapabilityCSIListVolume,
@@ -783,7 +778,7 @@ func (s *Search) FuzzySearch(args *structs.FuzzySearchRequest, reply *structs.Fu
 			for _, ctx := range prefixContexts {
 				switch ctx {
 				// only apply on the types that use UUID prefix searching
-				case structs.Evals, structs.Deployments, structs.ScalingPolicies, structs.Volumes, structs.Quotas, structs.Recommendations:
+				case structs.Evals, structs.Deployments, structs.ScalingPolicies, structs.Volumes, structs.Quotas:
 					iter, err := getResourceIter(ctx, aclObj, namespace, roundUUIDDownIfOdd(args.Prefix, args.Context), ws, state)
 					if err != nil {
 						if !s.silenceError(err) {
@@ -799,7 +794,7 @@ func (s *Search) FuzzySearch(args *structs.FuzzySearchRequest, reply *structs.Fu
 			for _, ctx := range fuzzyContexts {
 				switch ctx {
 				// skip the types that use UUID prefix searching
-				case structs.Evals, structs.Deployments, structs.ScalingPolicies, structs.Volumes, structs.Quotas, structs.Recommendations:
+				case structs.Evals, structs.Deployments, structs.ScalingPolicies, structs.Volumes, structs.Quotas:
 					continue
 				default:
 					iter, err := getFuzzyResourceIterator(ctx, aclObj, namespace, ws, state)
@@ -865,9 +860,7 @@ func (s *Search) FuzzySearch(args *structs.FuzzySearchRequest, reply *structs.Fu
 func expandContext(context structs.Context) []structs.Context {
 	switch context {
 	case structs.All:
-		c := make([]structs.Context, len(allContexts))
-		copy(c, allContexts)
-		return c
+		return allContexts()
 	default:
 		return []structs.Context{context}
 	}
@@ -945,9 +938,7 @@ func filteredSearchContexts(aclObj *acl.ACL, namespace string, context structs.C
 				available = append(available, c)
 			}
 		default:
-			if ok := filteredSearchContextsEnt(aclObj, namespace, c); ok {
-				available = append(available, c)
-			}
+			available = append(available, c)
 		}
 	}
 	return available
@@ -963,4 +954,15 @@ func filteredFuzzySearchContexts(aclObj *acl.ACL, namespace string, context stru
 		return expandContext(context)
 	}
 	return filteredSearchContexts(aclObj, namespace, context)
+}
+
+// contextToIndex returns the index name to lookup in the state store.
+func contextToIndex(ctx structs.Context) string {
+	switch ctx {
+	// Handle cases where context name and state store table name do not match
+	case structs.Variables:
+		return state.TableVariables
+	default:
+		return string(ctx)
+	}
 }

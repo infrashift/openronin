@@ -44,20 +44,11 @@ func RequireVault(t *testing.T) {
 	}
 }
 
-// RequireLinux skips tests unless:
-// - running on Linux
-func RequireLinux(t *testing.T) {
-	if runtime.GOOS != "linux" {
-		t.Skip("Test requires Linux")
-	}
-}
-
 // ExecCompatible skips tests unless:
 // - running as root
-// - running on Linux
 func ExecCompatible(t *testing.T) {
-	if runtime.GOOS != "linux" || syscall.Geteuid() != 0 {
-		t.Skip("Test requires root on Linux")
+	if syscall.Geteuid() != 0 {
+		t.Skip("Test requires root")
 	}
 }
 
@@ -71,20 +62,16 @@ func JavaCompatible(t *testing.T) {
 		t.Skipf("Test requires Java: %v", err)
 	}
 
-	if runtime.GOOS != "linux" || syscall.Geteuid() != 0 {
-		t.Skip("Test requires root on Linux")
+	if syscall.Geteuid() != 0 {
+		t.Skip("Test requires root")
 	}
 }
 
 // QemuCompatible skips tests unless:
-// - "qemu-system-x86_64" executable is detected on $PATH (!windows)
-// - "qemu-img" executable is detected on on $PATH (windows)
+// - the "qemu-system-x86_64" executable is on $PATH
 func QemuCompatible(t *testing.T) {
 	// Check if qemu exists
 	bin := "qemu-system-x86_64"
-	if runtime.GOOS == "windows" {
-		bin = "qemu-img"
-	}
 	_, err := exec.Command(bin, "--version").CombinedOutput()
 	if err != nil {
 		t.Skipf("Test requires QEMU (%s)", bin)
@@ -92,13 +79,8 @@ func QemuCompatible(t *testing.T) {
 }
 
 // MountCompatible skips tests unless:
-// - not running as windows
 // - running as root
 func MountCompatible(t *testing.T) {
-	if runtime.GOOS == "windows" {
-		t.Skip("Test requires not using Windows")
-	}
-
 	if syscall.Geteuid() != 0 {
 		t.Skip("Test requires root")
 	}

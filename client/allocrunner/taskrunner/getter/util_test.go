@@ -148,8 +148,6 @@ func TestUtil_getTaskDir(t *testing.T) {
 func TestUtil_environment(t *testing.T) {
 	// not parallel
 
-	testutil.RequireLinux(t)
-
 	homedir.DisableCache = true
 	t.Cleanup(func() {
 		homedir.DisableCache = false

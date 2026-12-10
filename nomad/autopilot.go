@@ -46,7 +46,6 @@ func (d *AutopilotDelegate) AutopilotConfig() *autopilot.Config {
 		MaxTrailingLogs:         c.MaxTrailingLogs,
 		MinQuorum:               c.MinQuorum,
 		ServerStabilizationTime: c.ServerStabilizationTime,
-		Ext:                     autopilotConfigExt(c),
 	}
 
 	return conf
@@ -227,7 +226,6 @@ func (s *Server) autopilotServerFromMetadata(srv *serverParts) (*autopilot.Serve
 		Address:     raft.ServerAddress(srv.Addr.String()),
 		Version:     srv.Build.String(),
 		RaftVersion: srv.RaftVersion,
-		Ext:         s.autopilotServerExt(srv),
 	}
 
 	switch srv.Status {

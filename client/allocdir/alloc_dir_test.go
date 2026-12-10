@@ -11,7 +11,6 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"syscall"
 	"testing"
@@ -88,10 +87,6 @@ func TestAllocDir_BuildAlloc(t *testing.T) {
 //	import cycle, due to testutil transitively importing allocdir. This
 //	should be fixed after DriverManager is implemented.
 func MountCompatible(t *testing.T) {
-	if runtime.GOOS == "windows" {
-		t.Skip("Windows does not support mount")
-	}
-
 	if syscall.Geteuid() != 0 {
 		t.Skip("Must be root to run test")
 	}

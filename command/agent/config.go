@@ -12,7 +12,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"runtime"
 	"sort"
 	"strconv"
 	"strings"
@@ -122,15 +121,6 @@ type Config struct {
 	// SyslogFacility is used to control the syslog facility used.
 	SyslogFacility string `hcl:"syslog_facility"`
 
-	// DisableUpdateCheck is used to disable the periodic update
-	// and security bulletin checking.
-	DisableUpdateCheck *bool `hcl:"disable_update_check"`
-
-	// DisableAnonymousSignature is used to disable setting the
-	// anonymous signature when doing the update check and looking
-	// for security bulletins
-	DisableAnonymousSignature bool `hcl:"disable_anonymous_signature"`
-
 	// Consul contains the configuration for the Consul Agent and
 	// parameters necessary to register services, their checks, and
 	// discover the current Nomad servers.
@@ -167,9 +157,6 @@ type Config struct {
 	// HTTPAPIResponseHeaders allows users to configure the Nomad http agent to
 	// set arbitrary headers on API responses
 	HTTPAPIResponseHeaders map[string]string `hcl:"http_api_response_headers"`
-
-	// Sentinel holds sentinel related settings
-	Sentinel *config.SentinelConfig `hcl:"sentinel"`
 
 	// Autopilot contains the configuration for Autopilot behavior.
 	Autopilot *config.AutopilotConfig `hcl:"autopilot"`
@@ -621,17 +608,6 @@ type ServerConfig struct {
 	// for the EventBufferSize is 1.
 	EventBufferSize *int `hcl:"event_buffer_size"`
 
-	// LicensePath is the path to search for an enterprise license.
-	LicensePath string `hcl:"license_path"`
-
-	// LicenseEnv is the full enterprise license.  If NOMAD_LICENSE
-	// is set, LicenseEnv will be set to the value at startup.
-	LicenseEnv string
-
-	// licenseAdditionalPublicKeys is an internal-only field used to
-	// setup test licenses.
-	licenseAdditionalPublicKeys []string
-
 	// ExtraKeysHCL is used by hcl to surface unexpected keys
 	ExtraKeysHCL []string `hcl:",unusedKeys" json:"-"`
 
@@ -693,7 +669,6 @@ func (s *ServerConfig) Copy() *ServerConfig {
 	ns.EnableEventBroker = pointer.Copy(s.EnableEventBroker)
 	ns.EventBufferSize = pointer.Copy(s.EventBufferSize)
 	ns.JobMaxSourceSize = pointer.Copy(s.JobMaxSourceSize)
-	ns.licenseAdditionalPublicKeys = slices.Clone(s.licenseAdditionalPublicKeys)
 	ns.ExtraKeysHCL = slices.Clone(s.ExtraKeysHCL)
 	ns.Search = s.Search.Copy()
 	ns.RaftBoltConfig = s.RaftBoltConfig.Copy()
@@ -1156,14 +1131,6 @@ func newDevModeConfig(devMode, connectMode bool) (*devModeConfig, error) {
 	mode := &devModeConfig{}
 	mode.defaultMode = devMode
 	if connectMode {
-		if runtime.GOOS != "linux" {
-			// strictly speaking -dev-connect only binds to the
-			// non-localhost interface, but given its purpose
-			// is to support a feature with network namespaces
-			// we'll return an error here rather than let the agent
-			// come up and fail unexpectedly to run jobs
-			return nil, fmt.Errorf("-dev-connect is only supported on linux.")
-		}
 		u, err := users.Current()
 		if err != nil {
 			return nil, fmt.Errorf(
@@ -1187,16 +1154,6 @@ func newDevModeConfig(devMode, connectMode bool) (*devModeConfig, error) {
 }
 
 func (mode *devModeConfig) networkConfig() error {
-	if runtime.GOOS == "windows" {
-		mode.bindAddr = "127.0.0.1"
-		mode.iface = "Loopback Pseudo-Interface 1"
-		return nil
-	}
-	if runtime.GOOS == "darwin" {
-		mode.bindAddr = "127.0.0.1"
-		mode.iface = "lo0"
-		return nil
-	}
 	if mode != nil && mode.connectMode {
 		// if we hit either of the errors here we're in a weird situation
 		// where syscalls to get the list of network interfaces are failing.
@@ -1233,7 +1190,6 @@ func DevConfig(mode *devModeConfig) *Config {
 	conf.DevMode = true
 	conf.Server.BootstrapExpect = 1
 	conf.EnableDebug = true
-	conf.DisableAnonymousSignature = true
 	conf.Consul.AutoAdvertise = pointer.Of(true)
 	conf.Client.NetworkInterface = mode.iface
 	conf.Client.Options = map[string]string{
@@ -1342,13 +1298,11 @@ func DefaultConfig() *Config {
 			CollectionInterval: "1s",
 			collectionInterval: 1 * time.Second,
 		},
-		TLSConfig:          &config.TLSConfig{},
-		Sentinel:           &config.SentinelConfig{},
-		Version:            version.GetVersion(),
-		Autopilot:          config.DefaultAutopilotConfig(),
-		Audit:              &config.AuditConfig{},
-		DisableUpdateCheck: pointer.Of(false),
-		Limits:             config.DefaultLimits(),
+		TLSConfig: &config.TLSConfig{},
+		Version:   version.GetVersion(),
+		Autopilot: config.DefaultAutopilotConfig(),
+		Audit:     &config.AuditConfig{},
+		Limits:    config.DefaultLimits(),
 	}
 }
 
@@ -1431,12 +1385,6 @@ func (c *Config) Merge(b *Config) *Config {
 	}
 	if b.SyslogFacility != "" {
 		result.SyslogFacility = b.SyslogFacility
-	}
-	if b.DisableUpdateCheck != nil {
-		result.DisableUpdateCheck = pointer.Of(*b.DisableUpdateCheck)
-	}
-	if b.DisableAnonymousSignature {
-		result.DisableAnonymousSignature = true
 	}
 
 	// Apply the telemetry config
@@ -1533,14 +1481,6 @@ func (c *Config) Merge(b *Config) *Config {
 		result.UI = result.UI.Merge(b.UI)
 	}
 
-	// Apply the sentinel config
-	if result.Sentinel == nil && b.Sentinel != nil {
-		server := *b.Sentinel
-		result.Sentinel = &server
-	} else if b.Sentinel != nil {
-		result.Sentinel = result.Sentinel.Merge(b.Sentinel)
-	}
-
 	if result.Autopilot == nil && b.Autopilot != nil {
 		autopilot := *b.Autopilot
 		result.Autopilot = &autopilot
@@ -1589,7 +1529,6 @@ func (c *Config) Copy() *Config {
 	nc.Server = c.Server.Copy()
 	nc.ACL = c.ACL.Copy()
 	nc.Telemetry = c.Telemetry.Copy()
-	nc.DisableUpdateCheck = pointer.Copy(c.DisableUpdateCheck)
 	nc.Consul = c.Consul.Copy()
 	nc.Vault = c.Vault.Copy()
 	nc.UI = c.UI.Copy()
@@ -1601,7 +1540,6 @@ func (c *Config) Copy() *Config {
 	nc.Files = slices.Clone(c.Files)
 	nc.TLSConfig = c.TLSConfig.Copy()
 	nc.HTTPAPIResponseHeaders = maps.Clone(c.HTTPAPIResponseHeaders)
-	nc.Sentinel = c.Sentinel.Copy()
 	nc.Autopilot = c.Autopilot.Copy()
 	nc.Plugins = helper.CopySlice(c.Plugins)
 	nc.Limits = c.Limits.Copy()
@@ -1986,9 +1924,6 @@ func (s *ServerConfig) Merge(b *ServerConfig) *ServerConfig {
 	}
 	if b.ServerJoin != nil {
 		result.ServerJoin = result.ServerJoin.Merge(b.ServerJoin)
-	}
-	if b.LicensePath != "" {
-		result.LicensePath = b.LicensePath
 	}
 
 	if b.EnableEventBroker != nil {

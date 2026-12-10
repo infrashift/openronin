@@ -32,20 +32,19 @@ import (
 
 // TestServerConfig is the main server configuration struct.
 type TestServerConfig struct {
-	NodeName          string        `json:"name,omitempty"`
-	DataDir           string        `json:"data_dir,omitempty"`
-	Region            string        `json:"region,omitempty"`
-	DisableCheckpoint bool          `json:"disable_update_check"`
-	LogLevel          string        `json:"log_level,omitempty"`
-	Consul            *Consul       `json:"consul,omitempty"`
-	AdvertiseAddrs    *Advertise    `json:"advertise,omitempty"`
-	Ports             *PortsConfig  `json:"ports,omitempty"`
-	Server            *ServerConfig `json:"server,omitempty"`
-	Client            *ClientConfig `json:"client,omitempty"`
-	Vault             *VaultConfig  `json:"vault,omitempty"`
-	ACL               *ACLConfig    `json:"acl,omitempty"`
-	DevMode           bool          `json:"-"`
-	Stdout, Stderr    io.Writer     `json:"-"`
+	NodeName       string        `json:"name,omitempty"`
+	DataDir        string        `json:"data_dir,omitempty"`
+	Region         string        `json:"region,omitempty"`
+	LogLevel       string        `json:"log_level,omitempty"`
+	Consul         *Consul       `json:"consul,omitempty"`
+	AdvertiseAddrs *Advertise    `json:"advertise,omitempty"`
+	Ports          *PortsConfig  `json:"ports,omitempty"`
+	Server         *ServerConfig `json:"server,omitempty"`
+	Client         *ClientConfig `json:"client,omitempty"`
+	Vault          *VaultConfig  `json:"vault,omitempty"`
+	ACL            *ACLConfig    `json:"acl,omitempty"`
+	DevMode        bool          `json:"-"`
+	Stdout, Stderr io.Writer     `json:"-"`
 }
 
 // Consul is used to configure the communication with Consul
@@ -103,9 +102,8 @@ type ServerConfigCallback func(c *TestServerConfig)
 func defaultServerConfig() *TestServerConfig {
 	ports := ci.PortAllocator.Grab(3)
 	return &TestServerConfig{
-		NodeName:          fmt.Sprintf("node-%d", ports[0]),
-		DisableCheckpoint: true,
-		LogLevel:          "DEBUG",
+		NodeName: fmt.Sprintf("node-%d", ports[0]),
+		LogLevel: "DEBUG",
 		Ports: &PortsConfig{
 			HTTP: ports[0],
 			RPC:  ports[1],

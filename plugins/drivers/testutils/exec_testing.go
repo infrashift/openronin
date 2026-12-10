@@ -10,7 +10,6 @@ import (
 	"os"
 	"reflect"
 	"regexp"
-	"runtime"
 	"strings"
 	"sync"
 	"testing"
@@ -25,11 +24,6 @@ import (
 
 func ExecTaskStreamingConformanceTests(t *testing.T, driver *DriverHarness, taskID string) {
 	t.Helper()
-
-	if runtime.GOOS == "windows" {
-		// tests assume unix-ism now
-		t.Skip("test assume unix tasks")
-	}
 
 	TestExecTaskStreamingBasicResponses(t, driver, taskID)
 	TestExecFSIsolation(t, driver, taskID)

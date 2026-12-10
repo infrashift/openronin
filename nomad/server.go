@@ -283,9 +283,6 @@ type Server struct {
 	// Nomad router.
 	statsFetcher *StatsFetcher
 
-	// EnterpriseState is used to fill in state for Pro/Ent builds
-	EnterpriseState
-
 	left         bool
 	shutdown     bool
 	shutdownLock sync.Mutex
@@ -324,11 +321,6 @@ func NewServer(config *Config, consulCatalog consul.CatalogAPI, consulConfigEntr
 
 	// Create the logger
 	logger := config.Logger.ResetNamedIntercept("nomad")
-
-	// Validate enterprise license before anything stateful happens
-	if err = config.LicenseConfig.Validate(); err != nil {
-		return nil, err
-	}
 
 	// Create the server
 	s := &Server{
@@ -461,10 +453,8 @@ func NewServer(config *Config, consulCatalog consul.CatalogAPI, consulConfigEntr
 	// Setup the node drainer.
 	s.setupNodeDrainer()
 
-	// Setup the enterprise state
-	if err := s.setupEnterprise(config); err != nil {
-		return nil, err
-	}
+	// Set up autopilot
+	s.setupAutopilot(config)
 
 	// Monitor leadership changes
 	go s.monitorLeadership()
@@ -495,9 +485,6 @@ func NewServer(config *Config, consulCatalog consul.CatalogAPI, consulConfigEntr
 
 	// Emit raft and state store metrics
 	go s.EmitRaftStats(10*time.Second, s.shutdownCh)
-
-	// Start enterprise background workers
-	s.startEnterpriseBackground()
 
 	// Enable the keyring replicator on servers; the replicator has to
 	// be created before the RPC server and FSM but needs them to
@@ -854,13 +841,6 @@ func (s *Server) Reload(newConfig *Config) error {
 		}
 	}
 
-	if newConfig.LicenseConfig.LicenseEnvBytes != "" || newConfig.LicenseConfig.LicensePath != "" {
-		if err = s.EnterpriseState.ReloadLicense(newConfig); err != nil {
-			s.logger.Error("error reloading license", "error", err)
-			_ = multierror.Append(&mErr, err)
-		}
-	}
-
 	// Because this is a new configuration, we extract the worker pool arguments without acquiring a lock
 	workerPoolArgs := getSchedulerWorkerPoolArgsFromConfigLocked(newConfig)
 	if reload, newVals := shouldReloadSchedulers(s, workerPoolArgs); reload {
@@ -1092,8 +1072,6 @@ func (s *Server) setupDeploymentWatcher() error {
 	s.deploymentWatcher = deploymentwatcher.NewDeploymentsWatcher(
 		s.logger,
 		raftShim,
-		NewDeploymentEndpoint(s, nil),
-		NewJobEndpoints(s, nil),
 		s.config.DeploymentQueryRateLimit,
 		deploymentwatcher.CrossDeploymentUpdateBatchDuration,
 	)
@@ -1134,8 +1112,7 @@ func (s *Server) setupConsul(consulConfigEntries consul.ConfigAPI, consulACLs co
 
 // setupVaultClient is used to set up the Vault API client.
 func (s *Server) setupVaultClient() error {
-	delegate := s.entVaultDelegate()
-	v, err := NewVaultClient(s.config.VaultConfig, s.logger, s.purgeVaultAccessors, delegate)
+	v, err := NewVaultClient(s.config.VaultConfig, s.logger, s.purgeVaultAccessors, &VaultNoopDelegate{})
 	if err != nil {
 		return err
 	}
@@ -1276,9 +1253,6 @@ func (s *Server) setupRpcServer(server *rpc.Server, ctx *RPCContext) {
 	_ = server.Register(NewVariablesEndpoint(s, ctx, s.encrypter))
 
 	// Register non-streaming
-
-	ent := NewEnterpriseEndpoints(s, ctx)
-	ent.Register(server)
 }
 
 // setupRaft is used to setup and initialize Raft

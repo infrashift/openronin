@@ -12,7 +12,6 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
-	"runtime"
 	"strings"
 	"time"
 
@@ -238,11 +237,6 @@ func (d *Driver) buildFingerprint() *drivers.Fingerprint {
 	}
 
 	bin := "qemu-system-x86_64"
-	if runtime.GOOS == "windows" {
-		// On windows, the "qemu-system-x86_64" command does not respond to the
-		// version flag.
-		bin = "qemu-img"
-	}
 	outBytes, err := exec.Command(bin, "--version").Output()
 	if err != nil {
 		// return no error, as it isn't an error to not find qemu, it just means we
@@ -473,9 +467,6 @@ func (d *Driver) StartTask(cfg *drivers.TaskConfig) (*drivers.TaskHandle, *drive
 
 	var monitorPath string
 	if driverConfig.GracefulShutdown {
-		if runtime.GOOS == "windows" {
-			return nil, nil, errors.New("QEMU graceful shutdown is unsupported on the Windows platform")
-		}
 		// This socket will be used to manage the virtual machine (for example,
 		// to perform graceful shutdowns)
 		monitorPath = filepath.Join(taskDir, qemuMonitorSocketName)
@@ -487,9 +478,6 @@ func (d *Driver) StartTask(cfg *drivers.TaskConfig) (*drivers.TaskHandle, *drive
 	}
 
 	if driverConfig.GuestAgent {
-		if runtime.GOOS == "windows" {
-			return nil, nil, errors.New("QEMU Guest Agent socket is unsupported on the Windows platform")
-		}
 		// This socket will be used to communicate with the Guest Agent (if it's running)
 		agentSocketPath := filepath.Join(taskDir, qemuGuestAgentSocketName)
 		if err := validateSocketPath(agentSocketPath); err != nil {
@@ -541,9 +529,6 @@ func (d *Driver) StartTask(cfg *drivers.TaskConfig) (*drivers.TaskHandle, *drive
 
 	// If using KVM, add optimization args
 	if accelerator == "kvm" {
-		if runtime.GOOS == "windows" {
-			return nil, nil, errors.New("KVM accelerator is unsupported on the Windows platform")
-		}
 		args = append(args,
 			"-enable-kvm",
 			"-cpu", "host",

@@ -9,7 +9,6 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
-	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -46,26 +45,23 @@ func TestConfig_Merge(t *testing.T) {
 		AdvertiseAddrs: &AdvertiseAddrs{},
 		Vault:          &config.VaultConfig{},
 		Consul:         &config.ConsulConfig{},
-		Sentinel:       &config.SentinelConfig{},
 		Autopilot:      &config.AutopilotConfig{},
 	}
 
 	c2 := &Config{
-		Region:                    "global",
-		Datacenter:                "dc1",
-		NodeName:                  "node1",
-		DataDir:                   "/tmp/dir1",
-		PluginDir:                 "/tmp/pluginDir1",
-		LogLevel:                  "INFO",
-		LogJson:                   false,
-		EnableDebug:               false,
-		LeaveOnInt:                false,
-		LeaveOnTerm:               false,
-		EnableSyslog:              false,
-		SyslogFacility:            "local0.info",
-		DisableUpdateCheck:        pointer.Of(false),
-		DisableAnonymousSignature: false,
-		BindAddr:                  "127.0.0.1",
+		Region:         "global",
+		Datacenter:     "dc1",
+		NodeName:       "node1",
+		DataDir:        "/tmp/dir1",
+		PluginDir:      "/tmp/pluginDir1",
+		LogLevel:       "INFO",
+		LogJson:        false,
+		EnableDebug:    false,
+		LeaveOnInt:     false,
+		LeaveOnTerm:    false,
+		EnableSyslog:   false,
+		SyslogFacility: "local0.info",
+		BindAddr:       "127.0.0.1",
 		Telemetry: &Telemetry{
 			StatsiteAddr:                       "127.0.0.1:8125",
 			StatsdAddr:                         "127.0.0.1:8125",
@@ -235,21 +231,19 @@ func TestConfig_Merge(t *testing.T) {
 	}
 
 	c3 := &Config{
-		Region:                    "global",
-		Datacenter:                "dc2",
-		NodeName:                  "node2",
-		DataDir:                   "/tmp/dir2",
-		PluginDir:                 "/tmp/pluginDir2",
-		LogLevel:                  "DEBUG",
-		LogJson:                   true,
-		EnableDebug:               true,
-		LeaveOnInt:                true,
-		LeaveOnTerm:               true,
-		EnableSyslog:              true,
-		SyslogFacility:            "local0.debug",
-		DisableUpdateCheck:        pointer.Of(true),
-		DisableAnonymousSignature: true,
-		BindAddr:                  "127.0.0.2",
+		Region:         "global",
+		Datacenter:     "dc2",
+		NodeName:       "node2",
+		DataDir:        "/tmp/dir2",
+		PluginDir:      "/tmp/pluginDir2",
+		LogLevel:       "DEBUG",
+		LogJson:        true,
+		EnableDebug:    true,
+		LeaveOnInt:     true,
+		LeaveOnTerm:    true,
+		EnableSyslog:   true,
+		SyslogFacility: "local0.debug",
+		BindAddr:       "127.0.0.2",
 		Audit: &config.AuditConfig{
 			Enabled: pointer.Of(true),
 			Sinks: []*config.AuditSink{
@@ -421,15 +415,6 @@ func TestConfig_Merge(t *testing.T) {
 			ServerAutoJoin:       &trueValue,
 			ClientAutoJoin:       &trueValue,
 			ChecksUseAdvertise:   &trueValue,
-		},
-		Sentinel: &config.SentinelConfig{
-			Imports: []*config.SentinelImport{
-				{
-					Name: "foo",
-					Path: "foo",
-					Args: []string{"a", "b", "c"},
-				},
-			},
 		},
 		Autopilot: &config.AutopilotConfig{
 			CleanupDeadServers:      &trueValue,
@@ -701,38 +686,17 @@ func TestConfig_Listener(t *testing.T) {
 func TestConfig_DevModeFlag(t *testing.T) {
 	ci.Parallel(t)
 
+	testutil.RequireRoot(t)
 	cases := []struct {
 		dev         bool
 		connect     bool
 		expected    *devModeConfig
 		expectedErr string
-	}{}
-	if runtime.GOOS != "linux" {
-		cases = []struct {
-			dev         bool
-			connect     bool
-			expected    *devModeConfig
-			expectedErr string
-		}{
-			{false, false, nil, ""},
-			{true, false, &devModeConfig{defaultMode: true, connectMode: false}, ""},
-			{true, true, nil, "-dev-connect is only supported on linux"},
-			{false, true, nil, "-dev-connect is only supported on linux"},
-		}
-	}
-	if runtime.GOOS == "linux" {
-		testutil.RequireRoot(t)
-		cases = []struct {
-			dev         bool
-			connect     bool
-			expected    *devModeConfig
-			expectedErr string
-		}{
-			{false, false, nil, ""},
-			{true, false, &devModeConfig{defaultMode: true, connectMode: false}, ""},
-			{true, true, &devModeConfig{defaultMode: true, connectMode: true}, ""},
-			{false, true, &devModeConfig{defaultMode: false, connectMode: true}, ""},
-		}
+	}{
+		{false, false, nil, ""},
+		{true, false, &devModeConfig{defaultMode: true, connectMode: false}, ""},
+		{true, true, &devModeConfig{defaultMode: true, connectMode: true}, ""},
+		{false, true, &devModeConfig{defaultMode: false, connectMode: true}, ""},
 	}
 	for _, c := range cases {
 		t.Run("", func(t *testing.T) {

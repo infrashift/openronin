@@ -1,8 +1,6 @@
 // Copyright (c) HashiCorp, Inc.
 // SPDX-License-Identifier: MPL-2.0
 
-//go:build !windows
-
 package rawexec
 
 import (
@@ -11,7 +9,6 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
-	"runtime"
 	"strconv"
 	"strings"
 	"syscall"
@@ -19,7 +16,6 @@ import (
 	"time"
 
 	"github.com/hashicorp/nomad/ci"
-	clienttestutil "github.com/hashicorp/nomad/client/testutil"
 	"github.com/hashicorp/nomad/helper/testtask"
 	"github.com/hashicorp/nomad/helper/uuid"
 	basePlug "github.com/hashicorp/nomad/plugins/base"
@@ -32,7 +28,6 @@ import (
 
 func TestRawExecDriver_User(t *testing.T) {
 	ci.Parallel(t)
-	clienttestutil.RequireLinux(t)
 	require := require.New(t)
 
 	d := newEnabledRawExecDriver(t)
@@ -62,7 +57,6 @@ func TestRawExecDriver_User(t *testing.T) {
 
 func TestRawExecDriver_Signal(t *testing.T) {
 	ci.Parallel(t)
-	clienttestutil.RequireLinux(t)
 
 	require := require.New(t)
 
@@ -206,7 +200,6 @@ func TestRawExecDriver_StartWaitStop(t *testing.T) {
 // task processes are cleaned up.
 func TestRawExecDriver_DestroyKillsAll(t *testing.T) {
 	ci.Parallel(t)
-	clienttestutil.RequireLinux(t)
 
 	d := newEnabledRawExecDriver(t)
 	harness := dtestutil.NewDriverHarness(t, d)
@@ -305,9 +298,6 @@ func TestRawExecDriver_DestroyKillsAll(t *testing.T) {
 
 func TestRawExec_ExecTaskStreaming(t *testing.T) {
 	ci.Parallel(t)
-	if runtime.GOOS == "darwin" {
-		t.Skip("skip running exec tasks on darwin as darwin has restrictions on starting tty shells")
-	}
 	require := require.New(t)
 
 	d := newEnabledRawExecDriver(t)
@@ -341,7 +331,6 @@ func TestRawExec_ExecTaskStreaming(t *testing.T) {
 
 func TestRawExec_ExecTaskStreaming_User(t *testing.T) {
 	ci.Parallel(t)
-	clienttestutil.RequireLinux(t)
 
 	d := newEnabledRawExecDriver(t)
 
@@ -389,7 +378,6 @@ func TestRawExec_ExecTaskStreaming_User(t *testing.T) {
 
 func TestRawExecDriver_NoCgroup(t *testing.T) {
 	ci.Parallel(t)
-	clienttestutil.RequireLinux(t)
 
 	expectedBytes, err := os.ReadFile("/proc/self/cgroup")
 	require.NoError(t, err)

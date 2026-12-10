@@ -10,7 +10,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"runtime"
 	"strconv"
 	"strings"
 	"sync"
@@ -69,29 +68,6 @@ func testResources(allocID, task string) *drivers.Resources {
 	}
 
 	return r
-}
-
-func TestExecDriver_Fingerprint_NonLinux(t *testing.T) {
-	ci.Parallel(t)
-	require := require.New(t)
-	if runtime.GOOS == "linux" {
-		t.Skip("Test only available not on Linux")
-	}
-
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
-
-	d := NewExecDriver(ctx, testlog.HCLogger(t))
-	harness := dtestutil.NewDriverHarness(t, d)
-
-	fingerCh, err := harness.Fingerprint(context.Background())
-	require.NoError(err)
-	select {
-	case finger := <-fingerCh:
-		require.Equal(drivers.HealthStateUndetected, finger.Health)
-	case <-time.After(time.Duration(testutil.TestMultiplier()*5) * time.Second):
-		require.Fail("timeout receiving fingerprint")
-	}
 }
 
 func TestExecDriver_Fingerprint(t *testing.T) {

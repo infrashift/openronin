@@ -204,7 +204,9 @@ func collectChanges(base string) (changes, error) {
 	if err != nil {
 		return nil, err
 	}
-	untracked, err := gitOutput("ls-files", "--others", "--exclude-standard")
+	// The scripts run this command in tools/. Without "--full-name" and the
+	// root pathspec ":/", git lists only the untracked files in tools/.
+	untracked, err := gitOutput("ls-files", "--others", "--exclude-standard", "--full-name", "--", ":/")
 	if err != nil {
 		return nil, err
 	}
