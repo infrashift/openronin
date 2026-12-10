@@ -24,7 +24,7 @@ description: "The phases of the OpenRonin fork and the clean-room features after
 | 2e | Rootful Podman puts each container in its own user namespace (`userns = "auto"` by default), with ID-mapped mounts for the task files. See [ADR-0024](/decisions/adr-0024-rootful-podman-with-a-user-namespace-for-each-container--01a260e40d7b.md) |
 | 3 | Rename to OpenRonin. Set the version to v0.1.0. See [ADR-0017](/decisions/adr-0017-first-release-is-v0-1-0--01a25e85a325.md) |
 | 3b | Release only tar.gz archives for amd64 and arm64, with a checksum file. Delete `.release/`. See [ADR-0025](/decisions/adr-0025-release-only-tar-gz-archives--01a261022583.md) |
-| 4 | Go 1.27 and dependency upgrades |
+| 4 | Go 1.27 and dependency upgrades. Replace the Vault client module with the OpenBao client module. See [ADR-0026](/decisions/adr-0026-use-the-openbao-client-module--01a261216ab3.md) |
 | 5 | CUE replaces HCL |
 | 5b | The agent reads its settings only from CUE files. Only `-config`, `-dev`, `-dev-connect`, `-t` and `-validate` stay. See [ADR-0021](/decisions/adr-0021-agent-configuration-comes-only-from-cue-files--01a26080d68b.md) |
 | 5c | Ceph RBD block volumes without CSI, and a reload of static host volumes. See [ADR-0023](/decisions/adr-0023-ceph-rbd-block-volumes--01a260e23605.md) |
