@@ -72,7 +72,7 @@ func TestApplyImportsAfterImportCommit(t *testing.T) {
 	writeFile(t, root, "imp/x.go", "a\nB\nc\n")
 	writeFile(t, root, "imp/new.go", "n\n")
 
-	got, err := collectChanges("HEAD~1", []string{"imp/"})
+	got, err := collectChanges("HEAD~1", []string{"imp"})
 	if err != nil {
 		t.Fatal(err)
 	}
