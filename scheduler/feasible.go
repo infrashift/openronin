@@ -309,42 +309,15 @@ func (c *DriverChecker) Feasible(option *structs.Node) bool {
 	return false
 }
 
-// hasDrivers is used to check if the node has all the appropriate
-// drivers for this task group. Drivers are registered as node attribute
-// like "driver.docker=1" with their corresponding version.
+// hasDrivers reports whether the node has a detected and healthy driver for
+// each driver that the task group uses.
 func (c *DriverChecker) hasDrivers(option *structs.Node) bool {
 	for driver := range c.drivers {
-		driverStr := fmt.Sprintf("driver.%s", driver)
-
-		// COMPAT: Remove in 0.10: As of Nomad 0.8, nodes have a DriverInfo that
-		// corresponds with every driver. As a Nomad server might be on a later
-		// version than a Nomad client, we need to check for compatibility here
-		// to verify the client supports this.
-		if driverInfo, ok := option.Drivers[driver]; ok {
-			if driverInfo == nil {
-				c.ctx.Logger().Named("driver_checker").Warn("node has no driver info set", "node_id", option.ID, "driver", driver)
-				return false
-			}
-
-			if driverInfo.Detected && driverInfo.Healthy {
-				continue
-			} else {
-				return false
-			}
-		}
-
-		value, ok := option.Attributes[driverStr]
-		if !ok {
+		driverInfo, ok := option.Drivers[driver]
+		if !ok || driverInfo == nil {
 			return false
 		}
-
-		enabled, err := strconv.ParseBool(value)
-		if err != nil {
-			c.ctx.Logger().Named("driver_checker").Warn("node has invalid driver setting", "node_id", option.ID, "driver", driver, "val", value)
-			return false
-		}
-
-		if !enabled {
+		if !driverInfo.Detected || !driverInfo.Healthy {
 			return false
 		}
 	}
@@ -1083,9 +1056,7 @@ func (c *DeviceChecker) hasDevices(option *structs.Node) bool {
 		return true
 	}
 
-	// COMPAT(0.11): Remove in 0.11
-	// The node does not have the new resources object so it can not have any
-	// devices
+	// A node without node resources has no devices.
 	if option.NodeResources == nil {
 		return false
 	}

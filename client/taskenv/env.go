@@ -710,7 +710,6 @@ func (b *Builder) setTask(task *structs.Task) *Builder {
 		b.envvars[k] = v
 	}
 
-	// COMPAT(0.11): Remove in 0.11
 	if task.Resources == nil {
 		b.memLimit = 0
 		b.memMaxLimit = 0

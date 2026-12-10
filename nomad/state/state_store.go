@@ -4047,7 +4047,6 @@ func (s *StateStore) ReconcileJobSummaries(index uint64) error {
 	if err != nil {
 		return err
 	}
-	// COMPAT: Remove after 0.11
 	// Iterate over jobs to build a list of parent jobs and their children
 	parentMap := make(map[string][]*structs.Job)
 	for {
@@ -4069,6 +4068,7 @@ func (s *StateStore) ReconcileJobSummaries(index uint64) error {
 		return err
 	}
 
+	// semscope: allow(NASA-P10-02) The loop ends when the iterator has no more jobs. The table is finite.
 	for {
 		rawJob := iter.Next()
 		if rawJob == nil {
@@ -4077,10 +4077,8 @@ func (s *StateStore) ReconcileJobSummaries(index uint64) error {
 		job := rawJob.(*structs.Job)
 
 		if job.IsParameterized() || job.IsPeriodic() {
-			// COMPAT: Remove after 0.11
-
-			// The following block of code fixes incorrect child summaries due to a bug
-			// See https://github.com/hashicorp/nomad/issues/3886 for details
+			// A periodic or parameterized job is a parent job. Its summary
+			// counts its child jobs, not allocations.
 			rawSummary, err := txn.First("job_summary", "id", job.Namespace, job.ID)
 			if err != nil {
 				return err

@@ -5,6 +5,7 @@ package command
 
 import (
 	"fmt"
+	"strconv"
 	"strings"
 
 	"github.com/hashicorp/nomad/api"
@@ -125,12 +126,12 @@ func (c *AllocStopCommand) Run(args []string) int {
 		return 1
 	}
 
-	var opts *api.QueryOptions
+	var opts *api.WriteOptions
 	if noShutdownDelay {
-		opts = &api.QueryOptions{Params: map[string]string{"no_shutdown_delay": "true"}}
+		opts = &api.WriteOptions{Params: map[string]string{"no_shutdown_delay": strconv.FormatBool(noShutdownDelay)}}
 	}
 
-	resp, err := client.Allocations().Stop(alloc, opts)
+	resp, err := client.Allocations().Stop(alloc.ID, opts)
 	if err != nil {
 		c.Ui.Error(fmt.Sprintf("Error stopping allocation: %s", err))
 		return 1

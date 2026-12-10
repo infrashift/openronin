@@ -473,55 +473,22 @@ func TestDriverChecker_DriverInfo(t *testing.T) {
 		}
 	}
 }
-func TestDriverChecker_Compatibility(t *testing.T) {
+
+// TestDriverChecker_AttributeOnly checks that a driver attribute without
+// driver information does not make a node feasible. Nomad 1.6.1 accepted the
+// attribute for clients older than Nomad 0.8.
+func TestDriverChecker_AttributeOnly(t *testing.T) {
 	ci.Parallel(t)
 
 	_, ctx := testContext(t)
-	nodes := []*structs.Node{
-		mock.Node(),
-		mock.Node(),
-		mock.Node(),
-		mock.Node(),
-	}
-	for _, n := range nodes {
-		// force compatibility mode
-		n.Drivers = nil
-	}
-	nodes[0].Attributes["driver.foo"] = "1"
-	nodes[1].Attributes["driver.foo"] = "0"
-	nodes[2].Attributes["driver.foo"] = "true"
-	nodes[3].Attributes["driver.foo"] = "False"
+	checker := NewDriverChecker(ctx, map[string]struct{}{"foo": {}})
 
-	drivers := map[string]struct{}{
-		"exec": {},
-		"foo":  {},
-	}
-	checker := NewDriverChecker(ctx, drivers)
-	cases := []struct {
-		Node   *structs.Node
-		Result bool
-	}{
-		{
-			Node:   nodes[0],
-			Result: true,
-		},
-		{
-			Node:   nodes[1],
-			Result: false,
-		},
-		{
-			Node:   nodes[2],
-			Result: true,
-		},
-		{
-			Node:   nodes[3],
-			Result: false,
-		},
-	}
-
-	for i, c := range cases {
-		if act := checker.Feasible(c.Node); act != c.Result {
-			t.Fatalf("case(%d) failed: got %v; want %v", i, act, c.Result)
+	for _, v := range []string{"1", "true"} {
+		node := mock.Node()
+		node.Drivers = nil
+		node.Attributes["driver.foo"] = v
+		if checker.Feasible(node) {
+			t.Fatalf("node with only the attribute %q is feasible", v)
 		}
 	}
 }

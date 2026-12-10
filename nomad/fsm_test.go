@@ -3057,24 +3057,6 @@ func TestFSM_ReconcileParentJobSummary(t *testing.T) {
 	require.Equal(&expected, out1)
 }
 
-func TestFSM_LeakedDeployments(t *testing.T) {
-	ci.Parallel(t)
-	require := require.New(t)
-
-	// Add some state
-	fsm := testFSM(t)
-	state := fsm.State()
-	d := mock.Deployment()
-	require.NoError(state.UpsertDeployment(1000, d))
-
-	// Verify the contents
-	fsm2 := testSnapshotRestore(t, fsm)
-	state2 := fsm2.State()
-	out, _ := state2.DeploymentByID(nil, d.ID)
-	require.NotNil(out)
-	require.Equal(structs.DeploymentStatusCancelled, out.Status)
-}
-
 func TestFSM_Autopilot(t *testing.T) {
 	ci.Parallel(t)
 	fsm := testFSM(t)

@@ -334,18 +334,18 @@ func TestAllocations_Stop(t *testing.T) {
 	must.NoError(t, err)
 
 	// List allocations.
-	stubs, qm, err := a.List(&QueryOptions{WaitIndex: wm.LastIndex})
+	stubs, _, err := a.List(&QueryOptions{WaitIndex: wm.LastIndex})
 	must.NoError(t, err)
 	must.SliceLen(t, 1, stubs)
 
 	// Stop the first allocation.
-	resp, err := a.Stop(&Allocation{ID: stubs[0].ID}, &QueryOptions{WaitIndex: qm.LastIndex})
+	resp, err := a.Stop(stubs[0].ID, nil)
 	must.NoError(t, err)
 	test.UUIDv4(t, resp.EvalID)
 	test.NonZero(t, resp.LastIndex)
 
 	// Stop allocation that doesn't exist.
-	resp, err = a.Stop(&Allocation{ID: "invalid"}, &QueryOptions{WaitIndex: qm.LastIndex})
+	resp, err = a.Stop("invalid", nil)
 	must.Error(t, err)
 }
 

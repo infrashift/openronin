@@ -625,10 +625,6 @@ type LogConfig struct {
 	MaxFiles      *int `mapstructure:"max_files" hcl:"max_files,optional"`
 	MaxFileSizeMB *int `mapstructure:"max_file_size" hcl:"max_file_size,optional"`
 
-	// COMPAT(1.6.0): Enabled had to be swapped for Disabled to fix a backwards
-	// compatibility bug when restoring pre-1.5.4 jobs. Remove in 1.6.0
-	Enabled *bool `mapstructure:"enabled" hcl:"enabled,optional"`
-
 	Disabled *bool `mapstructure:"disabled" hcl:"disabled,optional"`
 }
 
@@ -839,7 +835,6 @@ type Template struct {
 	LeftDelim     *string        `mapstructure:"left_delimiter" hcl:"left_delimiter,optional"`
 	RightDelim    *string        `mapstructure:"right_delimiter" hcl:"right_delimiter,optional"`
 	Envvars       *bool          `mapstructure:"env" hcl:"env,optional"`
-	VaultGrace    *time.Duration `mapstructure:"vault_grace" hcl:"vault_grace,optional"`
 	Wait          *WaitConfig    `mapstructure:"wait" hcl:"wait,block"`
 	ErrMissingKey *bool          `mapstructure:"error_on_missing_key" hcl:"error_on_missing_key,optional"`
 }
@@ -887,10 +882,6 @@ func (tmpl *Template) Canonicalize() {
 	}
 	if tmpl.ErrMissingKey == nil {
 		tmpl.ErrMissingKey = pointerOf(false)
-	}
-	//COMPAT(0.12) VaultGrace is deprecated and unused as of Vault 0.5
-	if tmpl.VaultGrace == nil {
-		tmpl.VaultGrace = pointerOf(time.Duration(0))
 	}
 }
 

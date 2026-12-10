@@ -737,6 +737,23 @@ func TestAgent_ClientConfig_JobMaxSourceSize(t *testing.T) {
 	must.Eq(t, 1e6, serverConf.JobMaxSourceSize)
 }
 
+// TestAgent_ClientConfig_RemovedOptions checks that the agent refuses a client
+// option name that OpenRonin removed, and accepts the new name.
+func TestAgent_ClientConfig_RemovedOptions(t *testing.T) {
+	ci.Parallel(t)
+
+	conf := DevConfig(nil)
+	must.NoError(t, conf.normalizeAddrs())
+
+	conf.Client.Options = map[string]string{"env.blacklist": "SECRET"}
+	_, err := convertClientConfig(conf)
+	must.ErrorContains(t, err, `client option "env.blacklist" was removed, use "env.denylist"`)
+
+	conf.Client.Options = map[string]string{"env.denylist": "SECRET"}
+	_, err = convertClientConfig(conf)
+	must.NoError(t, err)
+}
+
 func TestAgent_ClientConfig_ReservedCores(t *testing.T) {
 	ci.Parallel(t)
 	conf := DefaultConfig()

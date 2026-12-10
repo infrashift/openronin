@@ -245,6 +245,7 @@ func TestSetWriteOptions(t *testing.T) {
 		Namespace:        "bar",
 		AuthToken:        "foobar",
 		IdempotencyToken: "idempotent",
+		Params:           map[string]string{"no_shutdown_delay": "true"},
 	}
 	r.setWriteOptions(q)
 
@@ -255,6 +256,11 @@ func TestSetWriteOptions(t *testing.T) {
 		t.Fatalf("bad: %v", r.params)
 	}
 	if r.params.Get("idempotency_token") != "idempotent" {
+		t.Fatalf("bad: %v", r.params)
+	}
+	// Nomad 1.6.1 dropped write parameters, so "alloc stop
+	// -no-shutdown-delay" did not send the parameter.
+	if r.params.Get("no_shutdown_delay") != "true" {
 		t.Fatalf("bad: %v", r.params)
 	}
 	if r.token != "foobar" {

@@ -267,8 +267,8 @@ func getHealthParams(now time.Time, tg *structs.TaskGroup, isDeploy bool) (deadl
 	} else {
 		strategy := tg.Migrate
 		if strategy == nil {
-			// For backwards compat with pre-0.8 allocations that
-			// don't have a migrate strategy set.
+			// Use the default strategy when the group has no migrate
+			// strategy.
 			strategy = structs.DefaultMigrateStrategy()
 		}
 

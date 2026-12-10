@@ -491,26 +491,6 @@ func TestJob_Warnings(t *testing.T) {
 			},
 		},
 		{
-			Name:     "Template.VaultGrace Deprecated",
-			Expected: []string{"VaultGrace has been deprecated as of Nomad 0.11 and ignored since Vault 0.5. Please remove VaultGrace / vault_grace from template block."},
-			Job: &Job{
-				Type: JobTypeService,
-				TaskGroups: []*TaskGroup{
-					{
-						Tasks: []*Task{
-							{
-								Templates: []*Template{
-									{
-										VaultGrace: 1,
-									},
-								},
-							},
-						},
-					},
-				},
-			},
-		},
-		{
 			Name:     "Update.MaxParallel warning",
 			Expected: []string{"Update max parallel count is greater than task group count (5 > 2). A destructive change would result in the simultaneous replacement of all allocations."},
 			Job: &Job{
@@ -2895,7 +2875,6 @@ func TestTemplate_Copy(t *testing.T) {
 		LeftDelim:  "[[",
 		RightDelim: "]]",
 		Envvars:    true,
-		VaultGrace: time.Minute,
 		Wait: &WaitConfig{
 			Min: pointer.Of(time.Second),
 			Max: pointer.Of(time.Minute),
@@ -2916,7 +2895,6 @@ func TestTemplate_Copy(t *testing.T) {
 	t1.LeftDelim = "(("
 	t1.RightDelim = "))"
 	t1.Envvars = false
-	t1.VaultGrace = 2 * time.Minute
 	t1.Wait.Min = pointer.Of(2 * time.Second)
 	t1.Wait.Max = pointer.Of(2 * time.Minute)
 
@@ -2933,7 +2911,6 @@ func TestTemplate_Copy(t *testing.T) {
 	require.NotEqual(t, t1.LeftDelim, t2.LeftDelim)
 	require.NotEqual(t, t1.RightDelim, t2.RightDelim)
 	require.NotEqual(t, t1.Envvars, t2.Envvars)
-	require.NotEqual(t, t1.VaultGrace, t2.VaultGrace)
 	require.NotEqual(t, t1.Wait.Min, t2.Wait.Min)
 	require.NotEqual(t, t1.Wait.Max, t2.Wait.Max)
 
@@ -7555,7 +7532,6 @@ func TestTemplate_Equal(t *testing.T) {
 		LeftDelim:  "{",
 		RightDelim: "}",
 		Envvars:    true,
-		VaultGrace: 1 * time.Second,
 		Wait: &WaitConfig{
 			Min: pointer.Of[time.Duration](1),
 			Max: pointer.Of[time.Duration](2),
@@ -7607,9 +7583,6 @@ func TestTemplate_Equal(t *testing.T) {
 	}, {
 		Field: "Envvars",
 		Apply: func(t *Template) { t.Envvars = false },
-	}, {
-		Field: "VaultGrace",
-		Apply: func(t *Template) { t.VaultGrace = 2 * time.Second },
 	}, {
 		Field: "Wait",
 		Apply: func(t *Template) {

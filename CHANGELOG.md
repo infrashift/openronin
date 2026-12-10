@@ -61,6 +61,8 @@ change it.
   `container:` and `ns:` forms of `network_mode` and `userns` need
   `allow_privileged = true` (ADR-0020).
 - OpenRonin builds and runs on Linux only.
+- Go API: `Allocations().Stop` takes the allocation ID and `WriteOptions`.
+  `WriteOptions` has a new `Params` field for query parameters.
 
 ### Removed
 
@@ -117,6 +119,20 @@ change it.
 - The checks that kept a feature off until all servers ran a given Nomad
   version. Servers now always use the newest behaviour, so the version
   number of OpenRonin does not change what the servers do (ADR-0002).
+- Old names that Nomad kept for compatibility:
+  - the `vault_grace` template setting, which Vault ignores
+  - the `enabled` setting of the `logs` block, which the agent ignored. Use
+    `disabled`.
+  - the `function_blacklist` template setting of the client, which the
+    client ignored. Use `function_denylist`.
+  - the client options `driver.whitelist`, `driver.blacklist`,
+    `fingerprint.whitelist`, `fingerprint.blacklist`, `env.blacklist` and
+    `user.blacklist`. Use the `allowlist` and `denylist` names. An agent
+    with an old name does not start.
+  - the `-type` flag of `login`, which the command ignored
+- The scheduler does not accept a `driver.<name>` node attribute without the
+  driver information of the node. Nodes have sent driver information since
+  Nomad 0.8.
 - Support for Windows, macOS and FreeBSD.
 - The documentation website (`website/`), the end-to-end tests (`e2e/`), and
   the demo, Terraform and integration files.
@@ -145,6 +161,8 @@ change it.
 
 ### Fixed
 
+- `alloc stop -no-shutdown-delay` and `job restart -no-shutdown-delay` send
+  the parameter to the server. Nomad 1.6.1 did not send it.
 - Podman driver: the driver can read container data from Podman 5.0.
 - Podman driver: the driver removes the anonymous volumes of a container.
 - Podman driver: a `tmpfs` entry can have mount options, for example

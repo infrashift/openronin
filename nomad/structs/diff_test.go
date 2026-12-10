@@ -7218,12 +7218,6 @@ func TestTaskDiff(t *testing.T) {
 								Old:  "",
 								New:  "1002",
 							},
-							{
-								Type: DiffTypeAdded,
-								Name: "VaultGrace",
-								Old:  "",
-								New:  "0",
-							},
 						},
 						Objects: []*ObjectDiff{
 							{
@@ -7352,12 +7346,6 @@ func TestTaskDiff(t *testing.T) {
 								Type: DiffTypeDeleted,
 								Name: "Uid",
 								Old:  "1000",
-								New:  "",
-							},
-							{
-								Type: DiffTypeDeleted,
-								Name: "VaultGrace",
-								Old:  "0",
 								New:  "",
 							},
 						},

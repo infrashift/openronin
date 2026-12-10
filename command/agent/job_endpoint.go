@@ -1180,7 +1180,6 @@ func ApiTaskToStructsTask(job *structs.Job, group *structs.TaskGroup,
 					LeftDelim:     *template.LeftDelim,
 					RightDelim:    *template.RightDelim,
 					Envvars:       *template.Envvars,
-					VaultGrace:    *template.VaultGrace,
 					Wait:          apiWaitConfigToStructsWaitConfig(template.Wait),
 					ErrMissingKey: *template.ErrMissingKey,
 				})

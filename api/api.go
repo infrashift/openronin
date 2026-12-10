@@ -117,6 +117,9 @@ type WriteOptions struct {
 	// Set HTTP headers on the query.
 	Headers map[string]string
 
+	// Params are more query parameters for the write.
+	Params map[string]string
+
 	// ctx is an optional context pass through to the underlying HTTP
 	// request layer. Use Context() and WithContext() to manage this.
 	ctx context.Context
@@ -665,6 +668,9 @@ func (r *request) setWriteOptions(q *WriteOptions) {
 	}
 	r.ctx = q.Context()
 
+	for k, v := range q.Params {
+		r.params.Set(k, v)
+	}
 	for k, v := range q.Headers {
 		r.header.Set(k, v)
 	}

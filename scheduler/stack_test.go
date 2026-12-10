@@ -224,6 +224,7 @@ func TestServiceStack_Select_DriverFilter(t *testing.T) {
 	}
 	zero := nodes[0]
 	zero.Attributes["driver.foo"] = "1"
+	zero.Drivers["foo"] = &structs.DriverInfo{Detected: true, Healthy: true}
 	if err := zero.ComputeClass(); err != nil {
 		t.Fatalf("ComputedClass() failed: %v", err)
 	}
@@ -446,6 +447,7 @@ func TestSystemStack_Select_DriverFilter(t *testing.T) {
 	}
 	zero := nodes[0]
 	zero.Attributes["driver.foo"] = "1"
+	zero.Drivers["foo"] = &structs.DriverInfo{Detected: true, Healthy: true}
 
 	stack := NewSystemStack(false, ctx)
 	stack.SetNodes(nodes)
@@ -465,6 +467,7 @@ func TestSystemStack_Select_DriverFilter(t *testing.T) {
 	}
 
 	zero.Attributes["driver.foo"] = "0"
+	zero.Drivers["foo"] = &structs.DriverInfo{Detected: true, Healthy: false}
 	if err := zero.ComputeClass(); err != nil {
 		t.Fatalf("ComputedClass() failed: %v", err)
 	}

@@ -43,4 +43,13 @@ Compatibility with Nomad 1.6.1 Raft logs, snapshots and clients keeps a large qu
   - the old code that removes one node in each request, and the old plan format. The server used them only when an old server was present.
 - The servers now always use the newest behaviour. Before this change, an OpenRonin version such as 0.1.0 failed every gate.
 - The scheduler still has a flag for disconnected clients. The call sites always give `true`. A later step removes the flag.
+- Step 2 removed the `COMPAT` blocks that only read data or settings from old Nomad versions:
+  - the FSM cases for the event sink types of the Nomad 1.0 beta, and the repair of leaked deployments after a snapshot restore
+  - the `vsn` Serf tag for servers older than Nomad 1.3
+  - the driver attribute fallback of the scheduler for clients older than Nomad 0.8
+  - the `vault_grace` template setting and the `enabled` log setting
+  - the old allow and deny option names of the client. The agent refuses them, because a deny list that stops to operate without an error is not safe.
+  - the old signature of the Go API `Allocations().Stop`
+- Some blocks that had a `COMPAT` marker stay, because they are not only for old data. The parent job summary repair and the evaluation of a job register are examples. Their comments now say why they stay.
+- The legacy resource structs (`Node.Resources`, `Node.Reserved`, `Allocation.Resources`, `Allocation.TaskResources`) and the task network resources keep their markers. Later steps remove them.
 

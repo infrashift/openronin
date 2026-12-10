@@ -102,10 +102,9 @@ const (
 	ServiceIdentityAccessorRegisterRequestType   MessageType = 33
 	ServiceIdentityAccessorDeregisterRequestType MessageType = 34
 	// Numbers 35 to 37, 39 and 40 were the CSI types. Do not use them again.
-	ScalingEventRegisterRequestType  MessageType = 38
-	EventSinkUpsertRequestType       MessageType = 41
-	EventSinkDeleteRequestType       MessageType = 42
-	BatchEventSinkUpdateProgressType MessageType = 43
+	ScalingEventRegisterRequestType MessageType = 38
+	// Numbers 41 to 43 were the event sink types of the Nomad 1.0 beta. Do
+	// not use them again.
 	// Numbers 44 to 46 were the one-time token types. Do not use them again.
 	// Numbers 47 to 49 were the native service discovery types and number 50
 	// was the Variables type. Do not use them again.
@@ -7775,13 +7774,6 @@ func (t *Task) Warnings() error {
 		mErr.Errors = append(mErr.Errors, fmt.Errorf("task network resources have been deprecated as of Nomad 0.12.0. Please configure networking via group network block."))
 	}
 
-	for idx, tmpl := range t.Templates {
-		if err := tmpl.Warnings(); err != nil {
-			err = multierror.Prefix(err, fmt.Sprintf("Template[%d]", idx))
-			mErr.Errors = append(mErr.Errors, err)
-		}
-	}
-
 	return mErr.ErrorOrNil()
 }
 
@@ -7986,12 +7978,6 @@ type Template struct {
 	// escaping issues #s within lines will not be treated as comments.
 	Envvars bool
 
-	// VaultGrace is the grace duration between lease renewal and reacquiring a
-	// secret. If the lease of a secret is less than the grace, a new secret is
-	// acquired.
-	// COMPAT(0.12) VaultGrace has been ignored by Vault since Vault v0.5.
-	VaultGrace time.Duration
-
 	// WaitConfig is used to override the global WaitConfig on a per-template basis
 	Wait *WaitConfig
 
@@ -8039,8 +8025,6 @@ func (t *Template) Equal(o *Template) bool {
 	case t.RightDelim != o.RightDelim:
 		return false
 	case t.Envvars != o.Envvars:
-		return false
-	case t.VaultGrace != o.VaultGrace:
 		return false
 	case !t.Wait.Equal(o.Wait):
 		return false
@@ -8126,17 +8110,6 @@ func (t *Template) Validate() error {
 
 	if err = t.Wait.Validate(); err != nil {
 		_ = multierror.Append(&mErr, err)
-	}
-
-	return mErr.ErrorOrNil()
-}
-
-func (t *Template) Warnings() error {
-	var mErr multierror.Error
-
-	// Deprecation notice for vault_grace
-	if t.VaultGrace != 0 {
-		mErr.Errors = append(mErr.Errors, fmt.Errorf("VaultGrace has been deprecated as of Nomad 0.11 and ignored since Vault 0.5. Please remove VaultGrace / vault_grace from template block."))
 	}
 
 	return mErr.ErrorOrNil()

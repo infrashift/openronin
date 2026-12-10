@@ -761,7 +761,6 @@ func TestJobs_Canonicalize(t *testing.T) {
 										LeftDelim:     pointerOf("{{"),
 										RightDelim:    pointerOf("}}"),
 										Envvars:       pointerOf(false),
-										VaultGrace:    pointerOf(time.Duration(0)),
 										ErrMissingKey: pointerOf(false),
 									},
 									{
@@ -775,7 +774,6 @@ func TestJobs_Canonicalize(t *testing.T) {
 										LeftDelim:     pointerOf("{{"),
 										RightDelim:    pointerOf("}}"),
 										Envvars:       pointerOf(true),
-										VaultGrace:    pointerOf(time.Duration(0)),
 										ErrMissingKey: pointerOf(false),
 									},
 								},

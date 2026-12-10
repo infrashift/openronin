@@ -53,7 +53,7 @@ func newNetworkManager(alloc *structs.Allocation, driverManager drivermanager.Ma
 			taskNetMode = task.Resources.Networks[0].Mode
 		}
 
-		// netmode host should always work to support backwards compat
+		// The host network mode operates with all drivers.
 		if taskNetMode == "host" {
 			continue
 		}

@@ -407,8 +407,8 @@ func NewClient(cfg *config.Config, consulCatalog consul.CatalogAPI, consulProxie
 
 	// Build the allow/denylists of drivers.
 	// COMPAT(1.0) uses inclusive language. white/blacklist are there for backward compatible reasons only.
-	allowlistDrivers := cfg.ReadStringListToMap("driver.allowlist", "driver.whitelist")
-	blocklistDrivers := cfg.ReadStringListToMap("driver.denylist", "driver.blacklist")
+	allowlistDrivers := cfg.ReadStringListToMap("driver.allowlist")
+	blocklistDrivers := cfg.ReadStringListToMap("driver.denylist")
 
 	// Setup the driver manager
 	driverConfig := &drivermanager.Config{
@@ -1105,14 +1105,6 @@ func (c *Client) restoreState() error {
 		return nil
 	}
 
-	//XXX REMOVED! make a note in backward compat / upgrading doc
-	// COMPAT: Remove in 0.7.0
-	// 0.6.0 transitioned from individual state files to a single bolt-db.
-	// The upgrade path is to:
-	// Check if old state exists
-	//   If so, restore from that and delete old state
-	// Restore using state database
-
 	// Restore allocations
 	allocs, allocErrs, err := c.stateDB.GetAllAllocations()
 	if err != nil {
@@ -1130,10 +1122,9 @@ func (c *Client) restoreState() error {
 	// Load each alloc back
 	for _, alloc := range allocs {
 
-		// COMPAT(0.12): remove once upgrading from 0.9.5 is no longer supported
-		// See hasLocalState for details.  Skipping suspicious allocs
-		// now.  If allocs should be run, they will be started when the client
-		// gets allocs from servers.
+		// Do not restore an allocation that has no task state. See
+		// hasLocalState. If the allocation must run, the client starts it
+		// when it gets the allocations from the servers.
 		if !c.hasLocalState(alloc) {
 			c.logger.Warn("found an alloc without any local state, skipping restore", "alloc_id", alloc.ID)
 			continue
@@ -1235,8 +1226,6 @@ func (c *Client) restoreState() error {
 // See:
 //   - https://github.com/hashicorp/nomad/pull/6207
 //   - https://github.com/hashicorp/nomad/issues/5984
-//
-// COMPAT(0.12): remove once upgrading from 0.9.5 is no longer supported
 func (c *Client) hasLocalState(alloc *structs.Allocation) bool {
 	tg := alloc.Job.LookupTaskGroup(alloc.TaskGroup)
 	if tg == nil {
@@ -2216,6 +2205,7 @@ func (c *Client) watchAllocations(updates chan *allocUpdates) {
 	var allocsResp structs.AllocsGetResponse
 
 OUTER:
+	// semscope: allow(NASA-P10-02) The client watches its allocations until it stops. The loop ends on shutdown.
 	for {
 		// Get the allocation modify index map, blocking for updates. We will
 		// use this to determine exactly what allocations need to be downloaded
@@ -2230,9 +2220,8 @@ OUTER:
 			default:
 			}
 
-			// COMPAT: Remove in 0.6. This is to allow the case in which the
-			// servers are not fully upgraded before the clients register. This
-			// can cause the SecretID to be lost
+			// If the servers do not know the secret ID of the node, register
+			// the node again.
 			if strings.Contains(err.Error(), "node secret ID does not match") {
 				c.logger.Debug("secret mismatch; re-registering node", "error", err)
 				c.retryRegisterNode()

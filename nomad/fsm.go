@@ -56,7 +56,8 @@ const (
 	// Numbers 17 and 18 were the CSI types. Do not use them again.
 
 	ScalingEventsSnapshot SnapshotType = 19
-	EventSinkSnapshot     SnapshotType = 20
+	// Number 20 was the event sink type of the Nomad 1.0 beta. Do not use it
+	// again.
 
 	// Number 21 was the native service discovery type and numbers 22 and 23
 	// were the Variables types. Do not use them again.
@@ -274,12 +275,6 @@ func (n *nomadFSM) Apply(log *raft.Log) interface{} {
 		return n.applyNamespaceUpsert(buf[1:], log.Index)
 	case structs.NamespaceDeleteRequestType:
 		return n.applyNamespaceDelete(buf[1:], log.Index)
-	// COMPAT(1.0): These messages were added and removed during the 1.0-beta
-	// series and should not be immediately reused for other purposes
-	case structs.EventSinkUpsertRequestType,
-		structs.EventSinkDeleteRequestType,
-		structs.BatchEventSinkUpdateProgressType:
-		return nil
 	case structs.RootKeyMetaUpsertRequestType:
 		return n.applyRootKeyMetaUpsert(msgType, buf[1:], log.Index)
 	case structs.RootKeyMetaDeleteRequestType:
@@ -616,8 +611,8 @@ func (n *nomadFSM) applyUpsertJob(msgType structs.MessageType, buf []byte, index
 		}
 	}
 
-	// COMPAT: Prior to Nomad 0.12.x evaluations were submitted in a separate Raft log,
-	// so this may be nil during server upgrades.
+	// The request has no evaluation when the job does not need one, for
+	// example a periodic or parameterized job.
 	if req.Eval != nil {
 		req.Eval.JobModifyIndex = index
 
@@ -648,9 +643,9 @@ func (n *nomadFSM) applyDeregisterJob(msgType structs.MessageType, buf []byte, i
 		return nil
 	})
 
-	// COMPAT: Prior to Nomad 0.12.x evaluations were submitted in a separate Raft log,
-	// so this may be nil during server upgrades.
-	// always attempt upsert eval even if job deregister fail
+	// The request has no evaluation when the job does not need one, for
+	// example a periodic or parameterized job. Write the evaluation also
+	// when the server cannot remove the job.
 	if req.Eval != nil {
 		req.Eval.JobModifyIndex = index
 		if err := n.upsertEvals(msgType, index, []*structs.Evaluation{req.Eval}); err != nil {
@@ -1548,10 +1543,6 @@ func (n *nomadFSM) restoreImpl(old io.ReadCloser, filter *FSMFilter) error {
 				return err
 			}
 
-		// COMPAT(1.0): Allow 1.0-beta clusterers to gracefully handle
-		case EventSinkSnapshot:
-			return nil
-
 		case RootKeyMetaSnapshot:
 			keyMeta := new(structs.RootKeyMeta)
 			if err := dec.Decode(keyMeta); err != nil {
@@ -1620,12 +1611,6 @@ func (n *nomadFSM) restoreImpl(old io.ReadCloser, filter *FSMFilter) error {
 		return err
 	}
 
-	// COMPAT Remove in 0.10
-	// Clean up active deployments that do not have a job
-	if err := n.failLeakedDeployments(newState); err != nil {
-		return err
-	}
-
 	// External code might be calling State(), so we need to synchronize
 	// here to make sure we swap in the new state store atomically.
 	n.stateLock.Lock()
@@ -1637,59 +1622,6 @@ func (n *nomadFSM) restoreImpl(old io.ReadCloser, filter *FSMFilter) error {
 	// because we don't operate on it any more, we just throw it away, so
 	// blocking queries won't see any changes and need to be woken up.
 	stateOld.Abandon()
-
-	return nil
-}
-
-// failLeakedDeployments is used to fail deployments that do not have a job.
-// This state is a broken invariant that should not occur since 0.8.X.
-func (n *nomadFSM) failLeakedDeployments(store *state.StateStore) error {
-	// Scan for deployments that are referencing a job that no longer exists.
-	// This could happen if multiple deployments were created for a given job
-	// and thus the older deployment leaks and then the job is removed.
-	iter, err := store.Deployments(nil, state.SortDefault)
-	if err != nil {
-		return fmt.Errorf("failed to query deployments: %v", err)
-	}
-
-	dindex, err := store.Index("deployment")
-	if err != nil {
-		return fmt.Errorf("couldn't fetch index of deployments table: %v", err)
-	}
-
-	for {
-		raw := iter.Next()
-		if raw == nil {
-			break
-		}
-
-		d := raw.(*structs.Deployment)
-
-		// We are only looking for active deployments where the job no longer
-		// exists
-		if !d.Active() {
-			continue
-		}
-
-		// Find the job
-		job, err := store.JobByID(nil, d.Namespace, d.JobID)
-		if err != nil {
-			return fmt.Errorf("failed to lookup job %s from deployment %q: %v", d.JobID, d.ID, err)
-		}
-
-		// Job exists.
-		if job != nil {
-			continue
-		}
-
-		// Update the deployment to be terminal
-		failed := d.Copy()
-		failed.Status = structs.DeploymentStatusCancelled
-		failed.StatusDescription = structs.DeploymentStatusDescriptionStoppedJob
-		if err := store.UpsertDeployment(dindex, failed); err != nil {
-			return fmt.Errorf("failed to mark leaked deployment %q as failed: %v", failed.ID, err)
-		}
-	}
 
 	return nil
 }

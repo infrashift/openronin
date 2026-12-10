@@ -19,6 +19,7 @@ import (
 	"github.com/dustin/go-humanize"
 	consulapi "github.com/hashicorp/consul/api"
 	log "github.com/hashicorp/go-hclog"
+	multierror "github.com/hashicorp/go-multierror"
 	uuidparse "github.com/hashicorp/go-uuid"
 	"github.com/hashicorp/nomad/client"
 	clientconfig "github.com/hashicorp/nomad/client/config"
@@ -635,6 +636,30 @@ func (a *Agent) finalizeClientConfig(c *clientconfig.Config) error {
 	return nil
 }
 
+// checkRemovedClientOptions returns an error for each removed option name in
+// opts. The client reads options by name, so it ignores a removed name. A
+// removed deny list must not stop to operate without an error.
+func checkRemovedClientOptions(opts map[string]string) error {
+	// removedClientOptions maps each removed option name to the name that
+	// replaces it.
+	removedClientOptions := map[string]string{
+		"driver.whitelist":      "driver.allowlist",
+		"driver.blacklist":      "driver.denylist",
+		"fingerprint.whitelist": "fingerprint.allowlist",
+		"fingerprint.blacklist": "fingerprint.denylist",
+		"env.blacklist":         "env.denylist",
+		"user.blacklist":        "user.denylist",
+	}
+	var mErr *multierror.Error
+	for name := range opts {
+		if replacement, ok := removedClientOptions[name]; ok {
+			mErr = multierror.Append(mErr, fmt.Errorf(
+				"client option %q was removed, use %q", name, replacement))
+		}
+	}
+	return mErr.ErrorOrNil()
+}
+
 // convertClientConfig takes an agent config and log output and returns a client
 // Config. There may be missing fields that must be set by the agent. To do this
 // call finalizeServerConfig
@@ -666,6 +691,9 @@ func convertClientConfig(agentConfig *Config) (*clientconfig.Config, error) {
 		conf.NetworkInterface = agentConfig.Client.NetworkInterface
 	}
 	conf.ChrootEnv = agentConfig.Client.ChrootEnv
+	if err := checkRemovedClientOptions(agentConfig.Client.Options); err != nil {
+		return nil, err
+	}
 	conf.Options = agentConfig.Client.Options
 	if agentConfig.Client.NetworkSpeed != 0 {
 		conf.NetworkSpeed = agentConfig.Client.NetworkSpeed
