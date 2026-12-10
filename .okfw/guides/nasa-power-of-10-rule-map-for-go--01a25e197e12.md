@@ -48,3 +48,7 @@ See [ADR-0013](/decisions/adr-0013-assertions-only-for-program-invariants--01a25
 See [LOC and findings baseline](/metrics/loc-and-findings-baseline--01a25e197e1c.md).
 
 Related: [ADR-0011](/decisions/adr-0011-build-system-and-quality-gates--01a25e197e89.md).
+
+## Open work: the semgrep rules
+
+Nomad 1.6.1 has 11 semgrep rules in `.semgrep/`. Some rules protect security. For example, `rpc_endpoint.yml` makes sure that each RPC endpoint does an ACL check. OpenRonin does not run semgrep. Do not delete these rules. Write each rule again as a semscope rule in `.semscope/`, then delete the semgrep file.

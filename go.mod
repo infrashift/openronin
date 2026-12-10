@@ -106,7 +106,6 @@ require (
 	github.com/opencontainers/runtime-spec v1.1.0-rc.3
 	github.com/posener/complete v1.2.3
 	github.com/prometheus/client_golang v1.14.0
-	github.com/prometheus/common v0.39.0
 	github.com/rs/cors v1.8.3
 	github.com/ryanuber/columnize v2.1.2+incompatible
 	github.com/ryanuber/go-glob v1.0.0
@@ -132,6 +131,8 @@ require (
 	gopkg.in/tomb.v2 v2.0.0-20140626144623-14b3d72120e8
 	oss.indeed.com/go/libtime v1.6.0
 )
+
+require github.com/prometheus/common v0.39.0 // indirect
 
 require (
 	cloud.google.com/go v0.107.0 // indirect
