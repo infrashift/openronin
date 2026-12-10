@@ -297,11 +297,6 @@ func (f *FileSystem) stream(conn io.ReadWriteCloser) {
 		return
 	}
 
-	if err := nodeSupportsRpc(node); err != nil {
-		handleStreamResultError(err, pointer.Of(int64(400)), encoder)
-		return
-	}
-
 	// Get the connection to the client either by forwarding to another server
 	// or creating a direct stream
 	var clientConn net.Conn
@@ -421,11 +416,6 @@ func (f *FileSystem) logs(conn io.ReadWriteCloser) {
 
 	if node == nil {
 		err := fmt.Errorf("Unknown node %q", nodeID)
-		handleStreamResultError(err, pointer.Of(int64(400)), encoder)
-		return
-	}
-
-	if err := nodeSupportsRpc(node); err != nil {
 		handleStreamResultError(err, pointer.Of(int64(400)), encoder)
 		return
 	}

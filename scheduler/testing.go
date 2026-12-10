@@ -12,7 +12,6 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/hashicorp/go-memdb"
-	"github.com/hashicorp/go-version"
 	"github.com/hashicorp/nomad/helper/testlog"
 	"github.com/hashicorp/nomad/nomad/state"
 	"github.com/hashicorp/nomad/nomad/structs"
@@ -21,10 +20,6 @@ import (
 // RejectPlan is used to always reject the entire plan and force a state refresh
 type RejectPlan struct {
 	Harness *Harness
-}
-
-func (r *RejectPlan) ServersMeetMinimumVersion(minVersion *version.Version, checkFailedServers bool) bool {
-	return r.Harness.serversMeetMinimumVersion
 }
 
 func (r *RejectPlan) SubmitPlan(*structs.Plan) (*structs.PlanResult, State, error) {
@@ -63,18 +58,16 @@ type Harness struct {
 	nextIndex     uint64
 	nextIndexLock sync.Mutex
 
-	optimizePlan              bool
-	serversMeetMinimumVersion bool
+	optimizePlan bool
 }
 
 // NewHarness is used to make a new testing harness
 func NewHarness(t testing.TB) *Harness {
 	state := state.TestStateStore(t)
 	h := &Harness{
-		t:                         t,
-		State:                     state,
-		nextIndex:                 1,
-		serversMeetMinimumVersion: true,
+		t:         t,
+		State:     state,
+		nextIndex: 1,
 	}
 	return h
 }
@@ -251,10 +244,6 @@ func (h *Harness) ReblockEval(eval *structs.Evaluation) error {
 
 	h.ReblockEvals = append(h.ReblockEvals, eval)
 	return nil
-}
-
-func (h *Harness) ServersMeetMinimumVersion(_ *version.Version, _ bool) bool {
-	return h.serversMeetMinimumVersion
 }
 
 // NextIndex returns the next index

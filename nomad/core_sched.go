@@ -11,7 +11,6 @@ import (
 
 	log "github.com/hashicorp/go-hclog"
 	memdb "github.com/hashicorp/go-memdb"
-	version "github.com/hashicorp/go-version"
 	"github.com/hashicorp/nomad/nomad/state"
 	"github.com/hashicorp/nomad/nomad/structs"
 	"github.com/hashicorp/nomad/scheduler"
@@ -457,25 +456,6 @@ OUTER:
 }
 
 func (c *CoreScheduler) nodeReap(eval *structs.Evaluation, nodeIDs []string) error {
-	// For old clusters, send single deregistration messages COMPAT(0.11)
-	minVersionBatchNodeDeregister := version.Must(version.NewVersion("0.9.4"))
-	if !ServersMeetMinimumVersion(c.srv.Members(), c.srv.Region(), minVersionBatchNodeDeregister, true) {
-		for _, id := range nodeIDs {
-			req := structs.NodeDeregisterRequest{
-				NodeID: id,
-				WriteRequest: structs.WriteRequest{
-					Region:    c.srv.config.Region,
-					AuthToken: eval.LeaderACL,
-				},
-			}
-			var resp structs.NodeUpdateResponse
-			if err := c.srv.RPC("Node.Deregister", &req, &resp); err != nil {
-				c.logger.Error("node reap failed", "node_id", id, "error", err)
-				return err
-			}
-		}
-		return nil
-	}
 
 	// Call to the leader to issue the reap
 	for _, ids := range partitionAll(structs.MaxUUIDsPerWriteRequest, nodeIDs) {

@@ -200,11 +200,6 @@ func (n *NodePool) UpsertNodePools(args *structs.NodePoolUpsertRequest, reply *s
 		}
 	}
 
-	if !ServersMeetMinimumVersion(
-		n.srv.serf.Members(), n.srv.Region(), minNodePoolsVersion, true) {
-		return fmt.Errorf("all servers must be running version %v or later to upsert node pools", minNodePoolsVersion)
-	}
-
 	// Validate request.
 	if len(args.NodePools) == 0 {
 		return structs.NewErrRPCCodedf(http.StatusBadRequest, "must specify at least one node pool")
@@ -258,11 +253,6 @@ func (n *NodePool) DeleteNodePools(args *structs.NodePoolDeleteRequest, reply *s
 	// Only warn for expiration on delete because just parts of node pools are
 	// licensed, so they are allowed to be deleted.
 	_ = n.validateLicense(nil)
-
-	if !ServersMeetMinimumVersion(
-		n.srv.serf.Members(), n.srv.Region(), minNodePoolsVersion, true) {
-		return fmt.Errorf("all servers must be running version %v or later to delete node pools", minNodePoolsVersion)
-	}
 
 	// Validate request.
 	if len(args.Names) == 0 {

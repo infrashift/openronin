@@ -1119,13 +1119,6 @@ func (a *ACL) UpsertRoles(
 	}
 	defer metrics.MeasureSince([]string{"nomad", "acl", "upsert_roles"}, time.Now())
 
-	// ACL roles can only be used once all servers, in all federated regions
-	// have been upgraded to 1.4.0 or greater.
-	if !ServersMeetMinimumVersion(a.srv.Members(), AllRegions, minACLRoleVersion, false) {
-		return fmt.Errorf("all servers should be running version %v or later to use ACL roles",
-			minACLRoleVersion)
-	}
-
 	// Only management level permissions can create ACL roles.
 	if acl, err := a.srv.ResolveACL(args); err != nil {
 		return err
@@ -1262,13 +1255,6 @@ func (a *ACL) DeleteRolesByID(
 		return structs.ErrPermissionDenied
 	}
 	defer metrics.MeasureSince([]string{"nomad", "acl", "delete_roles"}, time.Now())
-
-	// ACL roles can only be used once all servers, in all federated regions
-	// have been upgraded to 1.4.0 or greater.
-	if !ServersMeetMinimumVersion(a.srv.Members(), AllRegions, minACLRoleVersion, false) {
-		return fmt.Errorf("all servers should be running version %v or later to use ACL roles",
-			minACLRoleVersion)
-	}
 
 	// Only management level permissions can create ACL roles.
 	if acl, err := a.srv.ResolveACL(args); err != nil {
@@ -1704,13 +1690,6 @@ func (a *ACL) UpsertAuthMethods(
 	}
 	defer metrics.MeasureSince([]string{"nomad", "acl", "upsert_auth_methods"}, time.Now())
 
-	// ACL auth methods can only be used once all servers in all federated
-	// regions have been upgraded to 1.5.0 or greater.
-	if !ServersMeetMinimumVersion(a.srv.Members(), AllRegions, minACLAuthMethodVersion, false) {
-		return fmt.Errorf("all servers should be running version %v or later to use ACL auth methods",
-			minACLAuthMethodVersion)
-	}
-
 	// Check management level permissions
 	if acl, err := a.srv.ResolveACL(args); err != nil {
 		return err
@@ -1806,13 +1785,6 @@ func (a *ACL) DeleteAuthMethods(
 		return structs.ErrPermissionDenied
 	}
 	defer metrics.MeasureSince([]string{"nomad", "acl", "delete_auth_methods_by_name"}, time.Now())
-
-	// ACL auth methods can only be used once all servers in all federated
-	// regions have been upgraded to 1.5.0 or greater.
-	if !ServersMeetMinimumVersion(a.srv.Members(), AllRegions, minACLRoleVersion, false) {
-		return fmt.Errorf("all servers should be running version %v or later to use ACL auth methods",
-			minACLAuthMethodVersion)
-	}
 
 	// Check management level permissions
 	if acl, err := a.srv.ResolveACL(args); err != nil {
@@ -2051,13 +2023,6 @@ func (a *ACL) UpsertBindingRules(
 	}
 	defer metrics.MeasureSince([]string{"nomad", "acl", "upsert_binding_rules"}, time.Now())
 
-	// ACL binding rules can only be used once all servers in all federated
-	// regions have been upgraded to 1.5.0 or greater.
-	if !ServersMeetMinimumVersion(a.srv.Members(), AllRegions, minACLBindingRuleVersion, false) {
-		return fmt.Errorf("all servers should be running version %v or later to use ACL binding rules",
-			minACLBindingRuleVersion)
-	}
-
 	// Check management level permissions
 	if acl, err := a.srv.ResolveACL(args); err != nil {
 		return err
@@ -2177,13 +2142,6 @@ func (a *ACL) DeleteBindingRules(
 		return structs.ErrPermissionDenied
 	}
 	defer metrics.MeasureSince([]string{"nomad", "acl", "delete_binding_rules"}, time.Now())
-
-	// ACL binding rules can only be used once all servers in all federated
-	// regions have been upgraded to 1.5.0 or greater.
-	if !ServersMeetMinimumVersion(a.srv.Members(), AllRegions, minACLBindingRuleVersion, false) {
-		return fmt.Errorf("all servers should be running version %v or later to use ACL binding rules",
-			minACLBindingRuleVersion)
-	}
 
 	// Check management level permissions.
 	if acl, err := a.srv.ResolveACL(args); err != nil {
@@ -2666,14 +2624,6 @@ func (a *ACL) Login(args *structs.ACLLoginRequest, reply *structs.ACLLoginRespon
 
 	// Measure the login endpoint performance.
 	defer metrics.MeasureSince([]string{"nomad", "acl", "login"}, time.Now())
-
-	// This endpoint can only be used once all servers in all federated regions
-	// have been upgraded to minACLJWTAuthMethodVersion or greater, since JWT Auth
-	// method was introduced then.
-	if !ServersMeetMinimumVersion(a.srv.Members(), AllRegions, minACLJWTAuthMethodVersion, false) {
-		return fmt.Errorf("all servers should be running version %v or later to use JWT ACL auth methods",
-			minACLJWTAuthMethodVersion)
-	}
 
 	// Validate the request arguments to ensure it contains all the data it
 	// needs.

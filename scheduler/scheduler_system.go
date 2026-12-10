@@ -256,7 +256,7 @@ func (s *SystemScheduler) computeJobAllocs() error {
 
 	// Diff the required and existing allocations
 	diff := diffSystemAllocs(s.job, s.nodes, s.notReadyNodes, tainted, live, term,
-		s.planner.ServersMeetMinimumVersion(minVersionMaxClientDisconnect, true))
+		true)
 	s.logger.Debug("reconciled current state with desired state", "results", log.Fmt("%#v", diff))
 
 	// Add all the allocs to stop

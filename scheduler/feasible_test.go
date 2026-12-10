@@ -404,36 +404,22 @@ func TestNetworkChecker(t *testing.T) {
 	}
 }
 
-func TestNetworkChecker_bridge_upgrade_path(t *testing.T) {
+// TestNetworkChecker_bridge_missing checks that a node with no bridge network
+// cannot take a group that asks for one, whatever its version.
+func TestNetworkChecker_bridge_missing(t *testing.T) {
 	ci.Parallel(t)
 
 	_, ctx := testContext(t)
 
-	t.Run("older client", func(t *testing.T) {
-		// Create a client that is still on v0.11, which does not have the bridge
-		// network finger-printer (and thus no bridge network resource)
-		oldClient := mock.Node()
-		oldClient.Attributes["nomad.version"] = "0.11.0"
+	for _, v := range []string{"0.1.0", "0.11.0", "1.6.1"} {
+		node := mock.Node()
+		node.Attributes["nomad.version"] = v
 
 		checker := NewNetworkChecker(ctx)
 		checker.SetNetwork(&structs.NetworkResource{Mode: "bridge"})
 
-		ok := checker.Feasible(oldClient)
-		require.True(t, ok)
-	})
-
-	t.Run("updated client", func(t *testing.T) {
-		// Create a client that is updated to 0.12, but did not detect a bridge
-		// network resource.
-		oldClient := mock.Node()
-		oldClient.Attributes["nomad.version"] = "0.12.0"
-
-		checker := NewNetworkChecker(ctx)
-		checker.SetNetwork(&structs.NetworkResource{Mode: "bridge"})
-
-		ok := checker.Feasible(oldClient)
-		require.False(t, ok)
-	})
+		require.False(t, checker.Feasible(node), v)
+	}
 }
 
 func TestDriverChecker_DriverInfo(t *testing.T) {

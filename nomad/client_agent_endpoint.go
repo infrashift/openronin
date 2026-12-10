@@ -497,10 +497,6 @@ func (a *Agent) findClientConn(nodeID string) (*nodeConnState, *serverParts, err
 		return nil, nil, structs.NewErrRPCCoded(404, err.Error())
 	}
 
-	if err := nodeSupportsRpc(node); err != nil {
-		return nil, nil, structs.NewErrRPCCoded(400, err.Error())
-	}
-
 	// Get the Connection to the client either by fowarding to another server
 	// or creating direct stream
 	state, ok := a.srv.getNodeConn(nodeID)

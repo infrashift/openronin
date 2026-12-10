@@ -114,6 +114,9 @@ change it.
   that are part of the binary. The `plugin_dir` setting and the `-plugin-dir`
   flag are gone. An agent configuration with `plugin_dir` does not load, and
   a `plugin` block that names no in-tree plugin stops the agent (ADR-0003).
+- The checks that kept a feature off until all servers ran a given Nomad
+  version. Servers now always use the newest behaviour, so the version
+  number of OpenRonin does not change what the servers do (ADR-0002).
 - Support for Windows, macOS and FreeBSD.
 - The documentation website (`website/`), the end-to-end tests (`e2e/`), and
   the demo, Terraform and integration files.

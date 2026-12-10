@@ -29,3 +29,18 @@ Compatibility with Nomad 1.6.1 Raft logs, snapshots and clients keeps a large qu
 
 - We can remove version gates, `COMPAT` blocks and client state upgrades.
 - Operators must build a new cluster. There is no in-place upgrade from Nomad.
+
+## Implementation (Phase 2)
+
+- Step 1 removed the version gates:
+  - the `ServersMeetMinimumVersion` function
+  - the minimum versions of autopilot, the scheduler configuration, the cluster ID and the keyring
+  - the minimum versions of the ACL roles, auth methods, binding rules and node pools
+  - the minimum versions of the eval delete filter and the plan format
+  - the check that refused RPC to a node older than Nomad 0.8
+  - the bridge network exception for a node older than Nomad 0.12
+  - the `operator debug` warning for Nomad 0.11.0 to 0.11.2
+  - the old code that removes one node in each request, and the old plan format. The server used them only when an old server was present.
+- The servers now always use the newest behaviour. Before this change, an OpenRonin version such as 0.1.0 failed every gate.
+- The scheduler still has a flag for disconnected clients. The call sites always give `true`. A later step removes the flag.
+

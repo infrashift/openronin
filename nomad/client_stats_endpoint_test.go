@@ -145,33 +145,6 @@ func TestClientStats_Stats_NoNode(t *testing.T) {
 	require.Contains(err.Error(), "Unknown node")
 }
 
-func TestClientStats_Stats_OldNode(t *testing.T) {
-	ci.Parallel(t)
-	require := require.New(t)
-
-	// Start a server
-	s, cleanupS := TestServer(t, nil)
-	defer cleanupS()
-	state := s.State()
-	codec := rpcClient(t, s)
-	testutil.WaitForLeader(t, s.RPC)
-
-	// Test for an old version error
-	node := mock.Node()
-	node.Attributes["nomad.version"] = "0.7.1"
-	require.Nil(state.UpsertNode(structs.MsgTypeTestSetup, 1005, node))
-
-	req := &structs.NodeSpecificRequest{
-		NodeID:       node.ID,
-		QueryOptions: structs.QueryOptions{Region: "global"},
-	}
-
-	// Fetch the response
-	var resp cstructs.ClientStatsResponse
-	err := msgpackrpc.CallWithCodec(codec, "ClientStats.Stats", req, &resp)
-	require.True(structs.IsErrNodeLacksRpc(err), err.Error())
-}
-
 func TestClientStats_Stats_Remote(t *testing.T) {
 	ci.Parallel(t)
 	require := require.New(t)

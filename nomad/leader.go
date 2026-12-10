@@ -16,7 +16,6 @@ import (
 	"github.com/armon/go-metrics"
 	"github.com/hashicorp/go-hclog"
 	"github.com/hashicorp/go-memdb"
-	"github.com/hashicorp/go-version"
 	"github.com/hashicorp/nomad/helper"
 	"github.com/hashicorp/nomad/helper/uuid"
 	"github.com/hashicorp/nomad/nomad/state"
@@ -41,36 +40,6 @@ const (
 	// while leader.
 	barrierWriteTimeout = 2 * time.Minute
 )
-
-var minAutopilotVersion = version.Must(version.NewVersion("0.8.0"))
-
-var minSchedulerConfigVersion = version.Must(version.NewVersion("0.9.0"))
-
-var minClusterIDVersion = version.Must(version.NewVersion("0.10.4"))
-
-// minACLRoleVersion is the Nomad version at which the ACL role table was
-// introduced. It forms the minimum version all federated servers must meet
-// before the feature can be used.
-var minACLRoleVersion = version.Must(version.NewVersion("1.4.0"))
-
-// minACLAuthMethodVersion is the Nomad version at which the ACL auth methods
-// table was introduced. It forms the minimum version all federated servers must
-// meet before the feature can be used.
-var minACLAuthMethodVersion = version.Must(version.NewVersion("1.5.0"))
-
-// minACLJWTAuthMethodVersion is the Nomad version at which the ACL JWT auth method type
-// was introduced. It forms the minimum version all federated servers must
-// meet before the feature can be used.
-var minACLJWTAuthMethodVersion = version.Must(version.NewVersion("1.5.4"))
-
-// minACLBindingRuleVersion is the Nomad version at which the ACL binding rules
-// table was introduced. It forms the minimum version all federated servers
-// must meet before the feature can be used.
-var minACLBindingRuleVersion = version.Must(version.NewVersion("1.5.0"))
-
-// Any writes to node pools requires that all servers are on version 1.6.0 to
-// prevent older versions of the server from crashing.
-var minNodePoolsVersion = version.Must(version.NewVersion("1.6.0"))
 
 // monitorLeadership is used to monitor if we acquire or lose our role
 // as the leader in the Raft cluster. There is some work the leader is
@@ -607,17 +576,6 @@ func (s *Server) replicateNodePools(stopCh chan struct{}) {
 
 		// Rate limit how often we attempt replication
 		limiter.Wait(context.Background())
-
-		if !ServersMeetMinimumVersion(
-			s.serf.Members(), s.Region(), minNodePoolsVersion, true) {
-			s.logger.Trace(
-				"all servers must be upgraded to 1.6.0 before Node Pools can be replicated")
-			if s.replicationBackoffContinue(stopCh) {
-				continue
-			} else {
-				return
-			}
-		}
 
 		var resp structs.NodePoolListResponse
 		req.AuthToken = s.ReplicationToken()
@@ -1942,17 +1900,6 @@ func (s *Server) replicateACLRoles(stopCh chan struct{}) {
 			// parameters are controlled internally.
 			_ = limiter.Wait(context.Background())
 
-			if !ServersMeetMinimumVersion(
-				s.serf.Members(), s.Region(), minACLRoleVersion, true) {
-				s.logger.Trace(
-					"all servers must be upgraded to 1.4.0 or later before ACL Roles can be replicated")
-				if s.replicationBackoffContinue(stopCh) {
-					continue
-				} else {
-					return
-				}
-			}
-
 			// Set the replication token on each replication iteration so that
 			// it is always current and can handle agent SIGHUP reloads.
 			req.AuthToken = s.ReplicationToken()
@@ -2151,17 +2098,6 @@ func (s *Server) replicateACLAuthMethods(stopCh chan struct{}) {
 			// parameters are controlled internally.
 			_ = limiter.Wait(context.Background())
 
-			if !ServersMeetMinimumVersion(
-				s.serf.Members(), s.Region(), minACLAuthMethodVersion, true) {
-				s.logger.Trace(
-					"all servers must be upgraded to 1.5.0 or later before ACL Auth Methods can be replicated")
-				if s.replicationBackoffContinue(stopCh) {
-					continue
-				} else {
-					return
-				}
-			}
-
 			// Set the replication token on each replication iteration so that
 			// it is always current and can handle agent SIGHUP reloads.
 			req.AuthToken = s.ReplicationToken()
@@ -2357,17 +2293,6 @@ func (s *Server) replicateACLBindingRules(stopCh chan struct{}) {
 			// parameters are controlled internally.
 			_ = limiter.Wait(context.Background())
 
-			if !ServersMeetMinimumVersion(
-				s.serf.Members(), s.Region(), minACLBindingRuleVersion, true) {
-				s.logger.Trace(
-					"all servers must be upgraded to 1.5.0 or later before ACL Binding Rules can be replicated")
-				if s.replicationBackoffContinue(stopCh) {
-					continue
-				} else {
-					return
-				}
-			}
-
 			// Set the replication token on each replication iteration so that
 			// it is always current and can handle agent SIGHUP reloads.
 			req.AuthToken = s.ReplicationToken()
@@ -2562,11 +2487,6 @@ func (s *Server) getOrCreateAutopilotConfig() *structs.AutopilotConfig {
 		return config
 	}
 
-	if !ServersMeetMinimumVersion(s.Members(), AllRegions, minAutopilotVersion, false) {
-		s.logger.Named("autopilot").Warn("can't initialize until all servers are above minimum version", "min_version", minAutopilotVersion)
-		return nil
-	}
-
 	config = s.config.AutopilotConfig
 	req := structs.AutopilotSetConfigRequest{Config: *config}
 	if _, _, err = s.raftApply(structs.AutopilotRequestType, req); err != nil {
@@ -2589,10 +2509,6 @@ func (s *Server) getOrCreateSchedulerConfig() *structs.SchedulerConfiguration {
 	if config != nil {
 		return config
 	}
-	if !ServersMeetMinimumVersion(s.Members(), s.Region(), minSchedulerConfigVersion, false) {
-		s.logger.Named("core").Warn("can't initialize scheduler config until all servers are above minimum version", "min_version", minSchedulerConfigVersion)
-		return nil
-	}
 
 	req := structs.SchedulerSetConfigRequest{Config: s.config.DefaultSchedulerConfig}
 	if _, _, err = s.raftApply(structs.SchedulerConfigRequestType, req); err != nil {
@@ -2602,8 +2518,6 @@ func (s *Server) getOrCreateSchedulerConfig() *structs.SchedulerConfiguration {
 
 	return config
 }
-
-var minVersionKeyring = version.Must(version.NewVersion("1.4.0"))
 
 // initializeKeyring creates the first root key if the leader doesn't
 // already have one. The metadata will be replicated via raft and then
@@ -2620,23 +2534,6 @@ func (s *Server) initializeKeyring(stopCh <-chan struct{}) {
 		return
 	}
 	if keyMeta != nil {
-		return
-	}
-
-	logger.Trace("verifying cluster is ready to initialize keyring")
-	for {
-		select {
-		case <-stopCh:
-			return
-		default:
-		}
-
-		if ServersMeetMinimumVersion(s.serf.Members(), s.Region(), minVersionKeyring, true) {
-			break
-		}
-	}
-	// we might have lost leadership during the version check
-	if !s.IsLeader() {
 		return
 	}
 
@@ -2667,10 +2564,6 @@ func (s *Server) initializeKeyring(stopCh <-chan struct{}) {
 }
 
 func (s *Server) generateClusterID() (string, error) {
-	if !ServersMeetMinimumVersion(s.Members(), AllRegions, minClusterIDVersion, false) {
-		s.logger.Named("core").Warn("cannot initialize cluster ID until all servers are above minimum version", "min_version", minClusterIDVersion)
-		return "", fmt.Errorf("cluster ID cannot be created until all servers are above minimum version %s", minClusterIDVersion)
-	}
 
 	newMeta := structs.ClusterMetadata{ClusterID: uuid.Generate(), CreateTime: time.Now().UnixNano()}
 	if _, _, err := s.raftApply(structs.ClusterMetadataRequestType, newMeta); err != nil {

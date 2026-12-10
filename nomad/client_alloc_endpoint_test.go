@@ -151,39 +151,6 @@ func TestClientAllocations_GarbageCollectAll_NoNode(t *testing.T) {
 	require.Contains(err.Error(), "Unknown node")
 }
 
-func TestClientAllocations_GarbageCollectAll_OldNode(t *testing.T) {
-	ci.Parallel(t)
-	require := require.New(t)
-
-	// Start a server and fake an old client
-	s, cleanupS := TestServer(t, nil)
-	defer cleanupS()
-	state := s.State()
-	codec := rpcClient(t, s)
-	testutil.WaitForLeader(t, s.RPC)
-
-	// Test for an old version error
-	node := mock.Node()
-	node.Attributes["nomad.version"] = "0.7.1"
-	require.Nil(state.UpsertNode(nstructs.MsgTypeTestSetup, 1005, node.Copy()))
-
-	req := &nstructs.NodeSpecificRequest{
-		NodeID:       node.ID,
-		QueryOptions: nstructs.QueryOptions{Region: "global"},
-	}
-
-	var resp nstructs.GenericResponse
-	err := msgpackrpc.CallWithCodec(codec, "ClientAllocations.GarbageCollectAll", req, &resp)
-	require.True(nstructs.IsErrNodeLacksRpc(err))
-
-	// Test for a missing version error
-	delete(node.Attributes, "nomad.version")
-	require.Nil(state.UpsertNode(nstructs.MsgTypeTestSetup, 1006, node))
-
-	err = msgpackrpc.CallWithCodec(codec, "ClientAllocations.GarbageCollectAll", req, &resp)
-	require.True(nstructs.IsErrUnknownNomadVersion(err))
-}
-
 func TestClientAllocations_GarbageCollectAll_Remote(t *testing.T) {
 	ci.Parallel(t)
 	require := require.New(t)
@@ -242,46 +209,6 @@ func TestClientAllocations_GarbageCollectAll_Remote(t *testing.T) {
 	var resp cstructs.ClientStatsResponse
 	err := msgpackrpc.CallWithCodec(codec, "ClientAllocations.GarbageCollectAll", req, &resp)
 	require.Nil(err)
-}
-
-func TestClientAllocations_GarbageCollect_OldNode(t *testing.T) {
-	ci.Parallel(t)
-	require := require.New(t)
-
-	// Start a server and fake an old client
-	s, cleanupS := TestServer(t, nil)
-	defer cleanupS()
-	state := s.State()
-	codec := rpcClient(t, s)
-	testutil.WaitForLeader(t, s.RPC)
-
-	// Test for an old version error
-	node := mock.Node()
-	node.Attributes["nomad.version"] = "0.7.1"
-	require.Nil(state.UpsertNode(nstructs.MsgTypeTestSetup, 1005, node))
-
-	alloc := mock.Alloc()
-	alloc.NodeID = node.ID
-	require.Nil(state.UpsertAllocs(nstructs.MsgTypeTestSetup, 1006, []*nstructs.Allocation{alloc}))
-
-	req := &nstructs.AllocSpecificRequest{
-		AllocID: alloc.ID,
-		QueryOptions: nstructs.QueryOptions{
-			Region:    "global",
-			Namespace: nstructs.DefaultNamespace,
-		},
-	}
-
-	var resp nstructs.GenericResponse
-	err := msgpackrpc.CallWithCodec(codec, "ClientAllocations.GarbageCollect", req, &resp)
-	require.True(nstructs.IsErrNodeLacksRpc(err), err.Error())
-
-	// Test for a missing version error
-	delete(node.Attributes, "nomad.version")
-	require.Nil(state.UpsertNode(nstructs.MsgTypeTestSetup, 1007, node))
-
-	err = msgpackrpc.CallWithCodec(codec, "ClientAllocations.GarbageCollect", req, &resp)
-	require.True(nstructs.IsErrUnknownNomadVersion(err), err.Error())
 }
 
 func TestClientAllocations_GarbageCollect_Local(t *testing.T) {
@@ -533,45 +460,6 @@ func TestClientAllocations_GarbageCollect_Remote(t *testing.T) {
 	var resp cstructs.ClientStatsResponse
 	err := msgpackrpc.CallWithCodec(codec, "ClientAllocations.GarbageCollect", req, &resp)
 	require.Nil(err)
-}
-
-func TestClientAllocations_Stats_OldNode(t *testing.T) {
-	ci.Parallel(t)
-	require := require.New(t)
-
-	// Start a server and fake an old client
-	s, cleanupS := TestServer(t, nil)
-	defer cleanupS()
-	state := s.State()
-	codec := rpcClient(t, s)
-	testutil.WaitForLeader(t, s.RPC)
-
-	// Test for an old version error
-	node := mock.Node()
-	node.Attributes["nomad.version"] = "0.7.1"
-	require.Nil(state.UpsertNode(nstructs.MsgTypeTestSetup, 1005, node.Copy()))
-
-	alloc := mock.Alloc()
-	alloc.NodeID = node.ID
-	require.Nil(state.UpsertAllocs(nstructs.MsgTypeTestSetup, 1006, []*nstructs.Allocation{alloc}))
-
-	req := &nstructs.AllocSpecificRequest{
-		AllocID: alloc.ID,
-		QueryOptions: nstructs.QueryOptions{
-			Region: "global",
-		},
-	}
-
-	var resp nstructs.GenericResponse
-	err := msgpackrpc.CallWithCodec(codec, "ClientAllocations.Stats", req, &resp)
-	require.True(nstructs.IsErrNodeLacksRpc(err), err.Error())
-
-	// Test for a missing version error
-	delete(node.Attributes, "nomad.version")
-	require.Nil(state.UpsertNode(nstructs.MsgTypeTestSetup, 1007, node))
-
-	err = msgpackrpc.CallWithCodec(codec, "ClientAllocations.Stats", req, &resp)
-	require.True(nstructs.IsErrUnknownNomadVersion(err), err.Error())
 }
 
 func TestClientAllocations_Stats_Local(t *testing.T) {
