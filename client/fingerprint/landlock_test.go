@@ -9,14 +9,12 @@ import (
 	"testing"
 
 	"github.com/hashicorp/nomad/ci"
-	"github.com/hashicorp/nomad/client/testutil"
 	"github.com/hashicorp/nomad/helper/testlog"
 	"github.com/shoenig/go-landlock"
 	"github.com/shoenig/test/must"
 )
 
 func TestLandlockFingerprint(t *testing.T) {
-	testutil.RequireLinux(t)
 	ci.Parallel(t)
 
 	version, err := landlock.Detect()

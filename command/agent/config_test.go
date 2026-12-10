@@ -9,7 +9,6 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
-	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -701,38 +700,17 @@ func TestConfig_Listener(t *testing.T) {
 func TestConfig_DevModeFlag(t *testing.T) {
 	ci.Parallel(t)
 
+	testutil.RequireRoot(t)
 	cases := []struct {
 		dev         bool
 		connect     bool
 		expected    *devModeConfig
 		expectedErr string
-	}{}
-	if runtime.GOOS != "linux" {
-		cases = []struct {
-			dev         bool
-			connect     bool
-			expected    *devModeConfig
-			expectedErr string
-		}{
-			{false, false, nil, ""},
-			{true, false, &devModeConfig{defaultMode: true, connectMode: false}, ""},
-			{true, true, nil, "-dev-connect is only supported on linux"},
-			{false, true, nil, "-dev-connect is only supported on linux"},
-		}
-	}
-	if runtime.GOOS == "linux" {
-		testutil.RequireRoot(t)
-		cases = []struct {
-			dev         bool
-			connect     bool
-			expected    *devModeConfig
-			expectedErr string
-		}{
-			{false, false, nil, ""},
-			{true, false, &devModeConfig{defaultMode: true, connectMode: false}, ""},
-			{true, true, &devModeConfig{defaultMode: true, connectMode: true}, ""},
-			{false, true, &devModeConfig{defaultMode: false, connectMode: true}, ""},
-		}
+	}{
+		{false, false, nil, ""},
+		{true, false, &devModeConfig{defaultMode: true, connectMode: false}, ""},
+		{true, true, &devModeConfig{defaultMode: true, connectMode: true}, ""},
+		{false, true, &devModeConfig{defaultMode: false, connectMode: true}, ""},
 	}
 	for _, c := range cases {
 		t.Run("", func(t *testing.T) {

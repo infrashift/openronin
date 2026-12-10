@@ -11,7 +11,6 @@ import (
 	"net"
 	"os"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"sync"
 	"time"
@@ -1057,12 +1056,6 @@ func (a *Agent) setupClient() error {
 		return fmt.Errorf("client setup failed: %v", err)
 	}
 
-	// Reserve some ports for the plugins if we are on Windows
-	if runtime.GOOS == "windows" {
-		if err := a.reservePortsForClient(conf); err != nil {
-			return err
-		}
-	}
 	if conf.StateDBFactory == nil {
 		conf.StateDBFactory = state.GetStateDBFactory(conf.DevMode)
 	}
@@ -1140,23 +1133,6 @@ func (a *Agent) agentHTTPCheck(server bool) *structs.ServiceCheck {
 	check.Protocol = "https"
 	check.TLSSkipVerify = true
 	return &check
-}
-
-// reservePortsForClient reserves a range of ports for the client to use when
-// it creates various plugins for log collection, executors, drivers, etc
-func (a *Agent) reservePortsForClient(conf *clientconfig.Config) error {
-	if conf.Node.ReservedResources == nil {
-		conf.Node.ReservedResources = &structs.NodeReservedResources{}
-	}
-
-	res := conf.Node.ReservedResources.Networks.ReservedHostPorts
-	if res == "" {
-		res = fmt.Sprintf("%d-%d", conf.ClientMinPort, conf.ClientMaxPort)
-	} else {
-		res += fmt.Sprintf(",%d-%d", conf.ClientMinPort, conf.ClientMaxPort)
-	}
-	conf.Node.ReservedResources.Networks.ReservedHostPorts = res
-	return nil
 }
 
 // Leave is used gracefully exit. Clients will inform servers

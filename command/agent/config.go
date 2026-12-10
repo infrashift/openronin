@@ -12,7 +12,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"runtime"
 	"sort"
 	"strconv"
 	"strings"
@@ -1156,14 +1155,6 @@ func newDevModeConfig(devMode, connectMode bool) (*devModeConfig, error) {
 	mode := &devModeConfig{}
 	mode.defaultMode = devMode
 	if connectMode {
-		if runtime.GOOS != "linux" {
-			// strictly speaking -dev-connect only binds to the
-			// non-localhost interface, but given its purpose
-			// is to support a feature with network namespaces
-			// we'll return an error here rather than let the agent
-			// come up and fail unexpectedly to run jobs
-			return nil, fmt.Errorf("-dev-connect is only supported on linux.")
-		}
 		u, err := users.Current()
 		if err != nil {
 			return nil, fmt.Errorf(
@@ -1187,16 +1178,6 @@ func newDevModeConfig(devMode, connectMode bool) (*devModeConfig, error) {
 }
 
 func (mode *devModeConfig) networkConfig() error {
-	if runtime.GOOS == "windows" {
-		mode.bindAddr = "127.0.0.1"
-		mode.iface = "Loopback Pseudo-Interface 1"
-		return nil
-	}
-	if runtime.GOOS == "darwin" {
-		mode.bindAddr = "127.0.0.1"
-		mode.iface = "lo0"
-		return nil
-	}
 	if mode != nil && mode.connectMode {
 		// if we hit either of the errors here we're in a weird situation
 		// where syscalls to get the list of network interfaces are failing.

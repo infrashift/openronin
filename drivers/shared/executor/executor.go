@@ -10,7 +10,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"syscall"
 	"time"
@@ -677,10 +676,6 @@ func lookupBin(taskDir string, bin string) (string, error) {
 
 // makeExecutable makes the given file executable for root,group,others.
 func makeExecutable(binPath string) error {
-	if runtime.GOOS == "windows" {
-		return nil
-	}
-
 	fi, err := os.Stat(binPath)
 	if err != nil {
 		if os.IsNotExist(err) {

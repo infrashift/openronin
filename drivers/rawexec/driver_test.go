@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"runtime"
 	"strconv"
 	"sync"
 	"syscall"
@@ -520,31 +519,17 @@ func TestRawExecDriver_Exec(t *testing.T) {
 	_, _, err := harness.StartTask(task)
 	require.NoError(err)
 
-	if runtime.GOOS == "windows" {
-		// Exec a command that should work
-		res, err := harness.ExecTask(task.ID, []string{"cmd.exe", "/c", "echo", "hello"}, 1*time.Second)
-		require.NoError(err)
-		require.True(res.ExitResult.Successful())
-		require.Equal(string(res.Stdout), "hello\r\n")
+	// Run a command that must succeed.
+	res, err := harness.ExecTask(task.ID, []string{"/usr/bin/stat", "/tmp"}, 1*time.Second)
+	require.NoError(err)
+	require.True(res.ExitResult.Successful())
+	require.True(len(res.Stdout) > 100)
 
-		// Exec a command that should fail
-		res, err = harness.ExecTask(task.ID, []string{"cmd.exe", "/c", "stat", "notarealfile123abc"}, 1*time.Second)
-		require.NoError(err)
-		require.False(res.ExitResult.Successful())
-		require.Contains(string(res.Stdout), "not recognized")
-	} else {
-		// Exec a command that should work
-		res, err := harness.ExecTask(task.ID, []string{"/usr/bin/stat", "/tmp"}, 1*time.Second)
-		require.NoError(err)
-		require.True(res.ExitResult.Successful())
-		require.True(len(res.Stdout) > 100)
-
-		// Exec a command that should fail
-		res, err = harness.ExecTask(task.ID, []string{"/usr/bin/stat", "notarealfile123abc"}, 1*time.Second)
-		require.NoError(err)
-		require.False(res.ExitResult.Successful())
-		require.Contains(string(res.Stdout), "No such file or directory")
-	}
+	// Run a command that must fail.
+	res, err = harness.ExecTask(task.ID, []string{"/usr/bin/stat", "notarealfile123abc"}, 1*time.Second)
+	require.NoError(err)
+	require.False(res.ExitResult.Successful())
+	require.Contains(string(res.Stdout), "No such file or directory")
 
 	require.NoError(harness.DestroyTask(task.ID, true))
 }

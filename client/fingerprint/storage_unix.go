@@ -1,16 +1,12 @@
 // Copyright (c) HashiCorp, Inc.
 // SPDX-License-Identifier: MPL-2.0
 
-//go:build darwin || dragonfly || freebsd || linux || netbsd || openbsd || solaris
-// +build darwin dragonfly freebsd linux netbsd openbsd solaris
-
 package fingerprint
 
 import (
 	"fmt"
 	"os/exec"
 	"path/filepath"
-	"runtime"
 	"strconv"
 	"strings"
 )
@@ -23,14 +19,9 @@ func (f *StorageFingerprint) diskFree(path string) (volume string, total, free u
 		return "", 0, 0, fmt.Errorf("failed to determine absolute path for %s", path)
 	}
 
-	// Use -k to standardize the output values between darwin and linux
-	var dfArgs string
-	if runtime.GOOS == "linux" {
-		// df on linux needs the -P option to prevent linebreaks on long filesystem paths
-		dfArgs = "-kP"
-	} else {
-		dfArgs = "-k"
-	}
+	// The -k option gives sizes in 1024-byte blocks. The -P option stops line
+	// breaks in long file system paths.
+	dfArgs := "-kP"
 
 	mountOutput, err := exec.Command("df", dfArgs, absPath).Output()
 	if err != nil {

@@ -7,12 +7,10 @@ import (
 	"bytes"
 	"io"
 	"path/filepath"
-	"runtime"
 	"sync"
 	"testing"
 	"time"
 
-	"github.com/hashicorp/nomad/helper/uuid"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -22,11 +20,7 @@ func TestFIFO(t *testing.T) {
 	require := require.New(t)
 	var path string
 
-	if runtime.GOOS == "windows" {
-		path = "//./pipe/fifo"
-	} else {
-		path = filepath.Join(t.TempDir(), "fifo")
-	}
+	path = filepath.Join(t.TempDir(), "fifo")
 
 	readerOpenFn, err := CreateAndRead(path)
 	require.NoError(err)
@@ -82,11 +76,7 @@ func TestWriteClose(t *testing.T) {
 	require := require.New(t)
 	var path string
 
-	if runtime.GOOS == "windows" {
-		path = "//./pipe/" + uuid.Generate()[:4]
-	} else {
-		path = filepath.Join(t.TempDir(), "fifo")
-	}
+	path = filepath.Join(t.TempDir(), "fifo")
 
 	readerOpenFn, err := CreateAndRead(path)
 	require.NoError(err)

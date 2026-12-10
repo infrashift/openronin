@@ -33,3 +33,4 @@ This register lists the upstream bugs that can apply to Nomad 1.6.1. Phase 2c fi
 | Local: `TestHTTP_FreshClientAllocMetrics` fails under load (Phase 0) | `command/agent` metrics test | 6 | fix | fixed in Phase 0: the test ran in parallel, but go-metrics uses one global sink |
 | Local: `TestLogmon_Start_restart` fails under load, passes on a rerun (Phase 0) | `client/logmon` test | 6 | to triage | open |
 | Local: `TestHTTP_Alloc_Port_Response` fails under load, passes on a rerun (Phase 0) | `command/agent` test | 6 | to triage | open |
+| Local: `TestServer_Reload_VaultConfig` fails one time in two, alone (Phase 1) | `command/agent` test | 6 | to triage | open |

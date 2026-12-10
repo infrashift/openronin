@@ -6,7 +6,6 @@ package scheduler
 import (
 	"fmt"
 	"reflect"
-	"runtime"
 	"testing"
 
 	"github.com/hashicorp/nomad/ci"
@@ -126,7 +125,7 @@ func TestServiceStack_Select_Size(t *testing.T) {
 	// We skip the following assertion on Windows because this test usually
 	// runs too fast to measure an allocation time on Windows.
 	met := ctx.Metrics()
-	if runtime.GOOS != "windows" && met.AllocationTime == 0 {
+	if met.AllocationTime == 0 {
 		t.Fatalf("missing time")
 	}
 }
@@ -473,7 +472,7 @@ func TestSystemStack_Select_Size(t *testing.T) {
 	// We skip the following assertion on Windows because this test usually
 	// runs too fast to measure an allocation time on Windows.
 	met := ctx.Metrics()
-	if runtime.GOOS != "windows" && met.AllocationTime == 0 {
+	if met.AllocationTime == 0 {
 		t.Fatalf("missing time")
 	}
 }

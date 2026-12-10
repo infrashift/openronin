@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"io"
 	"net"
-	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -1124,8 +1123,8 @@ func TestAlloc_ExecStreaming_ACL_WithIsolation_Chroot(t *testing.T) {
 	ci.SkipSlow(t, "flaky on GHA; too much disk IO")
 	ci.Parallel(t)
 
-	if runtime.GOOS != "linux" || unix.Geteuid() != 0 {
-		t.Skip("chroot isolation requires linux root")
+	if unix.Geteuid() != 0 {
+		t.Skip("chroot isolation requires root")
 	}
 
 	isolation := drivers.FSIsolationChroot

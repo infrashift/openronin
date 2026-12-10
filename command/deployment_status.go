@@ -8,7 +8,6 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"runtime"
 	"sort"
 	"strings"
 	"time"
@@ -198,11 +197,6 @@ func (c *DeploymentStatusCommand) monitor(client *api.Client, deployID string, i
 }
 
 func isStdoutTerminal() bool {
-	// TODO if/when glint offers full Windows support take out the runtime check
-	if runtime.GOOS == "windows" {
-		return false
-	}
-
 	// glint checks if the writer is a tty with additional
 	// checks (e.g. terminal has non-0 size)
 	r := &glint.TerminalRenderer{

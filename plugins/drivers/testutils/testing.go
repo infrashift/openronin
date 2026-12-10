@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"runtime"
 	"time"
 
 	hclog "github.com/hashicorp/go-hclog"
@@ -19,7 +18,6 @@ import (
 	"github.com/hashicorp/nomad/client/logmon"
 	"github.com/hashicorp/nomad/client/taskenv"
 	"github.com/hashicorp/nomad/helper/testlog"
-	"github.com/hashicorp/nomad/helper/uuid"
 	"github.com/hashicorp/nomad/nomad/mock"
 	"github.com/hashicorp/nomad/nomad/structs"
 	"github.com/hashicorp/nomad/plugins/base"
@@ -165,14 +163,8 @@ func (h *DriverHarness) MkAllocDir(t *drivers.TaskConfig, enableLogs bool) func(
 	//logmon
 	if enableLogs {
 		lm := logmon.NewLogMon(h.logger.Named("logmon"))
-		if runtime.GOOS == "windows" {
-			id := uuid.Generate()[:8]
-			t.StdoutPath = fmt.Sprintf("//./pipe/%s-%s.stdout", t.Name, id)
-			t.StderrPath = fmt.Sprintf("//./pipe/%s-%s.stderr", t.Name, id)
-		} else {
-			t.StdoutPath = filepath.Join(taskDir.LogDir, fmt.Sprintf(".%s.stdout.fifo", t.Name))
-			t.StderrPath = filepath.Join(taskDir.LogDir, fmt.Sprintf(".%s.stderr.fifo", t.Name))
-		}
+		t.StdoutPath = filepath.Join(taskDir.LogDir, fmt.Sprintf(".%s.stdout.fifo", t.Name))
+		t.StderrPath = filepath.Join(taskDir.LogDir, fmt.Sprintf(".%s.stderr.fifo", t.Name))
 		err = lm.Start(&logmon.LogConfig{
 			LogDir:        taskDir.LogDir,
 			StdoutLogFile: fmt.Sprintf("%s.stdout", t.Name),

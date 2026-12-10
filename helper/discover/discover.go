@@ -8,7 +8,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"runtime"
 	"strings"
 )
 
@@ -16,9 +15,6 @@ import (
 // the CWD, in that order. If it can't be found, an error is returned.
 func NomadExecutable() (string, error) {
 	nomadExe := "nomad"
-	if runtime.GOOS == "windows" {
-		nomadExe = "nomad.exe"
-	}
 
 	// Check the current executable.
 	bin, err := os.Executable()

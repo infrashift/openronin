@@ -9,7 +9,6 @@ import (
 	"net"
 	"os"
 	"path/filepath"
-	"runtime"
 	"strconv"
 	"strings"
 	"syscall"
@@ -125,28 +124,25 @@ func TestAPIHook_Ok(t *testing.T) {
 	// File should have been created
 	sockDst := apiSocketPath(req.TaskDir)
 
-	// Stat and chown fail on Windows, so skip these checks
-	if runtime.GOOS != "windows" {
-		stat, err := os.Stat(sockDst)
-		must.NoError(t, err)
-		must.True(t, stat.Mode()&fs.ModeSocket != 0,
-			must.Sprintf("expected %q to be a unix socket but got %s", sockDst, stat.Mode()))
+	stat, err := os.Stat(sockDst)
+	must.NoError(t, err)
+	must.True(t, stat.Mode()&fs.ModeSocket != 0,
+		must.Sprintf("expected %q to be a unix socket but got %s", sockDst, stat.Mode()))
 
-		nobody, _ := users.Lookup("nobody")
-		if syscall.Getuid() == 0 && nobody != nil {
-			t.Logf("root and nobody exists: testing file perms")
+	nobody, lookupErr := users.Lookup("nobody")
+	if syscall.Getuid() == 0 && lookupErr == nil && nobody != nil {
+		t.Logf("root and nobody exists: testing file perms")
 
-			// We're root and nobody exists! Check perms
-			must.Eq(t, fs.FileMode(0o600), stat.Mode().Perm())
+		// We're root and nobody exists! Check perms
+		must.Eq(t, fs.FileMode(0o600), stat.Mode().Perm())
 
-			sysStat, ok := stat.Sys().(*syscall.Stat_t)
-			must.True(t, ok, must.Sprintf("expected stat.Sys() to be a *syscall.Stat_t on %s but found %T",
-				runtime.GOOS, stat.Sys()))
+		sysStat, ok := stat.Sys().(*syscall.Stat_t)
+		must.True(t, ok, must.Sprintf("expected stat.Sys() to be a *syscall.Stat_t but found %T",
+			stat.Sys()))
 
-			nobodyUID, err := strconv.Atoi(nobody.Uid)
-			must.NoError(t, err)
-			must.Eq(t, nobodyUID, int(sysStat.Uid))
-		}
+		nobodyUID, atoiErr := strconv.Atoi(nobody.Uid)
+		must.NoError(t, atoiErr)
+		must.Eq(t, nobodyUID, int(sysStat.Uid))
 	}
 
 	// Assert the listener is working

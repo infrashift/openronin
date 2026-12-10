@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"runtime"
 	"testing"
 
 	"github.com/hashicorp/nomad/ci"
@@ -27,13 +26,8 @@ func TestLogmon_Start_rotate(t *testing.T) {
 
 	dir := t.TempDir()
 
-	if runtime.GOOS == "windows" {
-		stdoutFifoPath = "//./pipe/test-rotate.stdout"
-		stderrFifoPath = "//./pipe/test-rotate.stderr"
-	} else {
-		stdoutFifoPath = filepath.Join(dir, "stdout.fifo")
-		stderrFifoPath = filepath.Join(dir, "stderr.fifo")
-	}
+	stdoutFifoPath = filepath.Join(dir, "stdout.fifo")
+	stderrFifoPath = filepath.Join(dir, "stderr.fifo")
 
 	cfg := &LogConfig{
 		LogDir:        dir,
@@ -82,22 +76,13 @@ func TestLogmon_Start_rotate(t *testing.T) {
 func TestLogmon_Start_restart_flusheslogs(t *testing.T) {
 	ci.Parallel(t)
 
-	if runtime.GOOS == "windows" {
-		t.Skip("windows does not support pushing data to a pipe with no servers")
-	}
-
 	require := require.New(t)
 	var stdoutFifoPath, stderrFifoPath string
 
 	dir := t.TempDir()
 
-	if runtime.GOOS == "windows" {
-		stdoutFifoPath = "//./pipe/test-restart.stdout"
-		stderrFifoPath = "//./pipe/test-restart.stderr"
-	} else {
-		stdoutFifoPath = filepath.Join(dir, "stdout.fifo")
-		stderrFifoPath = filepath.Join(dir, "stderr.fifo")
-	}
+	stdoutFifoPath = filepath.Join(dir, "stdout.fifo")
+	stderrFifoPath = filepath.Join(dir, "stderr.fifo")
 
 	cfg := &LogConfig{
 		LogDir:        dir,
@@ -194,13 +179,8 @@ func TestLogmon_Start_restart(t *testing.T) {
 
 	dir := t.TempDir()
 
-	if runtime.GOOS == "windows" {
-		stdoutFifoPath = "//./pipe/test-restart.stdout"
-		stderrFifoPath = "//./pipe/test-restart.stderr"
-	} else {
-		stdoutFifoPath = filepath.Join(dir, "stdout.fifo")
-		stderrFifoPath = filepath.Join(dir, "stderr.fifo")
-	}
+	stdoutFifoPath = filepath.Join(dir, "stdout.fifo")
+	stderrFifoPath = filepath.Join(dir, "stderr.fifo")
 
 	cfg := &LogConfig{
 		LogDir:        dir,

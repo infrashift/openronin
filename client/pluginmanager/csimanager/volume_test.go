@@ -7,7 +7,6 @@ import (
 	"context"
 	"errors"
 	"os"
-	"runtime"
 	"testing"
 
 	"github.com/hashicorp/nomad/ci"
@@ -119,10 +118,7 @@ func TestVolumeManager_ensureStagingDir(t *testing.T) {
 				require.NoError(t, err)
 				require.True(t, file.IsDir())
 
-				// TODO: Figure out a windows equivalent of this test
-				if runtime.GOOS != "windows" {
-					require.Equal(t, os.FileMode(0700), file.Mode().Perm())
-				}
+				require.Equal(t, os.FileMode(0o700), file.Mode().Perm())
 			}
 		})
 	}
