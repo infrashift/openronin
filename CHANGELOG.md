@@ -96,6 +96,8 @@ change it.
 
 ### Security
 
+- Update runc to 1.1.12 for CVE-2024-21626. The executor of the exec driver
+  uses runc.
 - Podman driver: the plugin configuration can disable volumes. Then a task
   cannot mount a host path through a symbolic link in its allocation
   directory (from `nomad-driver-podman` GH-527).

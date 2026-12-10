@@ -40,6 +40,7 @@ description: "Source, version and local changes of the in-tree Podman driver, im
 | #424 | 0.6.3 | The container delete request uses the `volumes` query parameter, so Podman removes the anonymous volumes. |
 | #439 | 0.6.3 | A tmpfs entry can have mount options after a colon. |
 | #508 | 0.6.5 | The log stream closes the response body also for a bad status code. |
+| #313 | 0.5.2 | runc 1.1.12 for CVE-2024-21626. OpenRonin has one `go.mod`, so the change applies to the executor too. |
 
 ## Upstream changes that OpenRonin did not port
 
