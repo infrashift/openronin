@@ -23,7 +23,10 @@ GO_MODULE := github.com/hashicorp/nomad
 GIT_COMMIT := $(shell git rev-parse HEAD)
 GIT_DIRTY := $(if $(shell git status --porcelain),+CHANGES)
 BUILD_DATE ?= $(shell TZ=UTC0 git show -s --format=%cd --date=format-local:'%Y-%m-%dT%H:%M:%SZ' HEAD)
-GO_LDFLAGS := -X $(GO_MODULE)/version.GitCommit=$(GIT_COMMIT)$(GIT_DIRTY) -X $(GO_MODULE)/version.BuildDate=$(BUILD_DATE)
+# CALVER is the CalVer number of a release (YYYYMM.N). The default is the
+# CalVer tag on HEAD. The build puts it in the version as SemVer build metadata.
+CALVER ?= $(shell scripts/calver.sh current)
+GO_LDFLAGS := -X $(GO_MODULE)/version.GitCommit=$(GIT_COMMIT)$(GIT_DIRTY) -X $(GO_MODULE)/version.BuildDate=$(BUILD_DATE) -X $(GO_MODULE)/version.VersionMetadata=$(CALVER)
 GO_TAGS ?=
 CGO_ENABLED ?= 1
 # GOTEST_GROUP selects the package groups of ci/test-core.json for "test".
@@ -36,7 +39,7 @@ HELP_FILE := Makefile
 
 .PHONY: help tools tools-install parity shellcheck fmt vet lint-go lint-code
 .PHONY: lint-docs secrets vuln wiki layering tidy tidy-check generate proto
-.PHONY: dev test test-quick missing loc clean version verify ci
+.PHONY: dev test test-quick missing loc clean version verify ci changelog calver
 
 ## help: list the targets
 help:
@@ -92,6 +95,14 @@ vuln:
 wiki:
 	$(OKFW) validate --all
 
+## changelog: check that CHANGELOG.md obeys Keep a Changelog 1.1.0 and the version rules
+changelog:
+	scripts/check-changelog.sh CHANGELOG.md
+
+## calver: print the CalVer number for a release in this month
+calver:
+	@scripts/calver.sh next
+
 ## layering: check that api imports no internal package and command imports no structs
 layering:
 	scripts/check-layering.sh
@@ -140,10 +151,10 @@ clean:
 
 ## version: print the version that a build puts in the binary
 version:
-	@scripts/version.sh version/version.go version/version.go
+	@scripts/version.sh version/version.go version/version.go $(CALVER)
 
 ## verify: run every local quality gate
-verify: tools parity shellcheck fmt vet lint-go lint-code lint-docs secrets wiki layering tidy-check dev test-quick
+verify: tools parity shellcheck fmt vet lint-go lint-code lint-docs secrets wiki changelog layering tidy-check dev test-quick
 
 ## ci: the CI workflow: every quality gate and the vulnerability report (run tools-install first)
 ci: verify vuln
