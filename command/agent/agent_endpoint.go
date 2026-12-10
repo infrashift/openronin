@@ -16,7 +16,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/docker/docker/pkg/ioutils"
 	log "github.com/hashicorp/go-hclog"
 	"github.com/hashicorp/go-msgpack/codec"
 	"github.com/hashicorp/nomad/api"
@@ -240,7 +239,7 @@ func (s *HTTPServer) AgentMonitor(resp http.ResponseWriter, req *http.Request) (
 	}()
 
 	// Create an output that gets flushed on every write
-	output := ioutils.NewWriteFlusher(resp)
+	output := newFlushWriter(resp)
 
 	// create an error channel to handle errors
 	errCh := make(chan HTTPCodedError, 2)

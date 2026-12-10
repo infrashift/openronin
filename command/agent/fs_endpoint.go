@@ -13,7 +13,6 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/docker/docker/pkg/ioutils"
 	"github.com/hashicorp/go-msgpack/codec"
 	cstructs "github.com/hashicorp/nomad/client/structs"
 	"github.com/hashicorp/nomad/nomad/structs"
@@ -374,7 +373,7 @@ func (s *HTTPServer) fsStreamImpl(resp http.ResponseWriter,
 	}()
 
 	// Create an output that gets flushed on every write
-	output := ioutils.NewWriteFlusher(resp)
+	output := newFlushWriter(resp)
 
 	// Create a channel that decodes the results
 	errCh := make(chan HTTPCodedError)

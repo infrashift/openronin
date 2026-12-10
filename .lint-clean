@@ -18,3 +18,7 @@ drivers/podman/security_gates.go
 drivers/podman/security_gates_test.go
 drivers/podman/task_options.go
 drivers/podman/task_options_test.go
+drivers/shared/resolvconf/resolv.go
+drivers/shared/resolvconf/resolv_test.go
+command/agent/flush_writer.go
+command/agent/flush_writer_test.go

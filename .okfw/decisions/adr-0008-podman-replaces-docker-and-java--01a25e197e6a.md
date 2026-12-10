@@ -33,4 +33,8 @@ Nomad 1.6.1 has in-tree Docker and Java drivers. The Podman driver is an externa
 - The default sidecar proxy and the gateway tasks of Consul Connect use the Podman driver. A `sidecar_task` block can set a different driver. The `job init` examples use Podman and fully qualified image names.
 - The bridge network mode and Connect with Podman need root for CNI. The rootless test host of 2026-12-10 cannot run them, so a root test is open.
 - Phase 2 removed the Docker driver, its test images and the `docker_logger` process. The network hook no longer reads the pause container labels of Docker. No other driver sets them, so the `hostname` of a group network has no effect. The bug register records this gap.
+- The `docker/docker` module is gone. OpenRonin code replaces the two parts that the agent used:
+  - `drivers/shared/resolvconf` reads and writes `resolv.conf` files. When `/etc/resolv.conf` names only the stub server of systemd-resolved (`127.0.0.53`), the tasks get `/run/systemd/resolve/resolv.conf`, as before.
+  - The stream endpoints (monitor, events and file streams) flush each write with `http.ResponseController`.
+- The `docker/distribution` module stays. The Podman driver uses it to parse image names.
 - The [Podman driver import](/architecture/podman-driver-import--01a25fe16b29.md) records the source commit and the local changes.
