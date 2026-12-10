@@ -74,9 +74,6 @@ type Agent struct {
 	httpLogger log.Logger
 	logOutput  io.Writer
 
-	// EnterpriseAgent holds information and methods for enterprise functionality
-	EnterpriseAgent *EnterpriseAgent
-
 	// consulService is Nomad's custom Consul client for managing services
 	// and checks.
 	consulService *consul.ServiceClient
@@ -152,9 +149,8 @@ func NewAgent(config *Config, logger log.InterceptLogger, logOutput io.Writer, i
 		return nil, err
 	}
 
-	if err := a.setupEnterpriseAgent(logger); err != nil {
-		return nil, err
-	}
+	// The audit logging of the roadmap replaces this auditor.
+	a.auditor = &noOpAuditor{}
 	if a.client == nil && a.server == nil {
 		return nil, fmt.Errorf("must have at least client or server mode enabled")
 	}
@@ -1269,7 +1265,7 @@ func (a *Agent) Reload(newConfig *Config) error {
 
 	// Update eventer config
 	if newConfig.Audit != nil {
-		if err := a.entReloadEventer(newConfig.Audit); err != nil {
+		if err := a.reloadAuditor(newConfig.Audit); err != nil {
 			return err
 		}
 	}

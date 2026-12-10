@@ -35,10 +35,12 @@ The roadmap adds some of these features again. OpenRonin must write them from th
 - Remove the `recommendations` search context and its state hooks.
 - Remove the `!ent` build constraint. Each file that had it is now a normal file.
 - Remove the multiregion job block, the multiregion deployment states and the `deployment unblock` command.
+- Remove the empty Enterprise hooks that the roadmap does not use. These are the client and agent feature hooks and the Enterprise RPC endpoints. They also include the Raft log, snapshot, leader and search hooks. Remove the `Features` field of the node update reply.
+- Give each file of a kept hook a name that tells its use, for example `fsm_quota.go` and `http_audit.go`. No file name ends in `_oss` now.
 - Keep the server hooks for quotas, audit and autopilot. The roadmap uses them:
   - `Namespace.Quota`, the quota checks in the state store and the `quotas` search context: per-namespace quotas.
   - The `audit` agent block and the audit HTTP hooks: audit logging.
-  - `setupEnterprise` and the autopilot promoter: server operations.
+  - `setupAutopilot` and the autopilot promoter: server operations.
   - `enforceSubmitJob` and the `-policy-override` option: admission policies at job submit.
 
 ## Consequences

@@ -226,9 +226,6 @@ func (c *Command) readConfig() *Config {
 		config = DefaultConfig()
 	}
 
-	// Merge in the enterprise overlay
-	config = config.Merge(DefaultEntConfig())
-
 	for _, path := range configPath {
 		current, err := LoadConfig(path)
 		if err != nil {

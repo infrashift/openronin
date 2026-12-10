@@ -54,7 +54,6 @@ func TestConfigForServer(t testing.T) *Config {
 	config := DefaultConfig()
 
 	// Setup default enterprise-specific settings, including license
-	defaultEnterpriseTestConfig(config)
 
 	config.Build = version.Version + "+unittest"
 	config.DevMode = true

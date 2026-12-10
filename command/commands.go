@@ -1130,9 +1130,5 @@ func Commands(metaPtr *Meta, agentUi cli.Ui) map[string]cli.CommandFactory {
 		all[k] = v
 	}
 
-	for k, v := range EntCommands(metaPtr, agentUi) {
-		all[k] = v
-	}
-
 	return all
 }

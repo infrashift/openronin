@@ -30,5 +30,23 @@ func (j jobNodePoolValidatingHook) Validate(job *structs.Job) ([]error, error) {
 		return nil, fmt.Errorf("job %q is in nonexistent node pool %q", job.ID, poolName)
 	}
 
-	return j.enterpriseValidation(job, pool)
+	return nil, nil
+}
+
+// jobNodePoolMutatingHook sets the default node pool on a job that has no
+// node pool.
+type jobNodePoolMutatingHook struct {
+	srv *Server
+}
+
+func (c jobNodePoolMutatingHook) Name() string {
+	return "node-pool-mutation"
+}
+
+func (c jobNodePoolMutatingHook) Mutate(job *structs.Job) (*structs.Job, []error, error) {
+	if job.NodePool == "" {
+		job.NodePool = structs.NodePoolDefault
+	}
+
+	return job, nil, nil
 }

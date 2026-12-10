@@ -7,16 +7,9 @@ import (
 	autopilot "github.com/hashicorp/raft-autopilot"
 )
 
-type EnterpriseState struct{}
-
-func (es *EnterpriseState) Features() uint64 {
-	return 0
-}
-
-func (s *Server) setupEnterprise(config *Config) error {
-	// Set up the OSS version of autopilot
+// setupAutopilot creates the autopilot of the server.
+func (s *Server) setupAutopilot(config *Config) {
 	apDelegate := &AutopilotDelegate{s}
-
 	s.autopilot = autopilot.New(
 		s.raft,
 		apDelegate,
@@ -25,11 +18,4 @@ func (s *Server) setupEnterprise(config *Config) error {
 		autopilot.WithUpdateInterval(config.ServerHealthInterval),
 		autopilot.WithPromoter(s.autopilotPromoter()),
 	)
-
-	return nil
-}
-func (s *Server) startEnterpriseBackground() {}
-
-func (s *Server) entVaultDelegate() *VaultNoopDelegate {
-	return &VaultNoopDelegate{}
 }

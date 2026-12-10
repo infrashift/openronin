@@ -364,8 +364,6 @@ func (n *Node) constructNodeServerInfoResponse(nodeID string, snap *state.StateS
 		}
 	}
 
-	reply.Features = n.srv.EnterpriseState.Features()
-
 	return nil
 }
 

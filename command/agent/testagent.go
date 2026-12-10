@@ -83,9 +83,6 @@ type TestAgent struct {
 	// the end of a test, done when Shutdown() is called.
 	ports []int
 
-	// Enterprise specifies if the agent is enterprise or not
-	Enterprise bool
-
 	// shutdown is set to true if agent has been shutdown
 	shutdown bool
 }
@@ -100,7 +97,6 @@ func NewTestAgent(t testing.TB, name string, configCallback func(*Config)) *Test
 		T:              t,
 		Name:           name,
 		ConfigCallback: configCallback,
-		Enterprise:     EnterpriseTestAgent,
 		logger:         logger,
 	}
 	a.Start()
@@ -115,7 +111,6 @@ func (a *TestAgent) Start() *TestAgent {
 	if a.Config == nil {
 		a.Config = a.config()
 	}
-	defaultEnterpriseTestServerConfig(a.Config.Server)
 
 	if a.Config.DataDir == "" {
 		name := "agent"
