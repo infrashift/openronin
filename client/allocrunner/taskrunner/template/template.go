@@ -698,7 +698,7 @@ func parseTemplateConfigs(config *TaskTemplateManagerConfig) (map[*ctconf.Templa
 		ct.LeftDelim = &tmpl.LeftDelim
 		ct.RightDelim = &tmpl.RightDelim
 		ct.ErrMissingKey = &tmpl.ErrMissingKey
-		ct.FunctionDenylist = config.ClientConfig.TemplateConfig.FunctionDenylist
+		ct.FunctionDenylist = functionDenylist(config.ClientConfig.TemplateConfig.FunctionDenylist)
 		if sandboxEnabled {
 			ct.SandboxPath = &config.TaskDir
 		}

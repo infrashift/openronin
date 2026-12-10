@@ -3410,58 +3410,6 @@ func TestFSM_DeleteServiceRegistrationsByNodeID(t *testing.T) {
 	assert.Nil(t, out)
 }
 
-func TestFSM_SnapshotRestore_Variables(t *testing.T) {
-	ci.Parallel(t)
-
-	// Create our initial FSM which will be snapshotted.
-	fsm := testFSM(t)
-	testState := fsm.State()
-
-	// Generate and upsert some variables.
-	msvs := mock.VariablesEncrypted(3, 3)
-	svs := msvs.List()
-
-	for _, sv := range svs {
-		setResp := testState.VarSet(10, &structs.VarApplyStateRequest{
-			Op:  structs.VarOpSet,
-			Var: sv,
-		})
-		require.NoError(t, setResp.Error)
-	}
-
-	// Update the mock variables data with the actual create information
-	iter, err := testState.Variables(memdb.NewWatchSet())
-	require.NoError(t, err)
-
-	for raw := iter.Next(); raw != nil; raw = iter.Next() {
-		sv := raw.(*structs.VariableEncrypted)
-		msvs[sv.Path].CreateIndex = sv.CreateIndex
-		msvs[sv.Path].CreateTime = sv.CreateTime
-		msvs[sv.Path].ModifyIndex = sv.ModifyIndex
-		msvs[sv.Path].ModifyTime = sv.ModifyTime
-	}
-	svs = msvs.List()
-
-	// List the variables from restored state and ensure everything
-	// is as expected.
-
-	// Perform a snapshot restore.
-	restoredFSM := testSnapshotRestore(t, fsm)
-	restoredState := restoredFSM.State()
-
-	// List the variables from restored state and ensure everything
-	// is as expected.
-	iter, err = restoredState.Variables(memdb.NewWatchSet())
-	require.NoError(t, err)
-
-	var restoredSVs []*structs.VariableEncrypted
-
-	for raw := iter.Next(); raw != nil; raw = iter.Next() {
-		restoredSVs = append(restoredSVs, raw.(*structs.VariableEncrypted))
-	}
-	require.ElementsMatch(t, restoredSVs, svs)
-}
-
 func TestFSM_ApplyACLRolesUpsert(t *testing.T) {
 	ci.Parallel(t)
 	fsm := testFSM(t)

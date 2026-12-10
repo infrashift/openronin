@@ -4,8 +4,6 @@
 package nomad
 
 import (
-	"context"
-	"encoding/json"
 	"fmt"
 	"math"
 	"strings"
@@ -14,11 +12,9 @@ import (
 	log "github.com/hashicorp/go-hclog"
 	memdb "github.com/hashicorp/go-memdb"
 	version "github.com/hashicorp/go-version"
-	"github.com/hashicorp/nomad/helper/uuid"
 	"github.com/hashicorp/nomad/nomad/state"
 	"github.com/hashicorp/nomad/nomad/structs"
 	"github.com/hashicorp/nomad/scheduler"
-	"golang.org/x/time/rate"
 )
 
 // CoreScheduler is a special "scheduler" that is registered
@@ -62,8 +58,6 @@ func (c *CoreScheduler) Process(eval *structs.Evaluation) error {
 		return c.expiredACLTokenGC(eval, true)
 	case structs.CoreJobRootKeyRotateOrGC:
 		return c.rootKeyRotateOrGC(eval)
-	case structs.CoreJobVariablesRekey:
-		return c.variablesRekey(eval)
 	case structs.CoreJobForceGC:
 		return c.forceGC(eval)
 	default:
@@ -908,14 +902,11 @@ func (c *CoreScheduler) rootKeyGC(eval *structs.Evaluation) error {
 		return err
 	}
 
-	for {
-		raw := iter.Next()
-		if raw == nil {
-			break
-		}
+	// The keyring holds few keys, and the iterator ends after the last one.
+	for raw := iter.Next(); raw != nil; raw = iter.Next() {
 		keyMeta := raw.(*structs.RootKeyMeta)
-		if keyMeta.Active() || keyMeta.Rekeying() {
-			continue // never GC the active key or one we're rekeying
+		if keyMeta.Active() {
+			continue // never GC the active key
 		}
 		if keyMeta.CreateIndex > oldThreshold {
 			continue // don't GC recent keys
@@ -978,134 +969,6 @@ func (c *CoreScheduler) rootKeyRotate(eval *structs.Evaluation) (bool, error) {
 	}
 
 	return true, nil
-}
-
-// variablesReKey is optionally run after rotating the active
-// root key. It iterates over all the variables for the keys in the
-// re-keying state, decrypts them, and re-encrypts them in batches
-// with the currently active key. This job does not GC the keys, which
-// is handled in the normal periodic GC job.
-func (c *CoreScheduler) variablesRekey(eval *structs.Evaluation) error {
-
-	ws := memdb.NewWatchSet()
-	iter, err := c.snap.RootKeyMetas(ws)
-	if err != nil {
-		return err
-	}
-
-	for {
-		raw := iter.Next()
-		if raw == nil {
-			break
-		}
-		keyMeta := raw.(*structs.RootKeyMeta)
-		if !keyMeta.Rekeying() {
-			continue
-		}
-		varIter, err := c.snap.GetVariablesByKeyID(ws, keyMeta.KeyID)
-		if err != nil {
-			return err
-		}
-		err = c.rotateVariables(varIter, eval)
-		if err != nil {
-			return err
-		}
-
-	}
-
-	return nil
-}
-
-// rotateVariables runs over an iterator of variables and decrypts them, and
-// then sends them back to be re-encrypted with the currently active key,
-// checking for conflicts
-func (c *CoreScheduler) rotateVariables(iter memdb.ResultIterator, eval *structs.Evaluation) error {
-
-	args := &structs.VariablesApplyRequest{
-		Op: structs.VarOpCAS,
-		WriteRequest: structs.WriteRequest{
-			Region:    c.srv.config.Region,
-			AuthToken: eval.LeaderACL,
-		},
-	}
-
-	// We may have to work on a very large number of variables. There's no
-	// BatchApply RPC because it makes for an awkward API around conflict
-	// detection, and even if we did, we'd be blocking this scheduler goroutine
-	// for a very long time using the same snapshot. This would increase the
-	// risk that any given batch hits a conflict because of a concurrent change
-	// and make it more likely that we fail the eval. For large sets, this would
-	// likely mean the eval would run out of retries.
-	//
-	// Instead, we'll rate limit RPC requests and have a timeout. If we still
-	// haven't finished the set by the timeout, emit a new eval.
-	ctx, cancel := context.WithTimeout(context.Background(), c.srv.GetConfig().EvalNackTimeout/2)
-	defer cancel()
-	limiter := rate.NewLimiter(rate.Limit(100), 100)
-
-	for {
-		raw := iter.Next()
-		if raw == nil {
-			break
-		}
-
-		select {
-		case <-ctx.Done():
-			newEval := &structs.Evaluation{
-				ID:          uuid.Generate(),
-				Namespace:   "-",
-				Priority:    structs.CoreJobPriority,
-				Type:        structs.JobTypeCore,
-				TriggeredBy: structs.EvalTriggerScheduled,
-				JobID:       eval.JobID,
-				Status:      structs.EvalStatusPending,
-				LeaderACL:   eval.LeaderACL,
-			}
-			return c.srv.RPC("Eval.Create", &structs.EvalUpdateRequest{
-				Evals:     []*structs.Evaluation{newEval},
-				EvalToken: uuid.Generate(),
-				WriteRequest: structs.WriteRequest{
-					Region:    c.srv.config.Region,
-					AuthToken: eval.LeaderACL,
-				},
-			}, &structs.GenericResponse{})
-
-		default:
-		}
-
-		ev := raw.(*structs.VariableEncrypted)
-		cleartext, err := c.srv.encrypter.Decrypt(ev.Data, ev.KeyID)
-		if err != nil {
-			return err
-		}
-		dv := &structs.VariableDecrypted{
-			VariableMetadata: ev.VariableMetadata,
-		}
-		dv.Items = make(map[string]string)
-		err = json.Unmarshal(cleartext, &dv.Items)
-		if err != nil {
-			return err
-		}
-		args.Var = dv
-		reply := &structs.VariablesApplyResponse{}
-
-		if err := limiter.Wait(ctx); err != nil {
-			return err
-		}
-
-		err = c.srv.RPC("Variables.Apply", args, reply)
-		if err != nil {
-			return err
-		}
-		if reply.IsConflict() {
-			// we've already rotated the key by the time we took this
-			// evaluation's snapshot, so any conflict is going to be on a write
-			// made with the new key, so there's nothing for us to do here
-			continue
-		}
-	}
-
-	return nil
 }
 
 // getThreshold returns the index threshold for determining whether an

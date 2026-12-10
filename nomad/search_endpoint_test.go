@@ -19,7 +19,6 @@ import (
 	"github.com/hashicorp/nomad/testutil"
 	"github.com/shoenig/test/must"
 	"github.com/stretchr/testify/require"
-	"golang.org/x/exp/slices"
 )
 
 const jobIndex = 1000
@@ -94,26 +93,11 @@ func TestSearch_PrefixSearch_ACL(t *testing.T) {
 
 	job := registerMockJob(s, t, jobID, 0)
 
-	variable := mock.VariableEncrypted()
-	resp := store.VarSet(1001, &structs.VarApplyStateRequest{
-		Op:  structs.VarOpSet,
-		Var: variable,
-	})
-	must.NoError(t, resp.Error)
-
 	plugin := mock.CSIPlugin()
 	must.NoError(t, store.UpsertCSIPlugin(1002, plugin))
 
 	node := mock.Node()
 	must.NoError(t, store.UpsertNode(structs.MsgTypeTestSetup, 1003, node))
-
-	disallowedVariable := mock.VariableEncrypted()
-	disallowedVariable.Namespace = "not-allowed"
-	resp = store.VarSet(2001, &structs.VarApplyStateRequest{
-		Op:  structs.VarOpSet,
-		Var: disallowedVariable,
-	})
-	must.NoError(t, resp.Error)
 
 	req := &structs.SearchRequest{
 		Prefix:  "",
@@ -160,11 +144,10 @@ func TestSearch_PrefixSearch_ACL(t *testing.T) {
 
 		must.Eq(t, []string{node.ID}, resp.Matches[structs.Nodes])
 
-		// Jobs, Plugins, and Variables filtered out since token only has access
+		// Jobs and Plugins filtered out since token only has access
 		// to node:read
 		must.SliceEmpty(t, resp.Matches[structs.Jobs])
 		must.SliceEmpty(t, resp.Matches[structs.Plugins])
-		must.SliceEmpty(t, resp.Matches[structs.Variables])
 
 		must.Eq(t, uint64(1003), resp.Index) // index of node
 	}
@@ -179,11 +162,10 @@ func TestSearch_PrefixSearch_ACL(t *testing.T) {
 
 		must.Eq(t, []string{job.ID}, resp.Matches[structs.Jobs])
 
-		// Nodes, Plugins, and Variables filtered out since token only has
+		// Nodes and Plugins filtered out since token only has
 		// access to namespace:read-job
 		must.SliceEmpty(t, resp.Matches[structs.Nodes])
 		must.SliceEmpty(t, resp.Matches[structs.Plugins])
-		must.SliceEmpty(t, resp.Matches[structs.Variables])
 
 		// Index of job because all other contexts are filtered out
 		must.Eq(t, uint64(1000), resp.Index)
@@ -201,46 +183,8 @@ func TestSearch_PrefixSearch_ACL(t *testing.T) {
 
 		must.Eq(t, []string{job.ID}, resp.Matches[structs.Jobs])
 		must.SliceEmpty(t, resp.Matches[structs.Plugins])
-		must.SliceEmpty(t, resp.Matches[structs.Variables])
 		must.Eq(t, []string{node.ID}, resp.Matches[structs.Nodes])
 		must.Eq(t, uint64(1003), resp.Index) // index of node
-	}
-
-	// Try with a valid token for node:read and namespace:variable:read
-	{
-		validToken := mock.CreatePolicyAndToken(t, store, 1012, "test-valid4", strings.Join([]string{
-			mock.NamespacePolicyWithVariables(structs.DefaultNamespace, "", []string{},
-				map[string][]string{"*": []string{"list"}}),
-			mock.NodePolicy(acl.PolicyRead),
-		}, "\n"))
-		req.AuthToken = validToken.SecretID
-		var resp structs.SearchResponse
-		must.NoError(t, msgpackrpc.CallWithCodec(codec, "Search.PrefixSearch", req, &resp))
-
-		must.SliceEmpty(t, resp.Matches[structs.Jobs])
-		must.SliceEmpty(t, resp.Matches[structs.Plugins])
-		must.Eq(t, []string{variable.Path}, resp.Matches[structs.Variables])
-		must.Eq(t, []string{node.ID}, resp.Matches[structs.Nodes])
-		must.Eq(t, uint64(2001), resp.Index) // index of variables
-	}
-
-	// Try with a valid token for node:read and namespace:variable:read, wildcard ns
-	{
-		validToken := mock.CreatePolicyAndToken(t, store, 1012, "test-valid4", strings.Join([]string{
-			mock.NamespacePolicyWithVariables(structs.DefaultNamespace, "", []string{},
-				map[string][]string{"*": []string{"list"}}),
-			mock.NodePolicy(acl.PolicyRead),
-		}, "\n"))
-		req.AuthToken = validToken.SecretID
-		req.Namespace = structs.AllNamespacesSentinel
-		var resp structs.SearchResponse
-		must.NoError(t, msgpackrpc.CallWithCodec(codec, "Search.PrefixSearch", req, &resp))
-
-		must.SliceEmpty(t, resp.Matches[structs.Jobs])
-		must.SliceEmpty(t, resp.Matches[structs.Plugins])
-		must.Eq(t, []string{variable.Path}, resp.Matches[structs.Variables])
-		must.Eq(t, []string{node.ID}, resp.Matches[structs.Nodes])
-		must.Eq(t, uint64(2001), resp.Index) // index of variables
 	}
 
 	// Try with a management token
@@ -253,12 +197,8 @@ func TestSearch_PrefixSearch_ACL(t *testing.T) {
 		must.Eq(t, []string{job.ID}, resp.Matches[structs.Jobs])
 		must.Eq(t, []string{plugin.ID}, resp.Matches[structs.Plugins])
 
-		expectVars := []string{variable.Path, disallowedVariable.Path}
-		slices.Sort(expectVars)
-		slices.Sort(resp.Matches[structs.Variables])
-		must.Eq(t, expectVars, resp.Matches[structs.Variables])
 		must.Eq(t, []string{node.ID}, resp.Matches[structs.Nodes])
-		must.Eq(t, uint64(2001), resp.Index) // highest index
+		must.Eq(t, uint64(1003), resp.Index) // highest index
 	}
 }
 
@@ -1259,28 +1199,12 @@ func TestSearch_FuzzySearch_ACL(t *testing.T) {
 	job := mock.Job()
 	registerJob(s, t, job)
 
-	variable := mock.VariableEncrypted()
-	variable.Path = "test-path/o"
-	resp := store.VarSet(1001, &structs.VarApplyStateRequest{
-		Op:  structs.VarOpSet,
-		Var: variable,
-	})
-	must.NoError(t, resp.Error)
-
 	plugin := mock.CSIPlugin()
 	plugin.ID = "mock.hashicorp.com"
 	must.NoError(t, store.UpsertCSIPlugin(1002, plugin))
 
 	node := mock.Node()
 	must.NoError(t, store.UpsertNode(structs.MsgTypeTestSetup, 1003, node))
-
-	disallowedVariable := mock.VariableEncrypted()
-	disallowedVariable.Namespace = "not-allowed"
-	resp = store.VarSet(2001, &structs.VarApplyStateRequest{
-		Op:  structs.VarOpSet,
-		Var: disallowedVariable,
-	})
-	must.NoError(t, resp.Error)
 
 	req := &structs.FuzzySearchRequest{
 		Text:         "set-this-in-test",
@@ -1326,11 +1250,10 @@ func TestSearch_FuzzySearch_ACL(t *testing.T) {
 		must.Eq(t, []structs.FuzzyMatch{{ID: node.Name, Scope: []string{node.ID}}},
 			resp.Matches[structs.Nodes])
 
-		// Jobs, Plugins, Variables filtered out since token only has access to
+		// Jobs and Plugins filtered out since token only has access to
 		// node:read
 		must.SliceEmpty(t, resp.Matches[structs.Jobs])
 		must.SliceEmpty(t, resp.Matches[structs.Plugins])
-		must.SliceEmpty(t, resp.Matches[structs.Variables])
 
 		must.Eq(t, uint64(1003), resp.Index) // index of node
 	}
@@ -1356,38 +1279,11 @@ func TestSearch_FuzzySearch_ACL(t *testing.T) {
 		must.SliceEmpty(t, resp.Matches[structs.Nodes])
 	}
 
-	// Try with a valid token for node:read and namespace:variable:read
-	{
-		validToken := mock.CreatePolicyAndToken(t, store, 1012, "test-valid4", strings.Join([]string{
-			mock.NamespacePolicyWithVariables(structs.DefaultNamespace, "", []string{},
-				map[string][]string{"*": []string{"list"}}),
-			mock.NodePolicy(acl.PolicyRead),
-		}, "\n"))
-		req.Text = "o" // matches Job:my-job, Node:foobar, Plugin, and Variables
-		req.AuthToken = validToken.SecretID
-		var resp structs.FuzzySearchResponse
-		must.NoError(t, msgpackrpc.CallWithCodec(codec, "Search.FuzzySearch", req, &resp))
-
-		must.SliceEmpty(t, resp.Matches[structs.Jobs])
-		must.SliceEmpty(t, resp.Matches[structs.Plugins])
-
-		must.Eq(t, []structs.FuzzyMatch{
-			{ID: node.Name, Scope: []string{node.ID}}},
-			resp.Matches[structs.Nodes])
-
-		must.Eq(t, []structs.FuzzyMatch{{
-			ID:    variable.Path,
-			Scope: []string{structs.DefaultNamespace, variable.Path}}},
-			resp.Matches[structs.Variables])
-
-		must.Eq(t, uint64(2001), resp.Index) // index of variables
-	}
-
 	// Try with a management token
 	{
 		req.AuthToken = root.SecretID
 		var resp structs.FuzzySearchResponse
-		req.Text = "o" // matches Job:my-job, Node:foobar, Plugin, and Variables
+		req.Text = "o" // matches Job:my-job, Node:foobar and Plugin
 		must.NoError(t, msgpackrpc.CallWithCodec(codec, "Search.FuzzySearch", req, &resp))
 
 		must.Eq(t, []structs.FuzzyMatch{
@@ -1401,12 +1297,7 @@ func TestSearch_FuzzySearch_ACL(t *testing.T) {
 		must.Eq(t, []structs.FuzzyMatch{{ID: plugin.ID}},
 			resp.Matches[structs.Plugins])
 
-		must.Eq(t, []structs.FuzzyMatch{{
-			ID:    variable.Path,
-			Scope: []string{structs.DefaultNamespace, variable.Path}}},
-			resp.Matches[structs.Variables])
-
-		must.Eq(t, uint64(2001), resp.Index) // index of variables
+		must.Eq(t, uint64(1003), resp.Index) // highest index
 	}
 }
 

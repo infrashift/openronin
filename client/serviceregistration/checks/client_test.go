@@ -453,8 +453,10 @@ func TestChecker_Do_TCP(t *testing.T) {
 		tcpPort   int
 		expResult *structs.CheckQueryResult
 	}{{
-		name:    "tcp ok",
-		qc:      makeQueryContext("localhost", ports[0]),
+		name: "tcp ok",
+		// An IP address, because a host without a localhost line in
+		// /etc/hosts asks DNS, and that can take more than the timeout.
+		qc:      makeQueryContext("127.0.0.1", ports[0]),
 		q:       makeQuery(structs.Healthiness, ports[0]),
 		tcpMode: "ok",
 		tcpPort: ports[0],
@@ -521,7 +523,7 @@ func TestChecker_Do_TCP(t *testing.T) {
 func tcpServer(t *testing.T, ctx context.Context, port int) {
 	var lc net.ListenConfig
 	l, err := lc.Listen(ctx, "tcp", net.JoinHostPort(
-		"localhost", fmt.Sprintf("%d", port),
+		"127.0.0.1", fmt.Sprintf("%d", port),
 	))
 	must.NoError(t, err, must.Sprint("port", port))
 	t.Cleanup(func() {

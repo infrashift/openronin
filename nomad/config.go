@@ -227,10 +227,6 @@ type Config struct {
 	// before it's rotated
 	RootKeyRotationThreshold time.Duration
 
-	// VariablesRekeyInterval is how often we dispatch a job to
-	// rekey any variables associated with a key in the Rekeying state
-	VariablesRekeyInterval time.Duration
-
 	// EvalNackTimeout controls how long we allow a sub-scheduler to
 	// work on an evaluation before we consider it failed and Nack it.
 	// This allows that evaluation to be handed to another sub-scheduler
@@ -475,7 +471,6 @@ func DefaultConfig() *Config {
 		RootKeyGCInterval:                10 * time.Minute,
 		RootKeyGCThreshold:               1 * time.Hour,
 		RootKeyRotationThreshold:         720 * time.Hour, // 30 days
-		VariablesRekeyInterval:           10 * time.Minute,
 		EvalNackTimeout:                  60 * time.Second,
 		EvalDeliveryLimit:                3,
 		EvalNackInitialReenqueueDelay:    1 * time.Second,

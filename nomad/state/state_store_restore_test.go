@@ -586,37 +586,6 @@ func TestStateStore_ServiceRegistrationRestore(t *testing.T) {
 	}
 }
 
-func TestStateStore_VariablesRestore(t *testing.T) {
-	ci.Parallel(t)
-	testState := testStateStore(t)
-
-	// Set up our test variables and index.
-	expectedIndex := uint64(13)
-	svs := mock.VariablesEncrypted(5, 5)
-
-	restore, err := testState.Restore()
-	require.NoError(t, err)
-
-	// Iterate the variables, restore, and commit. Set the indexes
-	// on the objects, so we can check these.
-	for i := range svs {
-		svs[i].ModifyIndex = expectedIndex
-		svs[i].CreateIndex = expectedIndex
-		require.NoError(t, restore.VariablesRestore(svs[i]))
-	}
-	require.NoError(t, restore.Commit())
-
-	// Check the state is now populated as we expect and that we can find the
-	// restored variables.
-	ws := memdb.NewWatchSet()
-
-	for i := range svs {
-		out, err := testState.GetVariable(ws, svs[i].Namespace, svs[i].Path)
-		require.NoError(t, err)
-		require.Equal(t, svs[i], out)
-	}
-}
-
 func TestStateStore_ACLRoleRestore(t *testing.T) {
 	ci.Parallel(t)
 	testState := testStateStore(t)

@@ -22,3 +22,5 @@ drivers/shared/resolvconf/resolv.go
 drivers/shared/resolvconf/resolv_test.go
 command/agent/flush_writer.go
 command/agent/flush_writer_test.go
+client/allocrunner/taskrunner/template/denylist.go
+client/allocrunner/taskrunner/template/denylist_test.go

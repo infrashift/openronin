@@ -74,6 +74,13 @@ change it.
 - The HCL1 job file parser: the `-hcl1` flag of `job run`, `job plan` and
   `job validate`, and the `hclv1` field of `/v1/jobs/parse`. Use HCL2 job
   files.
+- Nomad Variables: the `var` commands, `/v1/vars` and `/v1/var/`, the `vars`
+  search context, and the `-template` and `-list-templates` options of
+  `job init`. Use Consul K/V for configuration data and Vault or OpenBao for
+  secrets. Templates cannot call `nomadVar`, `nomadVarList`,
+  `nomadVarListSafe` or `nomadVarExists`.
+- The `-full` option of `operator root keyring rotate` and the key state
+  `rekeying`. The option only encrypted the variables again with the new key.
 - Support for Windows, macOS and FreeBSD.
 - The documentation website (`website/`), the end-to-end tests (`e2e/`), and
   the demo, Terraform and integration files.

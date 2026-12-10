@@ -11,7 +11,6 @@ import (
 	"github.com/hashicorp/go-hclog"
 	"github.com/hashicorp/go-memdb"
 
-	"github.com/hashicorp/nomad/helper/uuid"
 	"github.com/hashicorp/nomad/nomad/state"
 	"github.com/hashicorp/nomad/nomad/structs"
 )
@@ -69,7 +68,6 @@ func (k *Keyring) Rotate(args *structs.KeyringRotateRootKeyRequest, reply *struc
 	// Update metadata via Raft so followers can retrieve this key
 	req := structs.KeyringUpdateRootKeyMetaRequest{
 		RootKeyMeta:  rootKey.Meta,
-		Rekey:        args.Full,
 		WriteRequest: args.WriteRequest,
 	}
 	_, index, err := k.srv.raftApply(structs.RootKeyMetaUpsertRequestType, req)
@@ -78,23 +76,6 @@ func (k *Keyring) Rotate(args *structs.KeyringRotateRootKeyRequest, reply *struc
 	}
 	reply.Key = rootKey.Meta
 	reply.Index = index
-
-	if args.Full {
-		// like most core jobs, we don't commit this to raft b/c it's not
-		// going to be periodically recreated and the ACL is from this leader
-		eval := &structs.Evaluation{
-			ID:          uuid.Generate(),
-			Namespace:   "-",
-			Priority:    structs.CoreJobPriority,
-			Type:        structs.JobTypeCore,
-			TriggeredBy: structs.EvalTriggerJobRegister,
-			JobID:       structs.CoreJobVariablesRekey,
-			Status:      structs.EvalStatusPending,
-			ModifyIndex: index,
-			LeaderACL:   k.srv.getLeaderAcl(),
-		}
-		k.srv.evalBroker.Enqueue(eval)
-	}
 
 	return nil
 }

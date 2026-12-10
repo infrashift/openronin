@@ -1049,44 +1049,6 @@ func TestStateStore_DeleteNamespaces_CSIVolumes(t *testing.T) {
 	require.False(t, watchFired(ws))
 }
 
-func TestStateStore_DeleteNamespaces_Variables(t *testing.T) {
-	ci.Parallel(t)
-
-	state := testStateStore(t)
-
-	ns := mock.Namespace()
-	require.NoError(t, state.UpsertNamespaces(1000, []*structs.Namespace{ns}))
-
-	sv := mock.VariableEncrypted()
-	sv.Namespace = ns.Name
-
-	resp := state.VarSet(1001, &structs.VarApplyStateRequest{
-		Op:  structs.VarOpSet,
-		Var: sv,
-	})
-	require.NoError(t, resp.Error)
-
-	// Create a watchset so we can test that delete fires the watch
-	ws := memdb.NewWatchSet()
-	_, err := state.NamespaceByName(ws, ns.Name)
-	require.NoError(t, err)
-
-	err = state.DeleteNamespaces(1002, []string{ns.Name})
-	require.Error(t, err)
-	require.Contains(t, err.Error(), "one variable")
-	require.False(t, watchFired(ws))
-
-	ws = memdb.NewWatchSet()
-	out, err := state.NamespaceByName(ws, ns.Name)
-	require.NoError(t, err)
-	require.NotNil(t, out)
-
-	index, err := state.Index(TableNamespaces)
-	require.NoError(t, err)
-	require.EqualValues(t, 1000, index)
-	require.False(t, watchFired(ws))
-}
-
 func TestStateStore_Namespaces(t *testing.T) {
 	ci.Parallel(t)
 
@@ -10610,7 +10572,7 @@ func TestStateStore_RootKeyMetaData_CRUD(t *testing.T) {
 			key.SetActive()
 		}
 		index++
-		require.NoError(t, store.UpsertRootKeyMeta(index, key, false))
+		require.NoError(t, store.UpsertRootKeyMeta(index, key))
 	}
 
 	// retrieve the active key
@@ -10626,7 +10588,7 @@ func TestStateStore_RootKeyMetaData_CRUD(t *testing.T) {
 	newlyActiveKey := inactiveKey.Copy()
 	newlyActiveKey.SetActive()
 	index++
-	require.NoError(t, store.UpsertRootKeyMeta(index, newlyActiveKey, false))
+	require.NoError(t, store.UpsertRootKeyMeta(index, newlyActiveKey))
 
 	iter, err := store.RootKeyMetas(nil)
 	require.NoError(t, err)

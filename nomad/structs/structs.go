@@ -114,17 +114,17 @@ const (
 	ServiceRegistrationUpsertRequestType         MessageType = 47
 	ServiceRegistrationDeleteByIDRequestType     MessageType = 48
 	ServiceRegistrationDeleteByNodeIDRequestType MessageType = 49
-	VarApplyStateRequestType                     MessageType = 50
-	RootKeyMetaUpsertRequestType                 MessageType = 51
-	RootKeyMetaDeleteRequestType                 MessageType = 52
-	ACLRolesUpsertRequestType                    MessageType = 53
-	ACLRolesDeleteByIDRequestType                MessageType = 54
-	ACLAuthMethodsUpsertRequestType              MessageType = 55
-	ACLAuthMethodsDeleteRequestType              MessageType = 56
-	ACLBindingRulesUpsertRequestType             MessageType = 57
-	ACLBindingRulesDeleteRequestType             MessageType = 58
-	NodePoolUpsertRequestType                    MessageType = 59
-	NodePoolDeleteRequestType                    MessageType = 60
+	// Number 50 was the Variables type. Do not use it again.
+	RootKeyMetaUpsertRequestType     MessageType = 51
+	RootKeyMetaDeleteRequestType     MessageType = 52
+	ACLRolesUpsertRequestType        MessageType = 53
+	ACLRolesDeleteByIDRequestType    MessageType = 54
+	ACLAuthMethodsUpsertRequestType  MessageType = 55
+	ACLAuthMethodsDeleteRequestType  MessageType = 56
+	ACLBindingRulesUpsertRequestType MessageType = 57
+	ACLBindingRulesDeleteRequestType MessageType = 58
+	NodePoolUpsertRequestType        MessageType = 59
+	NodePoolDeleteRequestType        MessageType = 60
 
 	// Namespace types were moved from enterprise and therefore start at 64
 	NamespaceUpsertRequestType MessageType = 64
@@ -11538,11 +11538,6 @@ const (
 	// CoreJobRootKeyRotateGC is used for periodic key rotation and
 	// garbage collection of unused encryption keys.
 	CoreJobRootKeyRotateOrGC = "root-key-rotate-gc"
-
-	// CoreJobVariablesRekey is used to fully rotate the encryption keys for
-	// variables by decrypting all variables and re-encrypting them with the
-	// active key
-	CoreJobVariablesRekey = "variables-rekey"
 
 	// CoreJobForceGC is used to force garbage collection of all GCable objects.
 	CoreJobForceGC = "force-gc"

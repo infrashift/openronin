@@ -6672,17 +6672,6 @@ func (s *StateStore) DeleteNamespaces(index uint64, names []string) error {
 				"All CSI volumes in namespace must be deleted before it can be deleted", name, vol.ID)
 		}
 
-		varIter, err := s.getVariablesByNamespaceImpl(txn, nil, name)
-		if err != nil {
-			return err
-		}
-		if varIter.Next() != nil {
-			// unlike job/volume, don't show the path here because the user may
-			// not have List permissions on the vars in this namespace
-			return fmt.Errorf("namespace %q contains at least one variable. "+
-				"All variables in namespace must be deleted before it can be deleted", name)
-		}
-
 		// Delete the namespace
 		if err := txn.Delete(TableNamespaces, existing); err != nil {
 			return fmt.Errorf("namespace deletion failed: %v", err)
@@ -7007,7 +6996,7 @@ func getPreemptedAllocDesiredDescription(preemptedByAllocID string) string {
 }
 
 // UpsertRootKeyMeta saves root key meta or updates it in-place.
-func (s *StateStore) UpsertRootKeyMeta(index uint64, rootKeyMeta *structs.RootKeyMeta, rekey bool) error {
+func (s *StateStore) UpsertRootKeyMeta(index uint64, rootKeyMeta *structs.RootKeyMeta) error {
 	txn := s.db.WriteTxn(index)
 	defer txn.Abort()
 
@@ -7030,49 +7019,11 @@ func (s *StateStore) UpsertRootKeyMeta(index uint64, rootKeyMeta *structs.RootKe
 	}
 	rootKeyMeta.ModifyIndex = index
 
-	if rekey && !isRotation {
-		return fmt.Errorf("cannot rekey without setting the new key active")
-	}
-
 	// if the upsert is for a newly-active key, we need to set all the
 	// other keys as inactive in the same transaction.
 	if isRotation {
-		iter, err := txn.Get(TableRootKeyMeta, indexID)
-		if err != nil {
+		if err := deactivateRootKeys(txn, index); err != nil {
 			return err
-		}
-		for {
-			raw := iter.Next()
-			if raw == nil {
-				break
-			}
-			key := raw.(*structs.RootKeyMeta)
-			modified := false
-
-			switch key.State {
-			case structs.RootKeyStateInactive:
-				if rekey {
-					key.SetRekeying()
-					modified = true
-				}
-			case structs.RootKeyStateActive:
-				if rekey {
-					key.SetRekeying()
-				} else {
-					key.SetInactive()
-				}
-				modified = true
-			case structs.RootKeyStateRekeying, structs.RootKeyStateDeprecated:
-				// nothing to do
-			}
-
-			if modified {
-				key.ModifyIndex = index
-				if err := txn.Insert(TableRootKeyMeta, key); err != nil {
-					return err
-				}
-			}
-
 		}
 	}
 
@@ -7085,6 +7036,31 @@ func (s *StateStore) UpsertRootKeyMeta(index uint64, rootKeyMeta *structs.RootKe
 		return fmt.Errorf("index update failed: %v", err)
 	}
 	return txn.Commit()
+}
+
+// deactivateRootKeys sets each active root key to inactive at index. The
+// keyring holds few keys, and the iterator ends after the last one.
+func deactivateRootKeys(txn *txn, index uint64) error {
+	iter, err := txn.Get(TableRootKeyMeta, indexID)
+	if err != nil {
+		return err
+	}
+	for raw := iter.Next(); raw != nil; raw = iter.Next() {
+		key, ok := raw.(*structs.RootKeyMeta)
+		if !ok {
+			return fmt.Errorf("unexpected type %T in the root key table", raw)
+		}
+		if !key.Active() {
+			continue
+		}
+		inactive := key.Copy()
+		inactive.SetInactive()
+		inactive.ModifyIndex = index
+		if err := txn.Insert(TableRootKeyMeta, inactive); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // DeleteRootKeyMeta deletes a single root key, or returns an error if
@@ -7166,7 +7142,7 @@ func (s *StateStore) GetActiveRootKeyMeta(ws memdb.WatchSet) (*structs.RootKeyMe
 }
 
 // IsRootKeyMetaInUse determines whether a key has been used to sign a workload
-// identity for a live allocation or encrypt any variables
+// identity for a live allocation
 func (s *StateStore) IsRootKeyMetaInUse(keyID string) (bool, error) {
 	txn := s.db.ReadTxn()
 
@@ -7175,18 +7151,5 @@ func (s *StateStore) IsRootKeyMetaInUse(keyID string) (bool, error) {
 		return false, err
 	}
 	alloc := iter.Next()
-	if alloc != nil {
-		return true, nil
-	}
-
-	iter, err = txn.Get(TableVariables, indexKeyID, keyID)
-	if err != nil {
-		return false, err
-	}
-	variable := iter.Next()
-	if variable != nil {
-		return true, nil
-	}
-
-	return false, nil
+	return alloc != nil, nil
 }

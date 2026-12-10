@@ -975,8 +975,6 @@ func (s *Server) schedulePeriodic(stopCh chan struct{}) {
 	defer csiVolumeClaimGC.Stop()
 	rootKeyGC := time.NewTicker(s.config.RootKeyGCInterval)
 	defer rootKeyGC.Stop()
-	variablesRekey := time.NewTicker(s.config.VariablesRekeyInterval)
-	defer variablesRekey.Stop()
 
 	// Set up the expired ACL local token garbage collection timer.
 	localTokenExpiredGC, localTokenExpiredGCStop := helper.NewSafeTimer(s.config.ACLTokenExpirationGCInterval)
@@ -1017,10 +1015,6 @@ func (s *Server) schedulePeriodic(stopCh chan struct{}) {
 		case <-rootKeyGC.C:
 			if index, ok := s.getLatestIndex(); ok {
 				s.evalBroker.Enqueue(s.coreJobEval(structs.CoreJobRootKeyRotateOrGC, index))
-			}
-		case <-variablesRekey.C:
-			if index, ok := s.getLatestIndex(); ok {
-				s.evalBroker.Enqueue(s.coreJobEval(structs.CoreJobVariablesRekey, index))
 			}
 		case <-stopCh:
 			return

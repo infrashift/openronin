@@ -58,13 +58,14 @@ const (
 	ScalingEventsSnapshot                SnapshotType = 19
 	EventSinkSnapshot                    SnapshotType = 20
 	ServiceRegistrationSnapshot          SnapshotType = 21
-	VariablesSnapshot                    SnapshotType = 22
-	VariablesQuotaSnapshot               SnapshotType = 23
-	RootKeyMetaSnapshot                  SnapshotType = 24
-	ACLRoleSnapshot                      SnapshotType = 25
-	ACLAuthMethodSnapshot                SnapshotType = 26
-	ACLBindingRuleSnapshot               SnapshotType = 27
-	NodePoolSnapshot                     SnapshotType = 28
+
+	// Numbers 22 and 23 were the Variables types. Do not use them again.
+
+	RootKeyMetaSnapshot    SnapshotType = 24
+	ACLRoleSnapshot        SnapshotType = 25
+	ACLAuthMethodSnapshot  SnapshotType = 26
+	ACLBindingRuleSnapshot SnapshotType = 27
+	NodePoolSnapshot       SnapshotType = 28
 
 	// Namespace appliers were moved from enterprise and therefore start at 64
 	NamespaceSnapshot SnapshotType = 64
@@ -294,8 +295,6 @@ func (n *nomadFSM) Apply(log *raft.Log) interface{} {
 		return n.applyDeleteServiceRegistrationByID(msgType, buf[1:], log.Index)
 	case structs.ServiceRegistrationDeleteByNodeIDRequestType:
 		return n.applyDeleteServiceRegistrationByNodeID(msgType, buf[1:], log.Index)
-	case structs.VarApplyStateRequestType:
-		return n.applyVariableOperation(msgType, buf[1:], log.Index)
 	case structs.RootKeyMetaUpsertRequestType:
 		return n.applyRootKeyMetaUpsert(msgType, buf[1:], log.Index)
 	case structs.RootKeyMetaDeleteRequestType:
@@ -1682,26 +1681,6 @@ func (n *nomadFSM) restoreImpl(old io.ReadCloser, filter *FSMFilter) error {
 				}
 			}
 
-		case VariablesSnapshot:
-			variable := new(structs.VariableEncrypted)
-			if err := dec.Decode(variable); err != nil {
-				return err
-			}
-
-			if err := restore.VariablesRestore(variable); err != nil {
-				return err
-			}
-
-		case VariablesQuotaSnapshot:
-			quota := new(structs.VariablesQuota)
-			if err := dec.Decode(quota); err != nil {
-				return err
-			}
-
-			if err := restore.VariablesQuotaRestore(quota); err != nil {
-				return err
-			}
-
 		case RootKeyMetaSnapshot:
 			keyMeta := new(structs.RootKeyMeta)
 			if err := dec.Decode(keyMeta); err != nil {
@@ -2127,29 +2106,6 @@ func (f *FSMFilter) Include(item interface{}) bool {
 	return true
 }
 
-func (n *nomadFSM) applyVariableOperation(msgType structs.MessageType, buf []byte, index uint64) interface{} {
-	var req structs.VarApplyStateRequest
-	if err := structs.Decode(buf, &req); err != nil {
-		panic(fmt.Errorf("failed to decode request: %v", err))
-	}
-	defer metrics.MeasureSinceWithLabels([]string{"nomad", "fsm", "apply_sv_operation"}, time.Now(),
-		[]metrics.Label{{Name: "op", Value: string(req.Op)}})
-	switch req.Op {
-	case structs.VarOpSet:
-		return n.state.VarSet(index, &req)
-	case structs.VarOpDelete:
-		return n.state.VarDelete(index, &req)
-	case structs.VarOpDeleteCAS:
-		return n.state.VarDeleteCAS(index, &req)
-	case structs.VarOpCAS:
-		return n.state.VarSetCAS(index, &req)
-	default:
-		err := fmt.Errorf("Invalid variable operation '%s'", req.Op)
-		n.logger.Warn("Invalid variable operation", "operation", req.Op)
-		return err
-	}
-}
-
 func (n *nomadFSM) applyRootKeyMetaUpsert(msgType structs.MessageType, buf []byte, index uint64) interface{} {
 	defer metrics.MeasureSince([]string{"nomad", "fsm", "apply_root_key_meta_upsert"}, time.Now())
 
@@ -2158,7 +2114,7 @@ func (n *nomadFSM) applyRootKeyMetaUpsert(msgType structs.MessageType, buf []byt
 		panic(fmt.Errorf("failed to decode request: %v", err))
 	}
 
-	if err := n.state.UpsertRootKeyMeta(index, req.RootKeyMeta, req.Rekey); err != nil {
+	if err := n.state.UpsertRootKeyMeta(index, req.RootKeyMeta); err != nil {
 		n.logger.Error("UpsertRootKeyMeta failed", "error", err)
 		return err
 	}
@@ -2287,14 +2243,6 @@ func (s *nomadSnapshot) Persist(sink raft.SnapshotSink) error {
 		return err
 	}
 	if err := s.persistServiceRegistrations(sink, encoder); err != nil {
-		sink.Cancel()
-		return err
-	}
-	if err := s.persistVariables(sink, encoder); err != nil {
-		sink.Cancel()
-		return err
-	}
-	if err := s.persistVariablesQuotas(sink, encoder); err != nil {
 		sink.Cancel()
 		return err
 	}
@@ -2891,52 +2839,6 @@ func (s *nomadSnapshot) persistServiceRegistrations(sink raft.SnapshotSink,
 		}
 		return nil
 	}
-}
-
-func (s *nomadSnapshot) persistVariables(sink raft.SnapshotSink,
-	encoder *codec.Encoder) error {
-
-	ws := memdb.NewWatchSet()
-	variables, err := s.snap.Variables(ws)
-	if err != nil {
-		return err
-	}
-
-	for {
-		raw := variables.Next()
-		if raw == nil {
-			break
-		}
-		variable := raw.(*structs.VariableEncrypted)
-		sink.Write([]byte{byte(VariablesSnapshot)})
-		if err := encoder.Encode(variable); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-func (s *nomadSnapshot) persistVariablesQuotas(sink raft.SnapshotSink,
-	encoder *codec.Encoder) error {
-
-	ws := memdb.NewWatchSet()
-	quotas, err := s.snap.VariablesQuotas(ws)
-	if err != nil {
-		return err
-	}
-
-	for {
-		raw := quotas.Next()
-		if raw == nil {
-			break
-		}
-		dirEntry := raw.(*structs.VariablesQuota)
-		sink.Write([]byte{byte(VariablesQuotaSnapshot)})
-		if err := encoder.Encode(dirEntry); err != nil {
-			return err
-		}
-	}
-	return nil
 }
 
 func (s *nomadSnapshot) persistRootKeyMeta(sink raft.SnapshotSink,

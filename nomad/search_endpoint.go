@@ -39,7 +39,6 @@ func allContexts() []structs.Context {
 		structs.Plugins,
 		structs.Volumes,
 		structs.ScalingPolicies,
-		structs.Variables,
 		structs.Namespaces,
 	}
 }
@@ -88,8 +87,6 @@ func (s *Search) getPrefixMatches(iter memdb.ResultIterator, prefix string) ([]s
 			id = t.ID
 		case *structs.Namespace:
 			id = t.Name
-		case *structs.VariableEncrypted:
-			id = t.Path
 		default:
 			s.logger.Error("unexpected type for resources context", "type", fmt.Sprintf("%T", t))
 			continue
@@ -228,10 +225,6 @@ func (s *Search) fuzzyMatchSingle(raw interface{}, text string) (structs.Context
 	case *structs.CSIPlugin:
 		name = t.ID
 		ctx = structs.Plugins
-	case *structs.VariableEncrypted:
-		name = t.Path
-		scope = []string{t.Namespace, t.Path}
-		ctx = structs.Variables
 	}
 
 	if idx := fuzzyIndex(name, text); idx >= 0 {
@@ -404,15 +397,6 @@ func getResourceIter(context structs.Context, aclObj *acl.ACL, namespace, prefix
 			return iter, nil
 		}
 		return memdb.NewFilterIterator(iter, nsCapFilter(aclObj)), nil
-	case structs.Variables:
-		iter, err := store.GetVariablesByPrefix(ws, prefix)
-		if err != nil {
-			return nil, err
-		}
-		if aclObj == nil {
-			return iter, nil
-		}
-		return memdb.NewFilterIterator(iter, nsCapFilter(aclObj)), nil
 	default:
 		return nil, fmt.Errorf("context must be one of %v or 'all' for all contexts; got %q", allContexts(), context)
 	}
@@ -440,13 +424,6 @@ func getFuzzyResourceIterator(context structs.Context, aclObj *acl.ACL, namespac
 			return nsCapIterFilter(iter, err, aclObj)
 		}
 		return store.AllocsByNamespace(ws, namespace)
-
-	case structs.Variables:
-		if wildcard(namespace) {
-			iter, err := store.Variables(ws)
-			return nsCapIterFilter(iter, err, aclObj)
-		}
-		return store.GetVariablesByNamespace(ws, namespace)
 
 	case structs.Nodes:
 		if wildcard(namespace) {
@@ -505,9 +482,6 @@ func nsCapFilter(aclObj *acl.ACL) memdb.FilterFunc {
 
 		case *structs.Allocation:
 			return !aclObj.AllowNsOp(t.Namespace, acl.NamespaceCapabilityReadJob)
-
-		case *structs.VariableEncrypted:
-			return !aclObj.AllowVariableSearch(t.Namespace)
 
 		case *structs.Namespace:
 			return !aclObj.AllowNamespace(t.Name)
@@ -683,8 +657,6 @@ func sufficientSearchPerms(aclObj *acl.ACL, namespace string, context structs.Co
 			acl.NamespaceCapabilityCSIReadVolume,
 			acl.NamespaceCapabilityListJobs,
 			acl.NamespaceCapabilityReadJob)(aclObj, namespace)
-	case structs.Variables:
-		return aclObj.AllowVariableSearch(namespace)
 	case structs.Plugins:
 		return aclObj.AllowPluginList()
 	case structs.Quotas:
@@ -704,7 +676,7 @@ func sufficientSearchPerms(aclObj *acl.ACL, namespace string, context structs.Co
 //
 // These types are available for fuzzy searching:
 //
-//	Nodes, Node Pools, Namespaces, Jobs, Allocs, Plugins, Variables
+//	Nodes, Node Pools, Namespaces, Jobs, Allocs, Plugins
 //
 // Jobs are a special case that expand into multiple types, and whose return
 // values include Scope which is a descending list of IDs of parent objects,
@@ -912,10 +884,6 @@ func filteredSearchContexts(aclObj *acl.ACL, namespace string, context structs.C
 			if aclObj.AllowNamespace(namespace) {
 				available = append(available, c)
 			}
-		case structs.Variables:
-			if aclObj.AllowVariableSearch(namespace) {
-				available = append(available, c)
-			}
 		case structs.Nodes:
 			if aclObj.AllowNodeRead() {
 				available = append(available, c)
@@ -953,11 +921,5 @@ func filteredFuzzySearchContexts(aclObj *acl.ACL, namespace string, context stru
 
 // contextToIndex returns the index name to lookup in the state store.
 func contextToIndex(ctx structs.Context) string {
-	switch ctx {
-	// Handle cases where context name and state store table name do not match
-	case structs.Variables:
-		return state.TableVariables
-	default:
-		return string(ctx)
-	}
+	return string(ctx)
 }

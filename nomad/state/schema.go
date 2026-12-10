@@ -18,8 +18,6 @@ const (
 	TableNamespaces           = "namespaces"
 	TableNodePools            = "node_pools"
 	TableServiceRegistrations = "service_registrations"
-	TableVariables            = "variables"
-	TableVariablesQuotas      = "variables_quota"
 	TableRootKeyMeta          = "root_key_meta"
 	TableACLRoles             = "acl_roles"
 	TableACLAuthMethods       = "acl_auth_methods"
@@ -89,8 +87,6 @@ func init() {
 		scalingEventTableSchema,
 		namespaceTableSchema,
 		serviceRegistrationsTableSchema,
-		variablesTableSchema,
-		variablesQuotasTableSchema,
 		variablesRootKeyMetaSchema,
 		aclRolesTableSchema,
 		aclAuthMethodsTableSchema,
@@ -1406,114 +1402,6 @@ func serviceRegistrationsTableSchema() *memdb.TableSchema {
 				Unique:       false,
 				Indexer: &memdb.StringFieldIndex{
 					Field: "AllocID",
-				},
-			},
-		},
-	}
-}
-
-// variablesTableSchema returns the MemDB schema for Nomad variables.
-func variablesTableSchema() *memdb.TableSchema {
-	return &memdb.TableSchema{
-		Name: TableVariables,
-		Indexes: map[string]*memdb.IndexSchema{
-			indexID: {
-				Name:         indexID,
-				AllowMissing: false,
-				Unique:       true,
-				Indexer: &memdb.CompoundIndex{
-					Indexes: []memdb.Indexer{
-						&memdb.StringFieldIndex{
-							Field: "Namespace",
-						},
-						&memdb.StringFieldIndex{
-							Field: "Path",
-						},
-					},
-				},
-			},
-			indexKeyID: {
-				Name:         indexKeyID,
-				AllowMissing: false,
-				Indexer:      &variableKeyIDFieldIndexer{},
-			},
-			indexPath: {
-				Name:         indexPath,
-				AllowMissing: false,
-				Unique:       false,
-				Indexer: &memdb.StringFieldIndex{
-					Field: "Path",
-				},
-			},
-		},
-	}
-}
-
-type variableKeyIDFieldIndexer struct{}
-
-// FromArgs implements go-memdb/Indexer and is used to build an exact
-// index lookup based on arguments
-func (s *variableKeyIDFieldIndexer) FromArgs(args ...interface{}) ([]byte, error) {
-	if len(args) != 1 {
-		return nil, fmt.Errorf("must provide only a single argument")
-	}
-	arg, ok := args[0].(string)
-	if !ok {
-		return nil, fmt.Errorf("argument must be a string: %#v", args[0])
-	}
-	// Add the null character as a terminator
-	arg += "\x00"
-	return []byte(arg), nil
-}
-
-// PrefixFromArgs implements go-memdb/PrefixIndexer and returns a
-// prefix that should be used for scanning based on the arguments
-func (s *variableKeyIDFieldIndexer) PrefixFromArgs(args ...interface{}) ([]byte, error) {
-	val, err := s.FromArgs(args...)
-	if err != nil {
-		return nil, err
-	}
-
-	// Strip the null terminator, the rest is a prefix
-	n := len(val)
-	if n > 0 {
-		return val[:n-1], nil
-	}
-	return val, nil
-}
-
-// FromObject implements go-memdb/SingleIndexer and is used to extract
-// an index value from an object or to indicate that the index value
-// is missing.
-func (s *variableKeyIDFieldIndexer) FromObject(obj interface{}) (bool, []byte, error) {
-	variable, ok := obj.(*structs.VariableEncrypted)
-	if !ok {
-		return false, nil, fmt.Errorf("object %#v is not a Variable", obj)
-	}
-
-	keyID := variable.KeyID
-	if keyID == "" {
-		return false, nil, nil
-	}
-
-	// Add the null character as a terminator
-	keyID += "\x00"
-	return true, []byte(keyID), nil
-}
-
-// variablesQuotasTableSchema returns the MemDB schema for Nomad variables
-// quotas tracking
-func variablesQuotasTableSchema() *memdb.TableSchema {
-	return &memdb.TableSchema{
-		Name: TableVariablesQuotas,
-		Indexes: map[string]*memdb.IndexSchema{
-			indexID: {
-				Name:         indexID,
-				AllowMissing: false,
-				Unique:       true,
-				Indexer: &memdb.StringFieldIndex{
-					Field:     "Namespace",
-					Lowercase: true,
 				},
 			},
 		},

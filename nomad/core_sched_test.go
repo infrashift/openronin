@@ -2468,26 +2468,12 @@ func TestCoreScheduler_RootKeyGC(t *testing.T) {
 	// insert an "old" inactive key
 	key1 := structs.NewRootKeyMeta()
 	key1.SetInactive()
-	require.NoError(t, store.UpsertRootKeyMeta(600, key1, false))
-
-	// insert an "old" and inactive key with a variable that's using it
-	key2 := structs.NewRootKeyMeta()
-	key2.SetInactive()
-	require.NoError(t, store.UpsertRootKeyMeta(700, key2, false))
-
-	variable := mock.VariableEncrypted()
-	variable.KeyID = key2.KeyID
-
-	setResp := store.VarSet(601, &structs.VarApplyStateRequest{
-		Op:  structs.VarOpSet,
-		Var: variable,
-	})
-	require.NoError(t, setResp.Error)
+	require.NoError(t, store.UpsertRootKeyMeta(600, key1))
 
 	// insert an "old" key that's inactive but being used by an alloc
 	key3 := structs.NewRootKeyMeta()
 	key3.SetInactive()
-	require.NoError(t, store.UpsertRootKeyMeta(800, key3, false))
+	require.NoError(t, store.UpsertRootKeyMeta(800, key3))
 
 	// insert the allocation using key3
 	alloc := mock.Alloc()
@@ -2499,7 +2485,7 @@ func TestCoreScheduler_RootKeyGC(t *testing.T) {
 	// insert an "old" key that's inactive but being used by an alloc
 	key4 := structs.NewRootKeyMeta()
 	key4.SetInactive()
-	require.NoError(t, store.UpsertRootKeyMeta(900, key4, false))
+	require.NoError(t, store.UpsertRootKeyMeta(900, key4))
 
 	// insert the dead allocation using key4
 	alloc2 := mock.Alloc()
@@ -2516,7 +2502,7 @@ func TestCoreScheduler_RootKeyGC(t *testing.T) {
 	// insert a "new" but inactive key
 	key5 := structs.NewRootKeyMeta()
 	key5.SetInactive()
-	require.NoError(t, store.UpsertRootKeyMeta(1500, key5, false))
+	require.NoError(t, store.UpsertRootKeyMeta(1500, key5))
 
 	// run the core job
 	snap, err := store.Snapshot()
@@ -2535,10 +2521,6 @@ func TestCoreScheduler_RootKeyGC(t *testing.T) {
 	require.NoError(t, err)
 	require.Nil(t, key, "old and unused inactive key should have been GCd")
 
-	key, err = store.RootKeyMetaByID(ws, key2.KeyID)
-	require.NoError(t, err)
-	require.NotNil(t, key, "old key should not have been GCd if still in use")
-
 	key, err = store.RootKeyMetaByID(ws, key3.KeyID)
 	require.NoError(t, err)
 	require.NotNil(t, key, "old key used to sign a live alloc should not have been GCd")
@@ -2550,71 +2532,6 @@ func TestCoreScheduler_RootKeyGC(t *testing.T) {
 	key, err = store.RootKeyMetaByID(ws, key5.KeyID)
 	require.NoError(t, err)
 	require.NotNil(t, key, "new key should not have been GCd")
-
-}
-
-// TestCoreScheduler_VariablesRekey exercises variables rekeying
-func TestCoreScheduler_VariablesRekey(t *testing.T) {
-	ci.Parallel(t)
-
-	srv, cleanup := TestServer(t, nil)
-	defer cleanup()
-	testutil.WaitForLeader(t, srv.RPC)
-
-	store := srv.fsm.State()
-	key0, err := store.GetActiveRootKeyMeta(nil)
-	require.NotNil(t, key0, "expected keyring to be bootstapped")
-	require.NoError(t, err)
-
-	for i := 0; i < 3; i++ {
-		req := &structs.VariablesApplyRequest{
-			Op:           structs.VarOpSet,
-			Var:          mock.Variable(),
-			WriteRequest: structs.WriteRequest{Region: srv.config.Region},
-		}
-		resp := &structs.VariablesApplyResponse{}
-		require.NoError(t, srv.RPC("Variables.Apply", req, resp))
-	}
-
-	rotateReq := &structs.KeyringRotateRootKeyRequest{
-		WriteRequest: structs.WriteRequest{
-			Region: srv.config.Region,
-		},
-	}
-	var rotateResp structs.KeyringRotateRootKeyResponse
-	require.NoError(t, srv.RPC("Keyring.Rotate", rotateReq, &rotateResp))
-
-	for i := 0; i < 3; i++ {
-		req := &structs.VariablesApplyRequest{
-			Op:           structs.VarOpSet,
-			Var:          mock.Variable(),
-			WriteRequest: structs.WriteRequest{Region: srv.config.Region},
-		}
-		resp := &structs.VariablesApplyResponse{}
-		require.NoError(t, srv.RPC("Variables.Apply", req, resp))
-	}
-
-	rotateReq.Full = true
-	require.NoError(t, srv.RPC("Keyring.Rotate", rotateReq, &rotateResp))
-	newKeyID := rotateResp.Key.KeyID
-
-	require.Eventually(t, func() bool {
-		ws := memdb.NewWatchSet()
-		iter, err := store.Variables(ws)
-		require.NoError(t, err)
-		for {
-			raw := iter.Next()
-			if raw == nil {
-				break
-			}
-			variable := raw.(*structs.VariableEncrypted)
-			if variable.KeyID != newKeyID {
-				return false
-			}
-		}
-		return true
-	}, time.Second*5, 100*time.Millisecond,
-		"variable rekey should be complete")
 
 }
 

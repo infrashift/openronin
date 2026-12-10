@@ -42,7 +42,6 @@ type RootKeyState string
 const (
 	RootKeyStateInactive   RootKeyState = "inactive"
 	RootKeyStateActive                  = "active"
-	RootKeyStateRekeying                = "rekeying"
 	RootKeyStateDeprecated              = "deprecated"
 )
 
@@ -75,9 +74,6 @@ func (k *Keyring) Rotate(opts *KeyringRotateOptions, w *WriteOptions) (*RootKeyM
 		if opts.Algorithm != "" {
 			qp.Set("algo", string(opts.Algorithm))
 		}
-		if opts.Full {
-			qp.Set("full", "true")
-		}
 	}
 	resp := &struct{ Key *RootKeyMeta }{}
 	wm, err := k.client.put("/v1/operator/keyring/rotate?"+qp.Encode(), nil, resp, w)
@@ -86,6 +82,5 @@ func (k *Keyring) Rotate(opts *KeyringRotateOptions, w *WriteOptions) (*RootKeyM
 
 // KeyringRotateOptions are parameters for the Rotate API
 type KeyringRotateOptions struct {
-	Full      bool
 	Algorithm EncryptionAlgorithm
 }

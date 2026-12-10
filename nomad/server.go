@@ -1250,7 +1250,6 @@ func (s *Server) setupRpcServer(server *rpc.Server, ctx *RPCContext) {
 	_ = server.Register(NewServiceRegistrationEndpoint(s, ctx))
 	_ = server.Register(NewStatusEndpoint(s, ctx))
 	_ = server.Register(NewSystemEndpoint(s, ctx))
-	_ = server.Register(NewVariablesEndpoint(s, ctx, s.encrypter))
 
 	// Register non-streaming
 }

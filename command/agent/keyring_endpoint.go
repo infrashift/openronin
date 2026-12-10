@@ -71,10 +71,6 @@ func (s *HTTPServer) keyringRotateRequest(resp http.ResponseWriter, req *http.Re
 		args.Algorithm = structs.EncryptionAlgorithmAES256GCM
 	}
 
-	if _, ok := query["full"]; ok {
-		args.Full = true
-	}
-
 	var out structs.KeyringRotateRootKeyResponse
 	if err := s.agent.RPC("Keyring.Rotate", &args, &out); err != nil {
 		return nil, err
