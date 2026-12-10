@@ -7,7 +7,6 @@ import (
 	"testing"
 
 	"github.com/hashicorp/hcl/v2/hcldec"
-	"github.com/hashicorp/nomad/drivers/docker"
 	"github.com/hashicorp/nomad/helper/pluginutils/hclspecutils"
 	"github.com/hashicorp/nomad/helper/pluginutils/hclutils"
 	"github.com/hashicorp/nomad/plugins/drivers"
@@ -17,12 +16,58 @@ import (
 	"github.com/zclconf/go-cty/cty"
 )
 
-func TestParseHclInterface_Hcl(t *testing.T) {
-	dockerDriver := new(docker.Driver)
-	dockerSpec, err := dockerDriver.TaskConfigSchema()
-	require.NoError(t, err)
-	dockerDecSpec, diags := hclspecutils.Convert(dockerSpec)
+// testDevice is a device of testTaskConfig. OpenRonin removed the Docker
+// driver, so these tests use their own driver spec of the same shape.
+type testDevice struct {
+	HostPath          string `codec:"host_path"`
+	ContainerPath     string `codec:"container_path"`
+	CgroupPermissions string `codec:"cgroup_permissions"`
+}
+
+// testLogging is the logging block of testTaskConfig.
+type testLogging struct {
+	Type   string            `codec:"type"`
+	Config map[string]string `codec:"config"`
+}
+
+// testTaskConfig is the task configuration that testSpec decodes into.
+type testTaskConfig struct {
+	Image       string             `codec:"image"`
+	Args        []string           `codec:"args"`
+	PidsLimit   int64              `codec:"pids_limit"`
+	NetworkMode string             `codec:"network_mode"`
+	DNSServers  []string           `codec:"dns_servers"`
+	PortMap     hclutils.MapStrInt `codec:"port_map"`
+	Devices     []testDevice       `codec:"devices"`
+	Logging     testLogging        `codec:"logging"`
+}
+
+// testSpec returns a driver spec with attributes, lists, maps and blocks.
+func testSpec(t *testing.T) hcldec.Spec {
+	spec := hclspec.NewObject(map[string]*hclspec.Spec{
+		"image":        hclspec.NewAttr("image", "string", true),
+		"args":         hclspec.NewAttr("args", "list(string)", false),
+		"pids_limit":   hclspec.NewAttr("pids_limit", "number", false),
+		"network_mode": hclspec.NewAttr("network_mode", "string", false),
+		"dns_servers":  hclspec.NewAttr("dns_servers", "list(string)", false),
+		"port_map":     hclspec.NewAttr("port_map", "list(map(number))", false),
+		"devices": hclspec.NewBlockList("devices", hclspec.NewObject(map[string]*hclspec.Spec{
+			"host_path":          hclspec.NewAttr("host_path", "string", false),
+			"container_path":     hclspec.NewAttr("container_path", "string", false),
+			"cgroup_permissions": hclspec.NewAttr("cgroup_permissions", "string", false),
+		})),
+		"logging": hclspec.NewBlock("logging", false, hclspec.NewObject(map[string]*hclspec.Spec{
+			"type":   hclspec.NewAttr("type", "string", false),
+			"config": hclspec.NewBlockAttrs("config", "string", false),
+		})),
+	})
+	decSpec, diags := hclspecutils.Convert(spec)
 	require.False(t, diags.HasErrors())
+	return decSpec
+}
+
+func TestParseHclInterface_Hcl(t *testing.T) {
+	testDecSpec := testSpec(t)
 
 	vars := map[string]cty.Value{
 		"NOMAD_ALLOC_INDEX": cty.NumberIntVal(2),
@@ -43,16 +88,12 @@ func TestParseHclInterface_Hcl(t *testing.T) {
 			config {
 				image = "redis:7"
 			}`),
-			spec: dockerDecSpec,
-			expected: &docker.TaskConfig{
-				Image:            "redis:7",
-				Devices:          []docker.DockerDevice{},
-				Mounts:           []docker.DockerMount{},
-				MountsList:       []docker.DockerMount{},
-				CPUCFSPeriod:     100000,
-				ImagePullTimeout: "5m",
+			spec: testDecSpec,
+			expected: &testTaskConfig{
+				Image:   "redis:7",
+				Devices: []testDevice{},
 			},
-			expectedType: &docker.TaskConfig{},
+			expectedType: &testTaskConfig{},
 		},
 		{
 			name: "single string attr json",
@@ -62,16 +103,12 @@ func TestParseHclInterface_Hcl(t *testing.T) {
 								"image": "redis:7"
 			                }
 						}`),
-			spec: dockerDecSpec,
-			expected: &docker.TaskConfig{
-				Image:            "redis:7",
-				Devices:          []docker.DockerDevice{},
-				Mounts:           []docker.DockerMount{},
-				MountsList:       []docker.DockerMount{},
-				CPUCFSPeriod:     100000,
-				ImagePullTimeout: "5m",
+			spec: testDecSpec,
+			expected: &testTaskConfig{
+				Image:   "redis:7",
+				Devices: []testDevice{},
 			},
-			expectedType: &docker.TaskConfig{},
+			expectedType: &testTaskConfig{},
 		},
 		{
 			name: "number attr",
@@ -80,17 +117,13 @@ func TestParseHclInterface_Hcl(t *testing.T) {
 							image = "redis:7"
 							pids_limit  = 2
 						}`),
-			spec: dockerDecSpec,
-			expected: &docker.TaskConfig{
-				Image:            "redis:7",
-				PidsLimit:        2,
-				Devices:          []docker.DockerDevice{},
-				Mounts:           []docker.DockerMount{},
-				MountsList:       []docker.DockerMount{},
-				CPUCFSPeriod:     100000,
-				ImagePullTimeout: "5m",
+			spec: testDecSpec,
+			expected: &testTaskConfig{
+				Image:     "redis:7",
+				PidsLimit: 2,
+				Devices:   []testDevice{},
 			},
-			expectedType: &docker.TaskConfig{},
+			expectedType: &testTaskConfig{},
 		},
 		{
 			name: "number attr json",
@@ -101,17 +134,13 @@ func TestParseHclInterface_Hcl(t *testing.T) {
 								"pids_limit": "2"
 			                }
 						}`),
-			spec: dockerDecSpec,
-			expected: &docker.TaskConfig{
-				Image:            "redis:7",
-				PidsLimit:        2,
-				Devices:          []docker.DockerDevice{},
-				Mounts:           []docker.DockerMount{},
-				MountsList:       []docker.DockerMount{},
-				CPUCFSPeriod:     100000,
-				ImagePullTimeout: "5m",
+			spec: testDecSpec,
+			expected: &testTaskConfig{
+				Image:     "redis:7",
+				PidsLimit: 2,
+				Devices:   []testDevice{},
 			},
-			expectedType: &docker.TaskConfig{},
+			expectedType: &testTaskConfig{},
 		},
 		{
 			name: "number attr interpolated",
@@ -120,17 +149,13 @@ func TestParseHclInterface_Hcl(t *testing.T) {
 							image = "redis:7"
 							pids_limit  = "${2 + 2}"
 						}`),
-			spec: dockerDecSpec,
-			expected: &docker.TaskConfig{
-				Image:            "redis:7",
-				PidsLimit:        4,
-				Devices:          []docker.DockerDevice{},
-				Mounts:           []docker.DockerMount{},
-				MountsList:       []docker.DockerMount{},
-				CPUCFSPeriod:     100000,
-				ImagePullTimeout: "5m",
+			spec: testDecSpec,
+			expected: &testTaskConfig{
+				Image:     "redis:7",
+				PidsLimit: 4,
+				Devices:   []testDevice{},
 			},
-			expectedType: &docker.TaskConfig{},
+			expectedType: &testTaskConfig{},
 		},
 		{
 			name: "number attr interploated json",
@@ -141,17 +166,13 @@ func TestParseHclInterface_Hcl(t *testing.T) {
 								"pids_limit": "${2 + 2}"
 			                }
 						}`),
-			spec: dockerDecSpec,
-			expected: &docker.TaskConfig{
-				Image:            "redis:7",
-				PidsLimit:        4,
-				Devices:          []docker.DockerDevice{},
-				Mounts:           []docker.DockerMount{},
-				MountsList:       []docker.DockerMount{},
-				CPUCFSPeriod:     100000,
-				ImagePullTimeout: "5m",
+			spec: testDecSpec,
+			expected: &testTaskConfig{
+				Image:     "redis:7",
+				PidsLimit: 4,
+				Devices:   []testDevice{},
 			},
-			expectedType: &docker.TaskConfig{},
+			expectedType: &testTaskConfig{},
 		},
 		{
 			name: "multi attr",
@@ -160,17 +181,13 @@ func TestParseHclInterface_Hcl(t *testing.T) {
 							image = "redis:7"
 							args = ["foo", "bar"]
 						}`),
-			spec: dockerDecSpec,
-			expected: &docker.TaskConfig{
-				Image:            "redis:7",
-				Args:             []string{"foo", "bar"},
-				Devices:          []docker.DockerDevice{},
-				Mounts:           []docker.DockerMount{},
-				MountsList:       []docker.DockerMount{},
-				CPUCFSPeriod:     100000,
-				ImagePullTimeout: "5m",
+			spec: testDecSpec,
+			expected: &testTaskConfig{
+				Image:   "redis:7",
+				Args:    []string{"foo", "bar"},
+				Devices: []testDevice{},
 			},
-			expectedType: &docker.TaskConfig{},
+			expectedType: &testTaskConfig{},
 		},
 		{
 			name: "multi attr json",
@@ -181,17 +198,13 @@ func TestParseHclInterface_Hcl(t *testing.T) {
 								"args": ["foo", "bar"]
 			                }
 						}`),
-			spec: dockerDecSpec,
-			expected: &docker.TaskConfig{
-				Image:            "redis:7",
-				Args:             []string{"foo", "bar"},
-				Devices:          []docker.DockerDevice{},
-				Mounts:           []docker.DockerMount{},
-				MountsList:       []docker.DockerMount{},
-				CPUCFSPeriod:     100000,
-				ImagePullTimeout: "5m",
+			spec: testDecSpec,
+			expected: &testTaskConfig{
+				Image:   "redis:7",
+				Args:    []string{"foo", "bar"},
+				Devices: []testDevice{},
 			},
-			expectedType: &docker.TaskConfig{},
+			expectedType: &testTaskConfig{},
 		},
 		{
 			name: "multi attr variables",
@@ -201,19 +214,15 @@ func TestParseHclInterface_Hcl(t *testing.T) {
 							args = ["${NOMAD_META_hello}", "${NOMAD_ALLOC_INDEX}"]
 							pids_limit = "${NOMAD_ALLOC_INDEX + 2}"
 						}`),
-			spec: dockerDecSpec,
+			spec: testDecSpec,
 			vars: vars,
-			expected: &docker.TaskConfig{
-				Image:            "redis:7",
-				Args:             []string{"world", "2"},
-				PidsLimit:        4,
-				Devices:          []docker.DockerDevice{},
-				Mounts:           []docker.DockerMount{},
-				MountsList:       []docker.DockerMount{},
-				CPUCFSPeriod:     100000,
-				ImagePullTimeout: "5m",
+			expected: &testTaskConfig{
+				Image:     "redis:7",
+				Args:      []string{"world", "2"},
+				PidsLimit: 4,
+				Devices:   []testDevice{},
 			},
-			expectedType: &docker.TaskConfig{},
+			expectedType: &testTaskConfig{},
 		},
 		{
 			name: "multi attr variables json",
@@ -224,17 +233,13 @@ func TestParseHclInterface_Hcl(t *testing.T) {
 								"args": ["foo", "bar"]
 			                }
 						}`),
-			spec: dockerDecSpec,
-			expected: &docker.TaskConfig{
-				Image:            "redis:7",
-				Args:             []string{"foo", "bar"},
-				Devices:          []docker.DockerDevice{},
-				Mounts:           []docker.DockerMount{},
-				MountsList:       []docker.DockerMount{},
-				CPUCFSPeriod:     100000,
-				ImagePullTimeout: "5m",
+			spec: testDecSpec,
+			expected: &testTaskConfig{
+				Image:   "redis:7",
+				Args:    []string{"foo", "bar"},
+				Devices: []testDevice{},
 			},
-			expectedType: &docker.TaskConfig{},
+			expectedType: &testTaskConfig{},
 		},
 		{
 			name: "port_map",
@@ -246,20 +251,16 @@ func TestParseHclInterface_Hcl(t *testing.T) {
 					bar = 5678
 				}
 			}`),
-			spec: dockerDecSpec,
-			expected: &docker.TaskConfig{
+			spec: testDecSpec,
+			expected: &testTaskConfig{
 				Image: "redis:7",
-				PortMap: map[string]int{
+				PortMap: hclutils.MapStrInt{
 					"foo": 1234,
 					"bar": 5678,
 				},
-				Devices:          []docker.DockerDevice{},
-				Mounts:           []docker.DockerMount{},
-				MountsList:       []docker.DockerMount{},
-				CPUCFSPeriod:     100000,
-				ImagePullTimeout: "5m",
+				Devices: []testDevice{},
 			},
-			expectedType: &docker.TaskConfig{},
+			expectedType: &testTaskConfig{},
 		},
 		{
 			name: "port_map json",
@@ -273,20 +274,16 @@ func TestParseHclInterface_Hcl(t *testing.T) {
 									}]
 				                }
 							}`),
-			spec: dockerDecSpec,
-			expected: &docker.TaskConfig{
+			spec: testDecSpec,
+			expected: &testTaskConfig{
 				Image: "redis:7",
-				PortMap: map[string]int{
+				PortMap: hclutils.MapStrInt{
 					"foo": 1234,
 					"bar": 5678,
 				},
-				Devices:          []docker.DockerDevice{},
-				Mounts:           []docker.DockerMount{},
-				MountsList:       []docker.DockerMount{},
-				CPUCFSPeriod:     100000,
-				ImagePullTimeout: "5m",
+				Devices: []testDevice{},
 			},
-			expectedType: &docker.TaskConfig{},
+			expectedType: &testTaskConfig{},
 		},
 		{
 			name: "devices",
@@ -305,10 +302,10 @@ func TestParseHclInterface_Hcl(t *testing.T) {
 								}
 							]
 						}`),
-			spec: dockerDecSpec,
-			expected: &docker.TaskConfig{
+			spec: testDecSpec,
+			expected: &testTaskConfig{
 				Image: "redis:7",
-				Devices: []docker.DockerDevice{
+				Devices: []testDevice{
 					{
 						HostPath:          "/dev/sda1",
 						ContainerPath:     "/dev/xvdc",
@@ -319,12 +316,8 @@ func TestParseHclInterface_Hcl(t *testing.T) {
 						ContainerPath: "/dev/xvdd",
 					},
 				},
-				Mounts:           []docker.DockerMount{},
-				MountsList:       []docker.DockerMount{},
-				CPUCFSPeriod:     100000,
-				ImagePullTimeout: "5m",
 			},
-			expectedType: &docker.TaskConfig{},
+			expectedType: &testTaskConfig{},
 		},
 		{
 			name: "docker_logging",
@@ -340,24 +333,20 @@ func TestParseHclInterface_Hcl(t *testing.T) {
 					    }
 					}
 				}`),
-			spec: dockerDecSpec,
-			expected: &docker.TaskConfig{
+			spec: testDecSpec,
+			expected: &testTaskConfig{
 				Image:       "redis:7",
 				NetworkMode: "host",
 				DNSServers:  []string{"169.254.1.1"},
-				Logging: docker.DockerLogging{
+				Logging: testLogging{
 					Type: "syslog",
 					Config: map[string]string{
 						"tag": "driver-test",
 					},
 				},
-				Devices:          []docker.DockerDevice{},
-				Mounts:           []docker.DockerMount{},
-				MountsList:       []docker.DockerMount{},
-				CPUCFSPeriod:     100000,
-				ImagePullTimeout: "5m",
+				Devices: []testDevice{},
 			},
-			expectedType: &docker.TaskConfig{},
+			expectedType: &testTaskConfig{},
 		},
 		{
 			name: "docker_json",
@@ -378,10 +367,10 @@ func TestParseHclInterface_Hcl(t *testing.T) {
 							]
 				}
 					}`),
-			spec: dockerDecSpec,
-			expected: &docker.TaskConfig{
+			spec: testDecSpec,
+			expected: &testTaskConfig{
 				Image: "redis:7",
-				Devices: []docker.DockerDevice{
+				Devices: []testDevice{
 					{
 						HostPath:          "/dev/sda1",
 						ContainerPath:     "/dev/xvdc",
@@ -392,12 +381,8 @@ func TestParseHclInterface_Hcl(t *testing.T) {
 						ContainerPath: "/dev/xvdd",
 					},
 				},
-				Mounts:           []docker.DockerMount{},
-				MountsList:       []docker.DockerMount{},
-				CPUCFSPeriod:     100000,
-				ImagePullTimeout: "5m",
 			},
-			expectedType: &docker.TaskConfig{},
+			expectedType: &testTaskConfig{},
 		},
 	}
 
@@ -556,11 +541,7 @@ func TestParseUnknown(t *testing.T) {
 }
 
 func TestParseInvalid(t *testing.T) {
-	dockerDriver := new(docker.Driver)
-	dockerSpec, err := dockerDriver.TaskConfigSchema()
-	require.NoError(t, err)
-	spec, diags := hclspecutils.Convert(dockerSpec)
-	require.False(t, diags.HasErrors())
+	spec := testSpec(t)
 
 	cases := []struct {
 		name string

@@ -14,7 +14,6 @@ import (
 
 	"github.com/hashicorp/nomad/api"
 	"github.com/hashicorp/nomad/ci"
-	"github.com/hashicorp/nomad/client/testutil"
 	"github.com/shoenig/test/must"
 )
 
@@ -61,7 +60,6 @@ func nomadCommand(t *testing.T, dir, addr string, args ...string) *exec.Cmd {
 
 func TestIntegration_Command_RoundTripJob(t *testing.T) {
 	ci.Parallel(t)
-	testutil.DockerCompatible(t)
 
 	tmpDir := t.TempDir()
 

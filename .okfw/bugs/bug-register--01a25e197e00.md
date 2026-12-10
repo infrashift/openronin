@@ -42,3 +42,5 @@ This register lists the upstream bugs that can apply to Nomad 1.6.1. Phase 2c fi
 | Local: `TestJobDispatchCommand_ACL/dispatch-job_allowed_and_can_monitor_eval_with_read-job` fails in a full run of `command` (Phase 2) | `command` test | 6 | to triage | open |
 | Local: `TestVarPutCommand_KeyWarning/one_good_two_bad` fails in a full run of `command` (Phase 2) | `command` Variables test | 6 | deletion | open: Phase 2 removes Variables |
 | Local: about 193 `command` tests stop their server with `defer` before their parallel subtests start (Phase 1) | `command` tests | 6 | fix | worked around: `scripts/test.sh` sets `CI=true`, as Nomad 1.6.1 CI did. Then `ci.Parallel` does not run them in parallel |
+| Local: the `hostname` of a group network has no effect after the Docker removal (Phase 2) | `client/allocrunner` network hook | 5 | to triage | open: only the Docker driver set the hostname, through the labels of its pause container. Podman v0.5.1 has no `CreateNetwork` |
+| Local: `TestNodeDrainWatcher_Update_IsDone` fails under load, passes on a rerun (Phase 2) | `nomad/drainer` test | 6 | to triage | open |

@@ -18,7 +18,6 @@ import (
 	// additional code being imported and thus reserving memory.
 	_ "github.com/hashicorp/nomad/client/allocrunner/taskrunner/getter"
 	_ "github.com/hashicorp/nomad/client/logmon"
-	_ "github.com/hashicorp/nomad/drivers/docker/docklog"
 	_ "github.com/hashicorp/nomad/drivers/shared/executor"
 
 	// Don't move any other code imports above the import block above!
@@ -46,7 +45,6 @@ var (
 		"server-join",
 		"server-members",
 		"syslog",
-		"docker_logger",
 		"operator raft _info",
 		"operator raft _logs",
 		"operator raft _state",

@@ -69,6 +69,8 @@ change it.
 - The one-time token API (`/v1/acl/token/onetime` and
   `/v1/acl/token/onetime/exchange`). Only the web UI used it.
 - The Java task driver and the `classes` context of the fuzzy search.
+- The Docker task driver, its `docker.*` client options and the
+  `docker_logger` process. Use the Podman driver.
 - Support for Windows, macOS and FreeBSD.
 - The documentation website (`website/`), the end-to-end tests (`e2e/`), and
   the demo, Terraform and integration files.

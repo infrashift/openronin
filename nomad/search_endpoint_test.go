@@ -2462,7 +2462,7 @@ func TestSearch_FuzzySearch_Job(t *testing.T) {
 			Services: []*structs.Service{{
 				Name: "some-sleepy-task-svc-one",
 			}},
-			Driver: "docker",
+			Driver: "podman",
 			Config: map[string]interface{}{
 				"image": "sleeper:latest",
 			},

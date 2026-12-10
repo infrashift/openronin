@@ -32,4 +32,5 @@ Nomad 1.6.1 has in-tree Docker and Java drivers. The Podman driver is an externa
 - The Docker CVE classes (host namespace modes, symlink mounts) must have tests on the Podman driver.
 - The default sidecar proxy and the gateway tasks of Consul Connect use the Podman driver. A `sidecar_task` block can set a different driver. The `job init` examples use Podman and fully qualified image names.
 - The bridge network mode and Connect with Podman need root for CNI. The rootless test host of 2026-12-10 cannot run them, so a root test is open.
+- Phase 2 removed the Docker driver, its test images and the `docker_logger` process. The network hook no longer reads the pause container labels of Docker. No other driver sets them, so the `hostname` of a group network has no effect. The bug register records this gap.
 - The [Podman driver import](/architecture/podman-driver-import--01a25fe16b29.md) records the source commit and the local changes.
