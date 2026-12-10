@@ -124,10 +124,6 @@ func TestBoltStateDB_UpgradeOld_Ok(t *testing.T) {
 			}
 			require.NoError(t, db.PutDevicePluginState(ps))
 
-			registry, err := db.GetDynamicPluginRegistryState()
-			require.Nil(t, registry)
-
-			require.NoError(t, err)
 			require.NoError(t, db.Close())
 		})
 	}
@@ -167,11 +163,6 @@ func TestBoltStateDB_UpgradeOld_Ok(t *testing.T) {
 		require.NoError(t, err)
 		require.False(t, to09)
 		require.False(t, to12)
-
-		registry, err := db.GetDynamicPluginRegistryState()
-		require.NoError(t, err)
-		require.NotNil(t, registry)
-		require.Len(t, registry.Plugins["csi-node"], 2)
 
 		require.NoError(t, db.Close())
 	})

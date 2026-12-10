@@ -13,7 +13,6 @@ import (
 	arstate "github.com/hashicorp/nomad/client/allocrunner/state"
 	trstate "github.com/hashicorp/nomad/client/allocrunner/taskrunner/state"
 	dmstate "github.com/hashicorp/nomad/client/devicemanager/state"
-	"github.com/hashicorp/nomad/client/dynamicplugins"
 	driverstate "github.com/hashicorp/nomad/client/pluginmanager/drivermanager/state"
 	cstructs "github.com/hashicorp/nomad/client/structs"
 	"github.com/hashicorp/nomad/helper/boltdd"
@@ -33,7 +32,6 @@ allocations/
 	 |--> deploy_status  -> deployStatusEntry{*structs.AllocDeploymentStatus}
 	 |--> network_status -> networkStatusEntry{*structs.AllocNetworkStatus}
 	 |--> acknowledged_state -> acknowledgedStateEntry{*arstate.State}
-	 |--> alloc_volumes -> allocVolumeStatesEntry{arstate.AllocVolumes}
    |--> task-<name>/
       |--> local_state -> *trstate.LocalState # Local-only state
       |--> task_state  -> *structs.TaskState  # Syncs to servers
@@ -43,9 +41,6 @@ devicemanager/
 
 drivermanager/
 |--> plugin_state -> *driverstate.PluginState
-
-dynamicplugins/
-|--> registry_state -> *dynamicplugins.RegistryState
 
 nodemeta/
 |--> meta -> map[string]*string
@@ -89,8 +84,6 @@ var (
 	// acknowledgedStateKey is the key *arstate.State is stored under
 	acknowledgedStateKey = []byte("acknowledged_state")
 
-	allocVolumeKey = []byte("alloc_volume")
-
 	// allocations -> $allocid -> task-$taskname -> the keys below
 	taskLocalStateKey = []byte("local_state")
 	taskStateKey      = []byte("task_state")
@@ -106,13 +99,6 @@ var (
 	// managerPluginStateKey is the key by which plugin manager plugin state is
 	// stored at
 	managerPluginStateKey = []byte("plugin_state")
-
-	// dynamicPluginBucketName is the bucket name containing all dynamic plugin
-	// registry data. each dynamic plugin registry will have its own subbucket.
-	dynamicPluginBucketName = []byte("dynamicplugins")
-
-	// registryStateKey is the key at which dynamic plugin registry state is stored
-	registryStateKey = []byte("registry_state")
 
 	// nodeMetaBucket is the bucket name in which dynamically updated node
 	// metadata is stored
@@ -451,59 +437,6 @@ func (s *BoltStateDB) GetAcknowledgedState(allocID string) (*arstate.State, erro
 	return entry.State, nil
 }
 
-type allocVolumeStatesEntry struct {
-	State *arstate.AllocVolumes
-}
-
-// PutAllocVolumes stores stubs of an allocation's dynamic volume mounts so they
-// can be restored.
-func (s *BoltStateDB) PutAllocVolumes(allocID string, state *arstate.AllocVolumes, opts ...WriteOption) error {
-	return s.updateWithOptions(opts, func(tx *boltdd.Tx) error {
-		allocBkt, err := getAllocationBucket(tx, allocID)
-		if err != nil {
-			return err
-		}
-
-		entry := allocVolumeStatesEntry{
-			State: state,
-		}
-		return allocBkt.Put(allocVolumeKey, &entry)
-	})
-}
-
-// GetAllocVolumes retrieves stubs of an allocation's dynamic volume mounts so
-// they can be restored.
-func (s *BoltStateDB) GetAllocVolumes(allocID string) (*arstate.AllocVolumes, error) {
-	var entry allocVolumeStatesEntry
-
-	err := s.db.View(func(tx *boltdd.Tx) error {
-		allAllocsBkt := tx.Bucket(allocationsBucketName)
-		if allAllocsBkt == nil {
-			// No state, return
-			return nil
-		}
-
-		allocBkt := allAllocsBkt.Bucket([]byte(allocID))
-		if allocBkt == nil {
-			// No state for alloc, return
-			return nil
-		}
-
-		return allocBkt.Get(allocVolumeKey, &entry)
-	})
-
-	// It's valid for this field to be nil/missing
-	if boltdd.IsErrNotFound(err) {
-		return nil, nil
-	}
-
-	if err != nil {
-		return nil, err
-	}
-
-	return entry.State, nil
-}
-
 // GetTaskRunnerState returns the LocalState and TaskState for a
 // TaskRunner. LocalState or TaskState will be nil if they do not exist.
 //
@@ -804,52 +737,6 @@ func (s *BoltStateDB) GetDriverPluginState() (*driverstate.PluginState, error) {
 	return ps, nil
 }
 
-// PutDynamicPluginRegistryState stores the dynamic plugin registry's
-// state or returns an error.
-func (s *BoltStateDB) PutDynamicPluginRegistryState(ps *dynamicplugins.RegistryState) error {
-	return s.db.Update(func(tx *boltdd.Tx) error {
-		// Retrieve the root dynamic plugin manager bucket
-		dynamicBkt, err := tx.CreateBucketIfNotExists(dynamicPluginBucketName)
-		if err != nil {
-			return err
-		}
-		return dynamicBkt.Put(registryStateKey, ps)
-	})
-}
-
-// GetDynamicPluginRegistryState stores the dynamic plugin registry's
-// registry state or returns an error.
-func (s *BoltStateDB) GetDynamicPluginRegistryState() (*dynamicplugins.RegistryState, error) {
-	var ps *dynamicplugins.RegistryState
-
-	err := s.db.View(func(tx *boltdd.Tx) error {
-		dynamicBkt := tx.Bucket(dynamicPluginBucketName)
-		if dynamicBkt == nil {
-			// No state, return
-			return nil
-		}
-
-		// Restore Plugin State if it exists
-		ps = &dynamicplugins.RegistryState{}
-		if err := dynamicBkt.Get(registryStateKey, ps); err != nil {
-			if !boltdd.IsErrNotFound(err) {
-				return fmt.Errorf("failed to read dynamic plugin registry state: %v", err)
-			}
-
-			// Key not found, reset ps to nil
-			ps = nil
-		}
-
-		return nil
-	})
-
-	if err != nil {
-		return nil, err
-	}
-
-	return ps, nil
-}
-
 // PutNodeMeta sets dynamic node metadata for merging with the copy from the
 // Client's config.
 //
@@ -969,11 +856,6 @@ func (s *BoltStateDB) Upgrade() error {
 
 		if upgrade09 {
 			if err := UpgradeAllocs(s.logger, tx); err != nil {
-				return err
-			}
-		}
-		if upgrade13 {
-			if err := UpgradeDynamicPluginRegistry(s.logger, tx); err != nil {
 				return err
 			}
 		}

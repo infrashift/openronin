@@ -12,10 +12,8 @@ import (
 	arinterfaces "github.com/hashicorp/nomad/client/allocrunner/interfaces"
 	"github.com/hashicorp/nomad/client/consul"
 	"github.com/hashicorp/nomad/client/devicemanager"
-	"github.com/hashicorp/nomad/client/dynamicplugins"
 	"github.com/hashicorp/nomad/client/interfaces"
 	"github.com/hashicorp/nomad/client/lib/cgutil"
-	"github.com/hashicorp/nomad/client/pluginmanager/csimanager"
 	"github.com/hashicorp/nomad/client/pluginmanager/drivermanager"
 	"github.com/hashicorp/nomad/client/serviceregistration"
 	cstate "github.com/hashicorp/nomad/client/state"
@@ -72,14 +70,6 @@ type AllocRunnerConfig struct {
 
 	// PrevAllocMigrator allows the migration of a previous allocations alloc dir
 	PrevAllocMigrator PrevAllocMigrator
-
-	// DynamicRegistry contains all locally registered dynamic plugins (e.g csi
-	// plugins).
-	DynamicRegistry dynamicplugins.Registry
-
-	// CSIManager is used to wait for CSI Volumes to be attached, and by the task
-	// runner to manage their mounting
-	CSIManager csimanager.Manager
 
 	// DeviceManager is used to mount devices as well as lookup device
 	// statistics

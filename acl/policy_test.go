@@ -37,8 +37,6 @@ func TestParse(t *testing.T) {
 							NamespaceCapabilityListJobs,
 							NamespaceCapabilityParseJob,
 							NamespaceCapabilityReadJob,
-							NamespaceCapabilityCSIListVolume,
-							NamespaceCapabilityCSIReadVolume,
 							NamespaceCapabilityReadJobScaling,
 							NamespaceCapabilityListScalingPolicies,
 							NamespaceCapabilityReadScalingPolicy,
@@ -85,9 +83,6 @@ func TestParse(t *testing.T) {
 			quota {
 				policy = "read"
 			}
-			plugin {
-				policy = "read"
-			}
 			`,
 			"",
 			&Policy{
@@ -99,8 +94,6 @@ func TestParse(t *testing.T) {
 							NamespaceCapabilityListJobs,
 							NamespaceCapabilityParseJob,
 							NamespaceCapabilityReadJob,
-							NamespaceCapabilityCSIListVolume,
-							NamespaceCapabilityCSIReadVolume,
 							NamespaceCapabilityReadJobScaling,
 							NamespaceCapabilityListScalingPolicies,
 							NamespaceCapabilityReadScalingPolicy,
@@ -113,8 +106,6 @@ func TestParse(t *testing.T) {
 							NamespaceCapabilityListJobs,
 							NamespaceCapabilityParseJob,
 							NamespaceCapabilityReadJob,
-							NamespaceCapabilityCSIListVolume,
-							NamespaceCapabilityCSIReadVolume,
 							NamespaceCapabilityReadJobScaling,
 							NamespaceCapabilityListScalingPolicies,
 							NamespaceCapabilityReadScalingPolicy,
@@ -125,8 +116,6 @@ func TestParse(t *testing.T) {
 							NamespaceCapabilityReadFS,
 							NamespaceCapabilityAllocExec,
 							NamespaceCapabilityAllocLifecycle,
-							NamespaceCapabilityCSIMountVolume,
-							NamespaceCapabilityCSIWriteVolume,
 							NamespaceCapabilitySubmitRecommendation,
 						},
 					},
@@ -183,9 +172,6 @@ func TestParse(t *testing.T) {
 					Policy: PolicyDeny,
 				},
 				Quota: &QuotaPolicy{
-					Policy: PolicyRead,
-				},
-				Plugin: &PluginPolicy{
 					Policy: PolicyRead,
 				},
 			},
@@ -253,9 +239,6 @@ func TestParse(t *testing.T) {
 				},
 				"quota": {
 					"policy": "read"
-				},
-				"plugin": {
-					"policy": "read"
 				}
 			}`,
 			"",
@@ -268,8 +251,6 @@ func TestParse(t *testing.T) {
 							NamespaceCapabilityListJobs,
 							NamespaceCapabilityParseJob,
 							NamespaceCapabilityReadJob,
-							NamespaceCapabilityCSIListVolume,
-							NamespaceCapabilityCSIReadVolume,
 							NamespaceCapabilityReadJobScaling,
 							NamespaceCapabilityListScalingPolicies,
 							NamespaceCapabilityReadScalingPolicy,
@@ -282,8 +263,6 @@ func TestParse(t *testing.T) {
 							NamespaceCapabilityListJobs,
 							NamespaceCapabilityParseJob,
 							NamespaceCapabilityReadJob,
-							NamespaceCapabilityCSIListVolume,
-							NamespaceCapabilityCSIReadVolume,
 							NamespaceCapabilityReadJobScaling,
 							NamespaceCapabilityListScalingPolicies,
 							NamespaceCapabilityReadScalingPolicy,
@@ -294,8 +273,6 @@ func TestParse(t *testing.T) {
 							NamespaceCapabilityReadFS,
 							NamespaceCapabilityAllocExec,
 							NamespaceCapabilityAllocLifecycle,
-							NamespaceCapabilityCSIMountVolume,
-							NamespaceCapabilityCSIWriteVolume,
 							NamespaceCapabilitySubmitRecommendation,
 						},
 					},
@@ -352,9 +329,6 @@ func TestParse(t *testing.T) {
 					Policy: PolicyDeny,
 				},
 				Quota: &QuotaPolicy{
-					Policy: PolicyRead,
-				},
-				Plugin: &PluginPolicy{
 					Policy: PolicyRead,
 				},
 			},
@@ -740,23 +714,24 @@ func TestParse(t *testing.T) {
 		{
 			`
 			plugin {
-				policy = "list"
+				policy = "read"
 			}
 			`,
-			"",
-			&Policy{
-				Plugin: &PluginPolicy{
-					Policy: PolicyList,
-				},
-			},
+			"the plugin block is not supported",
+			nil,
+		},
+		{
+			`{"plugin": {"policy": "read"}}`,
+			"the plugin block is not supported",
+			nil,
 		},
 		{
 			`
-			plugin {
-				policy = "reader"
+			namespace "default" {
+				capabilities = ["csi-mount-volume"]
 			}
 			`,
-			"Invalid plugin policy",
+			"Invalid namespace capability",
 			nil,
 		},
 	}

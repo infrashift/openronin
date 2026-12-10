@@ -192,21 +192,6 @@ type Config struct {
 	// for GC. This gives users some time to view terminal deployments.
 	DeploymentGCThreshold time.Duration
 
-	// CSIPluginGCInterval is how often we dispatch a job to GC unused plugins.
-	CSIPluginGCInterval time.Duration
-
-	// CSIPluginGCThreshold is how "old" a plugin must be to be eligible
-	// for GC. This gives users some time to debug plugins.
-	CSIPluginGCThreshold time.Duration
-
-	// CSIVolumeClaimGCInterval is how often we dispatch a job to GC
-	// volume claims.
-	CSIVolumeClaimGCInterval time.Duration
-
-	// CSIVolumeClaimGCThreshold is how "old" a volume must be to be
-	// eligible for GC. This gives users some time to debug volumes.
-	CSIVolumeClaimGCThreshold time.Duration
-
 	// ACLTokenExpirationGCInterval is how often we dispatch a job to GC
 	// expired ACL tokens.
 	ACLTokenExpirationGCInterval time.Duration
@@ -462,10 +447,6 @@ func DefaultConfig() *Config {
 		NodeGCThreshold:                  24 * time.Hour,
 		DeploymentGCInterval:             5 * time.Minute,
 		DeploymentGCThreshold:            1 * time.Hour,
-		CSIPluginGCInterval:              5 * time.Minute,
-		CSIPluginGCThreshold:             1 * time.Hour,
-		CSIVolumeClaimGCInterval:         5 * time.Minute,
-		CSIVolumeClaimGCThreshold:        5 * time.Minute,
 		ACLTokenExpirationGCInterval:     5 * time.Minute,
 		ACLTokenExpirationGCThreshold:    1 * time.Hour,
 		RootKeyGCInterval:                10 * time.Minute,

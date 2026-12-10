@@ -101,15 +101,11 @@ const (
 	ClusterMetadataRequestType                   MessageType = 32
 	ServiceIdentityAccessorRegisterRequestType   MessageType = 33
 	ServiceIdentityAccessorDeregisterRequestType MessageType = 34
-	CSIVolumeRegisterRequestType                 MessageType = 35
-	CSIVolumeDeregisterRequestType               MessageType = 36
-	CSIVolumeClaimRequestType                    MessageType = 37
-	ScalingEventRegisterRequestType              MessageType = 38
-	CSIVolumeClaimBatchRequestType               MessageType = 39
-	CSIPluginDeleteRequestType                   MessageType = 40
-	EventSinkUpsertRequestType                   MessageType = 41
-	EventSinkDeleteRequestType                   MessageType = 42
-	BatchEventSinkUpdateProgressType             MessageType = 43
+	// Numbers 35 to 37, 39 and 40 were the CSI types. Do not use them again.
+	ScalingEventRegisterRequestType  MessageType = 38
+	EventSinkUpsertRequestType       MessageType = 41
+	EventSinkDeleteRequestType       MessageType = 42
+	BatchEventSinkUpdateProgressType MessageType = 43
 	// Numbers 44 to 46 were the one-time token types. Do not use them again.
 	// Numbers 47 to 49 were the native service discovery types and number 50
 	// was the Variables type. Do not use them again.
@@ -2112,11 +2108,6 @@ type Node struct {
 	// Drivers is a map of driver names to current driver information
 	Drivers map[string]*DriverInfo
 
-	// CSIControllerPlugins is a map of plugin names to current CSI Plugin info
-	CSIControllerPlugins map[string]*CSIInfo
-	// CSINodePlugins is a map of plugin names to current CSI Plugin info
-	CSINodePlugins map[string]*CSIInfo
-
 	// HostVolumes is a map of host volume names to their configuration
 	HostVolumes map[string]*ClientHostVolumeConfig
 
@@ -2224,8 +2215,6 @@ func (n *Node) Copy() *Node {
 	nn.DrainStrategy = nn.DrainStrategy.Copy()
 	nn.Events = helper.CopySlice(n.Events)
 	nn.Drivers = helper.DeepCopyMap(n.Drivers)
-	nn.CSIControllerPlugins = helper.DeepCopyMap(nn.CSIControllerPlugins)
-	nn.CSINodePlugins = helper.DeepCopyMap(nn.CSINodePlugins)
 	nn.HostVolumes = helper.DeepCopyMap(n.HostVolumes)
 	nn.HostNetworks = helper.DeepCopyMap(n.HostNetworks)
 	nn.LastDrain = nn.LastDrain.Copy()
@@ -4859,18 +4848,6 @@ func (j *Job) IsParameterized() bool {
 	return j.ParameterizedJob != nil && !j.Dispatched
 }
 
-// IsPlugin returns whether a job is implements a plugin (currently just CSI)
-func (j *Job) IsPlugin() bool {
-	for _, tg := range j.TaskGroups {
-		for _, task := range tg.Tasks {
-			if task.CSIPluginConfig != nil {
-				return true
-			}
-		}
-	}
-	return false
-}
-
 // Vault returns the set of Vault blocks per task group, per task
 func (j *Job) Vault() map[string]map[string]*Vault {
 	blocks := make(map[string]map[string]*Vault, len(j.TaskGroups))
@@ -6747,7 +6724,7 @@ func (tg *TaskGroup) Validate(j *Job) error {
 		canaries = tg.Update.Canary
 	}
 	for name, volReq := range tg.Volumes {
-		if err := volReq.Validate(j.Type, tg.Count, canaries); err != nil {
+		if err := volReq.Validate(j.Type, canaries); err != nil {
 			mErr.Errors = append(mErr.Errors, fmt.Errorf(
 				"Task group volume validation for %s failed: %v", name, err))
 		}
@@ -7335,9 +7312,6 @@ type Task struct {
 	// is for Consul Connect
 	Kind TaskKind
 
-	// CSIPluginConfig is used to configure the plugin supervisor for the task.
-	CSIPluginConfig *TaskCSIPluginConfig
-
 	// Identity controls if and how the workload identity is exposed to
 	// tasks similar to the Vault block.
 	Identity *WorkloadIdentity
@@ -7393,7 +7367,6 @@ func (t *Task) Copy() *Task {
 	nt.Constraints = CopySliceConstraints(nt.Constraints)
 	nt.Affinities = CopySliceAffinities(nt.Affinities)
 	nt.VolumeMounts = CopySliceVolumeMount(nt.VolumeMounts)
-	nt.CSIPluginConfig = nt.CSIPluginConfig.Copy()
 
 	nt.Vault = nt.Vault.Copy()
 	nt.Resources = nt.Resources.Copy()
@@ -7633,19 +7606,6 @@ func (t *Task) Validate(jobType string, tg *TaskGroup) error {
 		} else if _, ok := tg.Volumes[vm.Volume]; !ok {
 			mErr.Errors = append(mErr.Errors, fmt.Errorf("Volume Mount (%d) references undefined volume %s", idx, vm.Volume))
 		}
-	}
-
-	// Validate CSI Plugin Config
-	if t.CSIPluginConfig != nil {
-		if t.CSIPluginConfig.ID == "" {
-			mErr.Errors = append(mErr.Errors, fmt.Errorf("CSIPluginConfig must have a non-empty PluginID"))
-		}
-
-		if !CSIPluginTypeIsValid(t.CSIPluginConfig.Type) {
-			mErr.Errors = append(mErr.Errors, fmt.Errorf("CSIPluginConfig PluginType must be one of 'node', 'controller', or 'monolith', got: \"%s\"", t.CSIPluginConfig.Type))
-		}
-
-		// TODO: Investigate validation of the PluginMountDir. Not much we can do apart from check IsAbs until after we understand its execution environment though :(
 	}
 
 	return mErr.ErrorOrNil()
@@ -11486,16 +11446,6 @@ const (
 	// deployments. We periodically scan garbage collectible deployments and
 	// check if they are terminal. If so, we delete these out of the system.
 	CoreJobDeploymentGC = "deployment-gc"
-
-	// CoreJobCSIVolumeClaimGC is use for the garbage collection of CSI
-	// volume claims. We periodically scan volumes to see if no allocs are
-	// claiming them. If so, we unclaim the volume.
-	CoreJobCSIVolumeClaimGC = "csi-volume-claim-gc"
-
-	// CoreJobCSIPluginGC is use for the garbage collection of CSI plugins.
-	// We periodically scan plugins to see if they have no associated volumes
-	// or allocs running them. If so, we delete the plugin.
-	CoreJobCSIPluginGC = "csi-plugin-gc"
 
 	// CoreJobLocalTokenExpiredGC is used for the garbage collection of
 	// expired local ACL tokens. We periodically scan for expired tokens and

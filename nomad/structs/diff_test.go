@@ -3803,13 +3803,9 @@ func TestTaskGroupDiff(t *testing.T) {
 				Volumes: map[string]*VolumeRequest{
 					"foo": {
 						Name:     "foo",
-						Type:     "csi",
+						Type:     "host",
 						Source:   "foo-src1",
 						ReadOnly: false,
-						MountOptions: &CSIMountOptions{
-							FSType:     "ext4",
-							MountFlags: []string{"relatime", "rw"},
-						},
 					},
 					"bar": {
 						Name:     "bar",
@@ -3823,13 +3819,9 @@ func TestTaskGroupDiff(t *testing.T) {
 				Volumes: map[string]*VolumeRequest{
 					"foo": {
 						Name:     "foo",
-						Type:     "csi",
+						Type:     "host",
 						Source:   "foo-src2",
 						ReadOnly: true,
-						MountOptions: &CSIMountOptions{
-							FSType:     "ext4",
-							MountFlags: []string{"relatime", "rw", "nosuid"},
-						},
 					},
 					"bar": { // untouched
 						Name:     "bar",
@@ -3858,26 +3850,6 @@ func TestTaskGroupDiff(t *testing.T) {
 								Name: "Source",
 								Old:  "foo-src1",
 								New:  "foo-src2",
-							},
-						},
-						Objects: []*ObjectDiff{
-							{
-								Type: DiffTypeEdited,
-								Name: "MountOptions",
-								Objects: []*ObjectDiff{
-									{
-										Type: DiffTypeAdded,
-										Name: "MountFlags",
-										Fields: []*FieldDiff{
-											{
-												Type: DiffTypeAdded,
-												Name: "MountFlags",
-												Old:  "",
-												New:  "nosuid",
-											},
-										},
-									},
-								},
 							},
 						},
 					},

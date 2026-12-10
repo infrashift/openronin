@@ -9,7 +9,6 @@ import (
 	arstate "github.com/hashicorp/nomad/client/allocrunner/state"
 	"github.com/hashicorp/nomad/client/allocrunner/taskrunner/state"
 	dmstate "github.com/hashicorp/nomad/client/devicemanager/state"
-	"github.com/hashicorp/nomad/client/dynamicplugins"
 	driverstate "github.com/hashicorp/nomad/client/pluginmanager/drivermanager/state"
 	cstructs "github.com/hashicorp/nomad/client/structs"
 	"github.com/hashicorp/nomad/nomad/structs"
@@ -61,14 +60,6 @@ func (m *ErrDB) GetAcknowledgedState(allocID string) (*arstate.State, error) {
 	return nil, fmt.Errorf("Error!")
 }
 
-func (m *ErrDB) PutAllocVolumes(allocID string, state *arstate.AllocVolumes, opts ...WriteOption) error {
-	return fmt.Errorf("Error!")
-}
-
-func (m *ErrDB) GetAllocVolumes(allocID string) (*arstate.AllocVolumes, error) {
-	return nil, fmt.Errorf("Error!")
-}
-
 func (m *ErrDB) GetTaskRunnerState(allocID string, taskName string) (*state.LocalState, *structs.TaskState, error) {
 	return nil, nil, fmt.Errorf("Error!")
 }
@@ -90,14 +81,6 @@ func (m *ErrDB) DeleteAllocationBucket(allocID string, opts ...WriteOption) erro
 }
 
 func (m *ErrDB) PutDevicePluginState(ps *dmstate.PluginState) error {
-	return fmt.Errorf("Error!")
-}
-
-func (m *ErrDB) GetDynamicPluginRegistryState() (*dynamicplugins.RegistryState, error) {
-	return nil, fmt.Errorf("Error!")
-}
-
-func (m *ErrDB) PutDynamicPluginRegistryState(state *dynamicplugins.RegistryState) error {
 	return fmt.Errorf("Error!")
 }
 

@@ -18,8 +18,6 @@ const (
 	Namespaces      Context = "namespaces"
 	Quotas          Context = "quotas"
 	ScalingPolicies Context = "scaling_policy"
-	Plugins         Context = "plugins"
-	Volumes         Context = "volumes"
 
 	// Subtypes used in fuzzy matching.
 	Groups   Context = "groups"

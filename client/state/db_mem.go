@@ -10,7 +10,6 @@ import (
 	arstate "github.com/hashicorp/nomad/client/allocrunner/state"
 	"github.com/hashicorp/nomad/client/allocrunner/taskrunner/state"
 	dmstate "github.com/hashicorp/nomad/client/devicemanager/state"
-	"github.com/hashicorp/nomad/client/dynamicplugins"
 	driverstate "github.com/hashicorp/nomad/client/pluginmanager/drivermanager/state"
 	cstructs "github.com/hashicorp/nomad/client/structs"
 	"github.com/hashicorp/nomad/nomad/structs"
@@ -31,9 +30,6 @@ type MemDB struct {
 	// alloc_id -> value
 	acknowledgedState map[string]*arstate.State
 
-	// alloc_id -> value
-	allocVolumeStates map[string]*arstate.AllocVolumes
-
 	// alloc_id -> task_name -> value
 	localTaskState map[string]map[string]*state.LocalState
 	taskState      map[string]map[string]*structs.TaskState
@@ -43,9 +39,6 @@ type MemDB struct {
 
 	// drivermanager -> plugin-state
 	driverManagerPs *driverstate.PluginState
-
-	// dynamicmanager -> registry-state
-	dynamicManagerPs *dynamicplugins.RegistryState
 
 	// key -> value or nil
 	nodeMeta map[string]*string
@@ -134,19 +127,6 @@ func (m *MemDB) GetAcknowledgedState(allocID string) (*arstate.State, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	return m.acknowledgedState[allocID], nil
-}
-
-func (m *MemDB) PutAllocVolumes(allocID string, state *arstate.AllocVolumes, opts ...WriteOption) error {
-	m.mu.Lock()
-	m.allocVolumeStates[allocID] = state
-	defer m.mu.Unlock()
-	return nil
-}
-
-func (m *MemDB) GetAllocVolumes(allocID string) (*arstate.AllocVolumes, error) {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	return m.allocVolumeStates[allocID], nil
 }
 
 func (m *MemDB) GetTaskRunnerState(allocID string, taskName string) (*state.LocalState, *structs.TaskState, error) {
@@ -254,19 +234,6 @@ func (m *MemDB) PutDriverPluginState(ps *driverstate.PluginState) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.driverManagerPs = ps
-	return nil
-}
-
-func (m *MemDB) GetDynamicPluginRegistryState() (*dynamicplugins.RegistryState, error) {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	return m.dynamicManagerPs, nil
-}
-
-func (m *MemDB) PutDynamicPluginRegistryState(ps *dynamicplugins.RegistryState) error {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	m.dynamicManagerPs = ps
 	return nil
 }
 

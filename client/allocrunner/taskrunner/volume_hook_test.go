@@ -7,15 +7,9 @@ import (
 	"testing"
 
 	"github.com/hashicorp/nomad/ci"
-	"github.com/hashicorp/nomad/client/allocrunner/interfaces"
-	"github.com/hashicorp/nomad/client/pluginmanager/csimanager"
-	cstructs "github.com/hashicorp/nomad/client/structs"
 	"github.com/hashicorp/nomad/client/taskenv"
-	"github.com/hashicorp/nomad/helper/testlog"
 	"github.com/hashicorp/nomad/nomad/mock"
 	"github.com/hashicorp/nomad/nomad/structs"
-	"github.com/hashicorp/nomad/plugins/drivers"
-	dtu "github.com/hashicorp/nomad/plugins/drivers/testutils"
 	"github.com/stretchr/testify/require"
 )
 
@@ -71,95 +65,6 @@ func TestVolumeHook_PartitionMountsByVolume_Works(t *testing.T) {
 
 	partitioned = partitionMountsByVolume(nil)
 	require.Equal(t, map[string][]*structs.VolumeMount{}, partitioned)
-}
-
-func TestVolumeHook_prepareCSIVolumes(t *testing.T) {
-	ci.Parallel(t)
-
-	req := &interfaces.TaskPrestartRequest{
-		Task: &structs.Task{
-			Name:   "test",
-			Driver: "mock",
-			VolumeMounts: []*structs.VolumeMount{
-				{
-					Volume:      "foo",
-					Destination: "/bar",
-				},
-			},
-		},
-	}
-
-	volumes := map[string]*structs.VolumeRequest{
-		"foo": {
-			Type:   "csi",
-			Source: "my-test-volume",
-		},
-	}
-
-	cases := []struct {
-		Name          string
-		Driver        drivers.DriverPlugin
-		Expected      []*drivers.MountConfig
-		ExpectedError string
-	}{
-		{
-			Name: "supported driver",
-			Driver: &dtu.MockDriver{
-				CapabilitiesF: func() (*drivers.Capabilities, error) {
-					return &drivers.Capabilities{
-						MountConfigs: drivers.MountConfigSupportAll,
-					}, nil
-				},
-			},
-			Expected: []*drivers.MountConfig{
-				{
-					HostPath: "/mnt/my-test-volume",
-					TaskPath: "/bar",
-				},
-			},
-		},
-		{
-			Name: "unsupported driver",
-			Driver: &dtu.MockDriver{
-				CapabilitiesF: func() (*drivers.Capabilities, error) {
-					return &drivers.Capabilities{
-						MountConfigs: drivers.MountConfigSupportNone,
-					}, nil
-				},
-			},
-			ExpectedError: "task driver \"mock\" for \"test\" does not support CSI",
-		},
-	}
-
-	for _, tc := range cases {
-		t.Run(tc.Name, func(t *testing.T) {
-
-			tr := &TaskRunner{
-				task:               req.Task,
-				driver:             tc.Driver,
-				allocHookResources: cstructs.NewAllocHookResources(),
-			}
-			tr.allocHookResources.SetCSIMounts(map[string]*csimanager.MountInfo{
-				"foo": {
-					Source: "/mnt/my-test-volume",
-				},
-			})
-
-			hook := &volumeHook{
-				logger: testlog.HCLogger(t),
-				alloc:  structs.MockAlloc(),
-				runner: tr,
-			}
-			mounts, err := hook.prepareCSIVolumes(req, volumes)
-
-			if tc.ExpectedError != "" {
-				require.EqualError(t, err, tc.ExpectedError)
-			} else {
-				require.NoError(t, err)
-			}
-			require.Equal(t, tc.Expected, mounts)
-		})
-	}
 }
 
 func TestVolumeHook_Interpolation(t *testing.T) {

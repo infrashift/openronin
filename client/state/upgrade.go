@@ -5,13 +5,11 @@ package state
 
 import (
 	"bytes"
-	"container/list"
 	"fmt"
 	"os"
 
 	hclog "github.com/hashicorp/go-hclog"
 	"github.com/hashicorp/go-msgpack/codec"
-	"github.com/hashicorp/nomad/client/dynamicplugins"
 	"github.com/hashicorp/nomad/helper/boltdd"
 	"github.com/hashicorp/nomad/nomad/structs"
 	"go.etcd.io/bbolt"
@@ -320,33 +318,4 @@ func upgradeOldAllocMutable(tx *boltdd.Tx, allocID string, oldBytes []byte) erro
 	}
 
 	return nil
-}
-
-func UpgradeDynamicPluginRegistry(logger hclog.Logger, tx *boltdd.Tx) error {
-
-	dynamicBkt := tx.Bucket(dynamicPluginBucketName)
-	if dynamicBkt == nil {
-		return nil // no previous plugins upgrade
-	}
-
-	oldState := &RegistryState12{}
-	if err := dynamicBkt.Get(registryStateKey, oldState); err != nil {
-		if !boltdd.IsErrNotFound(err) {
-			return fmt.Errorf("failed to read dynamic plugin registry state: %v", err)
-		}
-	}
-
-	newState := &dynamicplugins.RegistryState{
-		Plugins: make(map[string]map[string]*list.List),
-	}
-
-	for ptype, plugins := range oldState.Plugins {
-		newState.Plugins[ptype] = make(map[string]*list.List)
-		for pname, pluginInfo := range plugins {
-			newState.Plugins[ptype][pname] = list.New()
-			entry := list.Element{Value: pluginInfo}
-			newState.Plugins[ptype][pname].PushFront(entry)
-		}
-	}
-	return dynamicBkt.Put(registryStateKey, newState)
 }

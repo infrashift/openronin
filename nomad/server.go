@@ -44,7 +44,6 @@ import (
 	"github.com/hashicorp/nomad/nomad/state"
 	"github.com/hashicorp/nomad/nomad/structs"
 	"github.com/hashicorp/nomad/nomad/structs/config"
-	"github.com/hashicorp/nomad/nomad/volumewatcher"
 	"github.com/hashicorp/nomad/scheduler"
 )
 
@@ -214,16 +213,6 @@ type Server struct {
 
 	// nodeDrainer is used to drain allocations from nodes.
 	nodeDrainer *drainer.NodeDrainer
-
-	// volumeWatcher is used to release volume claims
-	volumeWatcher *volumewatcher.Watcher
-
-	// volumeControllerFutures is a map of plugin IDs to pending controller RPCs. If
-	// no RPC is pending for a given plugin, this may be nil.
-	volumeControllerFutures map[string]context.Context
-
-	// volumeControllerLock synchronizes access controllerFutures map
-	volumeControllerLock sync.Mutex
 
 	// keyringReplicator is used to replicate root encryption keys from the
 	// leader
@@ -438,13 +427,6 @@ func NewServer(config *Config, consulCatalog consul.CatalogAPI, consulConfigEntr
 		s.logger.Error("failed to create deployment watcher", "error", err)
 		return nil, fmt.Errorf("failed to create deployment watcher: %v", err)
 	}
-
-	// Setup the volume watcher
-	if err := s.setupVolumeWatcher(); err != nil {
-		s.logger.Error("failed to create volume watcher", "error", err)
-		return nil, fmt.Errorf("failed to create volume watcher: %v", err)
-	}
-	s.volumeControllerFutures = map[string]context.Context{}
 
 	// Start the eval broker notification system so any subscribers can get
 	// updates when the processes SetEnabled is triggered.
@@ -1079,14 +1061,6 @@ func (s *Server) setupDeploymentWatcher() error {
 	return nil
 }
 
-// setupVolumeWatcher creates a volume watcher that sends CSI RPCs
-func (s *Server) setupVolumeWatcher() error {
-	s.volumeWatcher = volumewatcher.NewVolumesWatcher(
-		s.logger, NewCSIVolumeEndpoint(s, nil), s.getLeaderAcl())
-
-	return nil
-}
-
 // setupNodeDrainer creates a node drainer which will be enabled when a server
 // becomes a leader.
 func (s *Server) setupNodeDrainer() {
@@ -1232,9 +1206,6 @@ func (s *Server) setupRpcServer(server *rpc.Server, ctx *RPCContext) {
 
 	_ = server.Register(NewACLEndpoint(s, ctx))
 	_ = server.Register(NewAllocEndpoint(s, ctx))
-	_ = server.Register(NewClientCSIEndpoint(s, ctx))
-	_ = server.Register(NewCSIVolumeEndpoint(s, ctx))
-	_ = server.Register(NewCSIPluginEndpoint(s, ctx))
 	_ = server.Register(NewDeploymentEndpoint(s, ctx))
 	_ = server.Register(NewEvalEndpoint(s, ctx))
 	_ = server.Register(NewJobEndpoints(s, ctx))

@@ -385,42 +385,6 @@ func nodeDrivers(n *api.Node) []string {
 	return drivers
 }
 
-func nodeCSIControllerNames(n *api.Node) []string {
-	var names []string
-	for name := range n.CSIControllerPlugins {
-		names = append(names, name)
-	}
-	sort.Strings(names)
-	return names
-}
-
-func nodeCSINodeNames(n *api.Node) []string {
-	var names []string
-	for name := range n.CSINodePlugins {
-		names = append(names, name)
-	}
-	sort.Strings(names)
-	return names
-}
-
-func nodeCSIVolumeNames(allocs []*api.Allocation) []string {
-	var names []string
-	for _, alloc := range allocs {
-		tg := alloc.GetTaskGroup()
-		if tg == nil || len(tg.Volumes) == 0 {
-			continue
-		}
-
-		for _, v := range tg.Volumes {
-			if v.Type == api.CSIVolumeTypeCSI {
-				names = append(names, v.Name)
-			}
-		}
-	}
-	sort.Strings(names)
-	return names
-}
-
 func nodeVolumeNames(n *api.Node) []string {
 	var volumes []string
 	for name := range n.HostVolumes {
@@ -487,14 +451,11 @@ func (c *NodeStatusCommand) formatNode(client *api.Client, node *api.Node) int {
 		fmt.Sprintf("Drain|%v", formatDrain(node)),
 		fmt.Sprintf("Eligibility|%s", node.SchedulingEligibility),
 		fmt.Sprintf("Status|%s", node.Status),
-		fmt.Sprintf("CSI Controllers|%s", strings.Join(nodeCSIControllerNames(node), ",")),
-		fmt.Sprintf("CSI Drivers|%s", strings.Join(nodeCSINodeNames(node), ",")),
 	}
 
 	if c.short {
 		basic = append(basic, fmt.Sprintf("Host Volumes|%s", strings.Join(nodeVolumeNames(node), ",")))
 		basic = append(basic, fmt.Sprintf("Host Networks|%s", strings.Join(nodeNetworkNames(node), ",")))
-		basic = append(basic, fmt.Sprintf("CSI Volumes|%s", strings.Join(nodeCSIVolumeNames(runningAllocs), ",")))
 		basic = append(basic, fmt.Sprintf("Drivers|%s", strings.Join(nodeDrivers(node), ",")))
 		c.Ui.Output(c.Colorize().Color(formatKV(basic)))
 
@@ -523,7 +484,6 @@ func (c *NodeStatusCommand) formatNode(client *api.Client, node *api.Node) int {
 	if !c.verbose {
 		basic = append(basic, fmt.Sprintf("Host Volumes|%s", strings.Join(nodeVolumeNames(node), ",")))
 		basic = append(basic, fmt.Sprintf("Host Networks|%s", strings.Join(nodeNetworkNames(node), ",")))
-		basic = append(basic, fmt.Sprintf("CSI Volumes|%s", strings.Join(nodeCSIVolumeNames(runningAllocs), ",")))
 		driverStatus := fmt.Sprintf("Driver Status| %s", c.outputTruncatedNodeDriverInfo(node))
 		basic = append(basic, driverStatus)
 	}
@@ -535,7 +495,6 @@ func (c *NodeStatusCommand) formatNode(client *api.Client, node *api.Node) int {
 	if c.verbose {
 		c.outputNodeVolumeInfo(node)
 		c.outputNodeNetworkInfo(node)
-		c.outputNodeCSIVolumeInfo(client, node, runningAllocs)
 		c.outputNodeDriverInfo(node)
 	}
 
@@ -657,66 +616,6 @@ func (c *NodeStatusCommand) outputNodeNetworkInfo(node *api.Node) {
 			info := node.HostNetworks[hostNetworkName]
 			output = append(output, fmt.Sprintf("%s|%v|%s|%s", hostNetworkName, info.CIDR, info.Interface, info.ReservedPorts))
 		}
-		c.Ui.Output(formatList(output))
-	}
-}
-
-func (c *NodeStatusCommand) outputNodeCSIVolumeInfo(client *api.Client, node *api.Node, runningAllocs []*api.Allocation) {
-
-	// Duplicate nodeCSIVolumeNames to sort by name but also index volume names to ids
-	var names []string
-	requests := map[string]*api.VolumeRequest{}
-	for _, alloc := range runningAllocs {
-		tg := alloc.GetTaskGroup()
-		if tg == nil || len(tg.Volumes) == 0 {
-			continue
-		}
-
-		for _, v := range tg.Volumes {
-			if v.Type == api.CSIVolumeTypeCSI {
-				names = append(names, v.Name)
-				requests[v.Source] = v
-			}
-		}
-	}
-	if len(names) == 0 {
-		return
-	}
-	sort.Strings(names)
-
-	// Fetch the volume objects with current status
-	// Ignore an error, all we're going to do is omit the volumes
-	volumes := map[string]*api.CSIVolumeListStub{}
-	vs, _ := client.Nodes().CSIVolumes(node.ID, nil)
-	for _, v := range vs {
-		n, ok := requests[v.ID]
-		if ok {
-			volumes[n.Name] = v
-		}
-	}
-
-	if len(names) > 0 {
-		c.Ui.Output(c.Colorize().Color("\n[bold]CSI Volumes"))
-
-		// Output the volumes in name order
-		output := make([]string, 0, len(names)+1)
-		output = append(output, "ID|Name|Namespace|Plugin ID|Schedulable|Provider|Access Mode")
-		for _, name := range names {
-			v, ok := volumes[name]
-			if ok {
-				output = append(output, fmt.Sprintf(
-					"%s|%s|%s|%s|%t|%s|%s",
-					v.ID,
-					name,
-					v.Namespace,
-					v.PluginID,
-					v.Schedulable,
-					v.Provider,
-					v.AccessMode,
-				))
-			}
-		}
-
 		c.Ui.Output(formatList(output))
 	}
 }

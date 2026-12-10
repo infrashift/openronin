@@ -1918,46 +1918,6 @@ func volumeDiff(oldVR, newVR *VolumeRequest, contextual bool) *ObjectDiff {
 	}
 
 	diff.Fields = fieldDiffs(oldPrimitiveFlat, newPrimitiveFlat, contextual)
-
-	mOptsDiff := volumeCSIMountOptionsDiff(oldVR.MountOptions, newVR.MountOptions, contextual)
-	if mOptsDiff != nil {
-		diff.Objects = append(diff.Objects, mOptsDiff)
-	}
-
-	return diff
-}
-
-// volumeCSIMountOptionsDiff returns the diff between volume mount options. If
-// contextual diff is enabled, all fields will be returned, even if no diff
-// occurred.
-func volumeCSIMountOptionsDiff(oldMO, newMO *CSIMountOptions, contextual bool) *ObjectDiff {
-	if reflect.DeepEqual(oldMO, newMO) {
-		return nil
-	}
-
-	diff := &ObjectDiff{Type: DiffTypeNone, Name: "MountOptions"}
-	var oldPrimitiveFlat, newPrimitiveFlat map[string]string
-
-	if oldMO == nil && newMO != nil {
-		oldMO = &CSIMountOptions{}
-		diff.Type = DiffTypeAdded
-		newPrimitiveFlat = flatmap.Flatten(newMO, nil, true)
-	} else if oldMO != nil && newMO == nil {
-		newMO = &CSIMountOptions{}
-		diff.Type = DiffTypeDeleted
-		oldPrimitiveFlat = flatmap.Flatten(oldMO, nil, true)
-	} else {
-		diff.Type = DiffTypeEdited
-		oldPrimitiveFlat = flatmap.Flatten(oldMO, nil, true)
-		newPrimitiveFlat = flatmap.Flatten(newMO, nil, true)
-	}
-
-	diff.Fields = fieldDiffs(oldPrimitiveFlat, newPrimitiveFlat, contextual)
-
-	setDiff := stringSetDiff(oldMO.MountFlags, newMO.MountFlags, "MountFlags", contextual)
-	if setDiff != nil {
-		diff.Objects = append(diff.Objects, setDiff)
-	}
 	return diff
 }
 

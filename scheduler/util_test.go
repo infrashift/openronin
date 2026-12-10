@@ -519,16 +519,6 @@ func TestTasksUpdated(t *testing.T) {
 	j26.TaskGroups[0].Volumes["myvolume"].ReadOnly = true
 	must.True(t, tasksUpdated(j25, j26, name).modified)
 
-	// Alter a CSI plugin
-	j27 := mock.Job()
-	j27.TaskGroups[0].Tasks[0].CSIPluginConfig = &structs.TaskCSIPluginConfig{
-		ID:   "myplugin",
-		Type: "node",
-	}
-	j28 := j27.Copy()
-	j28.TaskGroups[0].Tasks[0].CSIPluginConfig.Type = "monolith"
-	must.True(t, tasksUpdated(j27, j28, name).modified)
-
 	// Compare identical Template ErrMissingKey
 	j29 := mock.Job()
 	j29.TaskGroups[0].Tasks[0].Templates = []*structs.Template{

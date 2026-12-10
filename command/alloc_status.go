@@ -393,7 +393,7 @@ func (c *AllocStatusCommand) outputTaskDetails(alloc *api.Allocation, stats *api
 		c.Ui.Output(c.Colorize().Color(fmt.Sprintf("\n[bold]Task %q%v is %q[reset]", task, lcIndicator, state.State)))
 		c.outputTaskResources(alloc, task, stats, displayStats)
 		c.Ui.Output("")
-		c.outputTaskVolumes(alloc, task, verbose)
+		c.outputTaskVolumes(alloc, task)
 		c.outputTaskStatus(state)
 	}
 }
@@ -786,7 +786,7 @@ func lifecycleDisplayName(l *api.TaskLifecycle) string {
 	return l.Hook + sidecar
 }
 
-func (c *AllocStatusCommand) outputTaskVolumes(alloc *api.Allocation, taskName string, verbose bool) {
+func (c *AllocStatusCommand) outputTaskVolumes(alloc *api.Allocation, taskName string) {
 	var task *api.Task
 	var tg *api.TaskGroup
 FOUND:
@@ -804,67 +804,17 @@ FOUND:
 	if len(task.VolumeMounts) == 0 {
 		return
 	}
-	client, err := c.Meta.Client()
-	if err != nil {
-		c.Ui.Error(fmt.Sprintf("Error initializing client: %s", err))
-		return
-	}
-
-	var hostVolumesOutput []string
-	var csiVolumesOutput []string
-	hostVolumesOutput = append(hostVolumesOutput, "ID|Read Only")
-	if verbose {
-		csiVolumesOutput = append(csiVolumesOutput,
-			"Name|ID|Plugin|Provider|Schedulable|Read Only|Mount Options")
-	} else {
-		csiVolumesOutput = append(csiVolumesOutput, "ID|Read Only")
-	}
-
+	hostVolumesOutput := []string{"ID|Read Only"}
 	for _, volMount := range task.VolumeMounts {
 		volReq := tg.Volumes[*volMount.Volume]
-		switch volReq.Type {
-		case api.CSIVolumeTypeHost:
+		if volReq.Type == api.VolumeTypeHost {
 			hostVolumesOutput = append(hostVolumesOutput,
 				fmt.Sprintf("%s|%v", volReq.Name, *volMount.ReadOnly))
-		case api.CSIVolumeTypeCSI:
-			if verbose {
-				source := volReq.Source
-				if volReq.PerAlloc {
-					source = source + api.AllocSuffix(alloc.Name)
-				}
-
-				// there's an extra API call per volume here so we toggle it
-				// off with the -verbose flag
-				vol, _, err := client.CSIVolumes().Info(source, nil)
-				if err != nil {
-					c.Ui.Error(fmt.Sprintf("Error retrieving volume info for %q: %s",
-						volReq.Name, err))
-					continue
-				}
-				csiVolumesOutput = append(csiVolumesOutput,
-					fmt.Sprintf("%s|%s|%s|%s|%v|%v|%s",
-						volReq.Name,
-						vol.ID,
-						vol.PluginID,
-						vol.Provider,
-						vol.Schedulable,
-						volReq.ReadOnly,
-						csiVolMountOption(vol.MountOptions, volReq.MountOptions),
-					))
-			} else {
-				csiVolumesOutput = append(csiVolumesOutput,
-					fmt.Sprintf("%s|%v", volReq.Name, volReq.ReadOnly))
-			}
 		}
 	}
 	if len(hostVolumesOutput) > 1 {
 		c.Ui.Output("Host Volumes:")
 		c.Ui.Output(formatList(hostVolumesOutput))
-		c.Ui.Output("") // line padding to next block
-	}
-	if len(csiVolumesOutput) > 1 {
-		c.Ui.Output("CSI Volumes:")
-		c.Ui.Output(formatList(csiVolumesOutput))
 		c.Ui.Output("") // line padding to next block
 	}
 }

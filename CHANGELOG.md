@@ -94,6 +94,22 @@ change it.
 
   The server refuses a job with a `provider = "nomad"` service. Templates
   cannot call `nomadService` or `nomadServices`.
+- CSI volumes and CSI plugins. Use host volumes. Phase 5c adds Ceph RBD
+  volumes (ADR-0022, ADR-0023). These parts are gone:
+  - the `volume` and `plugin` commands, `/v1/volumes`, `/v1/volume/csi/`,
+    `/v1/plugins` and `/v1/plugin/csi/`
+  - the `csi_plugin` task block, and the `access_mode`, `attachment_mode`
+    and `mount_options` fields of the `volume` block
+  - the `plugin` block of ACL policies, and the `csi-*` namespace
+    capabilities
+  - the server settings `csi_volume_claim_gc_interval`,
+    `csi_volume_claim_gc_threshold` and `csi_plugin_gc_threshold`
+  - the `plugins` and `volumes` search contexts, and the CSI files of the
+    `operator debug` bundle
+
+  The server refuses a job with a volume of a type other than `host`. An ACL
+  policy with a `plugin` block or a `csi-*` capability does not load. An
+  agent configuration with one of the three `csi_*` settings does not load.
 - Support for Windows, macOS and FreeBSD.
 - The documentation website (`website/`), the end-to-end tests (`e2e/`), and
   the demo, Terraform and integration files.

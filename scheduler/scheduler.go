@@ -112,12 +112,6 @@ type State interface {
 	// SchedulerConfig returns config options for the scheduler
 	SchedulerConfig() (uint64, *structs.SchedulerConfiguration, error)
 
-	// CSIVolumeByID fetch CSI volumes, containing controller jobs
-	CSIVolumeByID(memdb.WatchSet, string, string) (*structs.CSIVolume, error)
-
-	// CSIVolumeByID fetch CSI volumes, containing controller jobs
-	CSIVolumesByNodeID(memdb.WatchSet, string, string) (memdb.ResultIterator, error)
-
 	// LatestIndex returns the greatest index value for all indexes.
 	LatestIndex() (uint64, error)
 }

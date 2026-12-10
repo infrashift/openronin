@@ -145,10 +145,6 @@ func (j *Job) Register(args *structs.JobRegisterRequest, reply *structs.JobRegis
 		for _, tg := range args.Job.TaskGroups {
 			for _, vol := range tg.Volumes {
 				switch vol.Type {
-				case structs.VolumeTypeCSI:
-					if !allowCSIMount(aclObj, args.RequestNamespace()) {
-						return structs.ErrPermissionDenied
-					}
 				case structs.VolumeTypeHost:
 					// If a volume is readonly, then we allow access if the user has ReadOnly
 					// or ReadWrite access to the volume. Otherwise we only allow access if
@@ -173,12 +169,6 @@ func (j *Job) Register(args *structs.JobRegisterRequest, reply *structs.JobRegis
 					vol := tg.Volumes[vm.Volume]
 					if vm.PropagationMode == structs.VolumeMountPropagationBidirectional &&
 						!aclObj.AllowHostVolumeOperation(vol.Source, acl.HostVolumeCapabilityMountReadWrite) {
-						return structs.ErrPermissionDenied
-					}
-				}
-
-				if t.CSIPluginConfig != nil {
-					if !aclObj.AllowNsOp(args.RequestNamespace(), acl.NamespaceCapabilityCSIRegisterPlugin) {
 						return structs.ErrPermissionDenied
 					}
 				}

@@ -53,10 +53,10 @@ const (
 	ClusterMetadataSnapshot              SnapshotType = 14
 	ServiceIdentityTokenAccessorSnapshot SnapshotType = 15
 	ScalingPolicySnapshot                SnapshotType = 16
-	CSIPluginSnapshot                    SnapshotType = 17
-	CSIVolumeSnapshot                    SnapshotType = 18
-	ScalingEventsSnapshot                SnapshotType = 19
-	EventSinkSnapshot                    SnapshotType = 20
+	// Numbers 17 and 18 were the CSI types. Do not use them again.
+
+	ScalingEventsSnapshot SnapshotType = 19
+	EventSinkSnapshot     SnapshotType = 20
 
 	// Number 21 was the native service discovery type and numbers 22 and 23
 	// were the Variables types. Do not use them again.
@@ -67,7 +67,8 @@ const (
 	ACLBindingRuleSnapshot SnapshotType = 27
 	NodePoolSnapshot       SnapshotType = 28
 
-	// Namespace appliers were moved from enterprise and therefore start at 64
+	// NamespaceSnapshot starts at 64, because HashiCorp moved the namespace
+	// types from Nomad Enterprise.
 	NamespaceSnapshot SnapshotType = 64
 )
 
@@ -267,18 +268,8 @@ func (n *nomadFSM) Apply(log *raft.Log) interface{} {
 		return n.applyUpsertSIAccessor(buf[1:], log.Index)
 	case structs.ServiceIdentityAccessorDeregisterRequestType:
 		return n.applyDeregisterSIAccessor(buf[1:], log.Index)
-	case structs.CSIVolumeRegisterRequestType:
-		return n.applyCSIVolumeRegister(buf[1:], log.Index)
-	case structs.CSIVolumeDeregisterRequestType:
-		return n.applyCSIVolumeDeregister(buf[1:], log.Index)
-	case structs.CSIVolumeClaimRequestType:
-		return n.applyCSIVolumeClaim(buf[1:], log.Index)
 	case structs.ScalingEventRegisterRequestType:
 		return n.applyUpsertScalingEvent(buf[1:], log.Index)
-	case structs.CSIVolumeClaimBatchRequestType:
-		return n.applyCSIVolumeBatchClaim(buf[1:], log.Index)
-	case structs.CSIPluginDeleteRequestType:
-		return n.applyCSIPluginDelete(buf[1:], log.Index)
 	case structs.NamespaceUpsertRequestType:
 		return n.applyNamespaceUpsert(buf[1:], log.Index)
 	case structs.NamespaceDeleteRequestType:
@@ -1225,86 +1216,6 @@ func (n *nomadFSM) applySchedulerConfigUpdate(buf []byte, index uint64) interfac
 	return n.state.SchedulerSetConfig(index, &req.Config)
 }
 
-func (n *nomadFSM) applyCSIVolumeRegister(buf []byte, index uint64) interface{} {
-	var req structs.CSIVolumeRegisterRequest
-	if err := structs.Decode(buf, &req); err != nil {
-		panic(fmt.Errorf("failed to decode request: %v", err))
-	}
-	defer metrics.MeasureSince([]string{"nomad", "fsm", "apply_csi_volume_register"}, time.Now())
-
-	if err := n.state.UpsertCSIVolume(index, req.Volumes); err != nil {
-		n.logger.Error("CSIVolumeRegister failed", "error", err)
-		return err
-	}
-
-	return nil
-}
-
-func (n *nomadFSM) applyCSIVolumeDeregister(buf []byte, index uint64) interface{} {
-	var req structs.CSIVolumeDeregisterRequest
-	if err := structs.Decode(buf, &req); err != nil {
-		panic(fmt.Errorf("failed to decode request: %v", err))
-	}
-	defer metrics.MeasureSince([]string{"nomad", "fsm", "apply_csi_volume_deregister"}, time.Now())
-
-	if err := n.state.CSIVolumeDeregister(index, req.RequestNamespace(), req.VolumeIDs, req.Force); err != nil {
-		n.logger.Error("CSIVolumeDeregister failed", "error", err)
-		return err
-	}
-
-	return nil
-}
-
-func (n *nomadFSM) applyCSIVolumeBatchClaim(buf []byte, index uint64) interface{} {
-	var batch *structs.CSIVolumeClaimBatchRequest
-	if err := structs.Decode(buf, &batch); err != nil {
-		panic(fmt.Errorf("failed to decode request: %v", err))
-	}
-	defer metrics.MeasureSince([]string{"nomad", "fsm", "apply_csi_volume_batch_claim"}, time.Now())
-
-	for _, req := range batch.Claims {
-		err := n.state.CSIVolumeClaim(index, req.RequestNamespace(),
-			req.VolumeID, req.ToClaim())
-		if err != nil {
-			n.logger.Error("CSIVolumeClaim for batch failed", "error", err)
-			return err // note: fails the remaining batch
-		}
-	}
-	return nil
-}
-
-func (n *nomadFSM) applyCSIVolumeClaim(buf []byte, index uint64) interface{} {
-	var req structs.CSIVolumeClaimRequest
-	if err := structs.Decode(buf, &req); err != nil {
-		panic(fmt.Errorf("failed to decode request: %v", err))
-	}
-	defer metrics.MeasureSince([]string{"nomad", "fsm", "apply_csi_volume_claim"}, time.Now())
-
-	if err := n.state.CSIVolumeClaim(index, req.RequestNamespace(), req.VolumeID, req.ToClaim()); err != nil {
-		n.logger.Error("CSIVolumeClaim failed", "error", err)
-		return err
-	}
-	return nil
-}
-
-func (n *nomadFSM) applyCSIPluginDelete(buf []byte, index uint64) interface{} {
-	var req structs.CSIPluginDeleteRequest
-	if err := structs.Decode(buf, &req); err != nil {
-		panic(fmt.Errorf("failed to decode request: %v", err))
-	}
-	defer metrics.MeasureSince([]string{"nomad", "fsm", "apply_csi_plugin_delete"}, time.Now())
-
-	if err := n.state.DeleteCSIPlugin(index, req.ID); err != nil {
-		// "plugin in use" is an error for the state store but not for typical
-		// callers, so reduce log noise by not logging that case here
-		if err.Error() != "plugin in use" {
-			n.logger.Error("DeleteCSIPlugin failed", "error", err)
-		}
-		return err
-	}
-	return nil
-}
-
 // applyNamespaceUpsert is used to upsert a set of namespaces
 func (n *nomadFSM) applyNamespaceUpsert(buf []byte, index uint64) interface{} {
 	defer metrics.MeasureSince([]string{"nomad", "fsm", "apply_namespace_upsert"}, time.Now())
@@ -1624,28 +1535,6 @@ func (n *nomadFSM) restoreImpl(old io.ReadCloser, filter *FSMFilter) error {
 				//   - Set policy type if empty
 				scalingPolicy.Canonicalize()
 				if err := restore.ScalingPolicyRestore(scalingPolicy); err != nil {
-					return err
-				}
-			}
-
-		case CSIPluginSnapshot:
-			plugin := new(structs.CSIPlugin)
-			if err := dec.Decode(plugin); err != nil {
-				return err
-			}
-			if filter.Include(plugin) {
-				if err := restore.CSIPluginRestore(plugin); err != nil {
-					return err
-				}
-			}
-
-		case CSIVolumeSnapshot:
-			volume := new(structs.CSIVolume)
-			if err := dec.Decode(volume); err != nil {
-				return err
-			}
-			if filter.Include(volume) {
-				if err := restore.CSIVolumeRestore(volume); err != nil {
 					return err
 				}
 			}
@@ -2148,14 +2037,6 @@ func (s *nomadSnapshot) Persist(sink raft.SnapshotSink) error {
 		return err
 	}
 	if err := s.persistScalingEvents(sink, encoder); err != nil {
-		sink.Cancel()
-		return err
-	}
-	if err := s.persistCSIPlugins(sink, encoder); err != nil {
-		sink.Cancel()
-		return err
-	}
-	if err := s.persistCSIVolumes(sink, encoder); err != nil {
 		sink.Cancel()
 		return err
 	}
@@ -2683,64 +2564,6 @@ func (s *nomadSnapshot) persistScalingEvents(sink raft.SnapshotSink, encoder *co
 		// Write out a scaling events snapshot
 		sink.Write([]byte{byte(ScalingEventsSnapshot)})
 		if err := encoder.Encode(events); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-func (s *nomadSnapshot) persistCSIPlugins(sink raft.SnapshotSink,
-	encoder *codec.Encoder) error {
-
-	// Get all the CSI plugins
-	ws := memdb.NewWatchSet()
-	plugins, err := s.snap.CSIPlugins(ws)
-	if err != nil {
-		return err
-	}
-
-	for {
-		// Get the next item
-		raw := plugins.Next()
-		if raw == nil {
-			break
-		}
-
-		// Prepare the request struct
-		plugin := raw.(*structs.CSIPlugin)
-
-		// Write out a plugin snapshot
-		sink.Write([]byte{byte(CSIPluginSnapshot)})
-		if err := encoder.Encode(plugin); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-func (s *nomadSnapshot) persistCSIVolumes(sink raft.SnapshotSink,
-	encoder *codec.Encoder) error {
-
-	// Get all the CSI volumes
-	ws := memdb.NewWatchSet()
-	volumes, err := s.snap.CSIVolumes(ws)
-	if err != nil {
-		return err
-	}
-
-	for {
-		// Get the next item
-		raw := volumes.Next()
-		if raw == nil {
-			break
-		}
-
-		// Prepare the request struct
-		volume := raw.(*structs.CSIVolume)
-
-		// Write out a volume snapshot
-		sink.Write([]byte{byte(CSIVolumeSnapshot)})
-		if err := encoder.Encode(volume); err != nil {
 			return err
 		}
 	}

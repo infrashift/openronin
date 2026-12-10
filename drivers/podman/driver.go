@@ -1325,7 +1325,7 @@ func (d *Driver) containerMounts(task *drivers.TaskConfig, driverConfig *TaskCon
 		binds = append(binds, bind)
 	}
 
-	// create binds for host volumes, CSI plugins, and CSI volumes
+	// create binds for host volumes
 	for _, m := range task.Mounts {
 		bind := spec.Mount{
 			Type:        "bind",

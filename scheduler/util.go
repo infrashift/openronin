@@ -285,9 +285,6 @@ func tasksUpdated(jobA, jobB *structs.Job, taskGroup string) comparison {
 		if !slices.EqualFunc(at.Templates, bt.Templates, func(a, b *structs.Template) bool { return a.Equal(b) }) {
 			return difference("task templates", at.Templates, bt.Templates)
 		}
-		if !at.CSIPluginConfig.Equal(bt.CSIPluginConfig) {
-			return difference("task csi config", at.CSIPluginConfig, bt.CSIPluginConfig)
-		}
 		if !slices.EqualFunc(at.VolumeMounts, bt.VolumeMounts, func(a, b *structs.VolumeMount) bool { return a.Equal(b) }) {
 			return difference("task volume mount", at.VolumeMounts, bt.VolumeMounts)
 		}

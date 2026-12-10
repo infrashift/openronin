@@ -29,12 +29,10 @@ import (
 	"github.com/hashicorp/nomad/client/config"
 	consulApi "github.com/hashicorp/nomad/client/consul"
 	"github.com/hashicorp/nomad/client/devicemanager"
-	"github.com/hashicorp/nomad/client/dynamicplugins"
 	"github.com/hashicorp/nomad/client/fingerprint"
 	cinterfaces "github.com/hashicorp/nomad/client/interfaces"
 	"github.com/hashicorp/nomad/client/lib/cgutil"
 	"github.com/hashicorp/nomad/client/pluginmanager"
-	"github.com/hashicorp/nomad/client/pluginmanager/csimanager"
 	"github.com/hashicorp/nomad/client/pluginmanager/drivermanager"
 	"github.com/hashicorp/nomad/client/servers"
 	"github.com/hashicorp/nomad/client/serviceregistration"
@@ -52,7 +50,6 @@ import (
 	"github.com/hashicorp/nomad/helper/uuid"
 	"github.com/hashicorp/nomad/nomad/structs"
 	nconfig "github.com/hashicorp/nomad/nomad/structs/config"
-	"github.com/hashicorp/nomad/plugins/csi"
 	"github.com/hashicorp/nomad/plugins/device"
 	vaultapi "github.com/hashicorp/vault/api"
 	"github.com/shirou/gopsutil/v3/host"
@@ -270,9 +267,6 @@ type Client struct {
 	// pluginManagers is the set of PluginManagers registered by the client
 	pluginManagers *pluginmanager.PluginGroup
 
-	// csimanager is responsible for managing csi plugins.
-	csimanager csimanager.Manager
-
 	// devicemanger is responsible for managing device plugins.
 	devicemanager devicemanager.Manager
 
@@ -298,10 +292,6 @@ type Client struct {
 	// successfully run once.
 	serversContactedCh   chan struct{}
 	serversContactedOnce sync.Once
-
-	// dynamicRegistry provides access to plugins that are dynamically registered
-	// with a nomad client. Currently only used for CSI.
-	dynamicRegistry dynamicplugins.Registry
 
 	// cpusetManager configures cpusets on supported platforms
 	cpusetManager cgutil.CpusetManager
@@ -380,7 +370,6 @@ func NewClient(cfg *config.Config, consulCatalog consul.CatalogAPI, consulProxie
 	c.batchNodeUpdates = newBatchNodeUpdates(
 		c.updateNodeFromDriver,
 		c.updateNodeFromDevices,
-		c.updateNodeFromCSI,
 	)
 
 	// Initialize the server manager
@@ -393,17 +382,6 @@ func NewClient(cfg *config.Config, consulCatalog consul.CatalogAPI, consulProxie
 	if err := c.init(); err != nil {
 		return nil, fmt.Errorf("failed to initialize client: %v", err)
 	}
-
-	// initialize the dynamic registry (needs to happen after init)
-	c.dynamicRegistry =
-		dynamicplugins.NewRegistry(c.stateDB, map[string]dynamicplugins.PluginDispenser{
-			dynamicplugins.PluginTypeCSIController: func(info *dynamicplugins.PluginInfo) (interface{}, error) {
-				return csi.NewClient(info.ConnectionInfo.SocketPath, logger.Named("csi_client").With("plugin.name", info.Name, "plugin.type", "controller")), nil
-			},
-			dynamicplugins.PluginTypeCSINode: func(info *dynamicplugins.PluginInfo) (interface{}, error) {
-				return csi.NewClient(info.ConnectionInfo.SocketPath, logger.Named("csi_client").With("plugin.name", info.Name, "plugin.type", "client")), nil
-			},
-		})
 
 	// Setup the clients RPC server
 	c.setupClientRpc(rpcs)
@@ -431,17 +409,6 @@ func NewClient(cfg *config.Config, consulCatalog consul.CatalogAPI, consulProxie
 	// COMPAT(1.0) uses inclusive language. white/blacklist are there for backward compatible reasons only.
 	allowlistDrivers := cfg.ReadStringListToMap("driver.allowlist", "driver.whitelist")
 	blocklistDrivers := cfg.ReadStringListToMap("driver.denylist", "driver.blacklist")
-
-	// Setup the csi manager
-	csiConfig := &csimanager.Config{
-		Logger:                c.logger,
-		DynamicRegistry:       c.dynamicRegistry,
-		UpdateNodeCSIInfoFunc: c.batchNodeUpdates.updateNodeFromCSI,
-		TriggerNodeEvent:      c.triggerNodeEvent,
-	}
-	csiManager := csimanager.New(csiConfig)
-	c.csimanager = csiManager
-	c.pluginManagers.RegisterAndRun(csiManager.PluginManager())
 
 	// Setup the driver manager
 	driverConfig := &drivermanager.Config{
@@ -1193,8 +1160,6 @@ func (c *Client) restoreState() error {
 			Vault:               c.vaultClient,
 			PrevAllocWatcher:    prevAllocWatcher,
 			PrevAllocMigrator:   prevAllocMigrator,
-			DynamicRegistry:     c.dynamicRegistry,
-			CSIManager:          c.csimanager,
 			CpusetManager:       c.cpusetManager,
 			DeviceManager:       c.devicemanager,
 			DriverManager:       c.drivermanager,
@@ -1443,12 +1408,6 @@ func (c *Client) setupNode() error {
 	}
 	if node.Drivers == nil {
 		node.Drivers = make(map[string]*structs.DriverInfo)
-	}
-	if node.CSIControllerPlugins == nil {
-		node.CSIControllerPlugins = make(map[string]*structs.CSIInfo)
-	}
-	if node.CSINodePlugins == nil {
-		node.CSINodePlugins = make(map[string]*structs.CSIInfo)
 	}
 	if node.Meta == nil {
 		node.Meta = make(map[string]string)
@@ -2667,8 +2626,6 @@ func (c *Client) addAlloc(alloc *structs.Allocation, migrateToken string) error 
 		DeviceStatsReporter: c,
 		PrevAllocWatcher:    prevAllocWatcher,
 		PrevAllocMigrator:   prevAllocMigrator,
-		DynamicRegistry:     c.dynamicRegistry,
-		CSIManager:          c.csimanager,
 		CpusetManager:       c.cpusetManager,
 		DeviceManager:       c.devicemanager,
 		DriverManager:       c.drivermanager,

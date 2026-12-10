@@ -32,6 +32,22 @@ description: "Phase 2 removes CSI. Static host volumes stay, and Phase 5c adds C
 - Static host volumes stay.
 - Phase 5c adds Ceph RBD block volumes without CSI. See [ADR-0023](/decisions/adr-0023-ceph-rbd-block-volumes--01a260e23605.md).
 
+## Implementation (Phase 2)
+
+- Phase 2 removed these parts:
+  - the `CSIVolume`, `CSIPlugin` and `ClientCSI` RPC endpoints, and the state tables `csi_volumes` and `csi_plugins`
+  - the Raft message types 35 to 37, 39 and 40, and the snapshot types 17 and 18; the numbers stay reserved
+  - the volume watcher, the CSI garbage collection core jobs and their agent settings `csi_volume_claim_gc_interval`, `csi_volume_claim_gc_threshold` and `csi_plugin_gc_threshold`
+  - the CSI checks of the scheduler, and the CSI plugin fields of the node
+  - the client CSI hook, the plugin supervisor hook, the CSI manager and the dynamic plugin registry
+  - the client `CSI` RPC endpoint, and the two buckets of the client state database that kept CSI data
+  - `plugins/csi`, the `csi_plugin` task block, and the `access_mode`, `attachment_mode` and `mount_options` fields of the volume block
+  - `/v1/volumes`, `/v1/volume/csi/`, `/v1/plugins` and `/v1/plugin/csi/`, the `volume` and `plugin` commands, and the `plugins` and `volumes` search contexts
+  - the `plugin` block of ACL policies and the namespace capabilities `csi-register-plugin`, `csi-write-volume`, `csi-read-volume`, `csi-list-volume` and `csi-mount-volume`
+  - the module `github.com/container-storage-interface/spec`
+- The server refuses a volume of a type other than `host`. Nomad 1.6.1 dropped a volume of an unknown type when it converted the API job, and the job ran without the volume. Now the conversion keeps each volume, and the job checks refuse the unknown type.
+- `hcl.Decode` ignores unknown keys. So the policy parser refuses the `plugin` block explicitly. A policy with this block does not load.
+
 ## Consequences
 
 - From Phase 2 to Phase 5c, OpenRonin has no network block storage. A job can use static host volumes, for example CephFS or NFS mounts that the operator makes on each node.

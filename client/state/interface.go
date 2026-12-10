@@ -7,7 +7,6 @@ import (
 	arstate "github.com/hashicorp/nomad/client/allocrunner/state"
 	"github.com/hashicorp/nomad/client/allocrunner/taskrunner/state"
 	dmstate "github.com/hashicorp/nomad/client/devicemanager/state"
-	"github.com/hashicorp/nomad/client/dynamicplugins"
 	driverstate "github.com/hashicorp/nomad/client/pluginmanager/drivermanager/state"
 	cstructs "github.com/hashicorp/nomad/client/structs"
 	"github.com/hashicorp/nomad/nomad/structs"
@@ -53,14 +52,6 @@ type StateDB interface {
 	// state. It may be nil even if there's no error
 	GetAcknowledgedState(string) (*arstate.State, error)
 
-	// PutAllocVolumes stores stubs of an allocation's dynamic volume mounts so
-	// they can be restored.
-	PutAllocVolumes(allocID string, state *arstate.AllocVolumes, opts ...WriteOption) error
-
-	// GetAllocVolumes retrieves stubs of an allocation's dynamic volume mounts
-	// so they can be restored.
-	GetAllocVolumes(allocID string) (*arstate.AllocVolumes, error)
-
 	// GetTaskRunnerState returns the LocalState and TaskState for a
 	// TaskRunner. Either state may be nil if it is not found, but if an
 	// error is encountered only the error will be non-nil.
@@ -97,12 +88,6 @@ type StateDB interface {
 	// PutDriverPluginState is used to store the driver manager's plugin
 	// state.
 	PutDriverPluginState(state *driverstate.PluginState) error
-
-	// GetDynamicPluginRegistryState is used to retrieve a dynamic plugin manager's state.
-	GetDynamicPluginRegistryState() (*dynamicplugins.RegistryState, error)
-
-	// PutDynamicPluginRegistryState is used to store the dynamic plugin manager's state.
-	PutDynamicPluginRegistryState(state *dynamicplugins.RegistryState) error
 
 	// PutNodeMeta sets dynamic node metadata for merging with the copy from the
 	// Client's config.

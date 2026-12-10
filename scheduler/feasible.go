@@ -10,7 +10,6 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/hashicorp/go-memdb"
 	"github.com/hashicorp/go-version"
 	"github.com/hashicorp/nomad/helper/constraints/semver"
 	"github.com/hashicorp/nomad/nomad/structs"
@@ -18,20 +17,12 @@ import (
 	"golang.org/x/exp/constraints"
 )
 
+// The reasons that the scheduler gives when a node does not have what the task
+// group needs.
 const (
-	FilterConstraintHostVolumes                    = "missing compatible host volumes"
-	FilterConstraintCSIPluginTemplate              = "CSI plugin %s is missing from client %s"
-	FilterConstraintCSIPluginUnhealthyTemplate     = "CSI plugin %s is unhealthy on client %s"
-	FilterConstraintCSIPluginMaxVolumesTemplate    = "CSI plugin %s has the maximum number of volumes on client %s"
-	FilterConstraintCSIVolumesLookupFailed         = "CSI volume lookup failed"
-	FilterConstraintCSIVolumeNotFoundTemplate      = "missing CSI Volume %s"
-	FilterConstraintCSIVolumeNoReadTemplate        = "CSI volume %s is unschedulable or has exhausted its available reader claims"
-	FilterConstraintCSIVolumeNoWriteTemplate       = "CSI volume %s is unschedulable or is read-only"
-	FilterConstraintCSIVolumeInUseTemplate         = "CSI volume %s has exhausted its available writer claims"
-	FilterConstraintCSIVolumeGCdAllocationTemplate = "CSI volume %s has exhausted its available writer claims and is claimed by a garbage collected allocation %s; waiting for claim to be released"
-	FilterConstraintDrivers                        = "missing drivers"
-	FilterConstraintDevices                        = "missing devices"
-	FilterConstraintsCSIPluginTopology             = "did not meet topology requirement"
+	FilterConstraintHostVolumes = "missing compatible host volumes"
+	FilterConstraintDrivers     = "missing drivers"
+	FilterConstraintDevices     = "missing devices"
 )
 
 var (
@@ -218,154 +209,6 @@ func (h *HostVolumeChecker) hasVolumes(n *structs.Node) bool {
 	}
 
 	return true
-}
-
-type CSIVolumeChecker struct {
-	ctx       Context
-	namespace string
-	jobID     string
-	volumes   map[string]*structs.VolumeRequest
-}
-
-func NewCSIVolumeChecker(ctx Context) *CSIVolumeChecker {
-	return &CSIVolumeChecker{
-		ctx: ctx,
-	}
-}
-
-func (c *CSIVolumeChecker) SetJobID(jobID string) {
-	c.jobID = jobID
-}
-
-func (c *CSIVolumeChecker) SetNamespace(namespace string) {
-	c.namespace = namespace
-}
-
-func (c *CSIVolumeChecker) SetVolumes(allocName string, volumes map[string]*structs.VolumeRequest) {
-
-	xs := make(map[string]*structs.VolumeRequest)
-
-	// Filter to only CSI Volumes
-	for alias, req := range volumes {
-		if req.Type != structs.VolumeTypeCSI {
-			continue
-		}
-		if req.PerAlloc {
-			// provide a unique volume source per allocation
-			copied := req.Copy()
-			copied.Source = copied.Source + structs.AllocSuffix(allocName)
-			xs[alias] = copied
-		} else {
-			xs[alias] = req
-		}
-	}
-	c.volumes = xs
-}
-
-func (c *CSIVolumeChecker) Feasible(n *structs.Node) bool {
-	ok, failReason := c.isFeasible(n)
-	if ok {
-		return true
-	}
-
-	c.ctx.Metrics().FilterNode(n, failReason)
-	return false
-}
-
-func (c *CSIVolumeChecker) isFeasible(n *structs.Node) (bool, string) {
-	// We can mount the volume if
-	// - if required, a healthy controller plugin is running the driver
-	// - the volume has free claims, or this job owns the claims
-	// - this node is running the node plugin, implies matching topology
-
-	// Fast path: Requested no volumes. No need to check further.
-	if len(c.volumes) == 0 {
-		return true, ""
-	}
-
-	ws := memdb.NewWatchSet()
-
-	// Find the count per plugin for this node, so that can enforce MaxVolumes
-	pluginCount := map[string]int64{}
-	iter, err := c.ctx.State().CSIVolumesByNodeID(ws, "", n.ID)
-	if err != nil {
-		return false, FilterConstraintCSIVolumesLookupFailed
-	}
-	for {
-		raw := iter.Next()
-		if raw == nil {
-			break
-		}
-		vol, ok := raw.(*structs.CSIVolume)
-		if !ok {
-			continue
-		}
-		pluginCount[vol.PluginID] += 1
-	}
-
-	// For volume requests, find volumes and determine feasibility
-	for _, req := range c.volumes {
-		vol, err := c.ctx.State().CSIVolumeByID(ws, c.namespace, req.Source)
-		if err != nil {
-			return false, FilterConstraintCSIVolumesLookupFailed
-		}
-		if vol == nil {
-			return false, fmt.Sprintf(FilterConstraintCSIVolumeNotFoundTemplate, req.Source)
-		}
-
-		// Check that this node has a healthy running plugin with the right PluginID
-		plugin, ok := n.CSINodePlugins[vol.PluginID]
-		if !ok {
-			return false, fmt.Sprintf(FilterConstraintCSIPluginTemplate, vol.PluginID, n.ID)
-		}
-		if !plugin.Healthy {
-			return false, fmt.Sprintf(FilterConstraintCSIPluginUnhealthyTemplate, vol.PluginID, n.ID)
-		}
-		if pluginCount[vol.PluginID] >= plugin.NodeInfo.MaxVolumes {
-			return false, fmt.Sprintf(FilterConstraintCSIPluginMaxVolumesTemplate, vol.PluginID, n.ID)
-		}
-
-		// CSI spec: "If requisite is specified, the provisioned
-		// volume MUST be accessible from at least one of the
-		// requisite topologies."
-		if len(vol.Topologies) > 0 {
-			if !plugin.NodeInfo.AccessibleTopology.MatchFound(vol.Topologies) {
-				return false, FilterConstraintsCSIPluginTopology
-			}
-		}
-
-		if req.ReadOnly {
-			if !vol.ReadSchedulable() {
-				return false, fmt.Sprintf(FilterConstraintCSIVolumeNoReadTemplate, vol.ID)
-			}
-		} else {
-			if !vol.WriteSchedulable() {
-				return false, fmt.Sprintf(FilterConstraintCSIVolumeNoWriteTemplate, vol.ID)
-			}
-			if !vol.HasFreeWriteClaims() {
-				for id := range vol.WriteAllocs {
-					a, err := c.ctx.State().AllocByID(ws, id)
-					// the alloc for this blocking claim has been
-					// garbage collected but the volumewatcher hasn't
-					// finished releasing the claim (and possibly
-					// detaching the volume), so we need to block
-					// until it can be scheduled
-					if err != nil || a == nil {
-						return false, fmt.Sprintf(
-							FilterConstraintCSIVolumeGCdAllocationTemplate, vol.ID, id)
-					} else if a.Namespace != c.namespace || a.JobID != c.jobID {
-						// the blocking claim is for another live job
-						// so it's legitimately blocking more write
-						// claims
-						return false, fmt.Sprintf(
-							FilterConstraintCSIVolumeInUseTemplate, vol.ID)
-					}
-				}
-			}
-		}
-	}
-
-	return true, ""
 }
 
 // NetworkChecker is a FeasibilityChecker which returns whether a node has the
@@ -1116,20 +959,19 @@ type FeasibilityWrapper struct {
 	source      FeasibleIterator
 	jobCheckers []FeasibilityChecker
 	tgCheckers  []FeasibilityChecker
-	tgAvailable []FeasibilityChecker
 	tg          string
 }
 
 // NewFeasibilityWrapper returns a FeasibleIterator based on the passed source
 // and FeasibilityCheckers.
 func NewFeasibilityWrapper(ctx Context, source FeasibleIterator,
-	jobCheckers, tgCheckers, tgAvailable []FeasibilityChecker) *FeasibilityWrapper {
+	jobCheckers, tgCheckers []FeasibilityChecker,
+) *FeasibilityWrapper {
 	return &FeasibilityWrapper{
 		ctx:         ctx,
 		source:      source,
 		jobCheckers: jobCheckers,
 		tgCheckers:  tgCheckers,
-		tgAvailable: tgAvailable,
 	}
 }
 
@@ -1148,6 +990,7 @@ func (w *FeasibilityWrapper) Next() *structs.Node {
 	metrics := w.ctx.Metrics()
 
 OUTER:
+	// semscope: allow(NASA-P10-02) The loop ends when the source has no more nodes. Each pass takes one node from a finite list.
 	for {
 		// Get the next option from the source
 		option := w.source.Next()
@@ -1196,11 +1039,7 @@ OUTER:
 			continue
 		case EvalComputedClassEligible:
 			// Fast path the eligible case
-			if w.available(option) {
-				return option
-			}
-			// We match the class but are temporarily unavailable
-			continue OUTER
+			return option
 		case EvalComputedClassEscaped:
 			tgEscaped = true
 		case EvalComputedClassUnknown:
@@ -1226,30 +1065,8 @@ OUTER:
 			evalElig.SetTaskGroupEligibility(true, w.tg, option.ComputedClass)
 		}
 
-		// tgAvailable handlers are available transiently, so we test them without
-		// affecting the computed class
-		if !w.available(option) {
-			continue OUTER
-		}
-
 		return option
 	}
-}
-
-// available checks transient feasibility checkers which depend on changing conditions,
-// e.g. the health status of a plugin or driver
-func (w *FeasibilityWrapper) available(option *structs.Node) bool {
-	// If we don't have any availability checks, we're available
-	if len(w.tgAvailable) == 0 {
-		return true
-	}
-
-	for _, check := range w.tgAvailable {
-		if !check.Feasible(option) {
-			return false
-		}
-	}
-	return true
 }
 
 // DeviceChecker is a FeasibilityChecker which returns whether a node has the

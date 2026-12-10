@@ -21,9 +21,7 @@ import (
 	"github.com/hashicorp/nomad/ci"
 	clienttest "github.com/hashicorp/nomad/client/testutil"
 	"github.com/hashicorp/nomad/command/agent"
-	"github.com/hashicorp/nomad/helper"
 	"github.com/hashicorp/nomad/helper/pointer"
-	"github.com/hashicorp/nomad/nomad/state"
 	"github.com/hashicorp/nomad/testutil"
 	"github.com/mitchellh/cli"
 	"github.com/stretchr/testify/assert"
@@ -379,49 +377,6 @@ func TestDebug_Failures(t *testing.T) {
 	runTestCases(t, cases)
 }
 
-func TestDebug_Bad_CSIPlugin_Names(t *testing.T) {
-
-	// Start test server and API client
-	srv, _, url := testServer(t, false, nil)
-
-	// Wait for leadership to establish
-	testutil.WaitForLeader(t, srv.Agent.RPC)
-
-	cases := []string{
-		"aws/ebs",
-		"gcp-*-1",
-	}
-	for _, pluginName := range cases {
-		cleanup := state.CreateTestCSIPlugin(srv.Agent.Server().State(), pluginName)
-		defer cleanup()
-	}
-
-	// Setup mock UI
-	ui := cli.NewMockUi()
-	cmd := &OperatorDebugCommand{Meta: Meta{Ui: ui}}
-	testDir := t.TempDir()
-	defer os.Remove(testDir)
-
-	// Debug on the leader and all client nodes
-	code := cmd.Run([]string{"-address", url, "-duration", "250ms", "-interval", "250ms", "-server-id", "leader", "-node-id", "all", "-output", testDir})
-	assert.Equal(t, 0, code)
-
-	// Bad plugin name should be escaped before it reaches the sandbox test
-	require.NotContains(t, ui.ErrorWriter.String(), "file path escapes capture directory")
-	require.Contains(t, ui.OutputWriter.String(), "Starting debugger")
-
-	path := cmd.collectDir
-
-	var pluginFiles []string
-	for _, pluginName := range cases {
-		pluginFile := fmt.Sprintf("csi-plugin-id-%s.json", helper.CleanFilename(pluginName, "_"))
-		pluginFile = filepath.Join(path, intervalDir, "0000", pluginFile)
-		pluginFiles = append(pluginFiles, pluginFile)
-	}
-
-	testutil.WaitForFiles(t, pluginFiles)
-}
-
 func buildPathSlice(path string, files []string) []string {
 	paths := []string{}
 	for _, file := range files {
@@ -475,8 +430,6 @@ func TestDebug_CapturedFiles(t *testing.T) {
 
 	intervalFiles := []string{
 		"allocations.json",
-		"csi-plugins.json",
-		"csi-volumes.json",
 		"deployments.json",
 		"evaluations.json",
 		"jobs.json",

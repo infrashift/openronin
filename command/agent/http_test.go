@@ -716,7 +716,7 @@ func TestParsePagination(t *testing.T) {
 		t.Run("Input-"+tc.Input, func(t *testing.T) {
 
 			req, err := http.NewRequest("GET",
-				"/v1/volumes/csi/external?"+tc.Input, nil)
+				"/v1/jobs?"+tc.Input, nil)
 
 			require.NoError(t, err)
 			opts := &structs.QueryOptions{}

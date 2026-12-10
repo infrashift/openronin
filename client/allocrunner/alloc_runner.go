@@ -21,10 +21,8 @@ import (
 	"github.com/hashicorp/nomad/client/config"
 	"github.com/hashicorp/nomad/client/consul"
 	"github.com/hashicorp/nomad/client/devicemanager"
-	"github.com/hashicorp/nomad/client/dynamicplugins"
 	cinterfaces "github.com/hashicorp/nomad/client/interfaces"
 	"github.com/hashicorp/nomad/client/lib/cgutil"
-	"github.com/hashicorp/nomad/client/pluginmanager/csimanager"
 	"github.com/hashicorp/nomad/client/pluginmanager/drivermanager"
 	"github.com/hashicorp/nomad/client/serviceregistration"
 	cstate "github.com/hashicorp/nomad/client/state"
@@ -134,10 +132,6 @@ type allocRunner struct {
 	// transitions.
 	runnerHooks []interfaces.RunnerHook
 
-	// hookResources holds the output from allocrunner hooks so that later
-	// allocrunner hooks or task runner hooks can read them
-	hookResources *cstructs.AllocHookResources
-
 	// tasks are the set of task runners
 	tasks map[string]*taskrunner.TaskRunner
 
@@ -153,14 +147,6 @@ type allocRunner struct {
 
 	// prevAllocMigrator allows the migration of a previous allocations alloc dir.
 	prevAllocMigrator config.PrevAllocMigrator
-
-	// dynamicRegistry contains all locally registered dynamic plugins (e.g csi
-	// plugins).
-	dynamicRegistry dynamicplugins.Registry
-
-	// csiManager is used to wait for CSI Volumes to be attached, and by the task
-	// runner to manage their mounting
-	csiManager csimanager.Manager
 
 	// cpusetManager is responsible for configuring task cgroups if supported by the platform
 	cpusetManager cgutil.CpusetManager
@@ -226,8 +212,6 @@ func NewAllocRunner(config *config.AllocRunnerConfig) (interfaces.AllocRunner, e
 		deviceStatsReporter:      config.DeviceStatsReporter,
 		prevAllocWatcher:         config.PrevAllocWatcher,
 		prevAllocMigrator:        config.PrevAllocMigrator,
-		dynamicRegistry:          config.DynamicRegistry,
-		csiManager:               config.CSIManager,
 		cpusetManager:            config.CpusetManager,
 		devicemanager:            config.DeviceManager,
 		driverManager:            config.DriverManager,
@@ -235,7 +219,6 @@ func NewAllocRunner(config *config.AllocRunnerConfig) (interfaces.AllocRunner, e
 		rpcClient:                config.RPCClient,
 		serviceRegHandler:        config.ServiceRegHandler,
 		getter:                   config.Getter,
-		hookResources:            cstructs.NewAllocHookResources(),
 	}
 
 	// Create the logger based on the allocation ID
@@ -277,13 +260,11 @@ func (ar *allocRunner) initTaskRunners(tasks []*structs.Task) error {
 			Logger:              ar.logger,
 			StateDB:             ar.stateDB,
 			StateUpdater:        ar,
-			DynamicRegistry:     ar.dynamicRegistry,
 			Consul:              ar.consulClient,
 			ConsulProxies:       ar.consulProxiesClient,
 			ConsulSI:            ar.sidsClient,
 			Vault:               ar.vaultClient,
 			DeviceStatsReporter: ar.deviceStatsReporter,
-			CSIManager:          ar.csiManager,
 			DeviceManager:       ar.devicemanager,
 			DriverManager:       ar.driverManager,
 			ServersContactedCh:  ar.serversContactedCh,
@@ -291,7 +272,6 @@ func (ar *allocRunner) initTaskRunners(tasks []*structs.Task) error {
 			ShutdownDelayCtx:    ar.shutdownDelayCtx,
 			ServiceRegHandler:   ar.serviceRegHandler,
 			Getter:              ar.getter,
-			AllocHookResources:  ar.hookResources,
 		}
 
 		if ar.cpusetManager != nil {
@@ -1453,21 +1433,4 @@ func (ar *allocRunner) GetUpdatePriority(a *structs.Allocation) cstructs.AllocUp
 	}
 
 	return cstructs.AllocUpdatePriorityNone
-}
-
-func (ar *allocRunner) SetCSIVolumes(vols map[string]*state.CSIVolumeStub) error {
-	return ar.stateDB.PutAllocVolumes(ar.id, &state.AllocVolumes{
-		CSIVolumes: vols,
-	})
-}
-
-func (ar *allocRunner) GetCSIVolumes() (map[string]*state.CSIVolumeStub, error) {
-	allocVols, err := ar.stateDB.GetAllocVolumes(ar.id)
-	if err != nil {
-		return nil, err
-	}
-	if allocVols == nil {
-		return nil, nil
-	}
-	return allocVols.CSIVolumes, nil
 }

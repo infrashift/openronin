@@ -42,11 +42,6 @@ const (
 	NamespaceCapabilityAllocNodeExec        = "alloc-node-exec"
 	NamespaceCapabilityAllocLifecycle       = "alloc-lifecycle"
 	NamespaceCapabilitySentinelOverride     = "sentinel-override"
-	NamespaceCapabilityCSIRegisterPlugin    = "csi-register-plugin"
-	NamespaceCapabilityCSIWriteVolume       = "csi-write-volume"
-	NamespaceCapabilityCSIReadVolume        = "csi-read-volume"
-	NamespaceCapabilityCSIListVolume        = "csi-list-volume"
-	NamespaceCapabilityCSIMountVolume       = "csi-mount-volume"
 	NamespaceCapabilityListScalingPolicies  = "list-scaling-policies"
 	NamespaceCapabilityReadScalingPolicy    = "read-scaling-policy"
 	NamespaceCapabilityReadJobScaling       = "read-job-scaling"
@@ -101,7 +96,6 @@ type Policy struct {
 	Node        *NodePolicy         `hcl:"node"`
 	Operator    *OperatorPolicy     `hcl:"operator"`
 	Quota       *QuotaPolicy        `hcl:"quota"`
-	Plugin      *PluginPolicy       `hcl:"plugin"`
 	Raw         string              `hcl:"-"`
 }
 
@@ -114,8 +108,7 @@ func (p *Policy) IsEmpty() bool {
 		p.Agent == nil &&
 		p.Node == nil &&
 		p.Operator == nil &&
-		p.Quota == nil &&
-		p.Plugin == nil
+		p.Quota == nil
 }
 
 // NamespacePolicy is the policy for a specific namespace
@@ -155,23 +148,10 @@ type QuotaPolicy struct {
 	Policy string
 }
 
-type PluginPolicy struct {
-	Policy string
-}
-
 // isPolicyValid makes sure the given string matches one of the valid policies.
 func isPolicyValid(policy string) bool {
 	switch policy {
 	case PolicyDeny, PolicyRead, PolicyWrite, PolicyScale:
-		return true
-	default:
-		return false
-	}
-}
-
-func (p *PluginPolicy) isValid() bool {
-	switch p.Policy {
-	case PolicyDeny, PolicyRead, PolicyList:
 		return true
 	default:
 		return false
@@ -185,7 +165,6 @@ func isNamespaceCapabilityValid(cap string) bool {
 		NamespaceCapabilitySubmitJob, NamespaceCapabilityDispatchJob, NamespaceCapabilityReadLogs,
 		NamespaceCapabilityReadFS, NamespaceCapabilityAllocLifecycle,
 		NamespaceCapabilityAllocExec, NamespaceCapabilityAllocNodeExec,
-		NamespaceCapabilityCSIReadVolume, NamespaceCapabilityCSIWriteVolume, NamespaceCapabilityCSIListVolume, NamespaceCapabilityCSIMountVolume, NamespaceCapabilityCSIRegisterPlugin,
 		NamespaceCapabilityListScalingPolicies, NamespaceCapabilityReadScalingPolicy, NamespaceCapabilityReadJobScaling, NamespaceCapabilityScaleJob:
 		return true
 	// Separate the enterprise-only capabilities
@@ -203,8 +182,6 @@ func expandNamespacePolicy(policy string) []string {
 		NamespaceCapabilityListJobs,
 		NamespaceCapabilityParseJob,
 		NamespaceCapabilityReadJob,
-		NamespaceCapabilityCSIListVolume,
-		NamespaceCapabilityCSIReadVolume,
 		NamespaceCapabilityReadJobScaling,
 		NamespaceCapabilityListScalingPolicies,
 		NamespaceCapabilityReadScalingPolicy,
@@ -221,8 +198,6 @@ func expandNamespacePolicy(policy string) []string {
 		NamespaceCapabilityReadFS,
 		NamespaceCapabilityAllocExec,
 		NamespaceCapabilityAllocLifecycle,
-		NamespaceCapabilityCSIMountVolume,
-		NamespaceCapabilityCSIWriteVolume,
 		NamespaceCapabilitySubmitRecommendation,
 	}...)
 
@@ -394,10 +369,6 @@ func Parse(rules string) (*Policy, error) {
 	if p.Quota != nil && !isPolicyValid(p.Quota.Policy) {
 		return nil, fmt.Errorf("Invalid quota policy: %#v", p.Quota)
 	}
-
-	if p.Plugin != nil && !p.Plugin.isValid() {
-		return nil, fmt.Errorf("Invalid plugin policy: %#v", p.Plugin)
-	}
 	return p, nil
 }
 
@@ -430,6 +401,12 @@ func hclDecode(p *Policy, rules string) (err error) {
 	list, ok := root.Node.(*ast.ObjectList)
 	if !ok {
 		return errors.New("error parsing: root should be an object")
+	}
+
+	// hcl.Decode ignores unknown keys. Refuse the plugin block of Nomad 1.6.1,
+	// because OpenRonin has no CSI plugins (ADR-0022).
+	if plugins := list.Filter("plugin"); len(plugins.Items) > 0 {
+		return errors.New("the plugin block is not supported: OpenRonin has no CSI plugins")
 	}
 
 	nsList := list.Filter("namespace")

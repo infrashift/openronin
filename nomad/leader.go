@@ -336,9 +336,6 @@ func (s *Server) establishLeadership(stopCh chan struct{}) error {
 	// Enable the NodeDrainer
 	s.nodeDrainer.SetEnabled(true, s.State())
 
-	// Enable the volume watcher, since we are now the leader
-	s.volumeWatcher.SetEnabled(true, s.State(), s.getLeaderAcl())
-
 	// Restore the eval broker state and blocked eval state. If these are
 	// currently paused, we do not need to do this.
 	if restoreEvals {
@@ -964,10 +961,6 @@ func (s *Server) schedulePeriodic(stopCh chan struct{}) {
 	defer jobGC.Stop()
 	deploymentGC := time.NewTicker(s.config.DeploymentGCInterval)
 	defer deploymentGC.Stop()
-	csiPluginGC := time.NewTicker(s.config.CSIPluginGCInterval)
-	defer csiPluginGC.Stop()
-	csiVolumeClaimGC := time.NewTicker(s.config.CSIVolumeClaimGCInterval)
-	defer csiVolumeClaimGC.Stop()
 	rootKeyGC := time.NewTicker(s.config.RootKeyGCInterval)
 	defer rootKeyGC.Stop()
 
@@ -993,14 +986,6 @@ func (s *Server) schedulePeriodic(stopCh chan struct{}) {
 		case <-deploymentGC.C:
 			if index, ok := s.getLatestIndex(); ok {
 				s.evalBroker.Enqueue(s.coreJobEval(structs.CoreJobDeploymentGC, index))
-			}
-		case <-csiPluginGC.C:
-			if index, ok := s.getLatestIndex(); ok {
-				s.evalBroker.Enqueue(s.coreJobEval(structs.CoreJobCSIPluginGC, index))
-			}
-		case <-csiVolumeClaimGC.C:
-			if index, ok := s.getLatestIndex(); ok {
-				s.evalBroker.Enqueue(s.coreJobEval(structs.CoreJobCSIVolumeClaimGC, index))
 			}
 		case <-localTokenExpiredGC.C:
 			if index, ok := s.getLatestIndex(); ok {
@@ -1428,9 +1413,6 @@ func (s *Server) revokeLeadership() error {
 
 	// Disable the node drainer
 	s.nodeDrainer.SetEnabled(false, nil)
-
-	// Disable the volume watcher
-	s.volumeWatcher.SetEnabled(false, nil, "")
 
 	// Clear the heartbeat timers on either shutdown or step down,
 	// since we are no longer responsible for TTL expirations.

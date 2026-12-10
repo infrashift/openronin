@@ -1138,29 +1138,6 @@ func (c *OperatorDebugCommand) collectNomad(dir string, client *api.Client) erro
 	ns, _, err := client.Nodes().List(c.queryOpts())
 	c.reportErr(writeResponseStreamOrErrorToFile(ns, err, c.newFile(dir, "nodes.json")))
 
-	// CSI Plugins - /v1/plugins?type=csi
-	ps, _, err := client.CSIPlugins().List(c.queryOpts())
-	c.reportErr(writeResponseStreamOrErrorToFile(ps, err, c.newFile(dir, "csi-plugins.json")))
-
-	// CSI Plugin details - /v1/plugin/csi/:plugin_id
-	for _, p := range ps {
-		csiPlugin, _, err := client.CSIPlugins().Info(p.ID, c.queryOpts())
-		csiPluginFileName := fmt.Sprintf("csi-plugin-id-%s.json", p.ID)
-		c.reportErr(writeResponseOrErrorToFile(csiPlugin, err, c.newFile(dir, csiPluginFileName)))
-	}
-
-	// CSI Volumes - /v1/volumes?type=csi
-	csiVolumes, _, err := client.CSIVolumes().List(c.queryOpts())
-	c.reportErr(writeResponseStreamOrErrorToFile(
-		csiVolumes, err, c.newFile(dir, "csi-volumes.json")))
-
-	// CSI Volume details - /v1/volumes/csi/:volume-id
-	for _, v := range csiVolumes {
-		csiVolume, _, err := client.CSIVolumes().Info(v.ID, c.queryOpts())
-		csiFileName := fmt.Sprintf("csi-volume-id-%s.json", v.ID)
-		c.reportErr(writeResponseOrErrorToFile(csiVolume, err, c.newFile(dir, csiFileName)))
-	}
-
 	metrics, _, err := client.Operator().MetricsSummary(c.queryOpts())
 	c.reportErr(writeResponseOrErrorToFile(metrics, err, c.newFile(dir, "metrics.json")))
 

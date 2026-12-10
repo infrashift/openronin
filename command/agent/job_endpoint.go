@@ -1018,30 +1018,20 @@ func ApiTgToStructsTG(job *structs.Job, taskGroup *api.TaskGroup, tg *structs.Ta
 	if len(taskGroup.Volumes) > 0 {
 		tg.Volumes = map[string]*structs.VolumeRequest{}
 		for k, v := range taskGroup.Volumes {
-			if v == nil || (v.Type != structs.VolumeTypeHost && v.Type != structs.VolumeTypeCSI) {
-				// Ignore volumes we don't understand in this iteration currently.
-				// - This is because we don't currently have a way to return errors here.
+			if v == nil {
 				continue
 			}
 
-			vol := &structs.VolumeRequest{
-				Name:           v.Name,
-				Type:           v.Type,
-				ReadOnly:       v.ReadOnly,
-				Source:         v.Source,
-				AttachmentMode: structs.CSIVolumeAttachmentMode(v.AttachmentMode),
-				AccessMode:     structs.CSIVolumeAccessMode(v.AccessMode),
-				PerAlloc:       v.PerAlloc,
+			// Keep each volume, also a volume of an unknown type. Then the
+			// job checks refuse the unknown type. Before, this function
+			// dropped such a volume, and the job ran without it (ADR-0022).
+			tg.Volumes[k] = &structs.VolumeRequest{
+				Name:     v.Name,
+				Type:     v.Type,
+				ReadOnly: v.ReadOnly,
+				Source:   v.Source,
+				PerAlloc: v.PerAlloc,
 			}
-
-			if v.MountOptions != nil {
-				vol.MountOptions = &structs.CSIMountOptions{
-					FSType:     v.MountOptions.FSType,
-					MountFlags: v.MountOptions.MountFlags,
-				}
-			}
-
-			tg.Volumes[k] = vol
 		}
 	}
 
@@ -1100,7 +1090,6 @@ func ApiTaskToStructsTask(job *structs.Job, group *structs.TaskGroup,
 	structsTask.Kind = structs.TaskKind(apiTask.Kind)
 	structsTask.Constraints = ApiConstraintsToStructs(apiTask.Constraints)
 	structsTask.Affinities = ApiAffinitiesToStructs(apiTask.Affinities)
-	structsTask.CSIPluginConfig = ApiCSIPluginConfigToStructsCSIPluginConfig(apiTask.CSIPluginConfig)
 
 	if apiTask.Identity != nil {
 		structsTask.Identity = &structs.WorkloadIdentity{
@@ -1236,20 +1225,6 @@ func apiChangeScriptToStructsChangeScript(changeScript *api.ChangeScript) *struc
 		Timeout:     *changeScript.Timeout,
 		FailOnError: *changeScript.FailOnError,
 	}
-}
-
-func ApiCSIPluginConfigToStructsCSIPluginConfig(apiConfig *api.TaskCSIPluginConfig) *structs.TaskCSIPluginConfig {
-	if apiConfig == nil {
-		return nil
-	}
-
-	sc := &structs.TaskCSIPluginConfig{}
-	sc.ID = apiConfig.ID
-	sc.Type = structs.CSIPluginType(apiConfig.Type)
-	sc.MountDir = apiConfig.MountDir
-	sc.StagePublishBaseDir = apiConfig.StagePublishBaseDir
-	sc.HealthTimeout = apiConfig.HealthTimeout
-	return sc
 }
 
 func ApiResourcesToStructs(in *api.Resources) *structs.Resources {

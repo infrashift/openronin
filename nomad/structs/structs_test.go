@@ -1457,12 +1457,12 @@ func TestTaskGroup_Validate(t *testing.T) {
 				},
 			},
 			expErr: []string{
-				"volume has unrecognized type nothost",
+				`volume type must be "host"; not "nothost"`,
 			},
 			jobType: JobTypeService,
 		},
 		{
-			name: "invalid volume with wrong CSI and canary specs",
+			name: "invalid host volume with canary specs",
 			tg: &TaskGroup{
 				Name: "group-a",
 				Update: &UpdateStrategy{
@@ -1470,7 +1470,7 @@ func TestTaskGroup_Validate(t *testing.T) {
 				},
 				Volumes: map[string]*VolumeRequest{
 					"foo": {
-						Type:     "csi",
+						Type:     "host",
 						PerAlloc: true,
 					},
 				},
@@ -1484,8 +1484,6 @@ func TestTaskGroup_Validate(t *testing.T) {
 			expErr: []string{
 				`volume has an empty source`,
 				`volume cannot be per_alloc when canaries are in use`,
-				`CSI volumes must have an attachment mode`,
-				`CSI volumes must have an access mode`,
 			},
 			jobType: JobTypeService,
 		},
@@ -2828,56 +2826,6 @@ func TestLogConfig_Equals(t *testing.T) {
 		b := &LogConfig{MaxFiles: 1, MaxFileSizeMB: 200}
 		require.True(t, a.Equal(b))
 	})
-}
-
-func TestTask_Validate_CSIPluginConfig(t *testing.T) {
-	ci.Parallel(t)
-
-	table := []struct {
-		name          string
-		pc            *TaskCSIPluginConfig
-		expectedErr   string
-		unexpectedErr string
-	}{
-		{
-			name:          "no errors when not specified",
-			pc:            nil,
-			unexpectedErr: "CSIPluginConfig",
-		},
-		{
-			name:        "requires non-empty plugin id",
-			pc:          &TaskCSIPluginConfig{},
-			expectedErr: "CSIPluginConfig must have a non-empty PluginID",
-		},
-		{
-			name: "requires valid plugin type",
-			pc: &TaskCSIPluginConfig{
-				ID:   "com.hashicorp.csi",
-				Type: "nonsense",
-			},
-			expectedErr: "CSIPluginConfig PluginType must be one of 'node', 'controller', or 'monolith', got: \"nonsense\"",
-		},
-	}
-
-	for _, tt := range table {
-		t.Run(tt.name, func(t *testing.T) {
-			task := testJob().TaskGroups[0].Tasks[0]
-			task.CSIPluginConfig = tt.pc
-			tg := &TaskGroup{
-				EphemeralDisk: &EphemeralDisk{
-					SizeMB: 100,
-				},
-			}
-
-			err := task.Validate(JobTypeService, tg)
-			if tt.expectedErr != "" {
-				require.Error(t, err)
-				require.Contains(t, err.Error(), tt.expectedErr)
-			} else {
-				require.NoError(t, err)
-			}
-		})
-	}
 }
 
 func TestTask_Validate_Template(t *testing.T) {

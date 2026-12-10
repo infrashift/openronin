@@ -48,10 +48,6 @@ func (c *CoreScheduler) Process(eval *structs.Evaluation) error {
 		return c.jobGC(eval)
 	case structs.CoreJobDeploymentGC:
 		return c.deploymentGC(eval)
-	case structs.CoreJobCSIVolumeClaimGC:
-		return c.csiVolumeClaimGC(eval)
-	case structs.CoreJobCSIPluginGC:
-		return c.csiPluginGC(eval)
 	case structs.CoreJobLocalTokenExpiredGC:
 		return c.expiredACLTokenGC(eval, false)
 	case structs.CoreJobGlobalTokenExpiredGC:
@@ -74,12 +70,6 @@ func (c *CoreScheduler) forceGC(eval *structs.Evaluation) error {
 		return err
 	}
 	if err := c.deploymentGC(eval); err != nil {
-		return err
-	}
-	if err := c.csiPluginGC(eval); err != nil {
-		return err
-	}
-	if err := c.csiVolumeClaimGC(eval); err != nil {
 		return err
 	}
 	if err := c.expiredACLTokenGC(eval, false); err != nil {
@@ -668,110 +658,6 @@ func allocGCEligible(a *structs.Allocation, job *structs.Job, gcTime time.Time, 
 	timeDiff := gcTime.UTC().UnixNano() - lastRescheduleEvent.RescheduleTime
 
 	return timeDiff > interval.Nanoseconds()
-}
-
-// csiVolumeClaimGC is used to garbage collect CSI volume claims
-func (c *CoreScheduler) csiVolumeClaimGC(eval *structs.Evaluation) error {
-
-	gcClaims := func(ns, volID string) error {
-		req := &structs.CSIVolumeClaimRequest{
-			VolumeID: volID,
-			Claim:    structs.CSIVolumeClaimGC,
-			State:    structs.CSIVolumeClaimStateUnpublishing,
-			WriteRequest: structs.WriteRequest{
-				Namespace: ns,
-				Region:    c.srv.Region(),
-				AuthToken: eval.LeaderACL,
-			},
-		}
-		err := c.srv.RPC("CSIVolume.Claim", req, &structs.CSIVolumeClaimResponse{})
-		return err
-	}
-
-	c.logger.Trace("garbage collecting unclaimed CSI volume claims", "eval.JobID", eval.JobID)
-
-	// Volume ID smuggled in with the eval's own JobID
-	evalVolID := strings.Split(eval.JobID, ":")
-
-	// COMPAT(1.0): 0.11.0 shipped with 3 fields. tighten this check to len == 2
-	if len(evalVolID) > 1 {
-		volID := evalVolID[1]
-		return gcClaims(eval.Namespace, volID)
-	}
-
-	ws := memdb.NewWatchSet()
-
-	iter, err := c.snap.CSIVolumes(ws)
-	if err != nil {
-		return err
-	}
-
-	oldThreshold := c.getThreshold(eval, "CSI volume claim",
-		"csi_volume_claim_gc_threshold", c.srv.config.CSIVolumeClaimGCThreshold)
-
-	for i := iter.Next(); i != nil; i = iter.Next() {
-		vol := i.(*structs.CSIVolume)
-
-		// Ignore new volumes
-		if vol.CreateIndex > oldThreshold {
-			continue
-		}
-
-		// we only call the claim release RPC if the volume has claims
-		// that no longer have valid allocations. otherwise we'd send
-		// out a lot of do-nothing RPCs.
-		vol, err := c.snap.CSIVolumeDenormalize(ws, vol.Copy())
-		if err != nil {
-			return err
-		}
-		if len(vol.PastClaims) > 0 {
-			err = gcClaims(vol.Namespace, vol.ID)
-			if err != nil {
-				return err
-			}
-		}
-
-	}
-	return nil
-
-}
-
-// csiPluginGC is used to garbage collect unused plugins
-func (c *CoreScheduler) csiPluginGC(eval *structs.Evaluation) error {
-
-	ws := memdb.NewWatchSet()
-
-	iter, err := c.snap.CSIPlugins(ws)
-	if err != nil {
-		return err
-	}
-
-	oldThreshold := c.getThreshold(eval, "CSI plugin",
-		"csi_plugin_gc_threshold", c.srv.config.CSIPluginGCThreshold)
-
-	for i := iter.Next(); i != nil; i = iter.Next() {
-		plugin := i.(*structs.CSIPlugin)
-
-		// Ignore new plugins
-		if plugin.CreateIndex > oldThreshold {
-			continue
-		}
-
-		req := &structs.CSIPluginDeleteRequest{ID: plugin.ID,
-			QueryOptions: structs.QueryOptions{
-				Region:    c.srv.Region(),
-				AuthToken: eval.LeaderACL,
-			}}
-		err := c.srv.RPC("CSIPlugin.Delete", req, &structs.CSIPluginDeleteResponse{})
-		if err != nil {
-			if strings.Contains(err.Error(), "plugin in use") {
-				continue
-			}
-			c.logger.Error("failed to GC plugin", "plugin_id", plugin.ID, "error", err)
-			return err
-		}
-	}
-	return nil
 }
 
 // expiredACLTokenGC handles running the garbage collector for expired ACL

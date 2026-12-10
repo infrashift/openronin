@@ -171,22 +171,6 @@ func (r *StateRestore) ScalingPolicyRestore(scalingPolicy *structs.ScalingPolicy
 	return nil
 }
 
-// CSIPluginRestore is used to restore a CSI plugin
-func (r *StateRestore) CSIPluginRestore(plugin *structs.CSIPlugin) error {
-	if err := r.txn.Insert("csi_plugins", plugin); err != nil {
-		return fmt.Errorf("csi plugin insert failed: %v", err)
-	}
-	return nil
-}
-
-// CSIVolumeRestore is used to restore a CSI volume
-func (r *StateRestore) CSIVolumeRestore(volume *structs.CSIVolume) error {
-	if err := r.txn.Insert("csi_volumes", volume); err != nil {
-		return fmt.Errorf("csi volume insert failed: %v", err)
-	}
-	return nil
-}
-
 // ScalingEventsRestore is used to restore scaling events for a job
 func (r *StateRestore) ScalingEventsRestore(jobEvents *structs.JobScalingEvents) error {
 	if err := r.txn.Insert("scaling_event", jobEvents); err != nil {
