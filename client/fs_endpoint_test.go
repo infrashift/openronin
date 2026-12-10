@@ -43,14 +43,6 @@ func tempAllocDir(t testing.TB) *allocdir.AllocDir {
 	return allocdir.NewAllocDir(testlog.HCLogger(t), dir, "test_allocid")
 }
 
-type nopWriteCloser struct {
-	io.Writer
-}
-
-func (n nopWriteCloser) Close() error {
-	return nil
-}
-
 func TestFS_Stat_NoAlloc(t *testing.T) {
 	ci.Parallel(t)
 	require := require.New(t)

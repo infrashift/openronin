@@ -23,6 +23,7 @@ Run `scripts/loc-report.sh`. It counts the lines of the files that git tracks.
 | Start (Nomad 1.6.1) | `515895c` | 280,793 | 294,206 | 266,719 | 282,782 | 67 | 5,163 |
 | End of Phase 1 | `a70dbee` | 262,240 | 286,712 | 11,135 | 147,425 | 37 | 3,187 |
 | Phase 2, after the CSI removal | the CSI commit | 229,813 | 255,373 | 9,846 | 15,436 | 21 | 1,699 |
+| Phase 2, after the external plugin removal | the dead code commit | 225,743 | 253,160 | 8,134 | 15,140 | 21 | 1,672 |
 
 Phase 1 removed 18,553 lines of handwritten Go (6.6%), 255,584 generated lines (codecgen) and 1,976 files.
 

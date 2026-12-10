@@ -449,14 +449,6 @@ func buildEnvoyBind(alloc *structs.Allocation, ifce, service, task string, taskE
 	return net.JoinHostPort(ifce, strconv.Itoa(port))
 }
 
-func (h *envoyBootstrapHook) writeConfig(filename, config string) error {
-	if err := os.WriteFile(filename, []byte(config), 0440); err != nil {
-		_ = os.Remove(filename)
-		return err
-	}
-	return nil
-}
-
 // grpcAddress determines the Consul gRPC endpoint address to use.
 //
 // In host networking this will default to 127.0.0.1:8502.

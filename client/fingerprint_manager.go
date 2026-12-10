@@ -60,13 +60,6 @@ func (fm *FingerprintManager) setNode(node *structs.Node) {
 	fm.node = node
 }
 
-// getNode returns the current client node
-func (fm *FingerprintManager) getNode() *structs.Node {
-	fm.nodeLock.Lock()
-	defer fm.nodeLock.Unlock()
-	return fm.node
-}
-
 // Run starts the process of fingerprinting the node. It does an initial pass,
 // identifying allowlisted and denylisted fingerprints/drivers. Then, for
 // those which require periotic checking, it starts a periodic process for

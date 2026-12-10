@@ -41,13 +41,6 @@ func testManager(t *testing.T) (m *Manager) {
 	return m
 }
 
-func testManagerFailProb(t *testing.T, failPct float64) (m *Manager) {
-	logger := testlog.HCLogger(t)
-	shutdownCh := make(chan struct{})
-	m = New(logger, shutdownCh, &fauxConnPool{failPct: failPct})
-	return m
-}
-
 func TestManagerInternal_cycleServer(t *testing.T) {
 	ci.Parallel(t)
 
