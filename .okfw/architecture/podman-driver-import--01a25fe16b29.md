@@ -30,6 +30,12 @@ description: "Source, version and local changes of the in-tree Podman driver, im
 - The tests that use the driver harness need root, because the harness makes a cgroup for each task. Without root they skip.
 - `selinux_test.go` replaces the upstream `ci.TestSELinux` helper.
 
+## Ported changes
+
+| Upstream | Version | Change in OpenRonin |
+|---|---|---|
+| GH-527 | 0.6.6 | When the plugin configuration disables volumes, the driver resolves the symbolic links in each volume source. A source outside the allocation directory stops the task. The upstream helper says that it came from Nomad 2.0.4, so OpenRonin did not copy it ([ADR-0001](/decisions/adr-0001-hard-fork-and-clean-room-policy--01a25e197e25.md)). `checkVolumeInAllocDir` uses the new `escapingfs.ResolvesOutside`. |
+
 ## Secret scan
 
 whac finds 12 matches in the import. All are false positives: nine are field names that copy a registry credential, and three are base64 test values such as `user1:pass1`. `.whac/allowlist.cue` lists them with a reason for each.

@@ -5,3 +5,7 @@ tools/internal/assert
 helper/assert
 drivers/podman/image_ref.go
 drivers/podman/selinux_test.go
+helper/escapingfs/resolve.go
+helper/escapingfs/resolve_test.go
+drivers/podman/volume_check.go
+drivers/podman/volume_check_test.go

@@ -1289,8 +1289,10 @@ func (d *Driver) containerMounts(task *drivers.TaskConfig, driverConfig *TaskCon
 			src = filepath.Clean(src)
 		}
 
-		if !d.config.Volumes.Enabled && !isParentPath(task.AllocDir, src) {
-			return nil, fmt.Errorf("volumes are not enabled; cannot mount host paths: %+q", userbind)
+		if !d.config.Volumes.Enabled {
+			if err := checkVolumeInAllocDir(task.AllocDir, src); err != nil {
+				return nil, fmt.Errorf("volumes are disabled; cannot mount host path %q: %w", userbind, err)
+			}
 		}
 		bind := spec.Mount{
 			Source:      src,
@@ -1444,13 +1446,6 @@ func parseVolumeSpec(volBind string) (hostPath string, containerPath string, mod
 	}
 
 	return parts[0], parts[1], m, nil
-}
-
-// isParentPath returns true if path is a child or a descendant of parent path.
-// Both inputs need to be absolute paths.
-func isParentPath(parent, path string) bool {
-	rel, err := filepath.Rel(parent, path)
-	return err == nil && !strings.HasPrefix(rel, "..")
 }
 
 func setExtraHosts(hosts []string, createOpts *api.SpecGenerator) error {

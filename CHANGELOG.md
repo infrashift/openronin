@@ -85,6 +85,9 @@ change it.
 
 ### Security
 
+- Podman driver: the plugin configuration can disable volumes. Then a task
+  cannot mount a host path through a symbolic link in its allocation
+  directory (from `nomad-driver-podman` GH-527).
 - Close CVE-2024-12678 (HCSEC-2024-29). Release builds of Nomad 1.6.1 sent
   signed workload identities in HTTP API responses. OpenRonin removes the
   codecgen encoder, and this closes the problem. A test prevents a return of
