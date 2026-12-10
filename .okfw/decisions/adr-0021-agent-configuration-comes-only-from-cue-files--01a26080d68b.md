@@ -13,8 +13,6 @@ description: "The agent reads its settings only from CUE files. Flags and enviro
 
 # ADR-0021: Agent configuration comes only from CUE files
 
-# ADR-0021: Agent configuration comes only from CUE files
-
 **Status:** Accepted
 **Date:** 2026-12-10
 

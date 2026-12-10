@@ -13,8 +13,6 @@ description: "Phase 5c adds Ceph RBD volumes. Each volume has an exclusive map, 
 
 # ADR-0023: Ceph RBD block volumes
 
-# ADR-0023: Ceph RBD block volumes
-
 **Status:** Accepted
 **Date:** 2026-12-10
 

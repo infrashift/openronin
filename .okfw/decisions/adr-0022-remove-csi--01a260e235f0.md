@@ -13,8 +13,6 @@ description: "Phase 2 removes CSI. Static host volumes stay, and Phase 5c adds C
 
 # ADR-0022: Remove CSI
 
-# ADR-0022: Remove CSI
-
 **Status:** Accepted
 **Date:** 2026-12-10
 

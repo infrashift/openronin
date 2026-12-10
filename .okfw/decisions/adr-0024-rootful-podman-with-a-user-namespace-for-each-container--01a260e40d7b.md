@@ -13,8 +13,6 @@ description: "Each Podman container gets its own user namespace. ID-mapped mount
 
 # ADR-0024: Rootful Podman with a user namespace for each container
 
-# ADR-0024: Rootful Podman with a user namespace for each container
-
 **Status:** Accepted
 **Date:** 2026-12-10
 
