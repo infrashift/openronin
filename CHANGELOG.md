@@ -55,6 +55,17 @@ change it.
   the demo, Terraform and integration files.
 - The encoder that codecgen made. All builds now use the same encoder as the
   tests.
+- The Nomad Enterprise commands `quota`, `sentinel`, `license` and
+  `recommendation`, and their API client methods.
+- The HTTP routes that sent the error "Nomad Enterprise only endpoint" (status
+  501). A request to one of these routes now gets status 404.
+- The `/v1/operator/license` route, and the `license.json` file in the
+  `operator debug` bundle.
+- The agent settings `sentinel` and `server.license_path`, and the environment
+  variables `NOMAD_LICENSE` and `NOMAD_LICENSE_PATH`. An agent configuration
+  that has one of these settings does not load.
+- The `-quota` option of `namespace apply`, and the quota part of
+  `namespace status`.
 
 ### Security
 

@@ -1,8 +1,6 @@
 // Copyright (c) HashiCorp, Inc.
 // SPDX-License-Identifier: MPL-2.0
 
-//go:build !ent
-
 package nomad
 
 import (
@@ -13,10 +11,6 @@ type EnterpriseState struct{}
 
 func (es *EnterpriseState) Features() uint64 {
 	return 0
-}
-
-func (es *EnterpriseState) ReloadLicense(_ *Config) error {
-	return nil
 }
 
 func (s *Server) setupEnterprise(config *Config) error {

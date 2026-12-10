@@ -17,7 +17,6 @@ replace github.com/hashicorp/nomad/api => ./api
 
 require (
 	github.com/LK4D4/joincontext v0.0.0-20171026170139-1724345da6d5
-	github.com/Microsoft/go-winio v0.6.0
 	github.com/armon/circbuf v0.0.0-20150827004946-bbbad097214e
 	github.com/armon/go-metrics v0.4.1
 	github.com/aws/aws-sdk-go v1.44.184
@@ -132,7 +131,10 @@ require (
 	oss.indeed.com/go/libtime v1.6.0
 )
 
-require github.com/prometheus/common v0.39.0 // indirect
+require (
+	github.com/Microsoft/go-winio v0.6.0 // indirect
+	github.com/prometheus/common v0.39.0 // indirect
+)
 
 require (
 	cloud.google.com/go v0.107.0 // indirect

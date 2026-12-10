@@ -124,31 +124,6 @@ func (c *NamespaceStatusCommand) Run(args []string) int {
 		c.Ui.Output(formatKV(meta))
 	}
 
-	if ns.Quota != "" {
-		quotas := client.Quotas()
-		spec, _, err := quotas.Info(ns.Quota, nil)
-		if err != nil {
-			c.Ui.Error(fmt.Sprintf("Error retrieving quota spec: %s", err))
-			return 1
-		}
-
-		// Get the quota usages
-		usages, failures := quotaUsages(spec, quotas)
-
-		// Format the limits
-		c.Ui.Output(c.Colorize().Color("\n[bold]Quota Limits[reset]"))
-		c.Ui.Output(formatQuotaLimits(spec, usages))
-
-		// Display any failures
-		if len(failures) != 0 {
-			c.Ui.Error(c.Colorize().Color("\n[bold][red]Lookup Failures[reset]"))
-			for region, failure := range failures {
-				c.Ui.Error(fmt.Sprintf("  * Failed to retrieve quota usage for region %q: %v", region, failure))
-				return 1
-			}
-		}
-	}
-
 	if ns.NodePoolConfiguration != nil {
 		c.Ui.Output(c.Colorize().Color("\n[bold]Node Pool Configuration[reset]"))
 		npConfig := ns.NodePoolConfiguration
@@ -182,7 +157,6 @@ func formatNamespaceBasics(ns *api.Namespace) string {
 	basic := []string{
 		fmt.Sprintf("Name|%s", ns.Name),
 		fmt.Sprintf("Description|%s", ns.Description),
-		fmt.Sprintf("Quota|%s", ns.Quota),
 		fmt.Sprintf("EnabledDrivers|%s", enabled_drivers),
 		fmt.Sprintf("DisabledDrivers|%s", disabled_drivers),
 	}

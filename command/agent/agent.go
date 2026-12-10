@@ -277,9 +277,6 @@ func convertServerConfig(agentConfig *Config) (*nomad.Config, error) {
 	if agentConfig.ACL.TokenMaxExpirationTTL != 0 {
 		conf.ACLTokenMaxExpirationTTL = agentConfig.ACL.TokenMaxExpirationTTL
 	}
-	if agentConfig.Sentinel != nil {
-		conf.SentinelConfig = agentConfig.Sentinel
-	}
 	if agentConfig.Server.NonVotingServer {
 		conf.NonVoter = true
 	}
@@ -550,14 +547,6 @@ func convertServerConfig(agentConfig *Config) (*nomad.Config, error) {
 		} else {
 			conf.NodePlanRejectionWindow = planRejectConf.NodeWindow
 		}
-	}
-
-	// Add Enterprise license configs
-	conf.LicenseConfig = &nomad.LicenseConfig{
-		BuildDate:         agentConfig.Version.BuildDate,
-		AdditionalPubKeys: agentConfig.Server.licenseAdditionalPublicKeys,
-		LicenseEnvBytes:   agentConfig.Server.LicenseEnv,
-		LicensePath:       agentConfig.Server.LicensePath,
 	}
 
 	// Add the search configuration

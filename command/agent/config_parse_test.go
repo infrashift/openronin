@@ -151,7 +151,6 @@ var basicConfig = &Config{
 				ServiceSchedulerEnabled: true,
 			},
 		},
-		LicensePath:        "/tmp/nomad.hclic",
 		JobDefaultPriority: pointer.Of(100),
 		JobMaxPriority:     pointer.Of(200),
 	},
@@ -265,20 +264,6 @@ var basicConfig = &Config{
 	HTTPAPIResponseHeaders: map[string]string{
 		"Access-Control-Allow-Origin": "*",
 	},
-	Sentinel: &config.SentinelConfig{
-		Imports: []*config.SentinelImport{
-			{
-				Name: "foo",
-				Path: "foo",
-				Args: []string{"a", "b", "c"},
-			},
-			{
-				Name: "bar",
-				Path: "bar",
-				Args: []string{"x", "y", "z"},
-			},
-		},
-	},
 	Autopilot: &config.AutopilotConfig{
 		CleanupDeadServers:         &trueValue,
 		ServerStabilizationTime:    23057 * time.Second,
@@ -362,7 +347,6 @@ var pluginConfig = &Config{
 	Vault:                     nil,
 	TLSConfig:                 nil,
 	HTTPAPIResponseHeaders:    map[string]string{},
-	Sentinel:                  nil,
 	Plugins: []*config.PluginConfig{
 		{
 			Name: "docker",
@@ -428,7 +412,6 @@ var nonoptConfig = &Config{
 	Vault:                     nil,
 	TLSConfig:                 nil,
 	HTTPAPIResponseHeaders:    map[string]string{},
-	Sentinel:                  nil,
 }
 
 func TestConfig_ParseMerge(t *testing.T) {

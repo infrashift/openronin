@@ -163,8 +163,6 @@ func (c *StatusCommand) Run(args []string) int {
 		cmd = &DeploymentStatusCommand{Meta: c.Meta}
 	case contexts.Namespaces:
 		cmd = &NamespaceStatusCommand{Meta: c.Meta}
-	case contexts.Quotas:
-		cmd = &QuotaStatusCommand{Meta: c.Meta}
 	case contexts.Plugins:
 		cmd = &PluginStatusCommand{Meta: c.Meta}
 	case contexts.Volumes:

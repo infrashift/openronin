@@ -43,10 +43,6 @@ const (
 	// ErrInvalidMethod is used if the HTTP method is not supported
 	ErrInvalidMethod = "Invalid method"
 
-	// ErrEntOnly is the error returned if accessing an enterprise only
-	// endpoint
-	ErrEntOnly = "Nomad Enterprise only endpoint"
-
 	// ErrServerOnly is the error text returned if accessing a server only
 	// endpoint
 	ErrServerOnly = "Server only endpoint"
@@ -480,7 +476,6 @@ func (s *HTTPServer) registerHandlers(enableDebug bool) {
 
 	s.mux.HandleFunc("/v1/search/fuzzy", s.wrap(s.FuzzySearchRequest))
 	s.mux.HandleFunc("/v1/search", s.wrap(s.SearchRequest))
-	s.mux.HandleFunc("/v1/operator/license", s.wrap(s.LicenseRequest))
 	s.mux.HandleFunc("/v1/operator/raft/", s.wrap(s.OperatorRequest))
 	s.mux.HandleFunc("/v1/operator/keyring/", s.wrap(s.KeyringRequest))
 	s.mux.HandleFunc("/v1/operator/autopilot/configuration", s.wrap(s.OperatorAutopilotConfiguration))
@@ -530,9 +525,6 @@ func (s *HTTPServer) registerHandlers(enableDebug bool) {
 		s.mux.HandleFunc("/debug/pprof/symbol", pprof.Symbol)
 		s.mux.HandleFunc("/debug/pprof/trace", pprof.Trace)
 	}
-
-	// Register enterprise endpoints.
-	s.registerEnterpriseHandlers()
 }
 
 // builtinAPI is a wrapper around serving the HTTP API to arbitrary listeners

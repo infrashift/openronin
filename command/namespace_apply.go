@@ -44,9 +44,6 @@ General Options:
 
 Apply Options:
 
-  -quota
-    The quota to attach to the namespace.
-
   -description
     An optional description for the namespace.
 
@@ -60,7 +57,6 @@ func (c *NamespaceApplyCommand) AutocompleteFlags() complete.Flags {
 	return mergeAutocompleteFlags(c.Meta.AutocompleteFlags(FlagSetClient),
 		complete.Flags{
 			"-description": complete.PredictAnything,
-			"-quota":       QuotaPredictor(c.Meta.Client),
 			"-json":        complete.PredictNothing,
 		})
 }
@@ -81,7 +77,7 @@ func (c *NamespaceApplyCommand) Name() string { return "namespace apply" }
 
 func (c *NamespaceApplyCommand) Run(args []string) int {
 	var jsonInput bool
-	var description, quota *string
+	var description *string
 
 	flags := c.Meta.FlagSet(c.Name(), FlagSetClient)
 	flags.Usage = func() { c.Ui.Output(c.Help()) }
@@ -89,10 +85,6 @@ func (c *NamespaceApplyCommand) Run(args []string) int {
 		description = &s
 		return nil
 	}), "description", "")
-	flags.Var((flaghelper.FuncVar)(func(s string) error {
-		quota = &s
-		return nil
-	}), "quota", "")
 	flags.BoolVar(&jsonInput, "json", false, "")
 
 	if err := flags.Parse(args); err != nil {
@@ -120,7 +112,7 @@ func (c *NamespaceApplyCommand) Run(args []string) int {
 	}
 
 	if fi, err := os.Stat(file); (file == "-" || err == nil) && !fi.IsDir() {
-		if quota != nil || description != nil {
+		if description != nil {
 			c.Ui.Warn("Flags are ignored when a file is specified!")
 		}
 
@@ -141,14 +133,14 @@ func (c *NamespaceApplyCommand) Run(args []string) int {
 			var jsonSpec api.Namespace
 			dec := json.NewDecoder(bytes.NewBuffer(rawNamespace))
 			if err := dec.Decode(&jsonSpec); err != nil {
-				c.Ui.Error(fmt.Sprintf("Failed to parse quota: %v", err))
+				c.Ui.Error(fmt.Sprintf("Failed to parse namespace: %v", err))
 				return 1
 			}
 			namespace = &jsonSpec
 		} else {
 			hclSpec, err := parseNamespaceSpec(rawNamespace)
 			if err != nil {
-				c.Ui.Error(fmt.Sprintf("Error parsing quota specification: %s", err))
+				c.Ui.Error(fmt.Sprintf("Error parsing namespace specification: %s", err))
 				return 1
 			}
 
@@ -179,9 +171,6 @@ func (c *NamespaceApplyCommand) Run(args []string) int {
 		// Add what is set
 		if description != nil {
 			namespace.Description = *description
-		}
-		if quota != nil {
-			namespace.Quota = *quota
 		}
 	}
 	_, err = client.Namespaces().Register(namespace, nil)

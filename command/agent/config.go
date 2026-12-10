@@ -167,9 +167,6 @@ type Config struct {
 	// set arbitrary headers on API responses
 	HTTPAPIResponseHeaders map[string]string `hcl:"http_api_response_headers"`
 
-	// Sentinel holds sentinel related settings
-	Sentinel *config.SentinelConfig `hcl:"sentinel"`
-
 	// Autopilot contains the configuration for Autopilot behavior.
 	Autopilot *config.AutopilotConfig `hcl:"autopilot"`
 
@@ -620,17 +617,6 @@ type ServerConfig struct {
 	// for the EventBufferSize is 1.
 	EventBufferSize *int `hcl:"event_buffer_size"`
 
-	// LicensePath is the path to search for an enterprise license.
-	LicensePath string `hcl:"license_path"`
-
-	// LicenseEnv is the full enterprise license.  If NOMAD_LICENSE
-	// is set, LicenseEnv will be set to the value at startup.
-	LicenseEnv string
-
-	// licenseAdditionalPublicKeys is an internal-only field used to
-	// setup test licenses.
-	licenseAdditionalPublicKeys []string
-
 	// ExtraKeysHCL is used by hcl to surface unexpected keys
 	ExtraKeysHCL []string `hcl:",unusedKeys" json:"-"`
 
@@ -692,7 +678,6 @@ func (s *ServerConfig) Copy() *ServerConfig {
 	ns.EnableEventBroker = pointer.Copy(s.EnableEventBroker)
 	ns.EventBufferSize = pointer.Copy(s.EventBufferSize)
 	ns.JobMaxSourceSize = pointer.Copy(s.JobMaxSourceSize)
-	ns.licenseAdditionalPublicKeys = slices.Clone(s.licenseAdditionalPublicKeys)
 	ns.ExtraKeysHCL = slices.Clone(s.ExtraKeysHCL)
 	ns.Search = s.Search.Copy()
 	ns.RaftBoltConfig = s.RaftBoltConfig.Copy()
@@ -1324,7 +1309,6 @@ func DefaultConfig() *Config {
 			collectionInterval: 1 * time.Second,
 		},
 		TLSConfig:          &config.TLSConfig{},
-		Sentinel:           &config.SentinelConfig{},
 		Version:            version.GetVersion(),
 		Autopilot:          config.DefaultAutopilotConfig(),
 		Audit:              &config.AuditConfig{},
@@ -1514,14 +1498,6 @@ func (c *Config) Merge(b *Config) *Config {
 		result.UI = result.UI.Merge(b.UI)
 	}
 
-	// Apply the sentinel config
-	if result.Sentinel == nil && b.Sentinel != nil {
-		server := *b.Sentinel
-		result.Sentinel = &server
-	} else if b.Sentinel != nil {
-		result.Sentinel = result.Sentinel.Merge(b.Sentinel)
-	}
-
 	if result.Autopilot == nil && b.Autopilot != nil {
 		autopilot := *b.Autopilot
 		result.Autopilot = &autopilot
@@ -1582,7 +1558,6 @@ func (c *Config) Copy() *Config {
 	nc.Files = slices.Clone(c.Files)
 	nc.TLSConfig = c.TLSConfig.Copy()
 	nc.HTTPAPIResponseHeaders = maps.Clone(c.HTTPAPIResponseHeaders)
-	nc.Sentinel = c.Sentinel.Copy()
 	nc.Autopilot = c.Autopilot.Copy()
 	nc.Plugins = helper.CopySlice(c.Plugins)
 	nc.Limits = c.Limits.Copy()
@@ -1967,9 +1942,6 @@ func (s *ServerConfig) Merge(b *ServerConfig) *ServerConfig {
 	}
 	if b.ServerJoin != nil {
 		result.ServerJoin = result.ServerJoin.Merge(b.ServerJoin)
-	}
-	if b.LicensePath != "" {
-		result.LicensePath = b.LicensePath
 	}
 
 	if b.EnableEventBroker != nil {

@@ -345,9 +345,6 @@ type Config struct {
 	// SentinelGCInterval is the interval that we GC unused policies.
 	SentinelGCInterval time.Duration
 
-	// SentinelConfig is this Agent's Sentinel configuration
-	SentinelConfig *config.SentinelConfig
-
 	// StatsCollectionInterval is the interval at which the Nomad server
 	// publishes metrics which are periodic in nature like updating gauges
 	StatsCollectionInterval time.Duration
@@ -394,9 +391,6 @@ type Config struct {
 	// connections from a single IP address. nil/0 means no limit.
 	RPCMaxConnsPerClient int
 
-	// LicenseConfig stores information about the Enterprise license loaded for the server.
-	LicenseConfig *LicenseConfig
-
 	// SearchConfig provides knobs for Search API.
 	SearchConfig *structs.SearchConfig
 
@@ -440,9 +434,7 @@ func (c *Config) Copy() *Config {
 	nc.ConsulConfig = c.ConsulConfig.Copy()
 	nc.VaultConfig = c.VaultConfig.Copy()
 	nc.TLSConfig = c.TLSConfig.Copy()
-	nc.SentinelConfig = c.SentinelConfig.Copy()
 	nc.AutopilotConfig = c.AutopilotConfig.Copy()
-	nc.LicenseConfig = c.LicenseConfig.Copy()
 	nc.SearchConfig = c.SearchConfig.Copy()
 
 	return &nc
@@ -510,7 +502,6 @@ func DefaultConfig() *Config {
 		TLSConfig:                        &config.TLSConfig{},
 		ReplicationBackoff:               30 * time.Second,
 		SentinelGCInterval:               30 * time.Second,
-		LicenseConfig:                    &LicenseConfig{},
 		EnableEventBroker:                true,
 		EventBufferSize:                  100,
 		ACLTokenMinExpirationTTL:         1 * time.Minute,
