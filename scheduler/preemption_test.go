@@ -13,6 +13,7 @@ import (
 	"github.com/hashicorp/nomad/nomad/mock"
 	"github.com/hashicorp/nomad/nomad/structs"
 	psstructs "github.com/hashicorp/nomad/plugins/shared/structs"
+	"github.com/shoenig/test/must"
 	"github.com/stretchr/testify/require"
 )
 
@@ -1333,9 +1334,16 @@ func TestPreemption(t *testing.T) {
 
 	for _, tc := range testCases {
 		t.Run(tc.desc, func(t *testing.T) {
+			// The cases share the node resources. The scheduler must not
+			// change them, because the node comes from the state store.
 			node := mock.Node()
 			node.NodeResources = tc.nodeCapacity
 			node.ReservedResources = tc.nodeReservedCapacity
+			nodeBefore := nodeResourcesSummary(tc.nodeCapacity)
+			defer func() {
+				must.Eq(t, nodeBefore, nodeResourcesSummary(tc.nodeCapacity),
+					must.Sprint("scheduling changed the node resources"))
+			}()
 
 			state, ctx := testContext(t)
 
@@ -1519,6 +1527,17 @@ func TestPreemptionMultiple(t *testing.T) {
 		preempted[alloc.ID] = struct{}{}
 	}
 	require.Equal(t, allocIDs, preempted)
+}
+
+// nodeResourcesSummary returns the CPU, memory, disk and network values of r as
+// text, to find a change to the node resources.
+func nodeResourcesSummary(r *structs.NodeResources) string {
+	out := fmt.Sprintf("cpu=%d mem=%d disk=%d", r.Cpu.CpuShares, r.Memory.MemoryMB, r.Disk.DiskMB)
+	for _, n := range r.Networks {
+		out += fmt.Sprintf(" net=%s/%s mbits=%d reserved=%v dynamic=%v",
+			n.Device, n.CIDR, n.MBits, n.ReservedPorts, n.DynamicPorts)
+	}
+	return out
 }
 
 // helper method to create allocations with given jobs and resources

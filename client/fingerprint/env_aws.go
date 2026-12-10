@@ -135,7 +135,6 @@ func (f *EnvAWSFingerprint) Fingerprint(request *FingerprintRequest, response *F
 	}
 
 	// accumulate resource information, then assign to response
-	var resources *structs.Resources
 	var nodeResources *structs.NodeResources
 
 	// copy over network specific information
@@ -187,8 +186,6 @@ func (f *EnvAWSFingerprint) Fingerprint(request *FingerprintRequest, response *F
 			response.AddAttribute("cpu.totalcompute", fmt.Sprintf("%d", ticks))
 			f.logger.Debug("setting ec2 cpu", "ticks", ticks)
 			stats.SetCpuTotalTicks(uint64(ticks))
-			resources = new(structs.Resources)
-			resources.CPU = ticks
 			if nodeResources == nil {
 				nodeResources = new(structs.NodeResources)
 			}
@@ -200,7 +197,6 @@ func (f *EnvAWSFingerprint) Fingerprint(request *FingerprintRequest, response *F
 		f.logger.Warn("failed to find the cpu specification for this instance type")
 	}
 
-	response.Resources = resources
 	response.NodeResources = nodeResources
 
 	// populate Links
@@ -240,8 +236,8 @@ func (f *EnvAWSFingerprint) throughput(request *FingerprintRequest, ec2meta *ec2
 		return throughput
 	}
 
-	if request.Node.Resources != nil && len(request.Node.Resources.Networks) > 0 {
-		for _, n := range request.Node.Resources.Networks {
+	if request.Node.NodeResources != nil && len(request.Node.NodeResources.Networks) > 0 {
+		for _, n := range request.Node.NodeResources.Networks {
 			if n.IP == ip {
 				return n.MBits
 			}

@@ -1469,14 +1469,10 @@ func TestClient_UpdateNodeFromFingerprintKeepsConfig(t *testing.T) {
 			Cpu:      structs.NodeCpuResources{CpuShares: 123},
 			Networks: []*structs.NetworkResource{{Mode: "host", Device: "any-interface"}},
 		},
-		Resources: &structs.Resources{
-			CPU: 80,
-		},
 	})
 	idx := len(client.config.Node.NodeResources.Networks) - 1
 	require.Equal(t, int64(123), client.config.Node.NodeResources.Cpu.CpuShares)
 	require.Equal(t, "any-interface", client.config.Node.NodeResources.Networks[idx].Device)
-	require.Equal(t, 80, client.config.Node.Resources.CPU)
 
 	// lookup an interface. client.Node starts with a hardcoded value, eth0,
 	// and is only updated async through fingerprinter.
@@ -1521,9 +1517,6 @@ func TestClient_UpdateNodeFromFingerprintKeepsConfig(t *testing.T) {
 				{Mode: "host", Device: "any-interface", MBits: 20},
 			},
 		},
-		Resources: &structs.Resources{
-			CPU: 80,
-		},
 	})
 	assert.Equal(t, 3, len(client.config.Node.NodeResources.Networks))
 	assert.Equal(t, "any-interface", client.config.Node.NodeResources.Networks[2].Device)
@@ -1541,7 +1534,6 @@ func Test_UpdateNodeFromFingerprintMultiIP(t *testing.T) {
 	client, cleanup := TestClient(t, func(c *config.Config) {
 		c.NetworkInterface = dev
 		c.Options["fingerprint.denylist"] = "network,cni,bridge"
-		c.Node.Resources.Networks = c.Node.NodeResources.Networks
 	})
 	defer cleanup()
 

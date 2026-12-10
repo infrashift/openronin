@@ -130,6 +130,9 @@ change it.
     `user.blacklist`. Use the `allowlist` and `denylist` names. An agent
     with an old name does not start.
   - the `-type` flag of `login`, which the command ignored
+- The `Resources` and `Reserved` fields of a node in the API. Use
+  `NodeResources` and `ReservedResources`. Clients have sent them since
+  Nomad 0.9.
 - The scheduler does not accept a `driver.<name>` node attribute without the
   driver information of the node. Nodes have sent driver information since
   Nomad 0.8.
@@ -161,6 +164,9 @@ change it.
 
 ### Fixed
 
+- Scheduler: when the scheduler preempted allocations for a network ask, it
+  added bandwidth to the node in the memory of the server. The bandwidth
+  that later placements saw on that node increased each time.
 - A lost allocation that the scheduler stops shows when it became lost, in
   `AllocStates`. Nomad 1.6.1 did not record the time.
 - `alloc stop -no-shutdown-delay` and `job restart -no-shutdown-delay` send

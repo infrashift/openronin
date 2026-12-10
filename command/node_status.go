@@ -827,17 +827,38 @@ func getAllocatedResources(client *api.Client, runningAllocs []*api.Allocation, 
 // computeNodeTotalResources returns the total allocatable resources (resources
 // minus reserved)
 func computeNodeTotalResources(node *api.Node) api.Resources {
-	total := api.Resources{}
-
-	r := node.Resources
-	res := node.Reserved
-	if res == nil {
-		res = &api.Resources{}
+	var cpu, mem, disk int64
+	if r := node.NodeResources; r != nil {
+		cpu, mem, disk = r.Cpu.CpuShares, r.Memory.MemoryMB, r.Disk.DiskMB
 	}
-	total.CPU = pointer.Of(*r.CPU - *res.CPU)
-	total.MemoryMB = pointer.Of(*r.MemoryMB - *res.MemoryMB)
-	total.DiskMB = pointer.Of(*r.DiskMB - *res.DiskMB)
-	return total
+	if res := node.ReservedResources; res != nil {
+		cpu -= clampInt64(res.Cpu.CpuShares)
+		mem -= clampInt64(res.Memory.MemoryMB)
+		disk -= clampInt64(res.Disk.DiskMB)
+	}
+	return api.Resources{
+		CPU:      pointer.Of(int(cpu)),
+		MemoryMB: pointer.Of(int(mem)),
+		DiskMB:   pointer.Of(int(disk)),
+	}
+}
+
+// clampInt64 returns u as an int64. A value larger than the largest int64
+// becomes the largest int64.
+func clampInt64(u uint64) int64 {
+	if u > math.MaxInt64 {
+		return math.MaxInt64
+	}
+	return int64(u)
+}
+
+// nodeCPUShares returns the CPU shares of the node, or 0 if the node has no
+// node resources.
+func nodeCPUShares(node *api.Node) int64 {
+	if node.NodeResources == nil {
+		return 0
+	}
+	return node.NodeResources.Cpu.CpuShares
 }
 
 // getActualResources returns the actual resource usage of the allocations.
@@ -898,7 +919,7 @@ func getHostResources(hostStats *api.HostStats, node *api.Node) ([]string, error
 	if physical {
 		resources[1] = fmt.Sprintf("%v/%d MHz|%s/%s|%s/%s",
 			math.Floor(hostStats.CPUTicksConsumed),
-			*node.Resources.CPU,
+			nodeCPUShares(node),
 			humanize.IBytes(hostStats.Memory.Used),
 			humanize.IBytes(hostStats.Memory.Total),
 			humanize.IBytes(diskUsed),
@@ -909,7 +930,7 @@ func getHostResources(hostStats *api.HostStats, node *api.Node) ([]string, error
 		// since nomad doesn't collect the stats data.
 		resources[1] = fmt.Sprintf("%v/%d MHz|%s/%s|(%s)",
 			math.Floor(hostStats.CPUTicksConsumed),
-			*node.Resources.CPU,
+			nodeCPUShares(node),
 			humanize.IBytes(hostStats.Memory.Used),
 			humanize.IBytes(hostStats.Memory.Total),
 			storageDevice,

@@ -52,5 +52,6 @@ Compatibility with Nomad 1.6.1 Raft logs, snapshots and clients keeps a large qu
   - the old signature of the Go API `Allocations().Stop`
 - Some blocks that had a `COMPAT` marker stay, because they are not only for old data. The parent job summary repair and the evaluation of a job register are examples. Their comments now say why they stay.
 - Step 3 removed the plan format of Nomad 0.9. The plan applier has sent allocation diffs since Nomad 0.9.2. The state store now refuses full allocations in plan results, and the `NodePreemptions` field of the request is gone. The scheduler test harness used the old format by default, so the scheduler tests did not use the format of the servers. Now they do. This change found the bug of the lost state record (see the bug register).
-- The legacy resource structs (`Node.Resources`, `Node.Reserved`, `Allocation.Resources`, `Allocation.TaskResources`) and the task network resources keep their markers. Later steps remove them.
+- Step 4 removed `Node.Resources` and `Node.Reserved` (Nomad 0.8 layout). The agent fills only `ReservedResources`, the fingerprinters send only `NodeResources`, and `node status` reads them. The tests of the mock node got a hidden reserved network from the old `Reserved` field. Without it, `TestPreemption` found a bug: the preemptor changed the node networks in the state store (see the bug register).
+- The legacy resource structs (`Allocation.Resources`, `Allocation.TaskResources`) and the task network resources keep their markers. Later steps remove them.
 

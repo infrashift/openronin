@@ -222,23 +222,23 @@ func TestNetworkFingerprint_basic(t *testing.T) {
 		t.Fatalf("Bad IP match: %s", ip)
 	}
 
-	if response.Resources == nil || len(response.Resources.Networks) == 0 {
+	if response.NodeResources == nil || len(response.NodeResources.Networks) == 0 {
 		t.Fatal("Expected to find Network Resources")
 	}
 
 	// Test at least the first Network Resource
-	net := response.Resources.Networks[0]
-	if net.IP == "" {
+	nr := response.NodeResources.Networks[0]
+	if nr.IP == "" {
 		t.Fatal("Expected Network Resource to not be empty")
 	}
-	if net.CIDR == "" {
+	if nr.CIDR == "" {
 		t.Fatal("Expected Network Resource to have a CIDR")
 	}
-	if net.Device == "" {
+	if nr.Device == "" {
 		t.Fatal("Expected Network Resource to have a Device Name")
 	}
-	if net.MBits != 101 {
-		t.Fatalf("Expected Network Resource to have bandwidth %d; got %d", 101, net.MBits)
+	if nr.MBits != 101 {
+		t.Fatalf("Expected Network Resource to have bandwidth %d; got %d", 101, nr.MBits)
 	}
 }
 
@@ -300,22 +300,22 @@ func TestNetworkFingerPrint_default_device(t *testing.T) {
 		t.Fatalf("Bad IP match: %s", ip)
 	}
 
-	if response.Resources == nil || len(response.Resources.Networks) == 0 {
+	if response.NodeResources == nil || len(response.NodeResources.Networks) == 0 {
 		t.Fatal("Expected to find Network Resources")
 	}
 
 	// Test at least the first Network Resource
-	net := response.Resources.Networks[0]
-	if net.IP == "" {
+	nr := response.NodeResources.Networks[0]
+	if nr.IP == "" {
 		t.Fatal("Expected Network Resource to not be empty")
 	}
-	if net.CIDR == "" {
+	if nr.CIDR == "" {
 		t.Fatal("Expected Network Resource to have a CIDR")
 	}
-	if net.Device == "" {
+	if nr.Device == "" {
 		t.Fatal("Expected Network Resource to have a Device Name")
 	}
-	if net.MBits == 0 {
+	if nr.MBits == 0 {
 		t.Fatal("Expected Network Resource to have a non-zero bandwidth")
 	}
 }
@@ -349,22 +349,22 @@ func TestNetworkFingerPrint_LinkLocal_Allowed(t *testing.T) {
 		t.Fatalf("Bad IP match: %s", ip)
 	}
 
-	if response.Resources == nil || len(response.Resources.Networks) == 0 {
+	if response.NodeResources == nil || len(response.NodeResources.Networks) == 0 {
 		t.Fatal("Expected to find Network Resources")
 	}
 
 	// Test at least the first Network Resource
-	net := response.Resources.Networks[0]
-	if net.IP == "" {
+	nr := response.NodeResources.Networks[0]
+	if nr.IP == "" {
 		t.Fatal("Expected Network Resource to not be empty")
 	}
-	if net.CIDR == "" {
+	if nr.CIDR == "" {
 		t.Fatal("Expected Network Resource to have a CIDR")
 	}
-	if net.Device == "" {
+	if nr.Device == "" {
 		t.Fatal("Expected Network Resource to have a Device Name")
 	}
-	if net.MBits == 0 {
+	if nr.MBits == 0 {
 		t.Fatal("Expected Network Resource to have a non-zero bandwidth")
 	}
 }
@@ -402,25 +402,25 @@ func TestNetworkFingerPrint_LinkLocal_Allowed_MixedIntf(t *testing.T) {
 		t.Fatalf("Bad IP match: %s", ip)
 	}
 
-	if response.Resources == nil || len(response.Resources.Networks) == 0 {
+	if response.NodeResources == nil || len(response.NodeResources.Networks) == 0 {
 		t.Fatal("Expected to find Network Resources")
 	}
 
 	// Test at least the first Network Resource
-	net := response.Resources.Networks[0]
-	if net.IP == "" {
+	nr := response.NodeResources.Networks[0]
+	if nr.IP == "" {
 		t.Fatal("Expected Network Resource to not be empty")
 	}
-	if net.IP == "169.254.155.20" {
-		t.Fatalf("expected non-link local address; got %v", net.IP)
+	if nr.IP == "169.254.155.20" {
+		t.Fatalf("expected non-link local address; got %v", nr.IP)
 	}
-	if net.CIDR == "" {
+	if nr.CIDR == "" {
 		t.Fatal("Expected Network Resource to have a CIDR")
 	}
-	if net.Device == "" {
+	if nr.Device == "" {
 		t.Fatal("Expected Network Resource to have a Device Name")
 	}
-	if net.MBits == 0 {
+	if nr.MBits == 0 {
 		t.Fatal("Expected Network Resource to have a non-zero bandwidth")
 	}
 }

@@ -45,7 +45,6 @@ func TestCPUFingerprint_Classic(t *testing.T) {
 	must.MapContainsKey(t, attributes, "cpu.modelname")
 	must.MapContainsKey(t, attributes, "cpu.frequency")
 	must.MapContainsKey(t, attributes, "cpu.totalcompute")
-	must.Positive(t, response.Resources.CPU)
 	must.Positive(t, response.NodeResources.Cpu.CpuShares)
 	must.Positive(t, response.NodeResources.Cpu.SharesPerCore())
 	must.SliceNotEmpty(t, response.NodeResources.Cpu.ReservableCpuCores)
@@ -85,11 +84,11 @@ func TestCPUFingerprint_OverrideCompute(t *testing.T) {
 			t.Fatalf("expected cpu.reservablecores == 3 but found %s", attr)
 		}
 
-		if response.Resources.CPU == 0 {
+		if response.NodeResources.Cpu.CpuShares == 0 {
 			t.Fatalf("expected fingerprint of cpu of but found 0")
 		}
 
-		originalCPU = response.Resources.CPU
+		originalCPU = int(response.NodeResources.Cpu.CpuShares)
 	}
 
 	{
@@ -104,10 +103,6 @@ func TestCPUFingerprint_OverrideCompute(t *testing.T) {
 			t.Fatalf("err: %v", err)
 		}
 
-		// COMPAT(0.10): Remove in 0.10
-		if response.Resources.CPU != cfg.CpuCompute {
-			t.Fatalf("expected override cpu of %d but found %d", cfg.CpuCompute, response.Resources.CPU)
-		}
 		if response.NodeResources.Cpu.CpuShares != int64(cfg.CpuCompute) {
 			t.Fatalf("expected override cpu of %d but found %d", cfg.CpuCompute, response.NodeResources.Cpu.CpuShares)
 		}

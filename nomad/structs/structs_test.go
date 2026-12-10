@@ -351,7 +351,6 @@ func TestJob_Validate(t *testing.T) {
 			requireErrors(t, err, tc.expErr...)
 		})
 	}
-
 }
 
 func TestJob_ValidateScaling(t *testing.T) {
@@ -832,7 +831,6 @@ func TestJob_SystemJob_Validate(t *testing.T) {
 	err = j.Validate()
 	require.NotNil(t, err)
 	require.Contains(t, err.Error(), "System jobs may not have a spread block")
-
 }
 
 func TestJob_Vault(t *testing.T) {
@@ -2756,8 +2754,8 @@ func TestTask_Validate_ConnectProxyKind(t *testing.T) {
 			require.Containsf(t, err.Error(), tc.ErrContains, "expected %q but found: %v", tc.ErrContains, err)
 		})
 	}
-
 }
+
 func TestTask_Validate_LogConfig(t *testing.T) {
 	ci.Parallel(t)
 
@@ -2913,7 +2911,6 @@ func TestTemplate_Copy(t *testing.T) {
 	require.NotEqual(t, t1.Envvars, t2.Envvars)
 	require.NotEqual(t, t1.Wait.Min, t2.Wait.Min)
 	require.NotEqual(t, t1.Wait.Max, t2.Wait.Max)
-
 }
 
 func TestTemplate_Validate(t *testing.T) {
@@ -3792,7 +3789,6 @@ func TestDistinctCheckID(t *testing.T) {
 	if c1Hash == c2Hash || c1Hash == c3Hash || c3Hash == c2Hash {
 		t.Fatalf("Checks need to be uniq c1: %s, c2: %s, c3: %s", c1Hash, c2Hash, c3Hash)
 	}
-
 }
 
 func TestService_Canonicalize(t *testing.T) {
@@ -3925,7 +3921,6 @@ func TestJob_ExpandServiceNames(t *testing.T) {
 	if service2Name != "jmx" {
 		t.Fatalf("Expected Service Name: %s, Actual: %s", "jmx", service2Name)
 	}
-
 }
 
 func TestJob_CombinedTaskMeta(t *testing.T) {
@@ -3972,7 +3967,6 @@ func TestJob_CombinedTaskMeta(t *testing.T) {
 		"group_test": "job",
 		"task_test":  "job",
 	}, j.CombinedTaskMeta("", "task"))
-
 }
 
 func TestPeriodicConfig_EnabledInvalid(t *testing.T) {
@@ -4158,7 +4152,6 @@ func TestTaskLifecycleConfig_Validate(t *testing.T) {
 				require.Nil(t, err)
 			}
 		})
-
 	}
 }
 
@@ -4233,13 +4226,15 @@ func TestReschedulePolicy_Validate(t *testing.T) {
 			desc: "Disabled",
 			ReschedulePolicy: &ReschedulePolicy{
 				Attempts: 0,
-				Interval: 0 * time.Second},
+				Interval: 0 * time.Second,
+			},
 		},
 		{
 			desc: "Disabled",
 			ReschedulePolicy: &ReschedulePolicy{
 				Attempts: -1,
-				Interval: 5 * time.Minute},
+				Interval: 5 * time.Minute,
+			},
 		},
 		{
 			desc: "Valid Linear Delay",
@@ -4247,7 +4242,8 @@ func TestReschedulePolicy_Validate(t *testing.T) {
 				Attempts:      1,
 				Interval:      5 * time.Minute,
 				Delay:         10 * time.Second,
-				DelayFunction: "constant"},
+				DelayFunction: "constant",
+			},
 		},
 		{
 			desc: "Valid Exponential Delay",
@@ -4256,7 +4252,8 @@ func TestReschedulePolicy_Validate(t *testing.T) {
 				Interval:      1 * time.Hour,
 				Delay:         30 * time.Second,
 				MaxDelay:      5 * time.Minute,
-				DelayFunction: "exponential"},
+				DelayFunction: "exponential",
+			},
 		},
 		{
 			desc: "Valid Fibonacci Delay",
@@ -4265,14 +4262,16 @@ func TestReschedulePolicy_Validate(t *testing.T) {
 				Interval:      15 * time.Minute,
 				Delay:         10 * time.Second,
 				MaxDelay:      5 * time.Minute,
-				DelayFunction: "fibonacci"},
+				DelayFunction: "fibonacci",
+			},
 		},
 		{
 			desc: "Invalid delay function",
 			ReschedulePolicy: &ReschedulePolicy{
 				Attempts:      1,
 				Interval:      1 * time.Second,
-				DelayFunction: "blah"},
+				DelayFunction: "blah",
+			},
 			errors: []error{
 				fmt.Errorf("Interval cannot be less than %v (got %v)", ReschedulePolicyMinInterval, time.Second),
 				fmt.Errorf("Delay cannot be less than %v (got %v)", ReschedulePolicyMinDelay, 0*time.Second),
@@ -4286,7 +4285,8 @@ func TestReschedulePolicy_Validate(t *testing.T) {
 				Interval:      8 * time.Second,
 				DelayFunction: "exponential",
 				Delay:         15 * time.Second,
-				MaxDelay:      5 * time.Second},
+				MaxDelay:      5 * time.Second,
+			},
 			errors: []error{
 				fmt.Errorf("Max Delay cannot be less than Delay %v (got %v)",
 					15*time.Second, 5*time.Second),
@@ -4297,12 +4297,14 @@ func TestReschedulePolicy_Validate(t *testing.T) {
 			ReschedulePolicy: &ReschedulePolicy{
 				Attempts:      1,
 				Interval:      1 * time.Second,
-				DelayFunction: "constant"},
+				DelayFunction: "constant",
+			},
 			errors: []error{
 				fmt.Errorf("Interval cannot be less than %v (got %v)", ReschedulePolicyMinInterval, time.Second),
 				fmt.Errorf("Delay cannot be less than %v (got %v)", ReschedulePolicyMinDelay, 0*time.Second),
 			},
-		}, {
+		},
+		{
 			// Should suggest 2h40m as the interval
 			desc: "Invalid Attempts - linear delay",
 			ReschedulePolicy: &ReschedulePolicy{
@@ -4419,7 +4421,8 @@ func TestAllocation_Index(t *testing.T) {
 		JobID:     "example",
 		Job: &Job{
 			ID:         "example",
-			TaskGroups: []*TaskGroup{{Name: "cache"}}},
+			TaskGroups: []*TaskGroup{{Name: "cache"}},
+		},
 	}
 	e1 := uint(1)
 	a2 := a1.Copy()
@@ -5005,35 +5008,47 @@ func TestAllocation_LastEventTime(t *testing.T) {
 		},
 		{
 			desc: "Finished At not set",
-			taskState: map[string]*TaskState{"foo": {State: "start",
-				StartedAt: t1.Add(-2 * time.Hour)}},
+			taskState: map[string]*TaskState{"foo": {
+				State:     "start",
+				StartedAt: t1.Add(-2 * time.Hour),
+			}},
 			expectedLastEventTime: t1,
 		},
 		{
 			desc: "One finished ",
-			taskState: map[string]*TaskState{"foo": {State: "start",
+			taskState: map[string]*TaskState{"foo": {
+				State:      "start",
 				StartedAt:  t1.Add(-2 * time.Hour),
-				FinishedAt: t1.Add(-1 * time.Hour)}},
+				FinishedAt: t1.Add(-1 * time.Hour),
+			}},
 			expectedLastEventTime: t1.Add(-1 * time.Hour),
 		},
 		{
 			desc: "Multiple task groups",
-			taskState: map[string]*TaskState{"foo": {State: "start",
-				StartedAt:  t1.Add(-2 * time.Hour),
-				FinishedAt: t1.Add(-1 * time.Hour)},
-				"bar": {State: "start",
+			taskState: map[string]*TaskState{
+				"foo": {
+					State:      "start",
 					StartedAt:  t1.Add(-2 * time.Hour),
-					FinishedAt: t1.Add(-40 * time.Minute)}},
+					FinishedAt: t1.Add(-1 * time.Hour),
+				},
+				"bar": {
+					State:      "start",
+					StartedAt:  t1.Add(-2 * time.Hour),
+					FinishedAt: t1.Add(-40 * time.Minute),
+				},
+			},
 			expectedLastEventTime: t1.Add(-40 * time.Minute),
 		},
 		{
 			desc: "No finishedAt set, one task event, should use modify time",
-			taskState: map[string]*TaskState{"foo": {
-				State:     "run",
-				StartedAt: t1.Add(-2 * time.Hour),
-				Events: []*TaskEvent{
-					{Type: "start", Time: t1.Add(-20 * time.Minute).UnixNano()},
-				}},
+			taskState: map[string]*TaskState{
+				"foo": {
+					State:     "run",
+					StartedAt: t1.Add(-2 * time.Hour),
+					Events: []*TaskEvent{
+						{Type: "start", Time: t1.Add(-20 * time.Minute).UnixNano()},
+					},
+				},
 			},
 			expectedLastEventTime: t1,
 		},
@@ -5094,9 +5109,11 @@ func TestAllocation_NextDelay(t *testing.T) {
 			},
 			alloc: &Allocation{
 				ClientStatus: AllocClientStatusFailed,
-				TaskStates: map[string]*TaskState{"foo": {State: "dead",
+				TaskStates: map[string]*TaskState{"foo": {
+					State:      "dead",
 					StartedAt:  now.Add(-1 * time.Hour),
-					FinishedAt: now.Add(-2 * time.Second)}},
+					FinishedAt: now.Add(-2 * time.Second),
+				}},
 			},
 			expectedRescheduleTime:     now.Add(-2 * time.Second).Add(5 * time.Second),
 			expectedRescheduleEligible: true,
@@ -5111,15 +5128,18 @@ func TestAllocation_NextDelay(t *testing.T) {
 			},
 			alloc: &Allocation{
 				ClientStatus: AllocClientStatusFailed,
-				TaskStates: map[string]*TaskState{"foo": {State: "start",
+				TaskStates: map[string]*TaskState{"foo": {
+					State:      "start",
 					StartedAt:  now.Add(-1 * time.Hour),
-					FinishedAt: now.Add(-2 * time.Second)}},
+					FinishedAt: now.Add(-2 * time.Second),
+				}},
 				RescheduleTracker: &RescheduleTracker{
 					Events: []*RescheduleEvent{{
 						RescheduleTime: now.Add(-2 * time.Minute).UTC().UnixNano(),
 						Delay:          5 * time.Second,
 					}},
-				}},
+				},
+			},
 			expectedRescheduleTime:     now.Add(-2 * time.Second).Add(5 * time.Second),
 			expectedRescheduleEligible: true,
 		},
@@ -5133,9 +5153,11 @@ func TestAllocation_NextDelay(t *testing.T) {
 			},
 			alloc: &Allocation{
 				ClientStatus: AllocClientStatusFailed,
-				TaskStates: map[string]*TaskState{"foo": {State: "start",
+				TaskStates: map[string]*TaskState{"foo": {
+					State:      "start",
 					StartedAt:  now.Add(-1 * time.Hour),
-					FinishedAt: now.Add(-2 * time.Second)}},
+					FinishedAt: now.Add(-2 * time.Second),
+				}},
 				RescheduleTracker: &RescheduleTracker{
 					Events: []*RescheduleEvent{
 						{
@@ -5147,7 +5169,8 @@ func TestAllocation_NextDelay(t *testing.T) {
 							Delay:          5 * time.Second,
 						},
 					},
-				}},
+				},
+			},
 			expectedRescheduleTime:     now.Add(-2 * time.Second).Add(5 * time.Second),
 			expectedRescheduleEligible: false,
 		},
@@ -5161,9 +5184,11 @@ func TestAllocation_NextDelay(t *testing.T) {
 			},
 			alloc: &Allocation{
 				ClientStatus: AllocClientStatusFailed,
-				TaskStates: map[string]*TaskState{"foo": {State: "start",
+				TaskStates: map[string]*TaskState{"foo": {
+					State:      "start",
 					StartedAt:  now.Add(-1 * time.Hour),
-					FinishedAt: now.Add(-2 * time.Second)}},
+					FinishedAt: now.Add(-2 * time.Second),
+				}},
 			},
 			expectedRescheduleTime:     now.Add(-2 * time.Second).Add(5 * time.Second),
 			expectedRescheduleEligible: true,
@@ -5178,9 +5203,11 @@ func TestAllocation_NextDelay(t *testing.T) {
 			},
 			alloc: &Allocation{
 				ClientStatus: AllocClientStatusFailed,
-				TaskStates: map[string]*TaskState{"foo": {State: "start",
+				TaskStates: map[string]*TaskState{"foo": {
+					State:      "start",
 					StartedAt:  now.Add(-1 * time.Hour),
-					FinishedAt: now.Add(-2 * time.Second)}},
+					FinishedAt: now.Add(-2 * time.Second),
+				}},
 				RescheduleTracker: &RescheduleTracker{
 					Events: []*RescheduleEvent{
 						{
@@ -5196,7 +5223,8 @@ func TestAllocation_NextDelay(t *testing.T) {
 							Delay:          20 * time.Second,
 						},
 					},
-				}},
+				},
+			},
 			expectedRescheduleTime:     now.Add(-2 * time.Second).Add(40 * time.Second),
 			expectedRescheduleEligible: true,
 		},
@@ -5210,9 +5238,11 @@ func TestAllocation_NextDelay(t *testing.T) {
 			},
 			alloc: &Allocation{
 				ClientStatus: AllocClientStatusFailed,
-				TaskStates: map[string]*TaskState{"foo": {State: "start",
+				TaskStates: map[string]*TaskState{"foo": {
+					State:      "start",
 					StartedAt:  now.Add(-1 * time.Hour),
-					FinishedAt: now.Add(-15 * time.Second)}},
+					FinishedAt: now.Add(-15 * time.Second),
+				}},
 				RescheduleTracker: &RescheduleTracker{
 					Events: []*RescheduleEvent{
 						{
@@ -5236,7 +5266,8 @@ func TestAllocation_NextDelay(t *testing.T) {
 							Delay:          80 * time.Second,
 						},
 					},
-				}},
+				},
+			},
 			expectedRescheduleTime:     now.Add(-15 * time.Second).Add(90 * time.Second),
 			expectedRescheduleEligible: true,
 		},
@@ -5251,9 +5282,11 @@ func TestAllocation_NextDelay(t *testing.T) {
 			},
 			alloc: &Allocation{
 				ClientStatus: AllocClientStatusFailed,
-				TaskStates: map[string]*TaskState{"foo": {State: "start",
+				TaskStates: map[string]*TaskState{"foo": {
+					State:      "start",
 					StartedAt:  now.Add(-1 * time.Hour),
-					FinishedAt: now.Add(-15 * time.Minute)}},
+					FinishedAt: now.Add(-15 * time.Minute),
+				}},
 				RescheduleTracker: &RescheduleTracker{
 					Events: []*RescheduleEvent{
 						{
@@ -5285,7 +5318,8 @@ func TestAllocation_NextDelay(t *testing.T) {
 							Delay:          90 * time.Second,
 						},
 					},
-				}},
+				},
+			},
 			expectedRescheduleTime:     now.Add(-15 * time.Minute).Add(5 * time.Second),
 			expectedRescheduleEligible: true,
 		},
@@ -5299,9 +5333,12 @@ func TestAllocation_NextDelay(t *testing.T) {
 			},
 			alloc: &Allocation{
 				ClientStatus: AllocClientStatusFailed,
-				TaskStates: map[string]*TaskState{"foo": {State: "start",
+				TaskStates: map[string]*TaskState{"foo": {
+					State:      "start",
 					StartedAt:  now.Add(-1 * time.Hour),
-					FinishedAt: now.Add(-2 * time.Second)}}},
+					FinishedAt: now.Add(-2 * time.Second),
+				}},
+			},
 			expectedRescheduleTime:     now.Add(-2 * time.Second).Add(5 * time.Second),
 			expectedRescheduleEligible: true,
 		},
@@ -5315,9 +5352,11 @@ func TestAllocation_NextDelay(t *testing.T) {
 			},
 			alloc: &Allocation{
 				ClientStatus: AllocClientStatusFailed,
-				TaskStates: map[string]*TaskState{"foo": {State: "start",
+				TaskStates: map[string]*TaskState{"foo": {
+					State:      "start",
 					StartedAt:  now.Add(-1 * time.Hour),
-					FinishedAt: now.Add(-2 * time.Second)}},
+					FinishedAt: now.Add(-2 * time.Second),
+				}},
 				RescheduleTracker: &RescheduleTracker{
 					Events: []*RescheduleEvent{
 						{
@@ -5329,7 +5368,8 @@ func TestAllocation_NextDelay(t *testing.T) {
 							Delay:          5 * time.Second,
 						},
 					},
-				}},
+				},
+			},
 			expectedRescheduleTime:     now.Add(-2 * time.Second).Add(10 * time.Second),
 			expectedRescheduleEligible: true,
 		},
@@ -5343,9 +5383,11 @@ func TestAllocation_NextDelay(t *testing.T) {
 			},
 			alloc: &Allocation{
 				ClientStatus: AllocClientStatusFailed,
-				TaskStates: map[string]*TaskState{"foo": {State: "start",
+				TaskStates: map[string]*TaskState{"foo": {
+					State:      "start",
 					StartedAt:  now.Add(-1 * time.Hour),
-					FinishedAt: now.Add(-2 * time.Second)}},
+					FinishedAt: now.Add(-2 * time.Second),
+				}},
 				RescheduleTracker: &RescheduleTracker{
 					Events: []*RescheduleEvent{
 						{
@@ -5369,7 +5411,8 @@ func TestAllocation_NextDelay(t *testing.T) {
 							Delay:          25 * time.Second,
 						},
 					},
-				}},
+				},
+			},
 			expectedRescheduleTime:     now.Add(-2 * time.Second).Add(40 * time.Second),
 			expectedRescheduleEligible: true,
 		},
@@ -5383,9 +5426,11 @@ func TestAllocation_NextDelay(t *testing.T) {
 			},
 			alloc: &Allocation{
 				ClientStatus: AllocClientStatusFailed,
-				TaskStates: map[string]*TaskState{"foo": {State: "start",
+				TaskStates: map[string]*TaskState{"foo": {
+					State:      "start",
 					StartedAt:  now.Add(-1 * time.Hour),
-					FinishedAt: now.Add(-15 * time.Second)}},
+					FinishedAt: now.Add(-15 * time.Second),
+				}},
 				RescheduleTracker: &RescheduleTracker{
 					Events: []*RescheduleEvent{
 						{
@@ -5413,7 +5458,8 @@ func TestAllocation_NextDelay(t *testing.T) {
 							Delay:          40 * time.Second,
 						},
 					},
-				}},
+				},
+			},
 			expectedRescheduleTime:     now.Add(-15 * time.Second).Add(50 * time.Second),
 			expectedRescheduleEligible: true,
 		},
@@ -5427,9 +5473,11 @@ func TestAllocation_NextDelay(t *testing.T) {
 			},
 			alloc: &Allocation{
 				ClientStatus: AllocClientStatusFailed,
-				TaskStates: map[string]*TaskState{"foo": {State: "start",
+				TaskStates: map[string]*TaskState{"foo": {
+					State:      "start",
 					StartedAt:  now.Add(-1 * time.Hour),
-					FinishedAt: now.Add(-5 * time.Minute)}},
+					FinishedAt: now.Add(-5 * time.Minute),
+				}},
 				RescheduleTracker: &RescheduleTracker{
 					Events: []*RescheduleEvent{
 						{
@@ -5457,7 +5505,8 @@ func TestAllocation_NextDelay(t *testing.T) {
 							Delay:          40 * time.Second,
 						},
 					},
-				}},
+				},
+			},
 			expectedRescheduleTime:     now.Add(-5 * time.Minute).Add(5 * time.Second),
 			expectedRescheduleEligible: true,
 		},
@@ -5471,9 +5520,11 @@ func TestAllocation_NextDelay(t *testing.T) {
 			},
 			alloc: &Allocation{
 				ClientStatus: AllocClientStatusFailed,
-				TaskStates: map[string]*TaskState{"foo": {State: "start",
+				TaskStates: map[string]*TaskState{"foo": {
+					State:      "start",
 					StartedAt:  now.Add(-1 * time.Hour),
-					FinishedAt: now.Add(-5 * time.Second)}},
+					FinishedAt: now.Add(-5 * time.Second),
+				}},
 				RescheduleTracker: &RescheduleTracker{
 					Events: []*RescheduleEvent{
 						{
@@ -5509,7 +5560,8 @@ func TestAllocation_NextDelay(t *testing.T) {
 							Delay:          5 * time.Second,
 						},
 					},
-				}},
+				},
+			},
 			expectedRescheduleTime:     now.Add(-5 * time.Second).Add(5 * time.Second),
 			expectedRescheduleEligible: true,
 		},
@@ -5528,7 +5580,6 @@ func TestAllocation_NextDelay(t *testing.T) {
 			require.Equal(tc.expectedRescheduleTime, reschedTime)
 		})
 	}
-
 }
 
 func TestAllocation_WaitClientStop(t *testing.T) {
@@ -5631,7 +5682,6 @@ func TestAllocation_DisconnectTimeout(t *testing.T) {
 				difference := reschedTime.Sub(now)
 				require.Equal(t, *tc.maxDisconnect, difference, "expected durations to be equal")
 			}
-
 		})
 	}
 }
@@ -5951,15 +6001,19 @@ func TestRescheduleTracker_Copy(t *testing.T) {
 	cases := []testCase{
 		{nil, nil},
 		{&RescheduleTracker{Events: []*RescheduleEvent{
-			{RescheduleTime: 2,
-				PrevAllocID: "12",
-				PrevNodeID:  "12",
-				Delay:       30 * time.Second},
+			{
+				RescheduleTime: 2,
+				PrevAllocID:    "12",
+				PrevNodeID:     "12",
+				Delay:          30 * time.Second,
+			},
 		}}, &RescheduleTracker{Events: []*RescheduleEvent{
-			{RescheduleTime: 2,
-				PrevAllocID: "12",
-				PrevNodeID:  "12",
-				Delay:       30 * time.Second},
+			{
+				RescheduleTime: 2,
+				PrevAllocID:    "12",
+				PrevNodeID:     "12",
+				Delay:          30 * time.Second,
+			},
 		}}},
 	}
 
@@ -6435,7 +6489,7 @@ func TestNetworkResourcesEquals(t *testing.T) {
 	ci.Parallel(t)
 
 	require := require.New(t)
-	var networkResourcesTest = []struct {
+	networkResourcesTest := []struct {
 		input    []*NetworkResource
 		expected bool
 		errorMsg string
@@ -6628,31 +6682,6 @@ func TestNode_Copy(t *testing.T) {
 			"driver.exec":        "1",
 			"driver.mock_driver": "1",
 		},
-		Resources: &Resources{
-			CPU:      4000,
-			MemoryMB: 8192,
-			DiskMB:   100 * 1024,
-			Networks: []*NetworkResource{
-				{
-					Device: "eth0",
-					CIDR:   "192.168.0.100/32",
-					MBits:  1000,
-				},
-			},
-		},
-		Reserved: &Resources{
-			CPU:      100,
-			MemoryMB: 256,
-			DiskMB:   4 * 1024,
-			Networks: []*NetworkResource{
-				{
-					Device:        "eth0",
-					IP:            "192.168.0.100",
-					ReservedPorts: []Port{{Label: "ssh", Value: 22}},
-					MBits:         1,
-				},
-			},
-		},
 		NodeResources: &NodeResources{
 			Cpu: NodeCpuResources{
 				CpuShares:          4000,
@@ -6714,8 +6743,8 @@ func TestNode_Copy(t *testing.T) {
 	node2 := node.Copy()
 
 	require.Equal(node.Attributes, node2.Attributes)
-	require.Equal(node.Resources, node2.Resources)
-	require.Equal(node.Reserved, node2.Reserved)
+	require.Equal(node.NodeResources, node2.NodeResources)
+	require.Equal(node.ReservedResources, node2.ReservedResources)
 	require.Equal(node.Links, node2.Links)
 	require.Equal(node.Meta, node2.Meta)
 	require.Equal(node.Events, node2.Events)
@@ -7664,4 +7693,41 @@ func TestSpread_Equal(t *testing.T) {
 		Field: "SpreadTarget",
 		Apply: func(s *Spread) { s.SpreadTarget = nil },
 	}})
+}
+
+// TestNodeResources_Comparable_CopiesNetworks checks that a change to the
+// result of Comparable does not change the node. Nomad 1.6.1 shared the
+// networks, so the preemptor added bandwidth to a node in the state store.
+func TestNodeResources_Comparable_CopiesNetworks(t *testing.T) {
+	ci.Parallel(t)
+
+	n := &NodeResources{
+		Networks: []*NetworkResource{{Device: "eth0", CIDR: "10.0.0.1/32", MBits: 1000}},
+	}
+	c := n.Comparable()
+	c.Flattened.Add(&AllocatedTaskResources{
+		Networks: []*NetworkResource{{Device: "eth0", IP: "10.0.0.1", MBits: 50}},
+	})
+	must.Eq(t, 1000, n.Networks[0].MBits)
+	must.Eq(t, 1050, c.Flattened.Networks[0].MBits)
+}
+
+// TestComparableResources_Copy_Networks checks that a change to a copy does
+// not change the networks of the original.
+func TestComparableResources_Copy_Networks(t *testing.T) {
+	ci.Parallel(t)
+
+	orig := &ComparableResources{
+		Flattened: AllocatedTaskResources{
+			Networks: []*NetworkResource{{Device: "eth0", IP: "10.0.0.1", MBits: 100}},
+		},
+		Shared: AllocatedSharedResources{
+			Networks: []*NetworkResource{{Device: "eth0", IP: "10.0.0.1", MBits: 10}},
+		},
+	}
+	c := orig.Copy()
+	c.Flattened.Networks[0].MBits = 999
+	c.Shared.Networks[0].MBits = 999
+	must.Eq(t, 100, orig.Flattened.Networks[0].MBits)
+	must.Eq(t, 10, orig.Shared.Networks[0].MBits)
 }

@@ -29,7 +29,6 @@ type CPUFingerprint struct {
 	logger hclog.Logger
 
 	// accumulates result in these resource structs
-	resources     *structs.Resources
 	nodeResources *structs.NodeResources
 }
 
@@ -37,7 +36,6 @@ type CPUFingerprint struct {
 func NewCPUFingerprint(logger hclog.Logger) Fingerprint {
 	return &CPUFingerprint{
 		logger:        logger.Named("cpu"),
-		resources:     new(structs.Resources), // COMPAT (to be removed after 0.10)
 		nodeResources: new(structs.NodeResources),
 	}
 }
@@ -141,11 +139,9 @@ func (f *CPUFingerprint) setTotalCompute(request *FingerprintRequest, response *
 		ticks = defaultCPUTicks
 	}
 	response.AddAttribute("cpu.totalcompute", fmt.Sprintf("%d", ticks))
-	f.resources.CPU = int(ticks)
 	f.nodeResources.Cpu.CpuShares = int64(ticks)
 }
 
 func (f *CPUFingerprint) setResponseResources(response *FingerprintResponse) {
-	response.Resources = f.resources
 	response.NodeResources = f.nodeResources
 }

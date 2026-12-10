@@ -2041,19 +2041,6 @@ type Node struct {
 	// reserved from scheduling.
 	ReservedResources *NodeReservedResources
 
-	// Resources is the available resources on the client.
-	// For example 'cpu=2' 'memory=2048'
-	// COMPAT(0.10): Remove after 0.10
-	Resources *Resources
-
-	// Reserved is the set of resources that are reserved,
-	// and should be subtracted from the total resources for
-	// the purposes of scheduling. This may be provide certain
-	// high-watermark tolerances or because of external schedulers
-	// consuming resources.
-	// COMPAT(0.10): Remove after 0.10
-	Reserved *Resources
-
 	// Links are used to 'link' this client to external
 	// systems. For example 'consul=foo.dc1' 'aws=i-83212'
 	// 'ami=ami-123'
@@ -2199,8 +2186,6 @@ func (n *Node) Copy() *Node {
 	nn.Attributes = maps.Clone(nn.Attributes)
 	nn.NodeResources = nn.NodeResources.Copy()
 	nn.ReservedResources = nn.ReservedResources.Copy()
-	nn.Resources = nn.Resources.Copy()
-	nn.Reserved = nn.Reserved.Copy()
 	nn.Links = maps.Clone(nn.Links)
 	nn.Meta = maps.Clone(nn.Meta)
 	nn.DrainStrategy = nn.DrainStrategy.Copy()
@@ -2234,64 +2219,23 @@ func (n *Node) TerminalStatus() bool {
 	}
 }
 
-// ComparableReservedResources returns the reserved resouces on the node
-// handling upgrade paths. Reserved networks must be handled separately. After
-// 0.11 calls to this should be replaced with:
-// node.ReservedResources.Comparable()
-//
-// COMPAT(0.11): Remove in 0.11
+// ComparableReservedResources returns the reserved resources of the node, or
+// nil if the node reserves no resources. The result does not include the
+// reserved networks.
 func (n *Node) ComparableReservedResources() *ComparableResources {
-	// See if we can no-op
-	if n.Reserved == nil && n.ReservedResources == nil {
+	if n.ReservedResources == nil {
 		return nil
 	}
-
-	// Node already has 0.9+ behavior
-	if n.ReservedResources != nil {
-		return n.ReservedResources.Comparable()
-	}
-
-	// Upgrade path
-	return &ComparableResources{
-		Flattened: AllocatedTaskResources{
-			Cpu: AllocatedCpuResources{
-				CpuShares: int64(n.Reserved.CPU),
-			},
-			Memory: AllocatedMemoryResources{
-				MemoryMB: int64(n.Reserved.MemoryMB),
-			},
-		},
-		Shared: AllocatedSharedResources{
-			DiskMB: int64(n.Reserved.DiskMB),
-		},
-	}
+	return n.ReservedResources.Comparable()
 }
 
-// ComparableResources returns the resouces on the node
-// handling upgrade paths. Networking must be handled separately. After 0.11
-// calls to this should be replaced with: node.NodeResources.Comparable()
-//
-// // COMPAT(0.11): Remove in 0.11
+// ComparableResources returns the resources of the node. The result does not
+// include the networks. A node without node resources has no resources.
 func (n *Node) ComparableResources() *ComparableResources {
-	// Node already has 0.9+ behavior
-	if n.NodeResources != nil {
-		return n.NodeResources.Comparable()
+	if n.NodeResources == nil {
+		return &ComparableResources{}
 	}
-
-	// Upgrade path
-	return &ComparableResources{
-		Flattened: AllocatedTaskResources{
-			Cpu: AllocatedCpuResources{
-				CpuShares: int64(n.Resources.CPU),
-			},
-			Memory: AllocatedMemoryResources{
-				MemoryMB: int64(n.Resources.MemoryMB),
-			},
-		},
-		Shared: AllocatedSharedResources{
-			DiskMB: int64(n.Resources.DiskMB),
-		},
-	}
+	return n.NodeResources.Comparable()
 }
 
 func (n *Node) IsInAnyDC(datacenters []string) bool {
@@ -3136,7 +3080,9 @@ func (n *NodeResources) Comparable() *ComparableResources {
 			Memory: AllocatedMemoryResources{
 				MemoryMB: n.Memory.MemoryMB,
 			},
-			Networks: n.Networks,
+			// Copy the networks: the caller can add to the result, and the
+			// node can be an object of the state store.
+			Networks: n.Networks.Copy(),
 		},
 		Shared: AllocatedSharedResources{
 			DiskMB: n.Disk.DiskMB,
@@ -4182,9 +4128,10 @@ func (c *ComparableResources) Copy() *ComparableResources {
 	if c == nil {
 		return nil
 	}
-	newR := new(ComparableResources)
-	*newR = *c
-	return newR
+	return &ComparableResources{
+		Flattened: *c.Flattened.Copy(),
+		Shared:    c.Shared.Copy(),
+	}
 }
 
 // Superset checks if one set of resources is a superset of another. This

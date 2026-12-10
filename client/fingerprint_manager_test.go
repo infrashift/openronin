@@ -32,9 +32,9 @@ func TestFingerprintManager_Run_ResourcesFingerprint(t *testing.T) {
 
 	node := testClient.config.Node
 
-	require.NotEqual(0, node.Resources.CPU)
-	require.NotEqual(0, node.Resources.MemoryMB)
-	require.NotZero(node.Resources.DiskMB)
+	require.NotZero(node.NodeResources.Cpu.CpuShares)
+	require.NotZero(node.NodeResources.Memory.MemoryMB)
+	require.NotZero(node.NodeResources.Disk.DiskMB)
 }
 
 func TestFimgerprintManager_Run_InWhitelist(t *testing.T) {
