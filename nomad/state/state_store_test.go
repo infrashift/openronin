@@ -126,8 +126,8 @@ func TestStateStore_UpsertPlanResults_AllocationsCreated_Denormalized(t *testing
 	// Create a plan result
 	res := structs.ApplyPlanResultsRequest{
 		AllocUpdateRequest: structs.AllocUpdateRequest{
-			Alloc: []*structs.Allocation{alloc},
-			Job:   job,
+			AllocsUpdated: []*structs.Allocation{alloc},
+			Job:           job,
 		},
 		EvalID: eval.ID,
 	}
@@ -154,10 +154,73 @@ func TestStateStore_UpsertPlanResults_AllocationsCreated_Denormalized(t *testing
 	assert.EqualValues(1000, evalOut.ModifyIndex)
 }
 
-// This test checks that:
-// 1) The job is denormalized
-// 2) Allocations are denormalized and updated with the diff
-// That stopped allocs Job is unmodified
+// TestStateStore_UpsertPlanResults_FullAllocs checks that the state store
+// refuses plan results with full allocations. The plan applier sends only
+// allocation diffs and updated allocations.
+func TestStateStore_UpsertPlanResults_FullAllocs(t *testing.T) {
+	ci.Parallel(t)
+
+	state := testStateStore(t)
+	alloc := mock.Alloc()
+	res := structs.ApplyPlanResultsRequest{
+		AllocUpdateRequest: structs.AllocUpdateRequest{
+			Alloc: []*structs.Allocation{alloc},
+			Job:   alloc.Job,
+		},
+	}
+	err := state.UpsertPlanResults(structs.MsgTypeTestSetup, 1000, &res)
+	must.ErrorContains(t, err, "plan results must not contain full allocations")
+
+	out, err := state.AllocByID(nil, alloc.ID)
+	must.NoError(t, err)
+	must.Nil(t, out)
+}
+
+// TestStateStore_UpsertPlanResults_StoppedLostState checks that a stopped
+// allocation diff with a new client status adds a state record with the time
+// of the diff. Nomad 1.6.1 did not add the record, so a lost allocation
+// did not show when it became lost.
+func TestStateStore_UpsertPlanResults_StoppedLostState(t *testing.T) {
+	ci.Parallel(t)
+
+	state := testStateStore(t)
+	alloc := mock.Alloc()
+	alloc.ClientStatus = structs.AllocClientStatusRunning
+	must.NoError(t, state.UpsertJob(structs.MsgTypeTestSetup, 999, nil, alloc.Job))
+	must.NoError(t, state.UpsertAllocs(structs.MsgTypeTestSetup, 1000, []*structs.Allocation{alloc}))
+
+	lostAt := time.Date(2026, 12, 10, 12, 0, 0, 0, time.UTC)
+	diff := &structs.AllocationDiff{
+		ID:           alloc.ID,
+		ClientStatus: structs.AllocClientStatusLost,
+		ModifyTime:   lostAt.UnixNano(),
+	}
+	res := structs.ApplyPlanResultsRequest{
+		AllocUpdateRequest: structs.AllocUpdateRequest{
+			AllocsStopped: []*structs.AllocationDiff{diff},
+			Job:           alloc.Job,
+		},
+	}
+	must.NoError(t, state.UpsertPlanResults(structs.MsgTypeTestSetup, 1001, &res))
+
+	out, err := state.AllocByID(nil, alloc.ID)
+	must.NoError(t, err)
+	must.Eq(t, structs.AllocClientStatusLost, out.ClientStatus)
+	must.Len(t, 1, out.AllocStates)
+	must.Eq(t, structs.AllocClientStatusLost, out.AllocStates[0].Value)
+	must.Eq(t, lostAt, out.AllocStates[0].Time)
+
+	// A diff with the same client status adds no record.
+	diff.ModifyTime = lostAt.Add(time.Minute).UnixNano()
+	must.NoError(t, state.UpsertPlanResults(structs.MsgTypeTestSetup, 1002, &res))
+	out, err = state.AllocByID(nil, alloc.ID)
+	must.NoError(t, err)
+	must.Len(t, 1, out.AllocStates)
+}
+
+// TestStateStore_UpsertPlanResults_AllocationsDenormalized checks that the
+// state store puts the job into the allocations and applies the diffs. The job
+// of a stopped allocation does not change.
 func TestStateStore_UpsertPlanResults_AllocationsDenormalized(t *testing.T) {
 	ci.Parallel(t)
 
@@ -282,8 +345,8 @@ func TestStateStore_UpsertPlanResults_Deployment(t *testing.T) {
 	// Create a plan result
 	res := structs.ApplyPlanResultsRequest{
 		AllocUpdateRequest: structs.AllocUpdateRequest{
-			Alloc: []*structs.Allocation{alloc, alloc2},
-			Job:   job,
+			AllocsUpdated: []*structs.Allocation{alloc, alloc2},
+			Job:           job,
 		},
 		Deployment: d,
 		EvalID:     eval.ID,
@@ -330,8 +393,8 @@ func TestStateStore_UpsertPlanResults_Deployment(t *testing.T) {
 	// Create another plan
 	res = structs.ApplyPlanResultsRequest{
 		AllocUpdateRequest: structs.AllocUpdateRequest{
-			Alloc: []*structs.Allocation{allocNew, allocNew2},
-			Job:   job,
+			AllocsUpdated: []*structs.Allocation{allocNew, allocNew2},
+			Job:           job,
 		},
 		Deployment: d2,
 		EvalID:     eval.ID,
@@ -397,11 +460,11 @@ func TestStateStore_UpsertPlanResults_PreemptedAllocs(t *testing.T) {
 	// Create a plan result
 	res := structs.ApplyPlanResultsRequest{
 		AllocUpdateRequest: structs.AllocUpdateRequest{
-			Alloc: []*structs.Allocation{alloc},
-			Job:   job,
+			AllocsUpdated: []*structs.Allocation{alloc},
+			Job:           job,
 		},
 		EvalID:          eval.ID,
-		NodePreemptions: []*structs.Allocation{minimalPreemptedAlloc},
+		AllocsPreempted: []*structs.AllocationDiff{minimalPreemptedAlloc.AllocationDiff()},
 		PreemptionEvals: []*structs.Evaluation{eval2},
 	}
 
@@ -483,8 +546,8 @@ func TestStateStore_UpsertPlanResults_DeploymentUpdates(t *testing.T) {
 	// Create a plan result
 	res := structs.ApplyPlanResultsRequest{
 		AllocUpdateRequest: structs.AllocUpdateRequest{
-			Alloc: []*structs.Allocation{alloc},
-			Job:   job,
+			AllocsUpdated: []*structs.Allocation{alloc},
+			Job:           job,
 		},
 		Deployment:        dnew,
 		DeploymentUpdates: []*structs.DeploymentStatusUpdate{update},

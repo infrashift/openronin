@@ -161,6 +161,8 @@ change it.
 
 ### Fixed
 
+- A lost allocation that the scheduler stops shows when it became lost, in
+  `AllocStates`. Nomad 1.6.1 did not record the time.
 - `alloc stop -no-shutdown-delay` and `job restart -no-shutdown-delay` send
   the parameter to the server. Nomad 1.6.1 did not send it.
 - Podman driver: the driver can read container data from Podman 5.0.

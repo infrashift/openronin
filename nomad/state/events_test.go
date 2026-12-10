@@ -507,8 +507,8 @@ func TestEventsFromChanges_ApplyPlanResultsRequestType(t *testing.T) {
 	msgType := structs.ApplyPlanResultsRequestType
 	req := &structs.ApplyPlanResultsRequest{
 		AllocUpdateRequest: structs.AllocUpdateRequest{
-			Alloc: []*structs.Allocation{alloc, alloc2},
-			Job:   job,
+			AllocsUpdated: []*structs.Allocation{alloc, alloc2},
+			Job:           job,
 		},
 		Deployment: d,
 		EvalID:     eval.ID,

@@ -1068,12 +1068,6 @@ type ApplyPlanResultsRequest struct {
 	// the evaluation itself being updated.
 	EvalID string
 
-	// COMPAT 0.11
-	// NodePreemptions is a slice of allocations from other lower priority jobs
-	// that are preempted. Preempted allocations are marked as evicted.
-	// Deprecated: Replaced with AllocsPreempted which contains only the diff
-	NodePreemptions []*Allocation
-
 	// AllocsPreempted is a slice of allocation diffs from other lower priority jobs
 	// that are preempted. Preempted allocations are marked as evicted.
 	AllocsPreempted []*AllocationDiff
@@ -1095,10 +1089,8 @@ type ApplyPlanResultsRequest struct {
 // to cause evictions or to assign new allocations. Both can be done
 // within a single transaction
 type AllocUpdateRequest struct {
-	// COMPAT 0.11
-	// Alloc is the list of new allocations to assign
-	// Deprecated: Replaced with two separate slices, one containing stopped allocations
-	// and another containing updated allocations
+	// Alloc is the list of allocations that a client updates. The plan
+	// applier does not use it: it sends AllocsStopped and AllocsUpdated.
 	Alloc []*Allocation
 
 	// Allocations to stop. Contains only the diff, not the entire allocation

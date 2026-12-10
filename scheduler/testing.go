@@ -57,8 +57,6 @@ type Harness struct {
 
 	nextIndex     uint64
 	nextIndexLock sync.Mutex
-
-	optimizePlan bool
 }
 
 // NewHarness is used to make a new testing harness
@@ -125,62 +123,32 @@ func (h *Harness) SubmitPlan(plan *structs.Plan) (*structs.PlanResult, State, er
 		EvalID:            plan.EvalID,
 	}
 
-	if h.optimizePlan {
-		stoppedAllocDiffs := make([]*structs.AllocationDiff, 0, len(result.NodeUpdate))
-		for _, updateList := range plan.NodeUpdate {
-			for _, stoppedAlloc := range updateList {
-				stoppedAllocDiffs = append(stoppedAllocDiffs, stoppedAlloc.AllocationDiff())
-			}
+	stoppedAllocDiffs := make([]*structs.AllocationDiff, 0, len(result.NodeUpdate))
+	for _, updateList := range plan.NodeUpdate {
+		for _, stoppedAlloc := range updateList {
+			// The plan applier sets the time of each diff.
+			allocDiff := stoppedAlloc.AllocationDiff()
+			allocDiff.ModifyTime = now
+			stoppedAllocDiffs = append(stoppedAllocDiffs, allocDiff)
 		}
-		req.AllocsStopped = stoppedAllocDiffs
-
-		req.AllocsUpdated = allocsUpdated
-
-		preemptedAllocDiffs := make([]*structs.AllocationDiff, 0, len(result.NodePreemptions))
-		for _, preemptions := range plan.NodePreemptions {
-			for _, preemptedAlloc := range preemptions {
-				allocDiff := preemptedAlloc.AllocationDiff()
-				allocDiff.ModifyTime = now
-				preemptedAllocDiffs = append(preemptedAllocDiffs, allocDiff)
-			}
-		}
-		req.AllocsPreempted = preemptedAllocDiffs
-	} else {
-		// COMPAT 0.11: Handles unoptimized log format
-		var allocs []*structs.Allocation
-
-		allocsStopped := make([]*structs.Allocation, 0, len(result.NodeUpdate))
-		for _, updateList := range plan.NodeUpdate {
-			allocsStopped = append(allocsStopped, updateList...)
-		}
-		allocs = append(allocs, allocsStopped...)
-
-		allocs = append(allocs, allocsUpdated...)
-		updateCreateTimestamp(allocs, now)
-
-		req.Alloc = allocs
-
-		// Set modify time for preempted allocs and flatten them
-		var preemptedAllocs []*structs.Allocation
-		for _, preemptions := range result.NodePreemptions {
-			for _, alloc := range preemptions {
-				alloc.ModifyTime = now
-				preemptedAllocs = append(preemptedAllocs, alloc)
-			}
-		}
-
-		req.NodePreemptions = preemptedAllocs
 	}
+	req.AllocsStopped = stoppedAllocDiffs
+
+	req.AllocsUpdated = allocsUpdated
+
+	preemptedAllocDiffs := make([]*structs.AllocationDiff, 0, len(result.NodePreemptions))
+	for _, preemptions := range plan.NodePreemptions {
+		for _, preemptedAlloc := range preemptions {
+			allocDiff := preemptedAlloc.AllocationDiff()
+			allocDiff.ModifyTime = now
+			preemptedAllocDiffs = append(preemptedAllocDiffs, allocDiff)
+		}
+	}
+	req.AllocsPreempted = preemptedAllocDiffs
 
 	// Apply the full plan
 	err := h.State.UpsertPlanResults(structs.MsgTypeTestSetup, index, &req)
 	return result, nil, err
-}
-
-// OptimizePlan is a function used only for Harness to help set the optimzePlan field,
-// since Harness doesn't have access to a Server object
-func (h *Harness) OptimizePlan(optimize bool) {
-	h.optimizePlan = optimize
 }
 
 func updateCreateTimestamp(allocations []*structs.Allocation, now int64) {

@@ -367,6 +367,12 @@ RUN_QUERY:
 
 // UpsertPlanResults is used to upsert the results of a plan.
 func (s *StateStore) UpsertPlanResults(msgType structs.MessageType, index uint64, results *structs.ApplyPlanResultsRequest) error {
+	// The plan applier sends only allocation diffs. The full allocation list
+	// is for allocation updates from clients.
+	if len(results.Alloc) != 0 {
+		return fmt.Errorf("plan results must not contain full allocations: got %d", len(results.Alloc))
+	}
+
 	snapshot, err := s.Snapshot()
 	if err != nil {
 		return err
@@ -378,12 +384,6 @@ func (s *StateStore) UpsertPlanResults(msgType structs.MessageType, index uint64
 	}
 
 	allocsPreempted, err := snapshot.DenormalizeAllocationDiffSlice(results.AllocsPreempted)
-	if err != nil {
-		return err
-	}
-
-	// COMPAT 0.11: Remove this denormalization when NodePreemptions is removed
-	results.NodePreemptions, err = snapshot.DenormalizeAllocationSlice(results.NodePreemptions)
 	if err != nil {
 		return err
 	}
@@ -425,28 +425,12 @@ func (s *StateStore) UpsertPlanResults(msgType structs.MessageType, index uint64
 		}
 	}
 
-	numAllocs := 0
-	if len(results.Alloc) > 0 || len(results.NodePreemptions) > 0 {
-		// COMPAT 0.11: This branch will be removed, when Alloc is removed
-		// Attach the job to all the allocations. It is pulled out in the payload to
-		// avoid the redundancy of encoding, but should be denormalized prior to
-		// being inserted into MemDB.
-		addComputedAllocAttrs(results.Alloc, results.Job)
-		numAllocs = len(results.Alloc) + len(results.NodePreemptions)
-	} else {
-		// Attach the job to all the allocations. It is pulled out in the payload to
-		// avoid the redundancy of encoding, but should be denormalized prior to
-		// being inserted into MemDB.
-		addComputedAllocAttrs(results.AllocsUpdated, results.Job)
-		numAllocs = len(allocsStopped) + len(results.AllocsUpdated) + len(allocsPreempted)
-	}
+	// The request has the job one time, not in each allocation. Put the job
+	// into each updated allocation before the write to MemDB.
+	addComputedAllocAttrs(results.AllocsUpdated, results.Job)
+	numAllocs := len(allocsStopped) + len(results.AllocsUpdated) + len(allocsPreempted)
 
 	allocsToUpsert := make([]*structs.Allocation, 0, numAllocs)
-
-	// COMPAT 0.11: Both these appends should be removed when Alloc and NodePreemptions are removed
-	allocsToUpsert = append(allocsToUpsert, results.Alloc...)
-	allocsToUpsert = append(allocsToUpsert, results.NodePreemptions...)
-
 	allocsToUpsert = append(allocsToUpsert, allocsStopped...)
 	allocsToUpsert = append(allocsToUpsert, results.AllocsUpdated...)
 	allocsToUpsert = append(allocsToUpsert, allocsPreempted...)
@@ -5824,6 +5808,23 @@ func (s *StateSnapshot) DenormalizeAllocationSlice(allocs []*structs.Allocation)
 	return s.DenormalizeAllocationDiffSlice(allocDiffs)
 }
 
+// clientStatusStates returns the state records of alloc with a record for the
+// new client status of the diff. The record uses the time of the diff, so that
+// each server records the same time. The records do not change if the client
+// status is the same or if the diff has no time.
+func clientStatusStates(alloc *structs.Allocation, allocDiff *structs.AllocationDiff) []*structs.AllocState {
+	if allocDiff.ClientStatus == alloc.ClientStatus || allocDiff.ModifyTime == 0 {
+		return alloc.AllocStates
+	}
+	states := make([]*structs.AllocState, 0, len(alloc.AllocStates)+1)
+	states = append(states, alloc.AllocStates...)
+	return append(states, &structs.AllocState{
+		Field: structs.AllocStateFieldClientStatus,
+		Value: allocDiff.ClientStatus,
+		Time:  time.Unix(0, allocDiff.ModifyTime).UTC(),
+	})
+}
+
 // DenormalizeAllocationDiffSlice queries the Allocation for each AllocationDiff and merges
 // the updated attributes with the existing Allocation, and attaches the Job provided.
 //
@@ -5855,6 +5856,7 @@ func (s *StateSnapshot) DenormalizeAllocationDiffSlice(allocDiffs []*structs.All
 			allocCopy.DesiredDescription = allocDiff.DesiredDescription
 			allocCopy.DesiredStatus = structs.AllocDesiredStatusStop
 			if allocDiff.ClientStatus != "" {
+				allocCopy.AllocStates = clientStatusStates(alloc, allocDiff)
 				allocCopy.ClientStatus = allocDiff.ClientStatus
 			}
 			if allocDiff.FollowupEvalID != "" {

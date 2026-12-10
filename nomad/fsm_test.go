@@ -1771,12 +1771,12 @@ func TestFSM_ApplyPlanResults(t *testing.T) {
 
 	req := structs.ApplyPlanResultsRequest{
 		AllocUpdateRequest: structs.AllocUpdateRequest{
-			Job:   job,
-			Alloc: []*structs.Allocation{alloc},
+			Job:           job,
+			AllocsUpdated: []*structs.Allocation{alloc},
 		},
 		Deployment:      d,
 		EvalID:          eval.ID,
-		NodePreemptions: []*structs.Allocation{alloc1, alloc2},
+		AllocsPreempted: []*structs.AllocationDiff{alloc1.AllocationDiff(), alloc2.AllocationDiff()},
 		PreemptionEvals: []*structs.Evaluation{eval1, eval2},
 	}
 	buf, err := structs.Encode(structs.ApplyPlanResultsRequestType, req)
@@ -1836,11 +1836,10 @@ func TestFSM_ApplyPlanResults(t *testing.T) {
 	fsm.State().UpsertEvals(structs.MsgTypeTestSetup, 2, []*structs.Evaluation{eval})
 
 	evictAlloc.Job = nil
-	evictAlloc.DesiredStatus = structs.AllocDesiredStatusEvict
 	req2 := structs.ApplyPlanResultsRequest{
 		AllocUpdateRequest: structs.AllocUpdateRequest{
-			Job:   job,
-			Alloc: []*structs.Allocation{evictAlloc},
+			Job:           job,
+			AllocsStopped: []*structs.AllocationDiff{evictAlloc.AllocationDiff()},
 		},
 		EvalID: eval.ID,
 	}
@@ -1853,10 +1852,10 @@ func TestFSM_ApplyPlanResults(t *testing.T) {
 	resp = fsm.Apply(log)
 	assert.Nil(resp)
 
-	// Verify we are evicted
+	// Make sure that the allocation stops.
 	out, err = fsm.State().AllocByID(ws, alloc.ID)
 	assert.Nil(err)
-	assert.Equal(structs.AllocDesiredStatusEvict, out.DesiredStatus)
+	assert.Equal(structs.AllocDesiredStatusStop, out.DesiredStatus)
 	assert.NotNil(out.Job)
 	assert.NotEqual(123, out.Job.Priority)
 

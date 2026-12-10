@@ -3513,6 +3513,59 @@ func TestServiceSched_StopAfterClientDisconnect(t *testing.T) {
 	}
 }
 
+// TestServiceSched_StopAfterClientDisconnect_Followup checks that the follow-up
+// evaluation replaces a lost allocation after stop_after_client_disconnect. The
+// harness applies plans in the format of the plan applier.
+func TestServiceSched_StopAfterClientDisconnect_Followup(t *testing.T) {
+	ci.Parallel(t)
+
+	h := NewHarness(t)
+	node := mock.Node()
+	node.Status = structs.NodeStatusDown
+	must.NoError(t, h.State.UpsertNode(structs.MsgTypeTestSetup, h.NextIndex(), node))
+
+	stop := 500 * time.Millisecond
+	job := mock.Job()
+	job.TaskGroups[0].Count = 1
+	job.TaskGroups[0].StopAfterClientDisconnect = &stop
+	must.NoError(t, h.State.UpsertJob(structs.MsgTypeTestSetup, h.NextIndex(), nil, job))
+
+	alloc := mock.Alloc()
+	alloc.Job = job
+	alloc.JobID = job.ID
+	alloc.NodeID = node.ID
+	alloc.Name = "my-job.web[0]"
+	alloc.ClientStatus = structs.AllocClientStatusRunning
+	must.NoError(t, h.State.UpsertAllocs(structs.MsgTypeTestSetup, h.NextIndex(), []*structs.Allocation{alloc}))
+
+	eval := &structs.Evaluation{
+		Namespace:   structs.DefaultNamespace,
+		ID:          uuid.Generate(),
+		Priority:    50,
+		TriggeredBy: structs.EvalTriggerNodeUpdate,
+		JobID:       job.ID,
+		NodeID:      node.ID,
+		Status:      structs.EvalStatusPending,
+	}
+	must.NoError(t, h.State.UpsertEvals(structs.MsgTypeTestSetup, h.NextIndex(), []*structs.Evaluation{eval}))
+	must.NoError(t, h.Process(NewServiceScheduler, eval))
+	must.Len(t, 1, h.CreateEvals)
+	followup := h.CreateEvals[0]
+	must.Eq(t, structs.EvalStatusPending, followup.Status)
+
+	// The followup evaluation runs when the delay is over. A new node is
+	// ready to receive the new allocation.
+	time.Sleep(time.Until(followup.WaitUntil) + 100*time.Millisecond)
+	must.NoError(t, h.State.UpsertNode(structs.MsgTypeTestSetup, h.NextIndex(), mock.Node()))
+	must.NoError(t, h.State.UpsertEvals(structs.MsgTypeTestSetup, h.NextIndex(), []*structs.Evaluation{followup}))
+	must.NoError(t, h.Process(NewServiceScheduler, followup))
+
+	allocs, err := h.State.AllocsByJob(nil, job.Namespace, job.ID, false)
+	must.NoError(t, err)
+	must.Len(t, 2, allocs, must.Sprint("the scheduler did not replace the lost allocation"))
+	must.Len(t, 1, h.CreateEvals, must.Sprint("the scheduler delayed the replacement again"))
+}
+
 func TestServiceSched_NodeUpdate(t *testing.T) {
 	ci.Parallel(t)
 
