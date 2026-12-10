@@ -36,4 +36,4 @@ For each `raw_exec` or `exec` task, the two helper processes use about 30 MB of 
 
 ## Analysis (not a measurement)
 
-The project has not decided on a change yet. The executor costs more than `logmon`, so a change must include both helpers.
+[ADR-0015](/decisions/adr-0015-small-go-helpers-for-logmon-and-executor--01a25e5f2b67.md) adds Phase 2d to the roadmap. The executor costs more than `logmon`, so the change includes both helpers.
