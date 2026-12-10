@@ -510,7 +510,7 @@ func TestNetworkIndex_AssignTaskNetwork(t *testing.T) {
 
 	allocs := []*Allocation{
 		{
-			TaskResources: map[string]*Resources{
+			AllocatedResources: &AllocatedResources{Tasks: map[string]*AllocatedTaskResources{
 				"web": {
 					Networks: []*NetworkResource{
 						{
@@ -521,10 +521,10 @@ func TestNetworkIndex_AssignTaskNetwork(t *testing.T) {
 						},
 					},
 				},
-			},
+			}},
 		},
 		{
-			TaskResources: map[string]*Resources{
+			AllocatedResources: &AllocatedResources{Tasks: map[string]*AllocatedTaskResources{
 				"api": {
 					Networks: []*NetworkResource{
 						{
@@ -535,7 +535,7 @@ func TestNetworkIndex_AssignTaskNetwork(t *testing.T) {
 						},
 					},
 				},
-			},
+			}},
 		},
 	}
 	idx.AddAllocs(allocs)
@@ -639,59 +639,6 @@ func TestNetworkIndex_AssignTaskNetwork_Dynamic_Contention(t *testing.T) {
 }
 
 // COMPAT(0.11): Remove in 0.11
-func TestNetworkIndex_AddAllocs_Old(t *testing.T) {
-	ci.Parallel(t)
-
-	idx := NewNetworkIndex()
-	allocs := []*Allocation{
-		{
-			TaskResources: map[string]*Resources{
-				"web": {
-					Networks: []*NetworkResource{
-						{
-							Device:        "eth0",
-							IP:            "192.168.0.100",
-							MBits:         20,
-							ReservedPorts: []Port{{"one", 8000, 0, ""}, {"two", 9000, 0, ""}},
-						},
-					},
-				},
-			},
-		},
-		{
-			TaskResources: map[string]*Resources{
-				"api": {
-					Networks: []*NetworkResource{
-						{
-							Device:        "eth0",
-							IP:            "192.168.0.100",
-							MBits:         50,
-							ReservedPorts: []Port{{"one", 10000, 0, ""}},
-						},
-					},
-				},
-			},
-		},
-	}
-	collide, reason := idx.AddAllocs(allocs)
-	if collide || reason != "" {
-		t.Fatalf("bad")
-	}
-
-	if idx.UsedBandwidth["eth0"] != 70 {
-		t.Fatalf("Bad")
-	}
-	if !idx.UsedPorts["192.168.0.100"].Check(8000) {
-		t.Fatalf("Bad")
-	}
-	if !idx.UsedPorts["192.168.0.100"].Check(9000) {
-		t.Fatalf("Bad")
-	}
-	if !idx.UsedPorts["192.168.0.100"].Check(10000) {
-		t.Fatalf("Bad")
-	}
-}
-
 func TestIntContains(t *testing.T) {
 	ci.Parallel(t)
 

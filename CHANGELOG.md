@@ -133,6 +133,12 @@ change it.
 - The `Resources` and `Reserved` fields of a node in the API. Use
   `NodeResources` and `ReservedResources`. Clients have sent them since
   Nomad 0.9.
+- The `Resources` and `TaskResources` fields of an allocation in the API, and
+  the `SharedResources` field in the server. Use `AllocatedResources`.
+  Servers have set it since Nomad 0.9.
+- The upgrade of client state databases from Nomad 0.8 and later. A client
+  does not start with a state database from another layout version. Stop the
+  agent and remove the client state directory.
 - The scheduler does not accept a `driver.<name>` node attribute without the
   driver information of the node. Nodes have sent driver information since
   Nomad 0.8.

@@ -22,7 +22,8 @@ func (m *ErrDB) Name() string {
 	return "errdb"
 }
 
-func (m *ErrDB) Upgrade() error {
+// CheckVersion returns nil. The database has no layout version.
+func (m *ErrDB) CheckVersion() error {
 	return nil
 }
 

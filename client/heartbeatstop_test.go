@@ -40,11 +40,6 @@ func TestHeartbeatStop_allocHook(t *testing.T) {
 				},
 			},
 		},
-		Resources: &structs.Resources{
-			CPU:      100,
-			MemoryMB: 100,
-			DiskMB:   0,
-		},
 	}
 
 	// alloc added to heartbeatStop.allocs

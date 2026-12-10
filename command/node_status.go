@@ -806,9 +806,15 @@ func getAllocatedResources(client *api.Client, runningAllocs []*api.Allocation, 
 	// Get Resources
 	var cpu, mem, disk int
 	for _, alloc := range runningAllocs {
-		cpu += *alloc.Resources.CPU
-		mem += *alloc.Resources.MemoryMB
-		disk += *alloc.Resources.DiskMB
+		ar := alloc.AllocatedResources
+		if ar == nil {
+			continue
+		}
+		for _, tr := range ar.Tasks {
+			cpu += int(tr.Cpu.CpuShares)
+			mem += int(tr.Memory.MemoryMB)
+		}
+		disk += int(ar.Shared.DiskMB)
 	}
 
 	resources := make([]string, 2)

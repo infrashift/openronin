@@ -1729,7 +1729,6 @@ func TestFSM_ApplyPlanResults(t *testing.T) {
 	fsm.evalBroker.SetEnabled(true)
 	// Create the request and create a deployment
 	alloc := mock.Alloc()
-	alloc.Resources = &structs.Resources{} // COMPAT(0.11): Remove in 0.11, used to bypass resource creation in state store
 	job := alloc.Job
 	alloc.Job = nil
 
@@ -2517,33 +2516,6 @@ func TestFSM_SnapshotRestore_Allocs(t *testing.T) {
 	if !reflect.DeepEqual(alloc2, out2) {
 		t.Fatalf("bad: \n%#v\n%#v", out2, alloc2)
 	}
-}
-
-func TestFSM_SnapshotRestore_Allocs_Canonicalize(t *testing.T) {
-	ci.Parallel(t)
-	// Add some state
-	fsm := testFSM(t)
-	state := fsm.State()
-	alloc := mock.Alloc()
-
-	// remove old versions to force migration path
-	alloc.AllocatedResources = nil
-
-	state.UpsertJobSummary(998, mock.JobSummary(alloc.JobID))
-	state.UpsertAllocs(structs.MsgTypeTestSetup, 1000, []*structs.Allocation{alloc})
-
-	// Verify the contents
-	fsm2 := testSnapshotRestore(t, fsm)
-	state2 := fsm2.State()
-	ws := memdb.NewWatchSet()
-	out, err := state2.AllocByID(ws, alloc.ID)
-	require.NoError(t, err)
-
-	require.NotNil(t, out.AllocatedResources)
-	require.Contains(t, out.AllocatedResources.Tasks, "web")
-
-	alloc.Canonicalize()
-	require.Equal(t, alloc, out)
 }
 
 func TestFSM_SnapshotRestore_Indexes(t *testing.T) {

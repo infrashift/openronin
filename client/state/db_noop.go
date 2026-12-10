@@ -17,7 +17,8 @@ func (n NoopDB) Name() string {
 	return "noopdb"
 }
 
-func (n NoopDB) Upgrade() error {
+// CheckVersion returns nil. The database has no layout version.
+func (n NoopDB) CheckVersion() error {
 	return nil
 }
 

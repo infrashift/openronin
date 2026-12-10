@@ -17,6 +17,7 @@ import (
 	"github.com/hashicorp/nomad/nomad/structs"
 	"github.com/kr/pretty"
 	"github.com/stretchr/testify/require"
+	"go.etcd.io/bbolt"
 )
 
 // assert each implementation satisfies StateDB interface
@@ -305,12 +306,33 @@ func TestStateDB_TaskState(t *testing.T) {
 	})
 }
 
-// TestStateDB_Upgrade asserts calling Upgrade on new databases always
-// succeeds.
-func TestStateDB_Upgrade(t *testing.T) {
+// TestStateDB_CheckVersion asserts that a new database has the version of
+// this agent.
+func TestStateDB_CheckVersion(t *testing.T) {
 	ci.Parallel(t)
 
 	testDB(t, func(t *testing.T, db StateDB) {
-		require.NoError(t, db.Upgrade())
+		require.NoError(t, db.CheckVersion())
 	})
+}
+
+// TestBoltStateDB_CheckVersion_Old asserts that the agent refuses a database
+// with an older layout version or with no version.
+func TestBoltStateDB_CheckVersion_Old(t *testing.T) {
+	ci.Parallel(t)
+
+	for _, version := range [][]byte{{'2'}, nil} {
+		db := setupBoltStateDB(t)
+		err := db.DB().BoltDB().Update(func(tx *bbolt.Tx) error {
+			bkt := tx.Bucket(metaBucketName)
+			if version == nil {
+				return bkt.Delete(metaVersionKey)
+			}
+			return bkt.Put(metaVersionKey, version)
+		})
+		require.NoError(t, err)
+
+		err = db.CheckVersion()
+		require.ErrorContains(t, err, "remove the client state directory")
+	}
 }

@@ -4,6 +4,7 @@
 package state
 
 import (
+	"bytes"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -48,14 +49,9 @@ var (
 	// metaVersionKey is the key the state schema version is stored under.
 	metaVersionKey = []byte("version")
 
-	// metaVersion is the value of the state schema version to detect when
-	// an upgrade is needed. It skips the usual boltdd/msgpack backend to
-	// be as portable and futureproof as possible.
+	// metaVersion is the layout version of the database. It does not use
+	// the usual boltdd/msgpack encoding, so that any version can read it.
 	metaVersion = []byte{'3'}
-
-	// metaUpgradedKey is the key that stores the timestamp of the last
-	// time the schema was upgraded.
-	metaUpgradedKey = []byte("upgraded")
 
 	// allocationsBucketName is the bucket name containing all allocation related
 	// data
@@ -117,9 +113,8 @@ func GetStateDBFactory(devMode bool) NewStateDBFunc {
 // BoltStateDB persists and restores Nomad client state in a boltdb. All
 // methods are safe for concurrent access.
 type BoltStateDB struct {
-	stateDir string
-	db       *boltdd.DB
-	logger   hclog.Logger
+	db     *boltdd.DB
+	logger hclog.Logger
 }
 
 // NewBoltStateDB creates or opens an existing boltdb state file or returns an
@@ -146,9 +141,8 @@ func NewBoltStateDB(logger hclog.Logger, stateDir string) (StateDB, error) {
 	}
 
 	sdb := &BoltStateDB{
-		stateDir: stateDir,
-		db:       db,
-		logger:   logger,
+		db:     db,
+		logger: logger,
 	}
 
 	// If db did not already exist, initialize metadata fields
@@ -718,52 +712,35 @@ func (s *BoltStateDB) updateWithOptions(opts []WriteOption, updateFn func(tx *bo
 	}
 }
 
-// Upgrade bolt state db from 0.8 schema to 0.9 schema. Noop if already using
-// 0.9 schema. Creates a backup before upgrading.
-func (s *BoltStateDB) Upgrade() error {
-	// Check to see if the underlying DB needs upgrading.
-	upgrade09, upgrade13, err := NeedsUpgrade(s.db.BoltDB())
+// CheckVersion returns an error if the layout version of the database is not
+// the version of this agent. The agent does not change the layout of a
+// database from an older version.
+func (s *BoltStateDB) CheckVersion() error {
+	return s.db.View(func(tx *boltdd.Tx) error {
+		return checkMeta(tx.BoltTx())
+	})
+}
+
+// checkMeta compares the layout version in the metadata bucket with
+// metaVersion.
+func checkMeta(tx *bbolt.Tx) error {
+	var version []byte
+	if bkt := tx.Bucket(metaBucketName); bkt != nil {
+		version = bkt.Get(metaVersionKey)
+	}
+	if !bytes.Equal(version, metaVersion) {
+		return fmt.Errorf("client state database has layout version %q, but this agent reads only version %q: stop the agent and remove the client state directory", version, metaVersion)
+	}
+	return nil
+}
+
+// addMeta writes the layout version to the metadata bucket of a new database.
+func addMeta(tx *bbolt.Tx) error {
+	bkt, err := tx.CreateBucketIfNotExists(metaBucketName)
 	if err != nil {
 		return err
 	}
-	if !upgrade09 && !upgrade13 {
-		// No upgrade needed!
-		return nil
-	}
-
-	// Upgraded needed. Backup the boltdb first.
-	backupFileName := filepath.Join(s.stateDir, "state.db.backup")
-	if err := backupDB(s.db.BoltDB(), backupFileName); err != nil {
-		return fmt.Errorf("error backing up state db: %v", err)
-	}
-
-	// Perform the upgrade
-	if err := s.db.Update(func(tx *boltdd.Tx) error {
-
-		if upgrade09 {
-			if err := UpgradeAllocs(s.logger, tx); err != nil {
-				return err
-			}
-		}
-
-		// Add standard metadata
-		if err := addMeta(tx.BoltTx()); err != nil {
-			return err
-		}
-
-		// Write the time the upgrade was done
-		bkt, err := tx.CreateBucketIfNotExists(metaBucketName)
-		if err != nil {
-			return err
-		}
-
-		return bkt.Put(metaUpgradedKey, time.Now().Format(time.RFC3339))
-	}); err != nil {
-		return err
-	}
-
-	s.logger.Info("successfully upgraded state")
-	return nil
+	return bkt.Put(metaVersionKey, metaVersion)
 }
 
 // DB allows access to the underlying BoltDB for testing purposes.

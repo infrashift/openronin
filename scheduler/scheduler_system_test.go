@@ -799,7 +799,7 @@ func TestSystemSched_JobModify_InPlace(t *testing.T) {
 	// Verify the network did not change
 	rp := structs.Port{Label: "admin", Value: 5000}
 	for _, alloc := range out {
-		for _, resources := range alloc.TaskResources {
+		for _, resources := range alloc.AllocatedResources.Tasks {
 			require.Equal(t, rp, resources.Networks[0].ReservedPorts[0])
 		}
 	}

@@ -945,9 +945,8 @@ func TestClient_AddAllocError(t *testing.T) {
 	}
 	alloc1.ClientStatus = structs.AllocClientStatusPending
 
-	// Set these two fields to nil to cause alloc runner creation to fail
+	// Set this field to nil, so that the client cannot create the alloc runner
 	alloc1.AllocatedResources = nil
-	alloc1.TaskResources = nil
 
 	state := s1.State()
 	err := state.UpsertJob(structs.MsgTypeTestSetup, 100, nil, job)

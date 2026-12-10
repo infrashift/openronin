@@ -15,10 +15,9 @@ type StateDB interface {
 	// Name of implementation.
 	Name() string
 
-	// Upgrade ensures the layout of the database is at the latest version
-	// or returns an error. Corrupt data will be dropped when possible.
-	// Errors should be considered critical and unrecoverable.
-	Upgrade() error
+	// CheckVersion returns an error if the layout version of the database
+	// is not the version of this agent.
+	CheckVersion() error
 
 	// GetAllAllocations returns all valid allocations and a map of
 	// allocation IDs to retrieval errors.

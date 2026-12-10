@@ -572,14 +572,9 @@ func (c *Client) init() error {
 		return fmt.Errorf("failed to open state database: %v", err)
 	}
 
-	// Upgrade the state database
-	if err := db.Upgrade(); err != nil {
-		// Upgrade only returns an error on critical persistence
-		// failures in which an operator should intervene before the
-		// node is accessible. Upgrade drops and logs corrupt state it
-		// encounters, so failing to start the agent should be extremely
-		// rare.
-		return fmt.Errorf("failed to upgrade state database: %v", err)
+	// Refuse a state database that an older agent wrote.
+	if err := db.CheckVersion(); err != nil {
+		return fmt.Errorf("failed to open state database: %w", err)
 	}
 
 	c.stateDB = db
@@ -3151,7 +3146,6 @@ func (c *Client) getAllocatedResources(selfNode *structs.Node) *structs.Comparab
 		}
 
 		// Add the resources
-		// COMPAT(0.11): Just use the allocated resources
 		allocated.Add(alloc.ComparableResources())
 
 		// Add the used network
@@ -3164,16 +3158,6 @@ func (c *Client) getAllocatedResources(selfNode *structs.Node) *structs.Comparab
 							allocatedDeviceMbits[dev] += allocatedNetwork.MBits
 							break
 						}
-					}
-				}
-			}
-		} else if alloc.Resources != nil {
-			for _, allocatedNetwork := range alloc.Resources.Networks {
-				for cidr, dev := range cidrToDevice {
-					ip := net.ParseIP(allocatedNetwork.IP)
-					if cidr.Contains(ip) {
-						allocatedDeviceMbits[dev] += allocatedNetwork.MBits
-						break
 					}
 				}
 			}

@@ -29,7 +29,6 @@ func NewDeviceAccounter(n *Node) *DeviceAccounter {
 	numDevices := 0
 	var devices []*NodeDeviceResource
 
-	// COMPAT(0.11): Remove in 0.11
 	if n.NodeResources != nil {
 		numDevices = len(n.NodeResources.Devices)
 		devices = n.NodeResources.Devices
@@ -68,9 +67,7 @@ func (d *DeviceAccounter) AddAllocs(allocs []*Allocation) (collision bool) {
 			continue
 		}
 
-		// COMPAT(0.11): Remove in 0.11
-		// If the alloc doesn't have the new style resources, it can't have
-		// devices
+		// An allocation without allocated resources has no devices.
 		if a.AllocatedResources == nil {
 			continue
 		}

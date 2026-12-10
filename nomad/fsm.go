@@ -1387,7 +1387,7 @@ func (n *nomadFSM) restoreImpl(old io.ReadCloser, filter *FSMFilter) error {
 				return err
 			}
 			if filter.Include(alloc) {
-				alloc.Canonicalize() // Handle upgrade path
+				alloc.Canonicalize()
 				if err := restore.AllocRestore(alloc); err != nil {
 					return err
 				}

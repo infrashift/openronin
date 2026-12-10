@@ -59,7 +59,8 @@ func (m *MemDB) Name() string {
 	return "memdb"
 }
 
-func (m *MemDB) Upgrade() error {
+// CheckVersion returns nil. The database has no layout version.
+func (m *MemDB) CheckVersion() error {
 	return nil
 }
 

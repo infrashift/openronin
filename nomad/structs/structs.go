@@ -2544,40 +2544,6 @@ func (r *Resources) Copy() *Resources {
 	return newR
 }
 
-// NetIndex finds the matching net index using device name
-// COMPAT(0.10): Remove in 0.10
-func (r *Resources) NetIndex(n *NetworkResource) int {
-	return r.Networks.NetIndex(n)
-}
-
-// Add adds the resources of the delta to this, potentially
-// returning an error if not possible.
-// COMPAT(0.10): Remove in 0.10
-func (r *Resources) Add(delta *Resources) {
-	if delta == nil {
-		return
-	}
-
-	r.CPU += delta.CPU
-	r.MemoryMB += delta.MemoryMB
-	if delta.MemoryMaxMB > 0 {
-		r.MemoryMaxMB += delta.MemoryMaxMB
-	} else {
-		r.MemoryMaxMB += delta.MemoryMB
-	}
-	r.DiskMB += delta.DiskMB
-
-	for _, n := range delta.Networks {
-		// Find the matching interface by IP or CIDR
-		idx := r.NetIndex(n)
-		if idx == -1 {
-			r.Networks = append(r.Networks, n.Copy())
-		} else {
-			r.Networks[idx].Add(n)
-		}
-	}
-}
-
 // GoString returns the string representation of the Resources struct.
 //
 // COMPAT(0.10): Remove in 0.10
@@ -3735,21 +3701,6 @@ func (a *AllocatedResources) Comparable() *ComparableResources {
 	}
 
 	return c
-}
-
-// OldTaskResources returns the pre-0.9.0 map of task resources
-func (a *AllocatedResources) OldTaskResources() map[string]*Resources {
-	m := make(map[string]*Resources, len(a.Tasks))
-	for name, res := range a.Tasks {
-		m[name] = &Resources{
-			CPU:         int(res.Cpu.CpuShares),
-			MemoryMB:    int(res.Memory.MemoryMB),
-			MemoryMaxMB: int(res.Memory.MemoryMaxMB),
-			Networks:    res.Networks,
-		}
-	}
-
-	return m
 }
 
 func (a *AllocatedResources) Canonicalize() {
@@ -10068,25 +10019,6 @@ type Allocation struct {
 	// TaskGroup is the name of the task group that should be run
 	TaskGroup string
 
-	// COMPAT(0.11): Remove in 0.11
-	// Resources is the total set of resources allocated as part
-	// of this allocation of the task group. Dynamic ports will be set by
-	// the scheduler.
-	Resources *Resources
-
-	// SharedResources are the resources that are shared by all the tasks in an
-	// allocation
-	// Deprecated: use AllocatedResources.Shared instead.
-	// Keep field to allow us to handle upgrade paths from old versions
-	SharedResources *Resources
-
-	// TaskResources is the set of resources allocated to each
-	// task. These should sum to the total Resources. Dynamic ports will be
-	// set by the scheduler.
-	// Deprecated: use AllocatedResources.Tasks instead.
-	// Keep field to allow us to handle upgrade paths from old versions
-	TaskResources map[string]*Resources
-
 	// AllocatedResources is the total resources allocated for the task group.
 	AllocatedResources *AllocatedResources
 
@@ -10232,33 +10164,8 @@ func (a *Allocation) CopySkipJob() *Allocation {
 	return a.copyImpl(false)
 }
 
-// Canonicalize Allocation to ensure fields are initialized to the expectations
-// of this version of Nomad. Should be called when restoring persisted
-// Allocations or receiving Allocations from Nomad agents potentially on an
-// older version of Nomad.
+// Canonicalize sets the defaults of the job of the allocation.
 func (a *Allocation) Canonicalize() {
-	if a.AllocatedResources == nil && a.TaskResources != nil {
-		ar := AllocatedResources{}
-
-		tasks := make(map[string]*AllocatedTaskResources, len(a.TaskResources))
-		for name, tr := range a.TaskResources {
-			atr := AllocatedTaskResources{}
-			atr.Cpu.CpuShares = int64(tr.CPU)
-			atr.Memory.MemoryMB = int64(tr.MemoryMB)
-			atr.Networks = tr.Networks.Copy()
-
-			tasks[name] = &atr
-		}
-		ar.Tasks = tasks
-
-		if a.SharedResources != nil {
-			ar.Shared.DiskMB = int64(a.SharedResources.DiskMB)
-			ar.Shared.Networks = a.SharedResources.Networks.Copy()
-		}
-
-		a.AllocatedResources = &ar
-	}
-
 	a.Job.Canonicalize()
 }
 
@@ -10274,16 +10181,6 @@ func (a *Allocation) copyImpl(job bool) *Allocation {
 	}
 
 	na.AllocatedResources = na.AllocatedResources.Copy()
-	na.Resources = na.Resources.Copy()
-	na.SharedResources = na.SharedResources.Copy()
-
-	if a.TaskResources != nil {
-		tr := make(map[string]*Resources, len(na.TaskResources))
-		for task, resource := range na.TaskResources {
-			tr[task] = resource.Copy()
-		}
-		na.TaskResources = tr
-	}
 
 	na.Metrics = na.Metrics.Copy()
 	na.DeploymentStatus = na.DeploymentStatus.Copy()
@@ -10637,40 +10534,13 @@ func (a *Allocation) SetEventDisplayMessages() {
 // handling upgrade paths. After 0.11 calls to this should be replaced with:
 // alloc.AllocatedResources.Comparable()
 //
-// COMPAT(0.11): Remove in 0.11
+// ComparableResources returns the resources of the allocation. An allocation
+// without allocated resources uses no resources.
 func (a *Allocation) ComparableResources() *ComparableResources {
-	// Alloc already has 0.9+ behavior
-	if a.AllocatedResources != nil {
-		return a.AllocatedResources.Comparable()
+	if a.AllocatedResources == nil {
+		return &ComparableResources{}
 	}
-
-	var resources *Resources
-	if a.Resources != nil {
-		resources = a.Resources
-	} else if a.TaskResources != nil {
-		resources = new(Resources)
-		resources.Add(a.SharedResources)
-		for _, taskResource := range a.TaskResources {
-			resources.Add(taskResource)
-		}
-	}
-
-	// Upgrade path
-	return &ComparableResources{
-		Flattened: AllocatedTaskResources{
-			Cpu: AllocatedCpuResources{
-				CpuShares: int64(resources.CPU),
-			},
-			Memory: AllocatedMemoryResources{
-				MemoryMB:    int64(resources.MemoryMB),
-				MemoryMaxMB: int64(resources.MemoryMaxMB),
-			},
-			Networks: resources.Networks,
-		},
-		Shared: AllocatedSharedResources{
-			DiskMB: int64(resources.DiskMB),
-		},
-	}
+	return a.AllocatedResources.Comparable()
 }
 
 // LookupTask by name from the Allocation. Returns nil if the Job is not set, the
@@ -11909,9 +11779,6 @@ func (p *Plan) AppendStoppedAlloc(alloc *Allocation, desiredDesc, clientStatus, 
 	// Normalize the job
 	newAlloc.Job = nil
 
-	// Strip the resources as it can be rebuilt.
-	newAlloc.Resources = nil
-
 	newAlloc.DesiredStatus = AllocDesiredStatusStop
 	newAlloc.DesiredDescription = desiredDesc
 
@@ -11943,15 +11810,9 @@ func (p *Plan) AppendPreemptedAlloc(alloc *Allocation, preemptingAllocID string)
 	desiredDesc := fmt.Sprintf("Preempted by alloc ID %v", preemptingAllocID)
 	newAlloc.DesiredDescription = desiredDesc
 
-	// TaskResources are needed by the plan applier to check if allocations fit
-	// after removing preempted allocations
-	if alloc.AllocatedResources != nil {
-		newAlloc.AllocatedResources = alloc.AllocatedResources
-	} else {
-		// COMPAT Remove in version 0.11
-		newAlloc.TaskResources = alloc.TaskResources
-		newAlloc.SharedResources = alloc.SharedResources
-	}
+	// The plan applier needs the resources to check if the allocations fit
+	// after it removes the preempted allocations.
+	newAlloc.AllocatedResources = alloc.AllocatedResources
 
 	// Append this alloc to slice for this node
 	node := alloc.NodeID
@@ -11961,9 +11822,6 @@ func (p *Plan) AppendPreemptedAlloc(alloc *Allocation, preemptingAllocID string)
 
 // AppendUnknownAlloc marks an allocation as unknown.
 func (p *Plan) AppendUnknownAlloc(alloc *Allocation) {
-	// Strip the resources as they can be rebuilt.
-	alloc.Resources = nil
-
 	existing := p.NodeAllocation[alloc.NodeID]
 	p.NodeAllocation[alloc.NodeID] = append(existing, alloc)
 }

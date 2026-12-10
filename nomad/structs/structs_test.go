@@ -3348,113 +3348,6 @@ func TestUpdateStrategy_Validate(t *testing.T) {
 	)
 }
 
-func TestResource_NetIndex(t *testing.T) {
-	ci.Parallel(t)
-
-	r := &Resources{
-		Networks: []*NetworkResource{
-			{Device: "eth0"},
-			{Device: "lo0"},
-			{Device: ""},
-		},
-	}
-	if idx := r.NetIndex(&NetworkResource{Device: "eth0"}); idx != 0 {
-		t.Fatalf("Bad: %d", idx)
-	}
-	if idx := r.NetIndex(&NetworkResource{Device: "lo0"}); idx != 1 {
-		t.Fatalf("Bad: %d", idx)
-	}
-	if idx := r.NetIndex(&NetworkResource{Device: "eth1"}); idx != -1 {
-		t.Fatalf("Bad: %d", idx)
-	}
-}
-
-func TestResource_Add(t *testing.T) {
-	ci.Parallel(t)
-
-	r1 := &Resources{
-		CPU:      2000,
-		MemoryMB: 2048,
-		DiskMB:   10000,
-		Networks: []*NetworkResource{
-			{
-				CIDR:          "10.0.0.0/8",
-				MBits:         100,
-				ReservedPorts: []Port{{"ssh", 22, 0, ""}},
-			},
-		},
-	}
-	r2 := &Resources{
-		CPU:      2000,
-		MemoryMB: 1024,
-		DiskMB:   5000,
-		Networks: []*NetworkResource{
-			{
-				IP:            "10.0.0.1",
-				MBits:         50,
-				ReservedPorts: []Port{{"web", 80, 0, ""}},
-			},
-		},
-	}
-
-	r1.Add(r2)
-
-	expect := &Resources{
-		CPU:      3000,
-		MemoryMB: 3072,
-		DiskMB:   15000,
-		Networks: []*NetworkResource{
-			{
-				CIDR:          "10.0.0.0/8",
-				MBits:         150,
-				ReservedPorts: []Port{{"ssh", 22, 0, ""}, {"web", 80, 0, ""}},
-			},
-		},
-	}
-
-	if !reflect.DeepEqual(expect.Networks, r1.Networks) {
-		t.Fatalf("bad: %#v %#v", expect, r1)
-	}
-}
-
-func TestResource_Add_Network(t *testing.T) {
-	ci.Parallel(t)
-
-	r1 := &Resources{}
-	r2 := &Resources{
-		Networks: []*NetworkResource{
-			{
-				MBits:        50,
-				DynamicPorts: []Port{{"http", 0, 80, ""}, {"https", 0, 443, ""}},
-			},
-		},
-	}
-	r3 := &Resources{
-		Networks: []*NetworkResource{
-			{
-				MBits:        25,
-				DynamicPorts: []Port{{"admin", 0, 8080, ""}},
-			},
-		},
-	}
-
-	r1.Add(r2)
-	r1.Add(r3)
-
-	expect := &Resources{
-		Networks: []*NetworkResource{
-			{
-				MBits:        75,
-				DynamicPorts: []Port{{"http", 0, 80, ""}, {"https", 0, 443, ""}, {"admin", 0, 8080, ""}},
-			},
-		},
-	}
-
-	if !reflect.DeepEqual(expect.Networks, r1.Networks) {
-		t.Fatalf("bad: %#v %#v", expect.Networks[0], r1.Networks[0])
-	}
-}
-
 func TestComparableResources_Subtract(t *testing.T) {
 	ci.Parallel(t)
 
@@ -4786,8 +4679,6 @@ func TestPlan_AppendPreemptedAllocAppendsAllocWithUpdatedAttrs(t *testing.T) {
 		DesiredStatus:         AllocDesiredStatusEvict,
 		DesiredDescription:    fmt.Sprintf("Preempted by alloc ID %v", preemptingAllocID),
 		AllocatedResources:    alloc.AllocatedResources,
-		TaskResources:         alloc.TaskResources,
-		SharedResources:       alloc.SharedResources,
 	}
 	assert.Equal(t, expectedAlloc, appendedAlloc)
 }
@@ -5927,61 +5818,6 @@ func TestAllocation_NeedsToReconnect(t *testing.T) {
 	}
 }
 
-func TestAllocation_Canonicalize_Old(t *testing.T) {
-	ci.Parallel(t)
-
-	alloc := MockAlloc()
-	alloc.AllocatedResources = nil
-	alloc.TaskResources = map[string]*Resources{
-		"web": {
-			CPU:      500,
-			MemoryMB: 256,
-			Networks: []*NetworkResource{
-				{
-					Device:        "eth0",
-					IP:            "192.168.0.100",
-					ReservedPorts: []Port{{Label: "admin", Value: 5000}},
-					MBits:         50,
-					DynamicPorts:  []Port{{Label: "http", Value: 9876}},
-				},
-			},
-		},
-	}
-	alloc.SharedResources = &Resources{
-		DiskMB: 150,
-	}
-	alloc.Canonicalize()
-
-	expected := &AllocatedResources{
-		Tasks: map[string]*AllocatedTaskResources{
-			"web": {
-				Cpu: AllocatedCpuResources{
-					CpuShares: 500,
-				},
-				Memory: AllocatedMemoryResources{
-					MemoryMB: 256,
-				},
-				Networks: []*NetworkResource{
-					{
-						Device:        "eth0",
-						IP:            "192.168.0.100",
-						ReservedPorts: []Port{{Label: "admin", Value: 5000}},
-						MBits:         50,
-						DynamicPorts:  []Port{{Label: "http", Value: 9876}},
-					},
-				},
-			},
-		},
-		Shared: AllocatedSharedResources{
-			DiskMB: 150,
-		},
-	}
-
-	require.Equal(t, expected, alloc.AllocatedResources)
-}
-
-// TestAllocation_Canonicalize_New asserts that an alloc with latest
-// schema isn't modified with Canonicalize
 func TestAllocation_Canonicalize_New(t *testing.T) {
 	ci.Parallel(t)
 
