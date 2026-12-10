@@ -17,4 +17,5 @@
 * [ADR-0011: Build system and quality gates](adr-0011-build-system-and-quality-gates--01a25e197e89.md) - zmake is the default with Make parity, and semscope, lexiscope, golangci-lint, whac and govulncheck gate each change.
 * [ADR-0012: Fix CVEs, then bugs](adr-0012-fix-cves-then-bugs--01a25e197e95.md) - After the removals, fix the applicable CVEs first and the valid bugs second, each with a test.
 * [ADR-0013: Assertions only for program invariants](adr-0013-assertions-only-for-program-invariants--01a25e2d5124.md) - assert.That checks invariants that the program controls; outside data gets an error.
+* [ADR-0014: Remove the codecgen encoder](adr-0014-remove-the-codecgen-encoder--01a25e45ef5e.md) - All builds use the go-msgpack reflection encoder, which obeys the json tag; this closes CVE-2024-12678.
 

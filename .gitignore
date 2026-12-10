@@ -68,7 +68,6 @@ volume.hcl
 nomad_linux_amd64
 nomad_darwin_amd64
 TODO.md
-codecgen-*.generated.go
 **/structs.generated.go
 GNUMakefile.local
 
