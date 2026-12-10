@@ -15,10 +15,12 @@ description: "The keyring root key signs workload identity tokens, so the keyrin
 
 ## Summary
 
-The keyring in `nomad/encrypter.go` has one root key for each key ID. Two functions use the root key:
+The keyring in `nomad/encrypter.go` has one root key for each key ID. In Nomad 1.6.1, two functions used the root key:
 
-- AES-GCM encryption. Only Nomad Variables use it.
+- AES-GCM encryption. Only Nomad Variables used it. Phase 2 removed it.
 - Ed25519 signatures for workload identity tokens. The code makes the private key from the root key with `ed25519.NewKeyFromSeed(rootKey.Key)`.
+
+The algorithm name in the key metadata is still `aes256-gcm`. The name is part of the API and the keystore files, and it now only means "a random key of 32 bytes". The keyring refuses a key of a different length, because `ed25519.NewKeyFromSeed` panics on it. The key can come from a peer or from the keystore on disk.
 
 ## Users of workload identity
 
@@ -30,7 +32,7 @@ The keyring in `nomad/encrypter.go` has one root key for each key ID. Two functi
 
 ## Rule
 
-When you remove Variables, remove only these parts:
+When you remove Variables, remove only these parts (Phase 2 did this):
 
 - `Encrypt` and `Decrypt`.
 - The full rotation (`-full`, `RootKeyStateRekeying`, `CoreJobVariablesRekey`).

@@ -39,7 +39,7 @@ Nomad Variables keep secret and configuration data in the Nomad Raft state. Cons
 - The client always denies the four template functions. The `function_denylist` of the client cannot allow them again, because the client adds them to each list (`client/allocrunner/taskrunner/template/denylist.go`).
 - `api/variables.go` stays for now. consul-template v0.31.0 imports the `api` module of this tree through the `replace` directive, and its `nomadVar` functions need these types to compile. The server has no Variables endpoint, so these API calls get 404 Not Found. Phase 4 must remove this file together with the update or the fork of consul-template.
 - The ACL `variables` block and the implicit read access of each workload to the `nomad/jobs/...` paths of its job are gone. The HCL decoder ignores unknown keys, so the parser refuses a `variables` block with an error. Without this check, an old policy loads and does not show that it gives no access.
-- The encryption functions of the keyring (`Encrypt` and `Decrypt`) go in a separate commit.
+- The keyring has no AES cipher now: `Encrypt`, `Decrypt` and the `cipher` field of each key set are gone. The keyring refuses a root key that does not have 32 bytes, because the key is the seed of the Ed25519 private key. See [Keyring and workload identity](/architecture/keyring-and-workload-identity--01a25e197ddb.md).
 
 ## Consequences
 
