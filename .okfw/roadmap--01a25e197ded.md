@@ -24,6 +24,7 @@ description: "The phases of the OpenRonin fork and the clean-room features after
 | 3 | Rename to OpenRonin. Set the version to v0.1.0. See [ADR-0017](/decisions/adr-0017-first-release-is-v0-1-0--01a25e85a325.md) |
 | 4 | Go 1.27 and dependency upgrades |
 | 5 | CUE replaces HCL |
+| 5b | The agent reads its settings only from CUE files. Only `-config`, `-dev`, `-dev-connect`, `-t` and `-validate` stay. See [ADR-0021](/decisions/adr-0021-agent-configuration-comes-only-from-cue-files--01a26080d68b.md) |
 
 ## After phase 5 (clean-room, from public documents only)
 

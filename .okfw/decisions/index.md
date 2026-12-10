@@ -24,4 +24,5 @@
 * [ADR-0018: No update check](adr-0018-no-update-check--01a25e8f3faf.md) - OpenRonin agents do not connect to HashiCorp; OpenRonin removes the go-checkpoint update check.
 * [ADR-0019: Imported code ratchets from its import](adr-0019-imported-code-ratchets-from-its-import--01a25fe16b20.md) - The lint gates check imported MPL-2.0 code only on the lines that change after its import commit.
 * [ADR-0020: Podman privilege gates](adr-0020-podman-privilege-gates--01a26017d481.md) - The Podman driver refuses privileged mode, extra capabilities and host volumes unless the plugin configuration allows them.
+* [ADR-0021: Agent configuration comes only from CUE files](adr-0021-agent-configuration-comes-only-from-cue-files--01a26080d68b.md) - The agent reads its settings only from CUE files: no overlapping flags, no environment variables, secrets from files, declared tags.
 
