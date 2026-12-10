@@ -3,6 +3,9 @@
 package main
 
 import (
+	"os"
+	"os/exec"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -127,6 +130,44 @@ func TestParseOptions(t *testing.T) {
 		_, err := parseOptions(tc.args, &stderr)
 		if (err != nil) != tc.err {
 			t.Fatalf("%v: error %v, want error %v", tc.args, err, tc.err)
+		}
+	}
+}
+
+// TestCollectChangesFromSubdirectory makes sure that the command finds
+// untracked files in all of the repository. The scripts run the command in
+// tools/, and an untracked file at the root must count as changed.
+func TestCollectChangesFromSubdirectory(t *testing.T) {
+	root := t.TempDir()
+	run := func(args ...string) {
+		t.Helper()
+		// The arguments are constants of this test. No shell starts.
+		cmd := exec.CommandContext(t.Context(), "git", append([]string{"-c", "user.name=t", "-c", "user.email=t@t"}, args...)...) //nolint:gosec // G204: see the comment above.
+		cmd.Dir = root
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("git %v: %v: %s", args, err, out)
+		}
+	}
+	run("init", "-q")
+	run("commit", "-q", "--allow-empty", "-m", "base")
+	sub := filepath.Join(root, "tools")
+	if err := os.MkdirAll(sub, 0o750); err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range []string{filepath.Join(root, "top.md"), filepath.Join(sub, "inner.go")} {
+		if err := os.WriteFile(p, []byte("x\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	t.Chdir(sub)
+
+	got, err := collectChanges("HEAD")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, path := range []string{"top.md", "tools/inner.go"} {
+		if _, ok := got[path]; !ok {
+			t.Fatalf("collectChanges did not find the untracked file %q: %v", path, got)
 		}
 	}
 }

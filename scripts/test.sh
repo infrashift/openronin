@@ -25,6 +25,11 @@ done
 [[ -x bin/nomad ]] || { echo "bin/nomad is missing: run 'zmake dev' first" >&2; exit 2; }
 export PATH="$root/bin:${TOOLS:-$root/.tools}/bin:$PATH"
 
+# ci.Parallel runs a test in parallel only when CI is not true. Nomad 1.6.1
+# CI set CI to true. Many tests stop their server with "defer" before their
+# parallel subtests start. Thus these tests fail when CI is not true.
+export CI="${CI:-true}"
+
 # Nomad 1.6.1 CI ran a failed test again, up to 3 times, because some tests
 # depend on timing. This script runs it again up to 2 times. A test that
 # passes on a second run is flaky. The rerun report lists each flaky test. Add
