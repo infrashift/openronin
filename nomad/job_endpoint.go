@@ -20,6 +20,7 @@ import (
 	"github.com/hashicorp/go-set"
 	"github.com/hashicorp/nomad/acl"
 	"github.com/hashicorp/nomad/helper"
+	"github.com/hashicorp/nomad/helper/assert"
 	"github.com/hashicorp/nomad/helper/pointer"
 	"github.com/hashicorp/nomad/helper/uuid"
 	"github.com/hashicorp/nomad/nomad/state"
@@ -321,17 +322,6 @@ func (j *Job) Register(args *structs.JobRegisterRequest, reply *structs.JobRegis
 		}
 	}
 
-	// Submit a multiregion job to other regions (enterprise only).
-	// The job will have its region interpolated.
-	var newVersion uint64
-	if existingJob != nil {
-		newVersion = existingJob.Version + 1
-	}
-	isRunner, err := j.multiregionRegister(args, reply, newVersion)
-	if err != nil {
-		return err
-	}
-
 	// Create a new evaluation
 	now := time.Now().UnixNano()
 	submittedEval := false
@@ -365,50 +355,16 @@ func (j *Job) Register(args *structs.JobRegisterRequest, reply *structs.JobRegis
 	}
 
 	// Check if the job has changed at all
-	specChanged, err := j.multiregionSpecChanged(existingJob, args)
-	if err != nil {
-		return err
-	}
-
-	if existingJob == nil || specChanged {
-
-		if eval != nil {
-			args.Eval = eval
-			submittedEval = true
-		}
-
-		// Pre-register a deployment if necessary.
-		args.Deployment = j.multiregionCreateDeployment(job, eval)
-
-		// Commit this update via Raft
-		_, index, err := j.srv.raftApply(structs.JobRegisterRequestType, args)
+	if existingJob == nil || existingJob.SpecChanged(args.Job) {
+		submittedEval, err = j.applyJobRegister(args, reply, eval)
 		if err != nil {
-			j.logger.Error("registering job failed", "error", err)
 			return err
 		}
-
-		// Populate the reply with job information
-		reply.JobModifyIndex = index
-		reply.Index = index
-
-		if submittedEval {
-			reply.EvalCreateIndex = index
-		}
-
 	} else {
 		reply.JobModifyIndex = existingJob.JobModifyIndex
 	}
 
-	// used for multiregion start
-	args.Job.JobModifyIndex = reply.JobModifyIndex
-
 	if eval == nil {
-		// For dispatch jobs we return early, so we need to drop regions
-		// here rather than after eval for deployments is kicked off
-		err = j.multiregionDrop(args, reply)
-		if err != nil {
-			return err
-		}
 		return nil
 	}
 
@@ -430,22 +386,6 @@ func (j *Job) Register(args *structs.JobRegisterRequest, reply *structs.JobRegis
 
 		reply.EvalCreateIndex = evalIndex
 		reply.Index = evalIndex
-	}
-
-	// Kick off a multiregion deployment (enterprise only).
-	if isRunner {
-		err = j.multiregionStart(args, reply)
-		if err != nil {
-			return err
-		}
-		// We drop any unwanted regions only once we know all jobs have
-		// been registered and we've kicked off the deployment. This keeps
-		// dropping regions close in semantics to dropping task groups in
-		// single-region deployments
-		err = j.multiregionDrop(args, reply)
-		if err != nil {
-			return err
-		}
 	}
 
 	return nil
@@ -485,6 +425,30 @@ func getSignalConstraint(signals []string) *structs.Constraint {
 		LTarget: "${attr.os.signals}",
 		RTarget: strings.Join(signals, ","),
 	}
+}
+
+// applyJobRegister writes the job to Raft. If eval is not nil, the same Raft
+// entry also holds the evaluation. The function sets the indexes of reply. It
+// returns true when the Raft entry holds the evaluation.
+func (j *Job) applyJobRegister(args *structs.JobRegisterRequest, reply *structs.JobRegisterResponse,
+	eval *structs.Evaluation,
+) (bool, error) {
+	assert.That(args != nil && args.Job != nil, "the register request must have a job")
+	assert.That(reply != nil, "the register reply must be set")
+
+	args.Eval = eval
+	_, index, err := j.srv.raftApply(structs.JobRegisterRequestType, args)
+	if err != nil {
+		j.logger.Error("registering job failed", "error", err)
+		return false, err
+	}
+
+	reply.JobModifyIndex = index
+	reply.Index = index
+	if eval != nil {
+		reply.EvalCreateIndex = index
+	}
+	return eval != nil, nil
 }
 
 // Summary retrieves the summary of a job.
@@ -905,11 +869,6 @@ func (j *Job) Deregister(args *structs.JobDeregisterRequest, reply *structs.JobD
 	reply.JobModifyIndex = index
 	reply.EvalCreateIndex = index
 	reply.Index = index
-
-	err = j.multiregionStop(job, args, reply)
-	if err != nil {
-		return err
-	}
 
 	return nil
 }
@@ -1782,12 +1741,6 @@ func (j *Job) Plan(args *structs.JobPlanRequest, reply *structs.JobPlanResponse)
 	if policyWarnings != nil {
 		warnings = append(warnings, policyWarnings)
 		reply.Warnings = helper.MergeMultierrorWarnings(warnings...)
-	}
-
-	// Interpolate the job for this region
-	err = j.interpolateMultiregionFields(args)
-	if err != nil {
-		return err
 	}
 
 	// Get the original job

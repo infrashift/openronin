@@ -39,10 +39,13 @@ The roadmap adds some of these features again. OpenRonin must write them from th
   - `Namespace.Quota`, the quota checks in the state store and the `quotas` search context: per-namespace quotas.
   - The `audit` agent block and the audit HTTP hooks: audit logging.
   - `setupEnterprise` and the autopilot promoter: server operations.
+  - `enforceSubmitJob` and the `-policy-override` option: admission policies at job submit.
 
 ## Consequences
 
 - An HTTP request to a removed route gets 404, not 501.
 - The `operator debug` bundle does not have `license.json`.
+- `job stop` does not have the `-global` option. `deployment unblock` is not a command.
+- A deployment has the states `running`, `paused`, `failed`, `successful` and `cancelled` only.
 - An agent configuration that has a `sentinel` block or `license_path` does not load.
 - The roadmap items for quotas, audit and server operations start from the kept hooks. See the [roadmap](/roadmap--01a25e197ded.md).

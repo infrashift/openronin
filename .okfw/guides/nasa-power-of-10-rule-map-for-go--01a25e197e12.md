@@ -22,7 +22,7 @@ description: "How semscope and golangci-lint apply each NASA Power of 10 rule to
 | Rule | Setting | Other checks |
 |---|---|---|
 | 01 no goto, no recursion | Error | — |
-| 02 bounded loops | Error. A service event loop needs a comment that gives the reason. | A retry loop needs a maximum count or a deadline |
+| 02 bounded loops | Error. A service event loop needs a comment that gives the reason: `// semscope: allow(NASA-P10-02) <reason>` on the line above the loop. | A retry loop needs a maximum count or a deadline |
 | 03 no dynamic allocation | Warning. Go has a garbage collector. | Preallocate, use bounded channels |
 | 04 functions of 60 lines or less | Error | `funlen`, `gocognit`, `nestif` |
 | 05 two assertions in each function (average) | Error | No `panic` in request paths |

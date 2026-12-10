@@ -66,6 +66,10 @@ change it.
   that has one of these settings does not load.
 - The `-quota` option of `namespace apply`, and the quota part of
   `namespace status`.
+- The `multiregion` job block. Nomad 1.6.1 refused each multiregion job as
+  "unlicensed". Also removed: the deployment states `initializing`, `pending`,
+  `blocked` and `unblocking`, the `deployment unblock` command, the
+  `/v1/deployment/unblock/` route, and the `-global` option of `job stop`.
 - The update check. Nomad 1.6.1 agents sent the product name, the version and
   an anonymous ID to a HashiCorp server each 24 hours. OpenRonin agents do not
   connect to HashiCorp. The agent settings `disable_update_check` and

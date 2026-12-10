@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/hashicorp/nomad/api"
+	"github.com/hashicorp/nomad/helper/assert"
 	"github.com/hashicorp/nomad/helper/pointer"
 	"github.com/posener/complete"
 )
@@ -262,7 +263,6 @@ func (c *JobRunCommand) Run(args []string) int {
 	// Check if the job is periodic or is a parameterized job
 	periodic := job.IsPeriodic()
 	paramjob := job.IsParameterized()
-	multiregion := job.IsMultiregion()
 
 	// Parse the Consul token
 	if consulToken == "" {
@@ -354,24 +354,8 @@ func (c *JobRunCommand) Run(args []string) int {
 	evalID := resp.EvalID
 
 	// Check if we should enter monitor mode
-	if detach || periodic || paramjob || multiregion {
-		c.Ui.Output("Job registration successful")
-		if periodic && !paramjob {
-			loc, err := job.Periodic.GetLocation()
-			if err == nil {
-				now := time.Now().In(loc)
-				next, err := job.Periodic.Next(now)
-				if err != nil {
-					c.Ui.Error(fmt.Sprintf("Error determining next launch time: %v", err))
-				} else {
-					c.Ui.Output(fmt.Sprintf("Approximate next launch time: %s (%s from now)",
-						formatTime(next), formatTimeDifference(now, next, time.Second)))
-				}
-			}
-		} else if !paramjob {
-			c.Ui.Output("Evaluation ID: " + evalID)
-		}
-
+	if detach || periodic || paramjob {
+		c.outputDetached(job, evalID, periodic, paramjob)
 		return 0
 	}
 
@@ -379,6 +363,36 @@ func (c *JobRunCommand) Run(args []string) int {
 	mon := newMonitor(c.Ui, client, length)
 	return mon.monitor(evalID)
 
+}
+
+// outputDetached writes the result of a job registration when the command
+// does not monitor the evaluation. A parameterized job has no evaluation. A
+// periodic job shows the time of its next launch.
+func (c *JobRunCommand) outputDetached(job *api.Job, evalID string, periodic, paramjob bool) {
+	assert.That(job != nil, "the job must be set")
+	assert.That(!periodic || job.Periodic != nil, "a periodic job must have a periodic block")
+
+	c.Ui.Output("Job registration successful")
+	if paramjob {
+		return
+	}
+	if !periodic {
+		c.Ui.Output("Evaluation ID: " + evalID)
+		return
+	}
+
+	loc, err := job.Periodic.GetLocation()
+	if err != nil {
+		return
+	}
+	now := time.Now().In(loc)
+	next, err := job.Periodic.Next(now)
+	if err != nil {
+		c.Ui.Error(fmt.Sprintf("Error determining next launch time: %v", err))
+		return
+	}
+	c.Ui.Output(fmt.Sprintf("Approximate next launch time: %s (%s from now)",
+		formatTime(next), formatTimeDifference(now, next, time.Second)))
 }
 
 // parseCheckIndex parses the check-index flag and returns the index, whether it

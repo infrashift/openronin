@@ -19,7 +19,7 @@ terms=(
   keyring Keyring allocation Allocation authentication registration
   specification regression integration encryption rotation replication
   admission submission Sizing voting scheduler namespace driver
-  deployment configuration reflection
+  deployment configuration reflection evaluation Evaluation
 )
 
 args=(--fail-on warning)
