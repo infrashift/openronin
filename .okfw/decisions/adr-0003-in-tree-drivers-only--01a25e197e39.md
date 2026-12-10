@@ -38,4 +38,10 @@ Nomad 1.6.1 loads task drivers and device plugins as external go-plugin processe
   - the reattach data that the driver manager and the device manager kept in the client state database
 - The loader now creates each plugin from its in-tree factory. A `plugin` block that names no in-tree plugin stops the agent with an error. Nomad 1.6.1 ignored such a block, because the name could be an external plugin.
 - The driver manager and the device manager keep one instance of each plugin. An in-tree plugin cannot exit by itself, so the managers do not start a plugin again.
+- Step B removed the gRPC layer for external plugins:
+  - the gRPC client and server of the base, driver and device plugins, and the base and device protobuf packages
+  - `plugins/serve.go`, the plugin launcher and the example device plugin
+  - the driver test harness now calls the driver directly, as the agent does
+- The logmon and executor processes keep go-plugin and their protobuf packages. The executor protobuf uses messages from the driver protobuf, so that package stays.
+- The driver protobuf still defines the `Driver` gRPC service. No code uses it. Phase 4 removes it when it generates the protobuf code again.
 

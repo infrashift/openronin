@@ -140,7 +140,7 @@ func TestRawExecDriver_Fingerprint(t *testing.T) {
 				Enabled: false,
 			},
 			Expected: drivers.Fingerprint{
-				Attributes:        nil,
+				Attributes:        map[string]*pstructs.Attribute{},
 				Health:            drivers.HealthStateUndetected,
 				HealthDescription: "disabled",
 			},

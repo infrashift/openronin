@@ -10,10 +10,15 @@ import (
 	log "github.com/hashicorp/go-hclog"
 	version "github.com/hashicorp/go-version"
 	"github.com/hashicorp/nomad/nomad/structs/config"
-	"github.com/hashicorp/nomad/plugins"
 	"github.com/hashicorp/nomad/plugins/base"
 	"github.com/hashicorp/nomad/plugins/shared/hclspec"
 )
+
+// PluginCtxFactory returns a new instance of an in-tree plugin. The plugin
+// stops when the context ends.
+//
+// semscope: allow(NASA-P10-09) Each in-tree plugin gives the catalog one factory function. Nomad 1.6.1 has the same type in plugins/serve.go.
+type PluginCtxFactory func(ctx context.Context, log log.Logger) interface{}
 
 // PluginCatalog is used to retrieve plugins, either external or internal
 type PluginCatalog interface {
@@ -30,7 +35,7 @@ type PluginCatalog interface {
 // InternalPluginConfig is used to configure launching an internal plugin.
 type InternalPluginConfig struct {
 	Config  map[string]interface{}
-	Factory plugins.PluginCtxFactory
+	Factory PluginCtxFactory
 }
 
 // PluginID is a tuple identifying a plugin
@@ -84,7 +89,7 @@ type PluginLoader struct {
 // pluginInfo captures the necessary information to launch and configure a
 // plugin.
 type pluginInfo struct {
-	factory plugins.PluginCtxFactory
+	factory PluginCtxFactory
 
 	baseInfo   *base.PluginInfoResponse
 	version    *version.Version

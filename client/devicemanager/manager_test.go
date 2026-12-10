@@ -166,19 +166,6 @@ func pluginInfoResponse(name string) *base.PluginInfoResponse {
 	}
 }
 
-// drainNodeDeviceUpdates drains all updates to the node device fingerprint channel
-func drainNodeDeviceUpdates(ctx context.Context, in chan []*structs.NodeDeviceResource) {
-	go func() {
-		for {
-			select {
-			case <-ctx.Done():
-				return
-			case <-in:
-			}
-		}
-	}()
-}
-
 func deviceReserveFn(ids []string) (*device.ContainerReservation, error) {
 	return &device.ContainerReservation{
 		Envs: map[string]string{
