@@ -291,7 +291,7 @@ func (*Search) fuzzyMatchesJob(j *structs.Job, text string) map[structs.Context]
 				}
 			}
 
-			// job|group|task|config.{image,command,class}
+			// job|group|task|config.{image,command}
 			switch task.Driver {
 			case "docker":
 				image := getConfigParam(task.Config, "image")
@@ -302,11 +302,6 @@ func (*Search) fuzzyMatchesJob(j *structs.Job, text string) map[structs.Context]
 				command := getConfigParam(task.Config, "command")
 				if idx := fuzzyIndex(command, text); idx >= 0 {
 					sm[structs.Commands] = append(sm[structs.Commands], score(command, ns, idx, job, group.Name, task.Name))
-				}
-			case "java":
-				class := getConfigParam(task.Config, "class")
-				if idx := fuzzyIndex(class, text); idx >= 0 {
-					sm[structs.Classes] = append(sm[structs.Classes], score(class, ns, idx, job, group.Name, task.Name))
 				}
 			}
 		}
@@ -717,7 +712,7 @@ func sufficientSearchPerms(aclObj *acl.ACL, namespace string, context structs.Co
 //
 // The Jobs type expands into these sub types:
 //
-//	Jobs, Groups, Services, Tasks, Images, Commands, Classes
+//	Jobs, Groups, Services, Tasks, Images, Commands
 //
 // The results are in descending order starting with strongest match, per Context type.
 func (s *Search) FuzzySearch(args *structs.FuzzySearchRequest, reply *structs.FuzzySearchResponse) error {

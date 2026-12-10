@@ -28,7 +28,6 @@ const (
 	Tasks    Context = "tasks"
 	Images   Context = "images"
 	Commands Context = "commands"
-	Classes  Context = "classes"
 
 	// Union context types.
 	All Context = "all"

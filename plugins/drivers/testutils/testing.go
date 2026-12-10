@@ -72,9 +72,9 @@ func NewDriverHarness(t testing.T, d drivers.DriverPlugin) *DriverHarness {
 // Note that we are being lazy and trying to avoid importing cgutil because
 // currently plugins/drivers/testutils is platform agnostic-ish.
 //
-// Some drivers (raw_exec) setup their own cgroup, while others (exec, java, docker)
-// would otherwise depend on the Nomad cpuset manager (and docker daemon) to create
-// one, which isn't available here in testing, and so we create one via the harness.
+// Some drivers, for example raw_exec, make their own cgroup. Other drivers, for
+// example exec and docker, use the cpuset manager or the Docker daemon to make
+// one. The tests do not have these, so the harness makes the cgroup.
 // Plumbing such metadata through to the harness is a mind bender, so we just always
 // create the cgroup, but at least put it under 'testing.slice'.
 //

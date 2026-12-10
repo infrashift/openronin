@@ -30,7 +30,6 @@ const (
 	Tasks    Context = "tasks"
 	Images   Context = "images"
 	Commands Context = "commands"
-	Classes  Context = "classes"
 
 	// Context used to represent the set of all the higher level Context types.
 	All Context = "all"

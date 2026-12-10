@@ -49,7 +49,6 @@ var (
 	DefaultUserCheckedDrivers = strings.Join([]string{
 		"exec",
 		"qemu",
-		"java",
 	}, ",")
 
 	// DefaultChrootEnv is a mapping of directories on the host OS to attempt to embed inside each

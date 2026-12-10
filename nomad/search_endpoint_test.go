@@ -2490,9 +2490,7 @@ func TestSearch_FuzzySearch_Job(t *testing.T) {
 		Tasks: []*structs.Task{{
 			Name:   "prod-java-sleep",
 			Driver: "java",
-			Config: map[string]interface{}{
-				"class": "sleep.class",
-			},
+			Config: map[string]interface{}{},
 		}},
 	}}
 
@@ -2574,13 +2572,6 @@ func TestSearch_FuzzySearch_Job(t *testing.T) {
 			ID:    "sleeper:latest",
 			Scope: []string{"team-sleepy", job.ID, "qa-sleeper-group-one", "qa-sleep-task-one"},
 		}}, m[structs.Images])
-
-		// 1 task with class
-		require.Len(t, m[structs.Classes], 1)
-		require.Equal(t, []structs.FuzzyMatch{{
-			ID:    "sleep.class",
-			Scope: []string{"team-sleepy", job.ID, "sleep-in-java", "prod-java-sleep"},
-		}}, m[structs.Classes])
 	})
 }
 

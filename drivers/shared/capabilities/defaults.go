@@ -144,7 +144,7 @@ func LegacySupported() *Set {
 //	cap_add = ["chown", "kill"]
 //
 // Note that the resulting capability names are upper-cased and prefixed with
-// "CAP_", which is the expected input for the exec/java driver implementation.
+// "CAP_". The exec driver expects names in this form.
 func Calculate(basis *Set, allowCaps, capAdd, capDrop []string) ([]string, error) {
 	allow := New(allowCaps)
 	adds := New(capAdd)
