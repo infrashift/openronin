@@ -22,4 +22,5 @@
 * [ADR-0016: Remove the Enterprise stubs](adr-0016-remove-the-enterprise-stubs--01a25ead2de1.md) - Remove the Nomad Enterprise commands, routes, settings and multiregion code; keep the quota, audit and autopilot hooks.
 * [ADR-0017: First release is v0.1.0](adr-0017-first-release-is-v0-1-0--01a25e85a325.md) - Each release has a SemVer and a CalVer (YYYYMM.N); the first is 0.1.0+YYYYMM.1.
 * [ADR-0018: No update check](adr-0018-no-update-check--01a25e8f3faf.md) - OpenRonin agents do not connect to HashiCorp; OpenRonin removes the go-checkpoint update check.
+* [ADR-0019: Imported code ratchets from its import](adr-0019-imported-code-ratchets-from-its-import--01a25fe16b20.md) - The lint gates check imported MPL-2.0 code only on the lines that change after its import commit.
 

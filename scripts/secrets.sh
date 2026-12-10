@@ -21,7 +21,7 @@ status=0
 
 echo "==> whac: work tree (ratchet)"
 "$whac_cmd" scan --format sarif --output "sarif=$report_dir/whac.sarif" . >/dev/null || true
-(cd tools && "$go_cmd" run ./ratchet -base "$fork_base" -sarif "$root/$report_dir/whac.sarif" -fail-on warning) || status=1
+(cd tools && "$go_cmd" run ./ratchet -base "$fork_base" -sarif "$root/$report_dir/whac.sarif" -fail-on warning -imports "$root/.lint-import") || status=1
 
 echo "==> whac: git history after $fork_base"
 "$whac_cmd" scan --git="$fork_base..HEAD" --output "sarif=$report_dir/whac-git.sarif" . || status=1

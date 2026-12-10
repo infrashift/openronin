@@ -55,7 +55,7 @@ if [[ ${#changed[@]} -gt 0 ]]; then
   echo "==> lexiscope: ratchet scan of ${#changed[@]} changed file(s)"
   sarif="$report_dir/lexiscope-changed.sarif"
   "$lex_cmd" scan --format sarif --sarif-version 2.1.0 -o "$sarif" "${args[@]}" "${changed[@]}" || true
-  (cd tools && "$go_cmd" run ./ratchet -base "$fork_base" -sarif "$root/$sarif" -fail-on warning) || status=1
+  (cd tools && "$go_cmd" run ./ratchet -base "$fork_base" -sarif "$root/$sarif" -fail-on warning -imports "$root/.lint-import") || status=1
 fi
 
 exit "$status"

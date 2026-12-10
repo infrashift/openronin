@@ -1,0 +1,5 @@
+# Paths that OpenRonin imported from other MPL-2.0 projects. The lint gates
+# check only the lines that changed after the commit that imported the path.
+# Code that OpenRonin writes in such a path goes in .lint-clean as well.
+# ADR-0019 in the OKF wiki gives the rules.
+drivers/podman

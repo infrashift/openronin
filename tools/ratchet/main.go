@@ -6,10 +6,15 @@
 //
 // Run it as follows:
 //
-//	ratchet -base 515895c -sarif report.sarif [-fail-on error|warning]
+//	ratchet -base 515895c -sarif report.sarif [-fail-on error|warning] [-imports .lint-import]
+//	ratchet -base 515895c -patch [-imports .lint-import] [-clean .lint-clean]
 //
 // The command reads "git diff -U0" from the base commit to the work tree.
-// It also counts each untracked file as fully changed. It writes one line for
+// It also counts each untracked file as fully changed. For each path in the
+// -imports file, it counts only the changes after the commit that imported
+// the path. With -patch, the command writes the changed lines as a diff for
+// "golangci-lint --new-from-patch". Each Go file under a path of the -clean
+// file counts as fully changed. It writes one line for
 // each kept result. The exit status is 1 when a kept result has the fail-on
 // level or a higher level. A result without a location, for example
 // an average for a module, does not refer to a line. The command counts it
@@ -100,9 +105,12 @@ type sarifRegion struct {
 
 // options holds the command-line options.
 type options struct {
-	base   string
-	report string
-	failOn string
+	base    string
+	report  string
+	failOn  string
+	imports string
+	clean   string
+	patch   bool
 }
 
 // summary holds the counts that the command writes at the end.
@@ -115,6 +123,7 @@ type summary struct {
 }
 
 func main() {
+	assert.That(len(os.Args) > 0, "the program name must be in os.Args")
 	os.Exit(run(os.Args[1:], os.Stdout, os.Stderr))
 }
 
@@ -144,7 +153,18 @@ func filterReport(args []string, stderr io.Writer, out *strings.Builder) (int, e
 	if err != nil {
 		return exitUsage, err
 	}
-	assert.That(opts.report != "" && opts.base != "", "parseOptions must check the necessary flags")
+	assert.That(opts.base != "", "parseOptions must check the necessary flags")
+	imports, err := readList(opts.imports)
+	if err != nil {
+		return exitUsage, err
+	}
+	changed, err := collectChanges(opts.base, imports)
+	if err != nil {
+		return exitUsage, err
+	}
+	if opts.patch {
+		return exitPass, writePatch(changed, opts.clean, out)
+	}
 	data, err := os.ReadFile(opts.report)
 	if err != nil {
 		return exitUsage, err
@@ -153,10 +173,6 @@ func filterReport(args []string, stderr io.Writer, out *strings.Builder) (int, e
 	err = json.Unmarshal(data, &log)
 	if err != nil {
 		return exitUsage, fmt.Errorf("decode %s: %w", opts.report, err)
-	}
-	changed, err := collectChanges(opts.base)
-	if err != nil {
-		return exitUsage, err
 	}
 	sum := filterResults(log, changed, opts.failOn, out)
 	assert.That(sum.failing <= sum.kept, "failing results must be kept results")
@@ -177,11 +193,14 @@ func parseOptions(args []string, stderr io.Writer) (options, error) {
 	fs.StringVar(&opts.base, "base", "", "base commit of the ratchet")
 	fs.StringVar(&opts.report, "sarif", "", "SARIF report to filter")
 	fs.StringVar(&opts.failOn, "fail-on", levelError, "lowest level that fails: error or warning")
+	fs.StringVar(&opts.imports, "imports", "", "file that lists the imported paths")
+	fs.StringVar(&opts.clean, "clean", "", "file that lists the clean paths (with -patch)")
+	fs.BoolVar(&opts.patch, "patch", false, "write the changed lines as a diff")
 	if err := fs.Parse(args); err != nil {
 		return opts, err
 	}
-	if opts.base == "" || opts.report == "" {
-		return opts, errors.New("-base and -sarif are necessary")
+	if opts.base == "" || (opts.report == "" && !opts.patch) {
+		return opts, errors.New("-base, and -sarif or -patch, are necessary")
 	}
 	if strings.HasPrefix(opts.base, "-") {
 		return opts, fmt.Errorf("-base must name a commit, not an option: %q", opts.base)
@@ -193,10 +212,28 @@ func parseOptions(args []string, stderr io.Writer) (options, error) {
 	return opts, nil
 }
 
-// collectChanges finds the changed lines of tracked files and the untracked files.
-func collectChanges(base string) (changes, error) {
+// collectChanges finds the changed lines of tracked files and the untracked
+// files. For each path in imports, it counts only the changes after the commit
+// that imported the path.
+func collectChanges(base string, imports []string) (changes, error) {
 	assert.That(base != "", "the base commit must be set")
-	diff, err := gitOutput("diff", "-U0", "--no-color", "--no-ext-diff", "--diff-filter=AMR", base, "--")
+	changed, err := changesSince(base, ":/")
+	if err != nil {
+		return nil, err
+	}
+	if err := applyImports(changed, imports); err != nil {
+		return nil, err
+	}
+	assert.That(changed != nil, "the change map must be set")
+	return changed, nil
+}
+
+// changesSince finds the lines under pathspec that changed after base, and
+// counts each untracked file under pathspec as fully changed.
+func changesSince(base, pathspec string) (changes, error) {
+	assert.That(base != "", "the base commit must be set")
+	assert.That(strings.HasPrefix(pathspec, ":/"), "the pathspec must start at the repository root")
+	diff, err := gitOutput("diff", "-U0", "--no-color", "--no-ext-diff", "--diff-filter=AMR", base, "--", pathspec)
 	if err != nil {
 		return nil, err
 	}
@@ -204,9 +241,9 @@ func collectChanges(base string) (changes, error) {
 	if err != nil {
 		return nil, err
 	}
-	// The scripts run this command in tools/. Without "--full-name" and the
-	// root pathspec ":/", git lists only the untracked files in tools/.
-	untracked, err := gitOutput("ls-files", "--others", "--exclude-standard", "--full-name", "--", ":/")
+	// The scripts run this command in tools/. Without "--full-name" and a
+	// root pathspec, git lists only the untracked files in tools/.
+	untracked, err := gitOutput("ls-files", "--others", "--exclude-standard", "--full-name", "--", pathspec)
 	if err != nil {
 		return nil, err
 	}
@@ -215,7 +252,6 @@ func collectChanges(base string) (changes, error) {
 			changed[path] = []span{{start: 1, end: wholeFile}}
 		}
 	}
-	assert.That(changed != nil, "the change map must be set")
 	return changed, nil
 }
 
