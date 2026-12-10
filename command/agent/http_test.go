@@ -86,15 +86,18 @@ func TestMultipleInterfaces(t *testing.T) {
 
 	httpPort := s.ports[0]
 	for _, ip := range httpIps {
-		resp, err := http.Get(fmt.Sprintf("http://%s:%d/", ip, httpPort))
-
-		assert.Nil(t, err)
-		assert.Equal(t, resp.StatusCode, 200)
+		peersURL := fmt.Sprintf("http://%s:%d/v1/status/peers", ip, httpPort)
+		req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, peersURL, http.NoBody)
+		must.NoError(t, err)
+		resp, err := http.DefaultClient.Do(req)
+		must.NoError(t, err)
+		must.NoError(t, resp.Body.Close())
+		must.Eq(t, http.StatusOK, resp.StatusCode)
 	}
 }
 
-// TestRootFallthrough tests rootFallthrough handler to
-// verify redirect and 404 behavior
+// TestRootFallthrough checks that the fallthrough handler answers 404 for
+// an unknown route and for "/".
 func TestRootFallthrough(t *testing.T) {
 	ci.Parallel(t)
 
@@ -111,17 +114,14 @@ func TestRootFallthrough(t *testing.T) {
 			expectedCode: 404,
 		},
 		{
-			desc:         "root path redirects to ui",
+			desc:         "root path 404s",
 			path:         "/",
-			expectedPath: "/ui/",
-			expectedCode: 307,
+			expectedCode: 404,
 		},
 		{
-			desc:             "root path with one-time token redirects to ui",
-			path:             "/?ott=whatever",
-			expectedPath:     "/ui/",
-			expectedRawQuery: "ott=whatever",
-			expectedCode:     307,
+			desc:         "ui path 404s",
+			path:         "/ui/",
+			expectedCode: 404,
 		},
 	}
 

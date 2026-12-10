@@ -50,6 +50,8 @@ change it.
 
 ### Removed
 
+- The web UI, the `ui` agent block and the `nomad ui` command. A request to
+  `/` or `/ui/` gets 404 Not Found.
 - Support for Windows, macOS and FreeBSD.
 - The documentation website (`website/`), the end-to-end tests (`e2e/`), and
   the demo, Terraform and integration files.

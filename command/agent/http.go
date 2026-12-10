@@ -13,14 +13,12 @@ import (
 	"net"
 	"net/http"
 	"net/http/pprof"
-	"os"
 	"strconv"
 	"strings"
 	"sync"
 	"time"
 
 	"github.com/armon/go-metrics"
-	assetfs "github.com/elazarl/go-bindata-assetfs"
 	"github.com/gorilla/handlers"
 	"github.com/gorilla/websocket"
 	"github.com/hashicorp/go-connlimit"
@@ -56,13 +54,6 @@ const (
 )
 
 var (
-	// Set to false by stub_asset if the ui build tag isn't enabled
-	uiEnabled = true
-
-	// Displayed when ui is disabled, but overridden if the ui build
-	// tag isn't enabled
-	stubHTML = "<html><p>Nomad UI is disabled</p></html>"
-
 	// allowCORSWithMethods sets permissive CORS headers for a handler, used by
 	// wrapCORS and wrapCORSWithMethods
 	allowCORSWithMethods = func(methods ...string) *cors.Cors {
@@ -497,22 +488,6 @@ func (s *HTTPServer) registerHandlers(enableDebug bool) {
 	s.mux.Handle("/v1/var/", wrapCORSWithAllowedMethods(s.wrap(s.VariableSpecificRequest), "HEAD", "GET", "PUT", "DELETE"))
 
 	agentConfig := s.agent.GetConfig()
-	uiConfigEnabled := agentConfig.UI != nil && agentConfig.UI.Enabled
-
-	if uiEnabled && uiConfigEnabled {
-		s.mux.Handle("/ui/", http.StripPrefix("/ui/", s.handleUI(http.FileServer(&UIAssetWrapper{FileSystem: assetFS()}))))
-		s.logger.Debug("UI is enabled")
-	} else {
-		// Write the stubHTML
-		s.mux.HandleFunc("/ui/", func(w http.ResponseWriter, r *http.Request) {
-			w.Write([]byte(stubHTML))
-		})
-		if uiEnabled && !uiConfigEnabled {
-			s.logger.Warn("UI is disabled")
-		} else {
-			s.logger.Debug("UI is disabled in this build")
-		}
-	}
 	s.mux.Handle("/", s.handleRootFallthrough())
 
 	if enableDebug {
@@ -605,22 +580,6 @@ type HTTPCodedError interface {
 	Code() int
 }
 
-type UIAssetWrapper struct {
-	FileSystem *assetfs.AssetFS
-}
-
-func (fs *UIAssetWrapper) Open(name string) (http.File, error) {
-	if file, err := fs.FileSystem.Open(name); err == nil {
-		return file, nil
-	} else {
-		// serve index.html instead of 404ing
-		if err == os.ErrNotExist {
-			return fs.FileSystem.Open("index.html")
-		}
-		return nil, err
-	}
-}
-
 func CodedError(c int, s string) HTTPCodedError {
 	return &codedError{s, c}
 }
@@ -638,25 +597,11 @@ func (e *codedError) Code() int {
 	return e.code
 }
 
-func (s *HTTPServer) handleUI(h http.Handler) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
-		header := w.Header()
-		header.Add("Content-Security-Policy", "default-src 'none'; connect-src *; img-src 'self' data:; script-src 'self'; style-src 'self' 'unsafe-inline'; form-action 'none'; frame-ancestors 'none'")
-		h.ServeHTTP(w, req)
-	})
-}
-
+// handleRootFallthrough answers each request that no other route matches with
+// 404 Not Found. OpenRonin has no web UI, so "/" also gets 404.
 func (s *HTTPServer) handleRootFallthrough() http.Handler {
-	return s.auditHTTPHandler(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
-		if req.URL.Path == "/" {
-			url := "/ui/"
-			if req.URL.RawQuery != "" {
-				url = url + "?" + req.URL.RawQuery
-			}
-			http.Redirect(w, req, url, 307)
-		} else {
-			w.WriteHeader(http.StatusNotFound)
-		}
+	return s.auditHTTPHandler(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusNotFound)
 	}))
 }
 

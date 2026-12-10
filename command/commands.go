@@ -972,11 +972,6 @@ func Commands(metaPtr *Meta, agentUi cli.Ui) map[string]cli.CommandFactory {
 				Meta: meta,
 			}, nil
 		},
-		"ui": func() (cli.Command, error) {
-			return &UiCommand{
-				Meta: meta,
-			}, nil
-		},
 		"validate": func() (cli.Command, error) {
 			return &JobValidateCommand{
 				Meta: meta,
