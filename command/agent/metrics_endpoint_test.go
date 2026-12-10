@@ -105,7 +105,8 @@ func TestHTTP_Metrics(t *testing.T) {
 //
 // **Cannot** be run in parallel as metrics are global.
 func TestHTTP_FreshClientAllocMetrics(t *testing.T) {
-	ci.Parallel(t)
+	// Do not call ci.Parallel. Other parallel tests replace the global metrics
+	// sink, and then this test reads a sink without its gauges.
 
 	require := require.New(t)
 	numTasks := 10

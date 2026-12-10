@@ -49,7 +49,7 @@ install_go
 
 # Ensure that the GOPATH tree is owned by the correct user.
 sudo mkdir -p /opt/gopath
-sudo chown -R $USER:$USER /opt/gopath
+sudo chown -R "$USER":"$USER" /opt/gopath
 
 # Ensure Go is on PATH
 if [ ! -e /usr/bin/go ] ; then

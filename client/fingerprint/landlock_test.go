@@ -5,6 +5,7 @@ package fingerprint
 
 import (
 	"errors"
+	"fmt"
 	"testing"
 
 	"github.com/hashicorp/nomad/ci"
@@ -28,14 +29,14 @@ func TestLandlockFingerprint(t *testing.T) {
 	err = f.Fingerprint(nil, &response)
 	must.NoError(t, err)
 
+	// The fingerprint sets no attribute when the kernel has no landlock (ABI
+	// version 0). Newer kernels have ABI versions after v3.
 	result := response.Attributes[landlockKey]
-	exp := map[int]string{
-		0: "", // unavailable
-		1: "v1",
-		2: "v2",
-		3: "v3",
+	exp := ""
+	if version > 0 {
+		exp = fmt.Sprintf("v%d", version)
 	}
-	must.Eq(t, exp[version], result)
+	must.Eq(t, exp, result)
 }
 
 func TestLandlockFingerprint_absent(t *testing.T) {

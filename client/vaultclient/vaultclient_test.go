@@ -9,10 +9,10 @@ import (
 	"time"
 
 	"github.com/hashicorp/nomad/ci"
-	"github.com/hashicorp/nomad/client/config"
 	"github.com/hashicorp/nomad/helper/pointer"
 	"github.com/hashicorp/nomad/helper/testlog"
 	"github.com/hashicorp/nomad/helper/useragent"
+	sconfig "github.com/hashicorp/nomad/nomad/structs/config"
 	"github.com/hashicorp/nomad/testutil"
 	vaultapi "github.com/hashicorp/vault/api"
 	vaultconsts "github.com/hashicorp/vault/sdk/helper/consts"
@@ -119,7 +119,7 @@ func TestVaultClient_NamespaceSupport(t *testing.T) {
 
 	logger := testlog.HCLogger(t)
 
-	conf := config.DefaultConfig()
+	conf := testConfig()
 	conf.VaultConfig.Enabled = &tr
 	conf.VaultConfig.Token = "testvaulttoken"
 	conf.VaultConfig.Namespace = testNs
@@ -132,7 +132,7 @@ func TestVaultClient_Heap(t *testing.T) {
 	ci.Parallel(t)
 
 	tr := true
-	conf := config.DefaultConfig()
+	conf := testConfig()
 	conf.VaultConfig.Enabled = &tr
 	conf.VaultConfig.Token = "testvaulttoken"
 	conf.VaultConfig.TaskTokenTTL = "10s"
@@ -364,7 +364,7 @@ func TestVaultClient_RenewalTime_Short(t *testing.T) {
 func TestVaultClient_SetUserAgent(t *testing.T) {
 	ci.Parallel(t)
 
-	conf := config.DefaultConfig()
+	conf := testConfig()
 	conf.VaultConfig.Enabled = pointer.Of(true)
 	logger := testlog.HCLogger(t)
 	c, err := NewVaultClient(conf.VaultConfig, logger, nil)
@@ -372,4 +372,16 @@ func TestVaultClient_SetUserAgent(t *testing.T) {
 
 	ua := c.client.Headers().Get("User-Agent")
 	must.Eq(t, useragent.String(), ua)
+}
+
+// vaultTestConfig holds the Vault configuration of a test client.
+type vaultTestConfig struct {
+	VaultConfig *sconfig.VaultConfig
+}
+
+// testConfig returns a test configuration with the default Vault configuration.
+// The test cannot use the client/config package, because that package imports
+// this package.
+func testConfig() *vaultTestConfig {
+	return &vaultTestConfig{VaultConfig: sconfig.DefaultVaultConfig()}
 }

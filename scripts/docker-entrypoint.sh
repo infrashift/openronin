@@ -1,11 +1,12 @@
 #!/usr/bin/env ash
 # Copyright (c) HashiCorp, Inc.
 # SPDX-License-Identifier: MPL-2.0
+# shellcheck shell=dash
 
 
 case "$1" in
   "agent" )
-    if [[ -z "${NOMAD_SKIP_DOCKER_IMAGE_WARN}" ]]
+    if [ -z "${NOMAD_SKIP_DOCKER_IMAGE_WARN}" ]
     then
       echo "====================================================================================="
       echo "!! Running Nomad clients inside Docker containers is not supported.                !!"

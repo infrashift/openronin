@@ -1,0 +1,35 @@
+---
+x-okfw-id: "01a25e19-7ded-7d6d-a6a3-daa50fcbd5c4"
+title: "Roadmap"
+type: "Roadmap"
+tags:
+  - "roadmap"
+x-okfw-created: "2026-12-09T21:57:38-06:00"
+x-okfw-timestamp: "2026-12-09T21:57:38-06:00"
+description: "The phases of the OpenRonin fork and the clean-room features after phase 5."
+---
+
+# Roadmap
+
+## Phases
+
+| Phase | Work |
+|---|---|
+| 0 | Branch, wiki, toolchain, quality gates |
+| 1 | Low-risk removals: peripheral files, codecgen, non-Linux code, Enterprise stubs |
+| 2 | Feature removals: UI, Java, Docker (Podman replaces it), HCL1 job files, Variables, native service discovery, external plugins, compatibility code |
+| 2b | CVE fixes. See [CVE register](/security/cve-register--01a25e197df7.md) |
+| 2c | Bug fixes. See [Bug register](/bugs/bug-register--01a25e197e00.md) |
+| 3 | Rename to OpenRonin |
+| 4 | Go 1.27 and dependency upgrades |
+| 5 | CUE replaces HCL |
+
+## After phase 5 (clean-room, from public documents only)
+
+1. Required: Vault and OpenBao JWT authentication with workload identity, and a `/.well-known/jwks.json` endpoint. Then Consul workload identity authentication.
+2. Audit logging of each HTTP request as JSON.
+3. Server operations: non-voting servers, redundancy zones, automated upgrades.
+4. Resource quotas for each namespace, and CUE admission policies at job submission.
+5. More than one Vault or OpenBao cluster and more than one Consul cluster.
+
+Not in the plan: multiregion deployments, Dynamic Application Sizing.

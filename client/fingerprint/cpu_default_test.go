@@ -12,6 +12,7 @@ import (
 	"github.com/hashicorp/nomad/ci"
 	"github.com/hashicorp/nomad/client/config"
 	"github.com/hashicorp/nomad/client/lib/cgutil"
+	"github.com/hashicorp/nomad/client/testutil"
 	"github.com/hashicorp/nomad/helper/testlog"
 	"github.com/hashicorp/nomad/nomad/structs"
 	"github.com/shoenig/test/must"
@@ -19,6 +20,8 @@ import (
 
 func TestCPUFingerprint_Classic(t *testing.T) {
 	ci.Parallel(t)
+	// The cpuset manager makes the reserved cgroup. Only root can do that.
+	testutil.RequireRoot(t)
 
 	logger := testlog.HCLogger(t)
 

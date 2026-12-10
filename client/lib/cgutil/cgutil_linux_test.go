@@ -71,6 +71,8 @@ func TestUtil_CreateCPUSetManager(t *testing.T) {
 
 	t.Run("v2", func(t *testing.T) {
 		testutil.CgroupsCompatibleV2(t)
+		// Init makes the parent cgroup. Only root can do that.
+		testutil.RequireRoot(t)
 		parent := uuid.Short() + ".slice"
 		manager := CreateCPUSetManager(parent, []uint16{0}, logger)
 		manager.Init()
@@ -92,6 +94,8 @@ func TestUtil_GetCPUsFromCgroup(t *testing.T) {
 }
 
 func create(t *testing.T, name string) {
+	// Only root can create a cgroup below the cgroup root.
+	testutil.RequireRoot(t)
 	mgr, err := fs2.NewManager(nil, filepath.Join(CgroupRoot, name))
 	require.NoError(t, err)
 	if err = mgr.Apply(CreationPID); err != nil {

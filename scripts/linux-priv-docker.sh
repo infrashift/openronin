@@ -34,4 +34,4 @@ sudo apt-get install -y docker-ce docker-ce-cli containerd.io
 sudo systemctl restart docker.service
 
 # Ensure Docker can be used by the correct user
-sudo usermod -aG docker ${USER}
+sudo usermod -aG docker "${USER}"

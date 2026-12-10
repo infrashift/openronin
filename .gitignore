@@ -135,3 +135,6 @@ e2e/remotetasks/input/ecs.vars
 
 # Tools files
 tools/missing/missing
+
+# OpenRonin: the pinned toolchain (scripts/install-tools.sh)
+/.tools/

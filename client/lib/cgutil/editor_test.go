@@ -16,6 +16,8 @@ import (
 )
 
 func createCG(t *testing.T) (string, func()) {
+	// Only root can create a cgroup below the cgroup root.
+	testutil.RequireRoot(t)
 	name := uuid.Short() + ".scope"
 	path := filepath.Join(CgroupRoot, name)
 	err := os.Mkdir(path, 0o755)

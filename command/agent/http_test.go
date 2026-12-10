@@ -914,9 +914,12 @@ func TestHTTP_VerifyHTTPSClient(t *testing.T) {
 	if !ok {
 		t.Fatalf("expected a *net.OpErr but received: %T -> %v", urlErr.Err, urlErr.Err)
 	}
-	const badCertificate = "tls: bad certificate" // from crypto/tls/alert.go:52 and RFC 5246 § A.3
-	if opErr.Err.Error() != badCertificate {
-		t.Fatalf("expected tls.alert bad_certificate but received: %q", opErr.Err.Error())
+	// TLS 1.2 sends bad_certificate (RFC 5246 § A.3). TLS 1.3 in Go 1.21 and
+	// later sends certificate_required (RFC 8446 § 6.2).
+	const badCertificate = "tls: bad certificate"
+	const certificateRequired = "tls: certificate required"
+	if msg := opErr.Err.Error(); msg != badCertificate && msg != certificateRequired {
+		t.Fatalf("expected tls.alert bad_certificate or certificate_required but received: %q", msg)
 	}
 
 	// PASS: Requests that specify a valid hostname, CA cert, and client

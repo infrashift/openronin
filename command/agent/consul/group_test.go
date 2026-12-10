@@ -87,11 +87,13 @@ func TestConsul_Connect(t *testing.T) {
 
 	require.NoError(t, serviceClient.RegisterWorkload(BuildAllocServices(mock.Node(), alloc, NoopRestarter())))
 
+	// The registration can take more than 3 seconds when the other test
+	// packages load the host.
 	require.Eventually(t, func() bool {
 		services, err := consulClient.Agent().Services()
 		require.NoError(t, err)
 		return len(services) == 2
-	}, 3*time.Second, 100*time.Millisecond)
+	}, 10*time.Second, 100*time.Millisecond)
 
 	// Test a few times to ensure Nomad doesn't improperly deregister
 	// Connect services.

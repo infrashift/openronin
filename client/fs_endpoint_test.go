@@ -1635,7 +1635,7 @@ func TestFS_streamFile_Modify(t *testing.T) {
 	go func() {
 		if err := c.endpoints.FileSystem.streamFile(
 			context.Background(), 0, streamFile, 0, ad, framer, nil, false); err != nil {
-			t.Fatalf("stream() failed: %v", err)
+			t.Errorf("stream() failed: %v", err)
 		}
 	}()
 
@@ -1711,7 +1711,7 @@ func TestFS_streamFile_Truncate(t *testing.T) {
 	go func() {
 		if err := c.endpoints.FileSystem.streamFile(
 			context.Background(), 0, streamFile, 0, ad, framer, nil, false); err != nil {
-			t.Fatalf("stream() failed: %v", err)
+			t.Errorf("stream() failed: %v", err)
 		}
 	}()
 
@@ -1815,7 +1815,7 @@ func TestFS_streamImpl_Delete(t *testing.T) {
 	go func() {
 		if err := c.endpoints.FileSystem.streamFile(
 			context.Background(), 0, streamFile, 0, ad, framer, nil, false); err != nil {
-			t.Fatalf("stream() failed: %v", err)
+			t.Errorf("stream() failed: %v", err)
 		}
 	}()
 

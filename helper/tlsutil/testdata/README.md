@@ -65,3 +65,10 @@ You will need to edit the pem file to add some whitespace after the
 # Generate CA certificate and key.
 nomad tls ca create -name-constraint=true -domain whitespace
 ```
+## OpenRonin: certificate lifetime
+
+The first certificates in this directory were not valid after May 2024.
+OpenRonin made new certificates on 2026-12-09 with the commands above.
+Each command also had `-days 36500`, so the certificates stay valid until 2126.
+The two custom certificate authorities also had these flags:
+`-common-name=OpenRonin-Test-CA -country=US -organization=OpenRonin -organizational-unit=Test`.

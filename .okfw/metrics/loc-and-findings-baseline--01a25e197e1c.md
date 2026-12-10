@@ -1,0 +1,51 @@
+---
+x-okfw-id: "01a25e19-7e1c-7153-b41c-0b1b541bd429"
+title: "LOC and findings baseline"
+type: "Metric"
+tags:
+  - "metrics"
+  - "loc"
+x-okfw-created: "2026-12-09T21:57:38-06:00"
+x-okfw-timestamp: "2026-12-09T21:57:38-06:00"
+description: "Line counts and lint findings at the start and after each phase."
+---
+
+# LOC and findings baseline
+
+## How to measure
+
+Run `scripts/loc-report.sh`. It counts the lines of the files that git tracks.
+
+## Results
+
+| Phase | Commit | Handwritten Go | Go tests | Generated Go | Other text | Binary files | Tracked files |
+|---|---|---|---|---|---|---|---|
+| Start (Nomad 1.6.1) | `515895c` | 280,793 | 294,206 | 266,719 | 282,782 | 67 | 5,163 |
+
+## semscope findings (nasa-p10 and the `.semscope` overlay)
+
+Run: `semscope scan -r nasa-p10 -r .semscope --fail-level none .` on commit `515895c`, with Go 1.27.5.
+
+| Rule | Severity | Start |
+|---|---|---|
+| 01 no goto or recursion | error | 110 |
+| 02 bounded loops | error | 342 |
+| 03 no dynamic allocation | warning | 3,488 |
+| 04 short functions | error | 644 |
+| 05 assertion density | error | 33 assertions in 11,284 functions |
+| 06 smallest scope | error | 767 |
+| 07 checked returns | error | 399 |
+| 09 pointer indirection | error | 309 |
+| 10 zero warnings | error | 9 |
+
+## govulncheck (reachable vulnerabilities)
+
+| Phase | Main module | `api` | `tools` |
+|---|---|---|---|
+| Start, Go 1.27.5 | 40 (17 modules) | 1 | 0 |
+
+## whac (secret findings in the work tree)
+
+| Phase | Findings | Critical |
+|---|---|---|
+| Start | 1,422 | 20 (test keys, demo keys, example keys in the docs site) |

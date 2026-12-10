@@ -1,0 +1,20 @@
+# decisions
+
+<!-- okfw:generated — maintained by okfw; edits here are overwritten -->
+
+## Concepts
+
+* [ADR-0001: Hard fork and clean-room policy](adr-0001-hard-fork-and-clean-room-policy--01a25e197e25.md) - OpenRonin forks Nomad 1.6.1 under MPL-2.0 and never copies BUSL code.
+* [ADR-0002: No compatibility with Nomad 1.6.1 data](adr-0002-no-compatibility-with-nomad-1-6-1-data--01a25e197e2f.md) - OpenRonin clusters start empty and do not read Nomad Raft data or talk to Nomad clients.
+* [ADR-0003: In-tree drivers only](adr-0003-in-tree-drivers-only--01a25e197e39.md) - All task drivers compile into the binary. OpenRonin does not load external driver or device plugins.
+* [ADR-0004: Linux only](adr-0004-linux-only--01a25e197e42.md) - OpenRonin builds and runs on Linux only.
+* [ADR-0005: Rename to OpenRonin](adr-0005-rename-to-openronin--01a25e197e4c.md) - The project, command, module path, variables, headers and paths change from Nomad to OpenRonin.
+* [ADR-0006: Remove Nomad Variables](adr-0006-remove-nomad-variables--01a25e197e56.md) - Variables go, Consul K/V and Vault or OpenBao replace them, and the keyring stays.
+* [ADR-0007: Remove native service discovery](adr-0007-remove-native-service-discovery--01a25e197e60.md) - The Consul catalog is the only service registry.
+* [ADR-0008: Podman replaces Docker and Java](adr-0008-podman-replaces-docker-and-java--01a25e197e6a.md) - The Podman driver becomes in-tree and the default container driver; Docker and Java go.
+* [ADR-0009: CUE replaces HCL](adr-0009-cue-replaces-hcl--01a25e197e74.md) - CUE files mirror the API JSON and replace HCL for jobs, configuration and policies.
+* [ADR-0010: Remove the website and write STE documents](adr-0010-remove-the-website-and-write-ste-documents--01a25e197e7e.md) - The Nomad website goes, and new documents in docs/ obey ASD-STE100.
+* [ADR-0011: Build system and quality gates](adr-0011-build-system-and-quality-gates--01a25e197e89.md) - zmake is the default with Make parity, and semscope, lexiscope, golangci-lint, whac and govulncheck gate each change.
+* [ADR-0012: Fix CVEs, then bugs](adr-0012-fix-cves-then-bugs--01a25e197e95.md) - After the removals, fix the applicable CVEs first and the valid bugs second, each with a test.
+* [ADR-0013: Assertions only for program invariants](adr-0013-assertions-only-for-program-invariants--01a25e2d5124.md) - assert.That checks invariants that the program controls; outside data gets an error.
+

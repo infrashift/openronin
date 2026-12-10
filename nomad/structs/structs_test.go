@@ -2489,19 +2489,19 @@ func TestTask_Validate_Service_Check_AddressMode(t *testing.T) {
 
 	getTask := func(s *Service) (*Task, *TaskGroup) {
 		return &Task{
-				Services: []*Service{s},
-			}, &TaskGroup{
-				Networks: []*NetworkResource{
-					{
-						DynamicPorts: []Port{
-							{
-								Label: "http",
-								Value: 9999,
-							},
+			Services: []*Service{s},
+		}, &TaskGroup{
+			Networks: []*NetworkResource{
+				{
+					DynamicPorts: []Port{
+						{
+							Label: "http",
+							Value: 9999,
 						},
 					},
 				},
-			}
+			},
+		}
 	}
 
 	cases := []struct {
