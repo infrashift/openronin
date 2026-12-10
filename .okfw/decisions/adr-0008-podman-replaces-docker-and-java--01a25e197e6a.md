@@ -30,3 +30,4 @@ Nomad 1.6.1 has in-tree Docker and Java drivers. The Podman driver is an externa
 
 - Clients need Podman to run container tasks.
 - The Docker CVE classes (host namespace modes, symlink mounts) must have tests on the Podman driver.
+- The [Podman driver import](/architecture/podman-driver-import--01a25fe16b29.md) records the source commit and the local changes.

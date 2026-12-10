@@ -40,6 +40,8 @@ change it.
 
 ### Added
 
+- The Podman task driver is part of the agent. OpenRonin imported it from
+  `nomad-driver-podman` v0.5.1. Configure it with a `plugin "podman"` block.
 - This changelog, with SemVer and CalVer version numbers.
 - zmake build tasks. A `Makefile` gives the same result. `zmake help` lists
   the tasks.

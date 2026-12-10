@@ -3,3 +3,5 @@
 tools/ratchet
 tools/internal/assert
 helper/assert
+drivers/podman/image_ref.go
+drivers/podman/selinux_test.go
