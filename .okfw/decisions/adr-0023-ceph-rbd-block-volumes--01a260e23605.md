@@ -1,0 +1,44 @@
+---
+x-okfw-id: "01a260e2-3605-74ca-af92-cc9cf99411e4"
+title: "ADR-0023: Ceph RBD block volumes"
+type: "ADR"
+tags:
+  - "adr"
+  - "storage"
+  - "ceph"
+x-okfw-created: "2026-12-10T10:56:07-06:00"
+x-okfw-timestamp: "2026-12-10T10:56:37-06:00"
+description: "Phase 5c adds Ceph RBD volumes. Each volume has an exclusive map, a fence and a claim in Raft."
+---
+
+# ADR-0023: Ceph RBD block volumes
+
+# ADR-0023: Ceph RBD block volumes
+
+**Status:** Accepted
+**Date:** 2026-12-10
+
+## Context
+
+- [ADR-0022](/decisions/adr-0022-remove-csi--01a260e235f0.md) removes CSI. Jobs need network block storage that follows an allocation to another node.
+- The Linux kernel has an RBD driver. The `rbd` tool maps an RBD image to a block device on the node.
+- Nomad 1.10 added dynamic host volumes under the BUSL license. We do not read that code. See [ADR-0001](/decisions/adr-0001-hard-fork-and-clean-room-policy--01a25e197e25.md).
+
+## Decision
+
+Phase 5c adds RBD volumes. The design obeys these rules:
+
+- **Claims in Raft.** The server keeps one small claim for each volume: the allocation that owns it, the node, and the state. The scheduler does not place a second allocation on a volume that has a single writer. This rule also applies when an update replaces allocations, and when the scheduler replaces an allocation on a disconnected client.
+- **Exclusive map.** The client maps an image with `rbd device map --exclusive`. With this option, the kernel does not give the Ceph exclusive lock to a different client. The default lock is cooperative: a second client can get the lock, and two nodes can then write to one file system.
+- **Fence before a new map.** The client breaks the lock of the old owner and blocklists the old Ceph client only after the server marks the old allocation as lost. The scheduler sets the owner of the volume. Ceph enforces the owner.
+- **Steps in the client.** The alloc runner maps the image before the tasks start. It makes a file system on an empty image, if the job asks for one, and mounts it in the allocation. A QEMU task can also get the raw block device. A Podman task gets the volume only in file system mode, through an ID-mapped mount. See [ADR-0024](/decisions/adr-0024-rootful-podman-with-a-user-namespace-for-each-container--01a260e40d7b.md). After the allocation stops, the client unmounts and unmaps the image.
+- **In-tree code.** The code is Go in the client. It runs the `rbd` tool. It does not use librbd through cgo, and it does not run external scripts or plugins.
+- **Keys from files.** The Ceph keyring comes from a file that the agent configuration names. See [ADR-0021](/decisions/adr-0021-agent-configuration-comes-only-from-cue-files--01a26080d68b.md).
+- **Job schema.** The job file declares the volume in CUE: pool, image, file system type, and mode (`filesystem` or `block`).
+- **Host volume reload.** In the same phase, the agent reads its static host volumes again at a reload (SIGHUP) and sends a node update to the servers. This helps CephFS and NFS mounts that the operator adds while the agent runs.
+
+## Consequences
+
+- Each client that runs RBD volumes needs the `rbd` tool, the `rbd` kernel module and a Ceph keyring.
+- Phase 5c needs the CUE job schema of Phase 5 and the file secrets of Phase 5b.
+- Each new storage protocol, for example NVMe-oF, needs its own in-tree code. OpenRonin does not support cloud disks such as AWS EBS.

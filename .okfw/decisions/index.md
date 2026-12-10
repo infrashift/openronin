@@ -25,4 +25,7 @@
 * [ADR-0019: Imported code ratchets from its import](adr-0019-imported-code-ratchets-from-its-import--01a25fe16b20.md) - The lint gates check imported MPL-2.0 code only on the lines that change after its import commit.
 * [ADR-0020: Podman privilege gates](adr-0020-podman-privilege-gates--01a26017d481.md) - The Podman driver refuses privileged mode, extra capabilities and host volumes unless the plugin configuration allows them.
 * [ADR-0021: Agent configuration comes only from CUE files](adr-0021-agent-configuration-comes-only-from-cue-files--01a26080d68b.md) - The agent reads its settings only from CUE files. Flags and environment variables do not override them.
+* [ADR-0022: Remove CSI](adr-0022-remove-csi--01a260e235f0.md) - Phase 2 removes CSI. Static host volumes stay, and Phase 5c adds Ceph RBD volumes.
+* [ADR-0023: Ceph RBD block volumes](adr-0023-ceph-rbd-block-volumes--01a260e23605.md) - Phase 5c adds Ceph RBD volumes. Each volume has an exclusive map, a fence and a claim in Raft.
+* [ADR-0024: Rootful Podman with a user namespace for each container](adr-0024-rootful-podman-with-a-user-namespace-for-each-container--01a260e40d7b.md) - Each Podman container gets its own user namespace. ID-mapped mounts keep the owners of the task files.
 
