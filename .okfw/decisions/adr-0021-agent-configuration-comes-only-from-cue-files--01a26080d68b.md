@@ -4,11 +4,11 @@ title: "ADR-0021: Agent configuration comes only from CUE files"
 type: "ADR"
 tags:
   - "adr"
-  - "config"
   - "cue"
+  - "config"
 x-okfw-created: "2026-12-10T09:09:45-06:00"
-x-okfw-timestamp: "2026-12-10T09:09:45-06:00"
-description: "The agent reads its settings only from CUE files: no overlapping flags, no environment variables, secrets from files, declared tags."
+x-okfw-timestamp: "2026-12-10T09:37:06-06:00"
+description: "The agent reads its settings only from CUE files. Flags and environment variables do not override them."
 ---
 
 # ADR-0021: Agent configuration comes only from CUE files

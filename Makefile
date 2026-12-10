@@ -39,7 +39,7 @@ HELP_FILE := Makefile
 
 .PHONY: help tools tools-install parity shellcheck fmt vet lint-go lint-code
 .PHONY: lint-docs secrets vuln wiki layering tidy tidy-check generate proto
-.PHONY: dev test test-quick missing loc clean version verify ci changelog calver
+.PHONY: dev test test-quick test-api missing loc clean version verify ci changelog calver
 
 ## help: list the targets
 help:
@@ -137,6 +137,10 @@ test: dev
 test-quick: dev
 	GO="$(GO)" GOTESTSUM="$(GOTESTSUM)" GO_TAGS="$(GO_TAGS)" scripts/test.sh quick
 
+## test-api: run the unit tests of the api module
+test-api: dev
+	GOTESTSUM="$(GOTESTSUM)" scripts/test-api.sh
+
 ## missing: list the packages that no test group covers
 missing:
 	$(GO) run -modfile tools/go.mod tools/missing/main.go ci/test-core.json
@@ -154,7 +158,7 @@ version:
 	@scripts/version.sh version/version.go version/version.go $(CALVER)
 
 ## verify: run every local quality gate
-verify: tools parity shellcheck fmt vet lint-go lint-code lint-docs secrets wiki changelog layering tidy-check dev test-quick
+verify: tools parity shellcheck fmt vet lint-go lint-code lint-docs secrets wiki changelog layering tidy-check missing dev test-quick test-api
 
 ## ci: the CI workflow: every quality gate and the vulnerability report (run tools-install first)
 ci: verify vuln
