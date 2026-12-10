@@ -17,7 +17,7 @@ description: "Each place that Nomad 1.6.1 uses HCL1 or HCL2, and the plan for ea
 
 | Use | File | Plan |
 |---|---|---|
-| Job files, version 1 | `jobspec/` | Remove in Phase 2 |
+| Job files, version 1 | `jobspec/` | Removed in Phase 2, with the `-hcl1` flags and the `HCLv1` field of the parse API |
 | Agent configuration (`.hcl` and `.json`) | `command/agent/config_parse.go` | CUE in Phase 5 |
 | Nomad ACL policies (server, each token resolve) | `acl/policy.go` | JSON on the server, CUE in the CLI, Phase 5 |
 | Consul ACL policies (Consul format) | `nomad/consul_policy.go` | Stays, or goes with the Consul token check |

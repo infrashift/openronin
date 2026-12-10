@@ -31,7 +31,6 @@
     "command/ui/...",
     "helper/...",
     "internal/...",
-    "jobspec/...",
     "lib/...",
     "nomad/deploymentwatcher/...",
     "nomad/drainer/...",

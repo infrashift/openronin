@@ -4282,7 +4282,7 @@ type JobSubmission struct {
 	// Source contains the original job definition (may be hc1, hcl2, or json)
 	Source string
 
-	// Format indicates whether the original job was hcl1, hcl2, or json.
+	// Format indicates whether the original job was hcl2 or json.
 	Format string
 
 	// VariableFlags contain the CLI "-var" flag arguments as submitted with the

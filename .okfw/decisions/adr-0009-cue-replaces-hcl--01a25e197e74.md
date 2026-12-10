@@ -20,7 +20,7 @@ Nomad 1.6.1 uses HCL1 and HCL2. HCL1 parses the old job files, the agent configu
 
 ## Decision
 
-- Remove the HCL1 job file parser first.
+- Remove the HCL1 job file parser first. Phase 2 did this.
 - Then replace HCL with CUE for job files, agent configuration, ACL policies and the CLI input files.
 - A CUE file has the same structure and field names as the API JSON. No code changes the names between CUE and JSON.
 - Only the CLI and the agent read CUE. The server API accepts JSON only.

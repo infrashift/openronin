@@ -71,6 +71,9 @@ change it.
 - The Java task driver and the `classes` context of the fuzzy search.
 - The Docker task driver, its `docker.*` client options and the
   `docker_logger` process. Use the Podman driver.
+- The HCL1 job file parser: the `-hcl1` flag of `job run`, `job plan` and
+  `job validate`, and the `hclv1` field of `/v1/jobs/parse`. Use HCL2 job
+  files.
 - Support for Windows, macOS and FreeBSD.
 - The documentation website (`website/`), the end-to-end tests (`e2e/`), and
   the demo, Terraform and integration files.
