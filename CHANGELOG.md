@@ -48,6 +48,9 @@ change it.
 
 ### Changed
 
+- Podman driver: privileged containers, extra capabilities and host volumes
+  need a plugin option. Set `allow_privileged = true`, add the capability to
+  `allow_caps`, or set `volumes { enabled = true }` (ADR-0020).
 - OpenRonin builds and runs on Linux only.
 
 ### Removed

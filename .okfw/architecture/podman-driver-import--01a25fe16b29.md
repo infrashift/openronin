@@ -30,6 +30,10 @@ description: "Source, version and local changes of the in-tree Podman driver, im
 - The tests that use the driver harness need root, because the harness makes a cgroup for each task. Without root they skip.
 - `selinux_test.go` replaces the upstream `ci.TestSELinux` helper.
 
+## Local changes after the import
+
+- [ADR-0020](/decisions/adr-0020-podman-privilege-gates--01a26017d481.md): `allow_privileged` and `allow_caps` in the plugin configuration, and volumes disabled by default.
+
 ## Ported changes
 
 | Upstream | Version | Change in OpenRonin |

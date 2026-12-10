@@ -5,12 +5,14 @@ package podman
 
 import (
 	"github.com/hashicorp/go-hclog"
+	caps "github.com/hashicorp/nomad/drivers/shared/capabilities"
 	"github.com/hashicorp/nomad/helper/pluginutils/hclutils"
 	"github.com/hashicorp/nomad/plugins/shared/hclspec"
 )
 
 var (
 	// configSpec is the hcl specification returned by the ConfigSchema RPC
+	// semscope: allow(NASA-P10-06) The plugin API needs this spec until Phase 5 replaces HCL with CUE.
 	configSpec = hclspec.NewObject(map[string]*hclspec.Spec{
 		// image registry authentication options
 		"auth": hclspec.NewBlock("auth", false, hclspec.NewObject(map[string]*hclspec.Spec{
@@ -20,12 +22,21 @@ var (
 
 		// volume options
 		"volumes": hclspec.NewDefault(hclspec.NewBlock("volumes", false, hclspec.NewObject(map[string]*hclspec.Spec{
+			// OpenRonin: the default disables volumes, as in the
+			// Docker driver (ADR-0020).
 			"enabled": hclspec.NewDefault(
 				hclspec.NewAttr("enabled", "bool", false),
-				hclspec.NewLiteral("true"),
+				hclspec.NewLiteral("false"),
 			),
 			"selinuxlabel": hclspec.NewAttr("selinuxlabel", "string", false),
-		})), hclspec.NewLiteral("{ enabled = true }")),
+		})), hclspec.NewLiteral("{ enabled = false }")),
+		// OpenRonin: the operator must allow privileged containers and the
+		// capabilities that a task can add (ADR-0020).
+		"allow_privileged": hclspec.NewAttr("allow_privileged", "bool", false),
+		"allow_caps": hclspec.NewDefault(
+			hclspec.NewAttr("allow_caps", "list(string)", false),
+			hclspec.NewLiteral(caps.HCLSpecLiteral),
+		),
 		// garbage collection options
 		// default needed for both if the gc {...} block is not set and
 		// if the default fields are missing
@@ -148,6 +159,8 @@ type PluginConfig struct {
 	SocketPath           string           `codec:"socket_path"`
 	ClientHttpTimeout    string           `codec:"client_http_timeout"`
 	ExtraLabels          []string         `codec:"extra_labels"`
+	AllowPrivileged      bool             `codec:"allow_privileged"`
+	AllowCaps            []string         `codec:"allow_caps"`
 }
 
 // LogWarnings will emit logs about known problematic configurations

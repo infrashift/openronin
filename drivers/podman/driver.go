@@ -610,11 +610,11 @@ func (d *Driver) StartTask(cfg *drivers.TaskConfig) (*drivers.TaskHandle, *drive
 	createOpts.ContainerResourceConfig.Rlimits = ulimits
 
 	// Security config options
-	createOpts.ContainerSecurityConfig.CapAdd = driverConfig.CapAdd
-	createOpts.ContainerSecurityConfig.CapDrop = driverConfig.CapDrop
+	if gateErr := applySecurityGates(d.config, &driverConfig, &createOpts.ContainerSecurityConfig); gateErr != nil {
+		return nil, nil, gateErr
+	}
 	createOpts.ContainerSecurityConfig.SelinuxOpts = driverConfig.SelinuxOpts
 	createOpts.ContainerSecurityConfig.User = cfg.User
-	createOpts.ContainerSecurityConfig.Privileged = driverConfig.Privileged
 	createOpts.ContainerSecurityConfig.ReadOnlyFilesystem = driverConfig.ReadOnlyRootfs
 	createOpts.ContainerSecurityConfig.ApparmorProfile = driverConfig.ApparmorProfile
 

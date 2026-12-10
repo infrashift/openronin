@@ -28,6 +28,7 @@ import (
 	"github.com/hashicorp/nomad/client/taskenv"
 	ctestutil "github.com/hashicorp/nomad/client/testutil"
 	"github.com/hashicorp/nomad/drivers/podman/api"
+	caps "github.com/hashicorp/nomad/drivers/shared/capabilities"
 	"github.com/hashicorp/nomad/helper/testlog"
 	"github.com/hashicorp/nomad/helper/uuid"
 	"github.com/hashicorp/nomad/nomad/structs"
@@ -97,6 +98,9 @@ func podmanDriverHarness(t *testing.T, cfg map[string]interface{}) *dtestutil.Dr
 	must.NoError(t, d.SetConfig(&baseConfig))
 	d.buildFingerprint()
 	d.config.Volumes.Enabled = true
+	// The tests use privileged mode and add SYS_TIME (ADR-0020).
+	d.config.AllowPrivileged = true
+	d.config.AllowCaps = append(caps.NomadDefaults().Slice(false), "sys_time")
 	if enforce, err := os.ReadFile("/sys/fs/selinux/enforce"); err == nil {
 		if string(enforce) == "1" {
 			d.logger.Info("Enabling SelinuxLabel")
