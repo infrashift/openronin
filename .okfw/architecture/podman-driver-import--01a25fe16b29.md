@@ -40,6 +40,7 @@ description: "Source, version and local changes of the in-tree Podman driver, im
 | #424 | 0.6.3 | The container delete request uses the `volumes` query parameter, so Podman removes the anonymous volumes. |
 | #439 | 0.6.3 | A tmpfs entry can have mount options after a colon. |
 | #508 | 0.6.5 | The log stream closes the response body also for a bad status code. |
+| #481, #511 | 0.6.4, 0.6.5 | The `userns` option sends the ID mappings that Podman needs for the `auto` and `keep-id` modes. A bad option stops the task. OpenRonin also accepts the `private` and `container` modes, which v0.5.1 accepted and upstream does not. |
 | #313 | 0.5.2 | runc 1.1.12 for CVE-2024-21626. OpenRonin has one `go.mod`, so the change applies to the executor too. |
 
 ## Upstream changes that OpenRonin did not port
@@ -47,6 +48,7 @@ description: "Source, version and local changes of the in-tree Podman driver, im
 | Upstream | Reason |
 |---|---|
 | #411 | It fixes a bug that #285 (plugin log defaults) caused. OpenRonin does not have #285. |
+| #433 | It fixes the recovery of the multi-socket code (#371). In v0.5.1, recovery reads only public fields of the stored task configuration, so the bug is not present. |
 | #510 | It changes the owner of the log FIFOs to the Podman user. A task can replace a FIFO with a symbolic link (CVE-2026-6959), so the change must not follow links. Port it after the Phase 2b fix for the FIFOs. |
 
 ## Secret scan
@@ -62,3 +64,4 @@ whac finds 12 matches in the import. All are false positives: nine are field nam
 
 - Log lines from Podman have a prefix with a time stamp and `stdout F`. Check this when we port the later upstream fixes (Phase 2, Podman step 2).
 - Run the harness tests as root with rootful Podman.
+- Run a task with `userns = "auto"` and `userns = "keep-id"` on a host that can run them. On 2026-12-10 the Podman command line failed for both modes on the test host. The container storage is on a removable drive, and the subuid range has only 65536 IDs. Podman accepted the create request of the driver and failed at the same step as its command line.

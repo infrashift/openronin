@@ -11,3 +11,6 @@ drivers/podman/volume_check.go
 drivers/podman/volume_check_test.go
 drivers/podman/api/inspect_podman5_test.go
 drivers/podman/small_fixes_test.go
+drivers/podman/userns.go
+drivers/podman/userns_test.go
+drivers/podman/api/idmapping.go

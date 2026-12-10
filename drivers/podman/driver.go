@@ -620,14 +620,12 @@ func (d *Driver) StartTask(cfg *drivers.TaskConfig) (*drivers.TaskHandle, *drive
 
 	// Populate --userns mode only if configured
 	if driverConfig.UserNS != "" {
-		userns := strings.SplitN(driverConfig.UserNS, ":", 2)
-		mode := api.NamespaceMode(userns[0])
-		// Populate value only if specified
-		if len(userns) > 1 {
-			createOpts.ContainerSecurityConfig.UserNS = api.Namespace{NSMode: mode, Value: userns[1]}
-		} else {
-			createOpts.ContainerSecurityConfig.UserNS = api.Namespace{NSMode: mode}
+		userns, mappings, nsErr := parseUserNSConfig(driverConfig.UserNS)
+		if nsErr != nil {
+			return nil, nil, fmt.Errorf("failed to parse userns configuration: %w", nsErr)
 		}
+		createOpts.UserNS = userns
+		createOpts.IDMappings = mappings
 	}
 
 	// Network config options

@@ -93,6 +93,8 @@ change it.
   an error.
 - Podman driver: incomplete Podman host information makes the driver
   unhealthy. Before, the agent stopped with a panic.
+- Podman driver: `userns = "auto"` sends the ID mappings to Podman, and a
+  bad `userns` value stops the task with an error.
 
 ### Security
 
