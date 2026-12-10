@@ -169,8 +169,6 @@
   ],
   "data_dir": "/tmp/nomad",
   "datacenter": "dc2",
-  "disable_anonymous_signature": true,
-  "disable_update_check": true,
   "enable_debug": true,
   "enable_syslog": true,
   "http_api_response_headers": [

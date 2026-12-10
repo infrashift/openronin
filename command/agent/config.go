@@ -121,15 +121,6 @@ type Config struct {
 	// SyslogFacility is used to control the syslog facility used.
 	SyslogFacility string `hcl:"syslog_facility"`
 
-	// DisableUpdateCheck is used to disable the periodic update
-	// and security bulletin checking.
-	DisableUpdateCheck *bool `hcl:"disable_update_check"`
-
-	// DisableAnonymousSignature is used to disable setting the
-	// anonymous signature when doing the update check and looking
-	// for security bulletins
-	DisableAnonymousSignature bool `hcl:"disable_anonymous_signature"`
-
 	// Consul contains the configuration for the Consul Agent and
 	// parameters necessary to register services, their checks, and
 	// discover the current Nomad servers.
@@ -1199,7 +1190,6 @@ func DevConfig(mode *devModeConfig) *Config {
 	conf.DevMode = true
 	conf.Server.BootstrapExpect = 1
 	conf.EnableDebug = true
-	conf.DisableAnonymousSignature = true
 	conf.Consul.AutoAdvertise = pointer.Of(true)
 	conf.Client.NetworkInterface = mode.iface
 	conf.Client.Options = map[string]string{
@@ -1308,12 +1298,11 @@ func DefaultConfig() *Config {
 			CollectionInterval: "1s",
 			collectionInterval: 1 * time.Second,
 		},
-		TLSConfig:          &config.TLSConfig{},
-		Version:            version.GetVersion(),
-		Autopilot:          config.DefaultAutopilotConfig(),
-		Audit:              &config.AuditConfig{},
-		DisableUpdateCheck: pointer.Of(false),
-		Limits:             config.DefaultLimits(),
+		TLSConfig: &config.TLSConfig{},
+		Version:   version.GetVersion(),
+		Autopilot: config.DefaultAutopilotConfig(),
+		Audit:     &config.AuditConfig{},
+		Limits:    config.DefaultLimits(),
 	}
 }
 
@@ -1396,12 +1385,6 @@ func (c *Config) Merge(b *Config) *Config {
 	}
 	if b.SyslogFacility != "" {
 		result.SyslogFacility = b.SyslogFacility
-	}
-	if b.DisableUpdateCheck != nil {
-		result.DisableUpdateCheck = pointer.Of(*b.DisableUpdateCheck)
-	}
-	if b.DisableAnonymousSignature {
-		result.DisableAnonymousSignature = true
 	}
 
 	// Apply the telemetry config
@@ -1546,7 +1529,6 @@ func (c *Config) Copy() *Config {
 	nc.Server = c.Server.Copy()
 	nc.ACL = c.ACL.Copy()
 	nc.Telemetry = c.Telemetry.Copy()
-	nc.DisableUpdateCheck = pointer.Copy(c.DisableUpdateCheck)
 	nc.Consul = c.Consul.Copy()
 	nc.Vault = c.Vault.Copy()
 	nc.UI = c.UI.Copy()

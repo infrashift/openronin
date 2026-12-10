@@ -212,10 +212,6 @@ enable_syslog = true
 
 syslog_facility = "LOCAL1"
 
-disable_update_check = true
-
-disable_anonymous_signature = true
-
 http_api_response_headers {
   Access-Control-Allow-Origin = "*"
 }
