@@ -21,6 +21,9 @@ Run `scripts/loc-report.sh`. It counts the lines of the files that git tracks.
 | Phase | Commit | Handwritten Go | Go tests | Generated Go | Other text | Binary files | Tracked files |
 |---|---|---|---|---|---|---|---|
 | Start (Nomad 1.6.1) | `515895c` | 280,793 | 294,206 | 266,719 | 282,782 | 67 | 5,163 |
+| End of Phase 1 | `a70dbee` | 262,240 | 286,712 | 11,135 | 147,425 | 37 | 3,187 |
+
+Phase 1 removed 18,553 lines of handwritten Go (6.6%), 255,584 generated lines (codecgen) and 1,976 files.
 
 ## semscope findings (nasa-p10 and the `.semscope` overlay)
 
