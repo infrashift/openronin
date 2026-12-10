@@ -30,6 +30,10 @@ description: "Source, version and local changes of the in-tree Podman driver, im
 - The tests that use the driver harness need root, because the harness makes a cgroup for each task. Without root they skip.
 - `selinux_test.go` replaces the upstream `ci.TestSELinux` helper.
 
+## Secret scan
+
+whac finds 12 matches in the import. All are false positives: nine are field names that copy a registry credential, and three are base64 test values such as `user1:pass1`. `.whac/allowlist.cue` lists them with a reason for each.
+
 ## Checks
 
 - Without root: the parser, config, API and registry tests pass; 46 harness tests skip.
