@@ -197,6 +197,7 @@ change it.
 
 ### Fixed
 
+- An event of `Job.Scale` no longer changes the stored scale events of the job in place. Before, older state snapshots saw the change, and a server could crash when it read the events at the same time.
 - Replication in a federated region no longer deletes namespaces, node pools, ACL policies or ACL roles when the replication token is not a management token. The list RPCs give such a token only the objects that it can read. Now replication deletes nothing and logs a warning.
 - `acl token update` now keeps the type and the global mode of the token when you do not give `-type` or `-global`. Before, the command set the type to `client` and the global mode to false.
 - An update to an ACL auth method now changes the stored method when only `JWTValidationPubKeys`, `JWKSURL`, `OIDCScopes`, `BoundIssuer`, `JWKSCACert` or a leeway changes. Before, the server dropped these updates without an error.

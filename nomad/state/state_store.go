@@ -798,9 +798,22 @@ func (s *StateStore) UpsertScalingEvent(index uint64, req *structs.ScalingEventR
 		return fmt.Errorf("scaling event lookup failed: %v", err)
 	}
 
+	// Change a copy, never the stored object: older snapshots still read the
+	// stored object. Copy the map too, because the code below sets a key.
 	var jobEvents *structs.JobScalingEvents
 	if existing != nil {
-		jobEvents = existing.(*structs.JobScalingEvents)
+		stored, ok := existing.(*structs.JobScalingEvents)
+		if !ok {
+			return fmt.Errorf("unexpected type %T in the scaling_event table", existing)
+		}
+		jobEvents = &structs.JobScalingEvents{
+			Namespace:     stored.Namespace,
+			JobID:         stored.JobID,
+			ScalingEvents: make(map[string][]*structs.ScalingEvent, len(stored.ScalingEvents)+1),
+		}
+		for group, events := range stored.ScalingEvents {
+			jobEvents.ScalingEvents[group] = events
+		}
 	} else {
 		jobEvents = &structs.JobScalingEvents{
 			Namespace:     req.Namespace,
