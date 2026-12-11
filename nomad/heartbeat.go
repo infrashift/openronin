@@ -153,9 +153,21 @@ func (h *nodeHeartbeater) invalidateHeartbeat(id string) {
 		return
 	}
 
+	// The garbage collector can remove a node before its heartbeat timer
+	// fires. Then there is no node to mark down.
+	node, err := h.State().NodeByID(nil, id)
+	if err != nil {
+		h.logger.Error("error retrieving node by id", "node_id", id, "error", err)
+		return
+	}
+	if node == nil {
+		h.logger.Debug("node TTL expired for a node that no longer exists", "node_id", id)
+		return
+	}
+
 	h.logger.Warn("node TTL expired", "node_id", id)
 
-	canDisconnect, hasPendingReconnects := h.disconnectState(id)
+	canDisconnect, hasPendingReconnects := h.disconnectState(node)
 
 	// Make a request to update the node status
 	req := structs.NodeUpdateStatusRequest{
@@ -180,19 +192,17 @@ func (h *nodeHeartbeater) invalidateHeartbeat(id string) {
 	}
 }
 
-func (h *nodeHeartbeater) disconnectState(id string) (bool, bool) {
-	node, err := h.State().NodeByID(nil, id)
-	if err != nil {
-		h.logger.Error("error retrieving node by id", "error", err)
-		return false, false
-	}
-
+// disconnectState returns two values. canDisconnect is true when an
+// allocation on the node has max_client_disconnect. hasPendingReconnects is
+// true when such an allocation has the desired status "run" and has not
+// expired.
+func (h *nodeHeartbeater) disconnectState(node *structs.Node) (canDisconnect, hasPendingReconnects bool) {
 	// Exit if the node is already down or just initializing.
 	if node.Status == structs.NodeStatusDown || node.Status == structs.NodeStatusInit {
 		return false, false
 	}
 
-	allocs, err := h.State().AllocsByNode(nil, id)
+	allocs, err := h.State().AllocsByNode(nil, node.ID)
 	if err != nil {
 		h.logger.Error("error retrieving allocs by node", "error", err)
 		return false, false

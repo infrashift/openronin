@@ -196,3 +196,17 @@ func TestHeartbeat_InvalidateHeartbeat_ACL(t *testing.T) {
 	must.NoError(t, err)
 	must.True(t, out.TerminalStatus())
 }
+
+// TestHeartbeat_InvalidateHeartbeat_GCedNode makes sure that the leader does
+// not crash when the heartbeat of a node expires after the garbage
+// collector removed the node. An old bug read the status of the nil node.
+func TestHeartbeat_InvalidateHeartbeat_GCedNode(t *testing.T) {
+	ci.Parallel(t)
+
+	srv, cleanup := TestServer(t, nil)
+	t.Cleanup(cleanup)
+	testutil.WaitForLeader(t, srv.RPC)
+
+	// No node has this ID. The call must log and return.
+	srv.invalidateHeartbeat("00000000-0000-0000-0000-000000000000")
+}
