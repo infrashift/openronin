@@ -3844,9 +3844,9 @@ func (a *AllocatedCpuResources) Max(other *AllocatedCpuResources) {
 		a.CpuShares = other.CpuShares
 	}
 
-	if len(other.ReservedCores) > len(a.ReservedCores) {
-		a.ReservedCores = other.ReservedCores
-	}
+	// Each task has its own reserved cores, so keep the cores of both sets.
+	// The node must not give any of them to another allocation.
+	a.ReservedCores = cpuset.New(a.ReservedCores...).Union(cpuset.New(other.ReservedCores...)).ToSlice()
 }
 
 // AllocatedMemoryResources captures the allocated memory resources.
