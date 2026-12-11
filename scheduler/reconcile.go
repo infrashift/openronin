@@ -1168,6 +1168,12 @@ func (a *allocReconciler) reconcileReconnecting(reconnecting allocSet, others al
 // is not the same as pickReconnectingAlloc(B, A). Preference is given to keep
 // the original allocation when possible.
 func pickReconnectingAlloc(original *structs.Allocation, replacement *structs.Allocation) *structs.Allocation {
+	// Never keep a new allocation that failed. The caller stops an original
+	// allocation that failed, so the original did not fail here.
+	if replacement.ClientStatus == structs.AllocClientStatusFailed {
+		return original
+	}
+
 	// Check if the replacement is newer.
 	// Always prefer the replacement if true.
 	replacementIsNewer := replacement.Job.Version > original.Job.Version ||
