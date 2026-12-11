@@ -197,6 +197,7 @@ change it.
 
 ### Fixed
 
+- A client that loses contact with the servers now stops all allocations with `stop_after_client_disconnect` on time. Before, two or more such allocations blocked the client, and new allocations moved the stop later. Upstream reference: GH-25946.
 - A deployment with `auto_promote` now promotes after a node drain stops one of its canaries. Before, the drained canary and the new canary for it both counted, and the deployment did not promote. Upstream reference: GH-25726.
 - A job update that changes only `affinity` or `spread` blocks now updates the allocations in place. Before, the scheduler stopped them and placed them again. Upstream reference: GH-25109.
 - The scheduler now counts the reserved CPU cores of all tasks in a group, also of prestart and poststop tasks. Before, it counted only the larger set, so another allocation could get the same cores. Upstream reference: GH-24304.

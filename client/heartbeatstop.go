@@ -70,60 +70,69 @@ func (h *heartbeatStop) shouldStopAfter(now time.Time, interval time.Duration) b
 	return now.After(lastOk.Add(interval))
 }
 
+// heartbeatStopMaxInterval is the longest time between two checks for
+// allocations to stop.
+const heartbeatStopMaxInterval = 5 * time.Second
+
 // watch is a loop that checks for allocations that should be stopped. It also manages the
 // registration of allocs to be stopped in a single thread.
 func (h *heartbeatStop) watch() {
 	// If we never manage to successfully contact the server, we want to stop our allocs
 	// after duration + start time
 	h.setLastOk(time.Now())
-	stop := make(chan string, 1)
-	var now time.Time
-	var interval time.Duration
-	checkAllocs := false
+	interval := h.checkInterval()
+	ticker := time.NewTicker(interval)
+	defer ticker.Stop()
 
+	// semscope: allow(NASA-P10-02) The loop runs while the client runs. It ends when shutdownCh closes.
 	for {
-		// minimize the interval
-		interval = 5 * time.Second
-		for _, t := range h.allocInterval {
-			if t < interval {
-				interval = t
-			}
-		}
-
-		checkAllocs = false
-		timeout := time.After(interval)
-
 		select {
-		case allocID := <-stop:
-			if err := h.stopAlloc(allocID); err != nil {
-				h.logger.Warn("error stopping on heartbeat timeout", "alloc", allocID, "error", err)
-				continue
-			}
-			delete(h.allocInterval, allocID)
-
 		case alloc := <-h.allocHookCh:
 			tg := allocTaskGroup(alloc)
 			if tg.StopAfterClientDisconnect != nil {
 				h.allocInterval[alloc.ID] = *tg.StopAfterClientDisconnect
 			}
 
-		case <-timeout:
-			checkAllocs = true
+		case <-ticker.C:
+			h.stopExpired(time.Now())
 
 		case <-h.shutdownCh:
 			return
 		}
 
-		if !checkAllocs {
+		// Change the ticker only when the shortest interval changes. A new
+		// allocation with a longer interval does not move the next check.
+		if next := h.checkInterval(); next != interval {
+			interval = next
+			ticker.Reset(interval)
+		}
+	}
+}
+
+// checkInterval returns the time between two checks: the shortest stop
+// interval of the allocations, at most heartbeatStopMaxInterval.
+func (h *heartbeatStop) checkInterval() time.Duration {
+	interval := heartbeatStopMaxInterval
+	for _, t := range h.allocInterval {
+		if t > 0 && t < interval {
+			interval = t
+		}
+	}
+	return interval
+}
+
+// stopExpired stops each allocation whose stop interval passed since the
+// last good heartbeat. Only the watch loop calls it.
+func (h *heartbeatStop) stopExpired(now time.Time) {
+	for allocID, d := range h.allocInterval {
+		if !h.shouldStopAfter(now, d) {
 			continue
 		}
-
-		now = time.Now()
-		for allocID, d := range h.allocInterval {
-			if h.shouldStopAfter(now, d) {
-				stop <- allocID
-			}
+		if err := h.stopAlloc(allocID); err != nil {
+			h.logger.Warn("error stopping on heartbeat timeout", "alloc", allocID, "error", err)
+			continue
 		}
+		delete(h.allocInterval, allocID)
 	}
 }
 
