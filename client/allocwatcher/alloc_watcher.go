@@ -8,6 +8,7 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"strings"
 	"sync"
 	"syscall"
 	"time"
@@ -377,6 +378,10 @@ func (p *remotePrevAlloc) Wait(ctx context.Context) error {
 	for !done() {
 		resp := structs.SingleAllocResponse{}
 		err := p.rpc.RPC("Alloc.GetAlloc", &req, &resp)
+		if isPermanentRPCError(err) {
+			p.logger.Error("cannot query previous alloc", "error", err)
+			return fmt.Errorf("cannot query previous alloc %s: %w", p.prevAllocID, err)
+		}
 		if err != nil {
 			p.logger.Error("error querying previous alloc", "error", err)
 			retry := getRemoteRetryIntv + helper.RandomStagger(getRemoteRetryIntv)
@@ -453,6 +458,21 @@ func (p *remotePrevAlloc) Migrate(ctx context.Context, dest *allocdir.AllocDir) 
 	return nil
 }
 
+// isPermanentRPCError returns true when err is an error that a retry of the
+// same RPC cannot change, for example "Permission denied". The RPC layer
+// gives server errors as text, so the checks compare the text.
+func isPermanentRPCError(err error) bool {
+	if err == nil {
+		return false
+	}
+	msg := err.Error()
+	return structs.IsErrPermissionDenied(err) ||
+		structs.IsErrTokenNotFound(err) ||
+		strings.Contains(msg, structs.ErrTokenExpired.Error()) ||
+		strings.Contains(msg, structs.ErrTokenInvalid.Error()) ||
+		structs.IsErrUnknownMethod(err)
+}
+
 // getNodeAddr gets the node from the server with the given Node ID
 func (p *remotePrevAlloc) getNodeAddr(ctx context.Context, nodeID string) (string, error) {
 	req := structs.NodeSpecificRequest{
@@ -465,8 +485,13 @@ func (p *remotePrevAlloc) getNodeAddr(ctx context.Context, nodeID string) (strin
 	}
 
 	resp := structs.SingleNodeResponse{}
+	// semscope: allow(NASA-P10-02) The loop ends when the RPC succeeds, the error is permanent, or ctx ends.
 	for {
 		err := p.rpc.RPC("Node.GetNode", &req, &resp)
+		if isPermanentRPCError(err) {
+			p.logger.Error("cannot query node", "error", err, "node", nodeID)
+			return "", fmt.Errorf("cannot query node %s: %w", nodeID, err)
+		}
 		if err != nil {
 			p.logger.Error("failed to query node", "error", err, "node", nodeID)
 			retry := getRemoteRetryIntv + helper.RandomStagger(getRemoteRetryIntv)
