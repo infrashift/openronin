@@ -11,6 +11,7 @@ import (
 	"github.com/hashicorp/go-hclog"
 	trstate "github.com/hashicorp/nomad/client/allocrunner/taskrunner/state"
 	"github.com/hashicorp/nomad/client/state"
+	"github.com/hashicorp/nomad/nomad/structs"
 	"github.com/posener/complete"
 )
 
@@ -71,7 +72,15 @@ func (c *OperatorClientStateCommand) Run(args []string) int {
 		}
 
 		tasks := map[string]*taskState{}
-		tg := alloc.Job.LookupTaskGroup(alloc.TaskGroup)
+		var tg *structs.TaskGroup
+		if alloc.Job != nil {
+			tg = alloc.Job.LookupTaskGroup(alloc.TaskGroup)
+		}
+		if tg == nil {
+			c.Ui.Warn(fmt.Sprintf("allocation %s has no job or task group", allocID))
+			data[allocID] = &clientStateAlloc{Alloc: alloc, DeployStatus: deployState, Tasks: tasks}
+			continue
+		}
 		for _, jt := range tg.Tasks {
 			ls, rs, err := db.GetTaskRunnerState(allocID, jt.Name)
 			if err != nil {
@@ -79,8 +88,11 @@ func (c *OperatorClientStateCommand) Run(args []string) int {
 				return 1
 			}
 
+			// A task that has not started yet has no local state or no
+			// task handle. Show the states that the client has.
 			var ds interface{}
-			if ls.TaskHandle == nil {
+			if ls == nil || ls.TaskHandle == nil {
+				tasks[jt.Name] = &taskState{LocalState: ls, RemoteState: rs}
 				continue
 			}
 			err = ls.TaskHandle.GetDriverState(&ds)
