@@ -25,7 +25,11 @@ func (c *cgroupHook) Name() string {
 }
 
 func (c *cgroupHook) Prerun() error {
-	c.cpusetManager.AddAlloc(c.alloc)
+	c.cpusetManager.AddAlloc(&cgutil.AllocCores{
+		ID:    c.alloc.ID,
+		Name:  c.alloc.Name,
+		Tasks: c.alloc.ReservedCores(),
+	})
 	return nil
 }
 

@@ -16,7 +16,6 @@ import (
 	"github.com/hashicorp/go-set"
 	"github.com/hashicorp/nomad/helper"
 	"github.com/hashicorp/nomad/lib/cpuset"
-	"github.com/hashicorp/nomad/nomad/structs"
 	"github.com/opencontainers/runc/libcontainer/cgroups"
 	"github.com/opencontainers/runc/libcontainer/cgroups/fs2"
 	"github.com/opencontainers/runc/libcontainer/configs"
@@ -118,8 +117,8 @@ func (c *cpusetManagerV2) Init() {
 	c.logger.Debug("initializing with", "cores", c.initial)
 }
 
-func (c *cpusetManagerV2) AddAlloc(alloc *structs.Allocation) {
-	if alloc == nil || alloc.AllocatedResources == nil {
+func (c *cpusetManagerV2) AddAlloc(alloc *AllocCores) {
+	if alloc == nil {
 		return
 	}
 	c.logger.Trace("add allocation", "name", alloc.Name, "id", alloc.ID)
@@ -129,10 +128,10 @@ func (c *cpusetManagerV2) AddAlloc(alloc *structs.Allocation) {
 	defer c.lock.Unlock()
 
 	// first update our tracking of isolating and sharing tasks
-	for task, resources := range alloc.AllocatedResources.Tasks {
+	for task, cores := range alloc.Tasks {
 		id := makeID(alloc.ID, task)
-		if len(resources.Cpu.ReservedCores) > 0 {
-			c.isolating[id] = cpuset.New(resources.Cpu.ReservedCores...)
+		if len(cores) > 0 {
+			c.isolating[id] = cpuset.New(cores...)
 		} else {
 			c.sharing[id] = present
 		}

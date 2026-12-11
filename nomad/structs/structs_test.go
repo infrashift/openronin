@@ -4126,6 +4126,21 @@ func TestReschedulePolicy_Validate(t *testing.T) {
 	}
 }
 
+func TestAllocation_ReservedCores(t *testing.T) {
+	ci.Parallel(t)
+
+	var nilAlloc *Allocation
+	must.MapEmpty(t, nilAlloc.ReservedCores())
+	must.MapEmpty(t, (&Allocation{}).ReservedCores())
+
+	a := &Allocation{AllocatedResources: &AllocatedResources{Tasks: map[string]*AllocatedTaskResources{
+		"web":  {Cpu: AllocatedCpuResources{ReservedCores: []uint16{1, 2}}},
+		"side": {},
+		"gone": nil,
+	}}}
+	must.Eq(t, map[string][]uint16{"web": {1, 2}, "side": nil}, a.ReservedCores())
+}
+
 func TestAllocation_Index(t *testing.T) {
 	ci.Parallel(t)
 

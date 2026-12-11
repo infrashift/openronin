@@ -9,7 +9,6 @@ import (
 	"strings"
 
 	"github.com/hashicorp/nomad/lib/cpuset"
-	"github.com/hashicorp/nomad/nomad/structs"
 )
 
 const (
@@ -24,8 +23,9 @@ type CpusetManager interface {
 	// is where the cpuset manager should start doing background operations.
 	Init()
 
-	// AddAlloc adds an allocation to the manager
-	AddAlloc(alloc *structs.Allocation)
+	// AddAlloc adds an allocation to the manager. A nil value has no
+	// effect.
+	AddAlloc(alloc *AllocCores)
 
 	// RemoveAlloc removes an alloc by ID from the manager
 	RemoveAlloc(allocID string)
@@ -35,12 +35,29 @@ type CpusetManager interface {
 	CgroupPathFor(allocID, taskName string) CgroupPathGetter
 }
 
+// AllocCores holds the reserved CPU cores of each task of one allocation.
+// The cpuset manager uses only these values, so it does not import the
+// structs package. This keeps the package small for the ronin-executor
+// helper (ADR-0015).
+type AllocCores struct {
+	// ID is the allocation ID.
+	ID string
+
+	// Name is the allocation name. The manager uses it only in logs.
+	Name string
+
+	// Tasks holds the reserved cores of each task, by task name. A task
+	// with no reserved cores shares the cores of the node.
+	Tasks map[string][]uint16
+}
+
 type NoopCpusetManager struct{}
 
 func (n NoopCpusetManager) Init() {
 }
 
-func (n NoopCpusetManager) AddAlloc(alloc *structs.Allocation) {
+// AddAlloc does nothing.
+func (n NoopCpusetManager) AddAlloc(_ *AllocCores) {
 }
 
 func (n NoopCpusetManager) RemoveAlloc(allocID string) {

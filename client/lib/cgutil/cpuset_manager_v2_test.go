@@ -40,7 +40,7 @@ func TestCpusetManager_V2_AddAlloc(t *testing.T) {
 	t.Run("first", func(t *testing.T) {
 		alloc := mock.Alloc()
 		alloc.AllocatedResources.Tasks["web"].Cpu.ReservedCores = cpuset.New(0).ToSlice()
-		manager.AddAlloc(alloc)
+		manager.AddAlloc(allocCores(alloc))
 		cpusetIs(t, "0-1", parent, alloc.ID, "web")
 	})
 
@@ -48,7 +48,7 @@ func TestCpusetManager_V2_AddAlloc(t *testing.T) {
 	t.Run("second", func(t *testing.T) {
 		alloc := mock.Alloc()
 		alloc.AllocatedResources.Tasks["web"].Cpu.ReservedCores = cpuset.New(1).ToSlice()
-		manager.AddAlloc(alloc)
+		manager.AddAlloc(allocCores(alloc))
 		cpusetIs(t, "1", parent, alloc.ID, "web")
 	})
 
@@ -79,12 +79,12 @@ func TestCpusetManager_V2_RemoveAlloc(t *testing.T) {
 	// alloc1 gets core 0
 	alloc1 := mock.Alloc()
 	alloc1.AllocatedResources.Tasks["web"].Cpu.ReservedCores = cpuset.New(0).ToSlice()
-	manager.AddAlloc(alloc1)
+	manager.AddAlloc(allocCores(alloc1))
 
 	// alloc2 gets core 1
 	alloc2 := mock.Alloc()
 	alloc2.AllocatedResources.Tasks["web"].Cpu.ReservedCores = cpuset.New(1).ToSlice()
-	manager.AddAlloc(alloc2)
+	manager.AddAlloc(allocCores(alloc2))
 	cpusetIs(t, "1", parent, alloc2.ID, "web")
 
 	// with alloc1 gone, alloc2 gets the now shared core

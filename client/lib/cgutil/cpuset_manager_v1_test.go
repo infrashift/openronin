@@ -60,7 +60,7 @@ func TestCpusetManager_V1_AddAlloc_single(t *testing.T) {
 	alloc := mock.Alloc()
 	// reserve just one core (the 0th core, which probably exists)
 	alloc.AllocatedResources.Tasks["web"].Cpu.ReservedCores = cpuset.New(0).ToSlice()
-	manager.AddAlloc(alloc)
+	manager.AddAlloc(allocCores(alloc))
 
 	// force reconcile
 	manager.reconcileCpusets()
@@ -115,12 +115,12 @@ func TestCpusetManager_V1_RemoveAlloc(t *testing.T) {
 	alloc1 := mock.Alloc()
 	alloc1Cpuset := cpuset.New(manager.parentCpuset.ToSlice()[0])
 	alloc1.AllocatedResources.Tasks["web"].Cpu.ReservedCores = alloc1Cpuset.ToSlice()
-	manager.AddAlloc(alloc1)
+	manager.AddAlloc(allocCores(alloc1))
 
 	alloc2 := mock.Alloc()
 	alloc2Cpuset := cpuset.New(manager.parentCpuset.ToSlice()[1])
 	alloc2.AllocatedResources.Tasks["web"].Cpu.ReservedCores = alloc2Cpuset.ToSlice()
-	manager.AddAlloc(alloc2)
+	manager.AddAlloc(allocCores(alloc2))
 
 	//force reconcile
 	manager.reconcileCpusets()
