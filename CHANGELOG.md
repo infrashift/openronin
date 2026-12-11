@@ -290,5 +290,9 @@ change it.
   `GITLAB_TOKEN`. A task without file system isolation (`raw_exec`) does not
   get these variables from the environment of the agent. The debug bundle
   redacts them.
+- The server now refuses a job with a task named `alloc`, `.` or `..`. The
+  client used the task name as the name of the task directory. `alloc` is the
+  shared directory of all tasks, `.` is the allocation directory and `..` is
+  the directory of all allocations on the node.
 
 [Unreleased]: https://github.com/infrashift/openronin/compare/515895c...HEAD

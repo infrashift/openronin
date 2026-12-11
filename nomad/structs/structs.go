@@ -7218,6 +7218,14 @@ func (t *Task) Validate(jobType string, tg *TaskGroup) error {
 	} else if strings.Contains(t.Name, "\000") {
 		mErr.Errors = append(mErr.Errors, errors.New("Task name cannot include null characters"))
 	}
+	// The client makes the directory of a task with the task name, in the
+	// allocation directory. "alloc" is the shared directory of all tasks,
+	// "." is the allocation directory and ".." is the directory of all
+	// allocations (GH-27001).
+	switch t.Name {
+	case "alloc", ".", "..":
+		mErr.Errors = append(mErr.Errors, fmt.Errorf("task name %q is reserved", t.Name))
+	}
 	if t.Driver == "" {
 		mErr.Errors = append(mErr.Errors, errors.New("Missing task driver"))
 	}
