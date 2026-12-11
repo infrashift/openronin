@@ -197,6 +197,7 @@ change it.
 
 ### Fixed
 
+- After a client restart, the executor and logmon processes no longer stop with SIGPIPE when they write to standard output or standard error. Tasks still start with the default action for SIGPIPE. Upstream reference: GH-27825.
 - The HCL job parser no longer panics on a duration with a null value, for example a variable with `default = null`. A null duration is the same as a duration that is not set. Upstream reference: GH-25294.
 - After a client restart, the client no longer kills a process that has the PID of an old logmon. The client first checks that the process is a logmon that accepts connections on the stored socket. Upstream reference: GH-24798.
 - After a client restart, the `exec`, `raw_exec` and `qemu` drivers no longer kill a process that has the PID of an old executor. The driver first checks that the process is the executor of the task. Upstream reference: GH-24538.

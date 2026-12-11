@@ -11,6 +11,7 @@ import (
 	plugin "github.com/hashicorp/go-plugin"
 
 	"github.com/hashicorp/nomad/helper/escapingfs"
+	"github.com/hashicorp/nomad/helper/sigpipe"
 	"github.com/hashicorp/nomad/plugins/base"
 )
 
@@ -21,6 +22,10 @@ import (
 // here. See eeaa95d commit message for more details.
 func init() {
 	if len(os.Args) > 1 && os.Args[1] == executorSubcommand {
+		// After a client restart, the log pipes to the client have no
+		// reader. A write to them must not end the executor.
+		sigpipe.Handle()
+
 		if len(os.Args) != 3 {
 			hclog.L().Error("json configuration not provided")
 			os.Exit(1)
