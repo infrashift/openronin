@@ -905,20 +905,35 @@ type FeasibilityWrapper struct {
 	source      FeasibleIterator
 	jobCheckers []FeasibilityChecker
 	tgCheckers  []FeasibilityChecker
-	tg          string
+	// nodeCheckers are task group checks that look at node data outside the
+	// computed node class. The wrapper runs them on each node and does not
+	// cache their result for the class.
+	nodeCheckers []FeasibilityChecker
+	tg           string
 }
 
 // NewFeasibilityWrapper returns a FeasibleIterator based on the passed source
 // and FeasibilityCheckers.
 func NewFeasibilityWrapper(ctx Context, source FeasibleIterator,
-	jobCheckers, tgCheckers []FeasibilityChecker,
+	jobCheckers, tgCheckers, nodeCheckers []FeasibilityChecker,
 ) *FeasibilityWrapper {
 	return &FeasibilityWrapper{
-		ctx:         ctx,
-		source:      source,
-		jobCheckers: jobCheckers,
-		tgCheckers:  tgCheckers,
+		ctx:          ctx,
+		source:       source,
+		jobCheckers:  jobCheckers,
+		tgCheckers:   tgCheckers,
+		nodeCheckers: nodeCheckers,
 	}
+}
+
+// nodeFeasible runs the node checkers on option.
+func (w *FeasibilityWrapper) nodeFeasible(option *structs.Node) bool {
+	for _, check := range w.nodeCheckers {
+		if !check.Feasible(option) {
+			return false
+		}
+	}
+	return true
 }
 
 func (w *FeasibilityWrapper) SetTaskGroup(tg string) {
@@ -985,6 +1000,9 @@ OUTER:
 			continue
 		case EvalComputedClassEligible:
 			// Fast path the eligible case
+			if !w.nodeFeasible(option) {
+				continue
+			}
 			return option
 		case EvalComputedClassEscaped:
 			tgEscaped = true
@@ -1011,6 +1029,9 @@ OUTER:
 			evalElig.SetTaskGroupEligibility(true, w.tg, option.ComputedClass)
 		}
 
+		if !w.nodeFeasible(option) {
+			continue
+		}
 		return option
 	}
 }

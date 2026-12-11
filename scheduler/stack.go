@@ -251,11 +251,13 @@ func NewSystemStack(sysbatch bool, ctx Context) *SystemStack {
 	tgs := []FeasibilityChecker{
 		s.taskGroupDrivers,
 		s.taskGroupConstraint,
-		s.taskGroupHostVolumes,
 		s.taskGroupDevices,
 		s.taskGroupNetwork,
 	}
-	s.wrappedChecks = NewFeasibilityWrapper(ctx, s.source, jobs, tgs)
+	// The host volumes of a node are not part of its computed class, so the
+	// wrapper must check them on each node.
+	nodeChecks := []FeasibilityChecker{s.taskGroupHostVolumes}
+	s.wrappedChecks = NewFeasibilityWrapper(ctx, s.source, jobs, tgs, nodeChecks)
 
 	// Filter on distinct property constraints.
 	s.distinctPropertyConstraint = NewDistinctPropertyIterator(ctx, s.wrappedChecks)
@@ -391,11 +393,13 @@ func NewGenericStack(batch bool, ctx Context) *GenericStack {
 	tgs := []FeasibilityChecker{
 		s.taskGroupDrivers,
 		s.taskGroupConstraint,
-		s.taskGroupHostVolumes,
 		s.taskGroupDevices,
 		s.taskGroupNetwork,
 	}
-	s.wrappedChecks = NewFeasibilityWrapper(ctx, s.source, jobs, tgs)
+	// The host volumes of a node are not part of its computed class, so the
+	// wrapper must check them on each node.
+	nodeChecks := []FeasibilityChecker{s.taskGroupHostVolumes}
+	s.wrappedChecks = NewFeasibilityWrapper(ctx, s.source, jobs, tgs, nodeChecks)
 
 	// Filter on distinct host constraints.
 	s.distinctHostsConstraint = NewDistinctHostsIterator(ctx, s.wrappedChecks)
