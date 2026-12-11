@@ -305,5 +305,10 @@ change it.
   detect the type from the body. Some error messages repeat request input.
   Now each error response has `text/plain; charset=utf-8`, and each API
   response has `X-Content-Type-Options: nosniff`.
+- `operator debug` wrote the Nomad, Consul and Vault tokens of the command to
+  `cluster/cli-flags.json` in the bundle. The file had the command line and
+  the value and default of each flag, and the Consul and Vault defaults come
+  from the environment. Now the bundle has `<redacted>` in place of these
+  tokens.
 
 [Unreleased]: https://github.com/infrashift/openronin/compare/515895c...HEAD
