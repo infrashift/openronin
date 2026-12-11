@@ -294,5 +294,12 @@ change it.
   client used the task name as the name of the task directory. `alloc` is the
   shared directory of all tasks, `.` is the allocation directory and `..` is
   the directory of all allocations on the node.
+- The agent supports only TLS 1.2 and TLS 1.3. `tls_min_version` accepts
+  `tls12` (the default) and the new value `tls13`. An agent configuration with
+  `tls10` or `tls11` does not load.
+- `tls_cipher_suites` accepts only the six ECDHE cipher suites with AES-GCM or
+  ChaCha20. An agent configuration with a CBC suite or a suite with static RSA
+  key exchange (`TLS_RSA_*`) does not load. These suites have no forward
+  secrecy or are weak.
 
 [Unreleased]: https://github.com/infrashift/openronin/compare/515895c...HEAD
