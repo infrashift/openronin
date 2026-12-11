@@ -1747,6 +1747,18 @@ func (s *StateStore) JobSubmission(ws memdb.WatchSet, namespace, jobName string,
 	return s.jobSubmission(ws, namespace, jobName, version, txn)
 }
 
+// JobSubmissions returns an iterator over all job submissions. The FSM uses
+// it to write the snapshot.
+func (s *StateStore) JobSubmissions(ws memdb.WatchSet) (memdb.ResultIterator, error) {
+	txn := s.db.ReadTxn()
+	iter, err := txn.Get("job_submission", "id")
+	if err != nil {
+		return nil, fmt.Errorf("job submissions lookup failed: %w", err)
+	}
+	ws.Add(iter.WatchCh())
+	return iter, nil
+}
+
 func (s *StateStore) jobSubmission(ws memdb.WatchSet, namespace, jobName string, version uint64, txn Txn) (*structs.JobSubmission, error) {
 	watchCh, existing, err := txn.FirstWatch("job_submission", "id", namespace, jobName, version)
 	if err != nil {

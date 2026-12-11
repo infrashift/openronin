@@ -197,6 +197,7 @@ change it.
 
 ### Fixed
 
+- A Raft snapshot now keeps the source of each job version (the job submission). Before, a server that restored a snapshot lost the source of each job. Upstream reference: GH-19605.
 - The event broker read its list of subscriptions without the lock, while a
   client could stop a subscription at the same time. Go can stop the server
   process for this race.
