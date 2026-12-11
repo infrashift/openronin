@@ -237,5 +237,12 @@ change it.
   jobs in one namespace. Then the stream sent the events of all namespaces.
   Now the stream sends only the events of the namespaces in which the token
   can read jobs. A change of the policies of the token changes the filter.
+- Fix CVE-2026-102260 (HCSEC-2026-51). A search in all namespaces
+  (`namespace=*`) gave the IDs of jobs, evaluations, allocations and
+  deployments in each namespace. The token needed access to only one
+  namespace. Now the search gives only the objects of the namespaces that the
+  token can read. `Scaling.GetPolicy` checked the namespace of the request,
+  not the namespace of the policy. Now it gives no policy when the token
+  cannot read the namespace of the policy.
 
 [Unreleased]: https://github.com/infrashift/openronin/compare/515895c...HEAD

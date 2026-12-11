@@ -114,15 +114,12 @@ func (p *Scaling) GetPolicy(args *structs.ScalingPolicySpecificRequest,
 	defer metrics.MeasureSince([]string{"nomad", "scaling", "get_policy"}, time.Now())
 
 	// Check for list-job permissions
-	if aclObj, err := p.srv.ResolveACL(args); err != nil {
+	aclObj, err := p.srv.ResolveACL(args)
+	if err != nil {
 		return err
-	} else if aclObj != nil {
-		hasReadScalingPolicy := aclObj.AllowNsOp(args.RequestNamespace(), acl.NamespaceCapabilityReadScalingPolicy)
-		hasListAndReadJobs := aclObj.AllowNsOp(args.RequestNamespace(), acl.NamespaceCapabilityListJobs) &&
-			aclObj.AllowNsOp(args.RequestNamespace(), acl.NamespaceCapabilityReadJob)
-		if !(hasReadScalingPolicy || hasListAndReadJobs) {
-			return structs.ErrPermissionDenied
-		}
+	}
+	if !allowScalingPolicyRead(aclObj, args.RequestNamespace()) {
+		return structs.ErrPermissionDenied
 	}
 
 	// Setup the blocking query
@@ -134,6 +131,13 @@ func (p *Scaling) GetPolicy(args *structs.ScalingPolicySpecificRequest,
 			p, err := state.ScalingPolicyByID(ws, args.ID)
 			if err != nil {
 				return err
+			}
+
+			// The policy can be in a namespace other than the namespace of
+			// the request. Check the ACL for the namespace of the policy too
+			// (CVE-2026-102260). Give no policy, as if the ID is not known.
+			if p != nil && !allowScalingPolicyRead(aclObj, p.Target[structs.ScalingTargetNamespace]) {
+				p = nil
 			}
 
 			reply.Policy = p
@@ -219,4 +223,19 @@ func (p *Scaling) listAllNamespaces(args *structs.ScalingPolicyListRequest, repl
 			return nil
 		}}
 	return p.srv.blockingRPC(&opts)
+}
+
+// allowScalingPolicyRead returns true if the ACL can read the policies of the
+// namespace: with the capability `read-scaling-policy`, or with `list-jobs` and
+// `read-job`.
+// A nil ACL (ACLs disabled) allows all.
+func allowScalingPolicyRead(aclObj *acl.ACL, namespace string) bool {
+	if aclObj == nil {
+		return true
+	}
+	if aclObj.AllowNsOp(namespace, acl.NamespaceCapabilityReadScalingPolicy) {
+		return true
+	}
+	return aclObj.AllowNsOp(namespace, acl.NamespaceCapabilityListJobs) &&
+		aclObj.AllowNsOp(namespace, acl.NamespaceCapabilityReadJob)
 }

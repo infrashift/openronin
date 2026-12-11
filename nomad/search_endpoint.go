@@ -355,11 +355,14 @@ func sortSet(matches []fuzzyMatch) {
 func getResourceIter(context structs.Context, aclObj *acl.ACL, namespace, prefix string, ws memdb.WatchSet, store *state.StateStore) (memdb.ResultIterator, error) {
 	switch context {
 	case structs.Jobs:
-		return store.JobsByIDPrefix(ws, namespace, prefix)
+		iter, err := store.JobsByIDPrefix(ws, namespace, prefix)
+		return wildcardCapIterFilter(iter, err, aclObj, namespace)
 	case structs.Evals:
-		return store.EvalsByIDPrefix(ws, namespace, prefix, state.SortDefault)
+		iter, err := store.EvalsByIDPrefix(ws, namespace, prefix, state.SortDefault)
+		return wildcardCapIterFilter(iter, err, aclObj, namespace)
 	case structs.Allocs:
-		return store.AllocsByIDPrefix(ws, namespace, prefix, state.SortDefault)
+		iter, err := store.AllocsByIDPrefix(ws, namespace, prefix, state.SortDefault)
+		return wildcardCapIterFilter(iter, err, aclObj, namespace)
 	case structs.Nodes:
 		return store.NodesByIDPrefix(ws, prefix)
 	case structs.NodePools:
@@ -372,9 +375,11 @@ func getResourceIter(context structs.Context, aclObj *acl.ACL, namespace, prefix
 		}
 		return memdb.NewFilterIterator(iter, nodePoolCapFilter(aclObj)), nil
 	case structs.Deployments:
-		return store.DeploymentsByIDPrefix(ws, namespace, prefix, state.SortDefault)
+		iter, err := store.DeploymentsByIDPrefix(ws, namespace, prefix, state.SortDefault)
+		return wildcardCapIterFilter(iter, err, aclObj, namespace)
 	case structs.ScalingPolicies:
-		return store.ScalingPoliciesByIDPrefix(ws, namespace, prefix)
+		iter, err := store.ScalingPoliciesByIDPrefix(ws, namespace, prefix)
+		return wildcardCapIterFilter(iter, err, aclObj, namespace)
 	case structs.Namespaces:
 		iter, err := store.NamespacesByNamePrefix(ws, prefix)
 		if err != nil {
@@ -439,6 +444,18 @@ func getFuzzyResourceIterator(context structs.Context, aclObj *acl.ACL, namespac
 	}
 }
 
+// wildcardCapIterFilter adds the ACL filter of nsCapFilter to the iterator of
+// a search in all namespaces. The state store does not filter by namespace
+// for the wildcard. Without this filter, a token for one namespace gets the
+// objects of all namespaces (CVE-2026-102260). For one namespace, the search
+// permission check covers the ACL.
+func wildcardCapIterFilter(iter memdb.ResultIterator, err error, aclObj *acl.ACL, namespace string) (memdb.ResultIterator, error) {
+	if !wildcard(namespace) {
+		return iter, err
+	}
+	return nsCapIterFilter(iter, err, aclObj)
+}
+
 // nsCapIterFilter wraps an iterator with a filter for removing items that the token
 // does not have permission to read (whether missing the capability or in the
 // wrong namespace).
@@ -462,6 +479,17 @@ func nsCapFilter(aclObj *acl.ACL) memdb.FilterFunc {
 
 		case *structs.Allocation:
 			return !aclObj.AllowNsOp(t.Namespace, acl.NamespaceCapabilityReadJob)
+
+		case *structs.Evaluation:
+			return !aclObj.AllowNsOp(t.Namespace, acl.NamespaceCapabilityReadJob)
+
+		case *structs.Deployment:
+			return !aclObj.AllowNsOp(t.Namespace, acl.NamespaceCapabilityReadJob)
+
+		case *structs.ScalingPolicy:
+			ns := t.Target[structs.ScalingTargetNamespace]
+			return !aclObj.AllowNsOp(ns, acl.NamespaceCapabilityReadJob) &&
+				!aclObj.AllowNsOp(ns, acl.NamespaceCapabilityListScalingPolicies)
 
 		case *structs.Namespace:
 			return !aclObj.AllowNamespace(t.Name)
