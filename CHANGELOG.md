@@ -254,5 +254,10 @@ change it.
   symbolic link to a path outside, or a path through a symbolic link. Now the
   client stops the migration for such an entry. It never follows a symbolic
   link when it unpacks.
+- Fix CVE-2026-119168 (HCSEC-2026-53). A task could replace its `local`
+  directory or the shared `alloc/data` directory with a symbolic link to a
+  host directory. After a sticky disk move on the same node, the client made
+  that host directory writable for all users. The client now refuses to move
+  or change a directory that is a symbolic link.
 
 [Unreleased]: https://github.com/infrashift/openronin/compare/515895c...HEAD

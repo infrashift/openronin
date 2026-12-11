@@ -69,3 +69,4 @@ This register lists the upstream bugs that can apply to Nomad 1.6.1. Phase 2c fi
 | Local: `TestHTTPServer_Limits_OK` (case `5-tls-true-timeout-0-limit-2`) failed once under load and passed on rerun (Phase 2b) | `command/agent` test | 6 | to triage | open |
 | Local: `TestEvalEndpoint_Dequeue_WaitIndex_Eval` failed once in the `nomad` group and passed on rerun (Phase 2b) | `nomad` test | 6 | to triage | open |
 | Local: `TestEvent_Stream` (`api`) failed once and passed on rerun. The test server did not start in time (`server.go:314`), so the test did not reach the stream code (Phase 2b) | `api` test harness | 6 | to triage | open |
+| Local: `TestRegionsList` (`api`) failed once and passed on rerun. The test server did not start in time (`server.go:314`) (Phase 2b) | `api` test harness | 6 | to triage | open |

@@ -236,7 +236,12 @@ func (d *AllocDir) Move(other *AllocDir, tasks []*structs.Task) error {
 	// Move the data directory
 	otherDataDir := filepath.Join(other.SharedDir, SharedDataDir)
 	dataDir := filepath.Join(d.SharedDir, SharedDataDir)
-	if fileInfo, err := os.Stat(otherDataDir); fileInfo != nil && err == nil {
+	if fileInfo, err := os.Lstat(otherDataDir); fileInfo != nil && err == nil {
+		// A task of the old allocation can replace the directory with a
+		// symbolic link. Do not move a link (CVE-2026-119168).
+		if err := checkRealDir(otherDataDir); err != nil {
+			return fmt.Errorf("error moving data dir: %w", err)
+		}
 		os.Remove(dataDir) // remove an empty data dir if it exists
 		if err := os.Rename(otherDataDir, dataDir); err != nil {
 			return fmt.Errorf("error moving data dir: %v", err)
@@ -248,8 +253,11 @@ func (d *AllocDir) Move(other *AllocDir, tasks []*structs.Task) error {
 		otherTaskDir := filepath.Join(other.AllocDir, task.Name)
 		otherTaskLocal := filepath.Join(otherTaskDir, TaskLocal)
 
-		fileInfo, err := os.Stat(otherTaskLocal)
+		fileInfo, err := os.Lstat(otherTaskLocal)
 		if fileInfo != nil && err == nil {
+			if err := checkRealDir(otherTaskLocal); err != nil {
+				return fmt.Errorf("error moving task %q local dir: %w", task.Name, err)
+			}
 			// TaskDirs haven't been built yet, so create it
 			newTaskDir := filepath.Join(d.AllocDir, task.Name)
 			if err := os.MkdirAll(newTaskDir, 0777); err != nil {
