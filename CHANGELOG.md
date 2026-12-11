@@ -244,5 +244,8 @@ change it.
   token can read. `Scaling.GetPolicy` checked the namespace of the request,
   not the namespace of the policy. Now it gives no policy when the token
   cannot read the namespace of the policy.
+- Fix CVE-2025-1296 (HCSEC-2025-04), the part outside the audit log. The
+  events of the `ACLAuthMethod` topic sent the OIDC client secret. Now the
+  events send `<redacted>` in place of the secret.
 
 [Unreleased]: https://github.com/infrashift/openronin/compare/515895c...HEAD

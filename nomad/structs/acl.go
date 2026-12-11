@@ -873,6 +873,10 @@ func (a *ACLAuthMethod) Equal(other *ACLAuthMethod) bool {
 
 }
 
+// RedactedValue replaces a secret in a copy of an object that the server sends
+// out, for example in an event.
+const RedactedValue = "<redacted>"
+
 // Copy creates a deep copy of the ACL auth method. This copy can then be safely
 // modified. It handles nil objects.
 func (a *ACLAuthMethod) Copy() *ACLAuthMethod {
@@ -886,6 +890,21 @@ func (a *ACLAuthMethod) Copy() *ACLAuthMethod {
 	c.Hash = slices.Clone(a.Hash)
 	c.Config = a.Config.Copy()
 
+	return c
+}
+
+// Sanitize returns a copy of the auth method without the OIDC client secret.
+// Use it for an auth method that the server sends out in an event
+// (CVE-2025-1296). The copy keeps the hash, so Equal still matches the
+// original.
+func (a *ACLAuthMethod) Sanitize() *ACLAuthMethod {
+	if a == nil {
+		return nil
+	}
+	c := a.Copy()
+	if c.Config != nil && c.Config.OIDCClientSecret != "" {
+		c.Config.OIDCClientSecret = RedactedValue
+	}
 	return c
 }
 
