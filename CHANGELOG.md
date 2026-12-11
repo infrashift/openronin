@@ -197,6 +197,7 @@ change it.
 
 ### Fixed
 
+- A job update that changes only `affinity` or `spread` blocks now updates the allocations in place. Before, the scheduler stopped them and placed them again. Upstream reference: GH-25109.
 - The scheduler now counts the reserved CPU cores of all tasks in a group, also of prestart and poststop tasks. Before, it counted only the larger set, so another allocation could get the same cores. Upstream reference: GH-24304.
 - The scheduler now counts the CPU and memory of poststart tasks. Before, a node with such tasks looked to have more free resources than it had. Upstream reference: GH-24297.
 - When a disconnected allocation reconnects and the new allocation for it failed, the scheduler now keeps the allocation that reconnects and stops the failed allocation. Upstream reference: GH-24165.
