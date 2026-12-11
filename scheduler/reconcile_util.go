@@ -70,6 +70,11 @@ type allocPlaceResult struct {
 	reschedule    bool
 	lost          bool
 
+	// stopPrevious is true when the scheduler must stop previousAlloc, but
+	// only after it places this allocation. A failed allocation that the
+	// scheduler cannot replace then keeps its reschedule tracker.
+	stopPrevious bool
+
 	downgradeNonCanary bool
 	minJobVersion      uint64
 }
@@ -79,10 +84,18 @@ func (a allocPlaceResult) Name() string                            { return a.na
 func (a allocPlaceResult) Canary() bool                            { return a.canary }
 func (a allocPlaceResult) PreviousAllocation() *structs.Allocation { return a.previousAlloc }
 func (a allocPlaceResult) IsRescheduling() bool                    { return a.reschedule }
-func (a allocPlaceResult) StopPreviousAlloc() (bool, string)       { return false, "" }
-func (a allocPlaceResult) DowngradeNonCanary() bool                { return a.downgradeNonCanary }
-func (a allocPlaceResult) MinJobVersion() uint64                   { return a.minJobVersion }
-func (a allocPlaceResult) PreviousLost() bool                      { return a.lost }
+
+// StopPreviousAlloc returns true and a status description when the scheduler
+// must stop the previous allocation after it places this allocation.
+func (a allocPlaceResult) StopPreviousAlloc() (stop bool, desc string) {
+	if a.stopPrevious {
+		return true, allocRescheduled
+	}
+	return false, ""
+}
+func (a allocPlaceResult) DowngradeNonCanary() bool { return a.downgradeNonCanary }
+func (a allocPlaceResult) MinJobVersion() uint64    { return a.minJobVersion }
+func (a allocPlaceResult) PreviousLost() bool       { return a.lost }
 
 // allocDestructiveResult contains the information required to do a destructive
 // update. Destructive changes should be applied atomically, as in the old alloc

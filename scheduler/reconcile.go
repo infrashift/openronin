@@ -778,11 +778,28 @@ func (a *allocReconciler) computeReplacements(deploymentPlaceReady bool, desired
 	if deploymentPlaceReady {
 		desiredChanges.Place += uint64(len(place))
 
+		// The scheduler stops a failed allocation only when it places a new
+		// allocation for it. Stop the other failed allocations here.
+		unplaced := make(allocSet, len(failed))
+		for id, alloc := range failed {
+			unplaced[id] = alloc
+		}
+		for i := range place {
+			prev := place[i].previousAlloc
+			if prev == nil || !place[i].reschedule {
+				continue
+			}
+			if _, ok := failed[prev.ID]; ok {
+				place[i].stopPrevious = true
+				delete(unplaced, prev.ID)
+			}
+		}
+
 		// This relies on the computePlacements having built this set, which in
 		// turn relies on len(lostLater) == 0.
 		a.result.place = append(a.result.place, place...)
 
-		a.markStop(failed, "", allocRescheduled)
+		a.markStop(unplaced, "", allocRescheduled)
 		desiredChanges.Stop += uint64(len(failed))
 
 		min := helper.Min(len(place), underProvisionedBy)
@@ -815,19 +832,16 @@ func (a *allocReconciler) computeReplacements(deploymentPlaceReady bool, desired
 		partOfFailedDeployment := a.deploymentFailed && prev != nil && a.deployment.ID == prev.DeploymentID
 
 		if !partOfFailedDeployment && p.IsRescheduling() {
+			// The scheduler stops the previous allocation only when it
+			// places this one, unless the previous allocation disconnects.
+			_, prevIsDisconnecting := a.result.disconnectUpdates[prev.ID]
+			p.stopPrevious = !prevIsDisconnecting
 			a.result.place = append(a.result.place, p)
 			desiredChanges.Place++
 
-			_, prevIsDisconnecting := a.result.disconnectUpdates[prev.ID]
-			if prevIsDisconnecting {
-				continue
+			if !prevIsDisconnecting {
+				desiredChanges.Stop++
 			}
-
-			a.result.stop = append(a.result.stop, allocStopResult{
-				alloc:             prev,
-				statusDescription: allocRescheduled,
-			})
-			desiredChanges.Stop++
 		}
 	}
 
