@@ -26,6 +26,7 @@ Run `scripts/loc-report.sh`. It counts the lines of the files that git tracks.
 | Phase 2, after the external plugin removal | the dead code commit | 225,743 | 253,160 | 8,134 | 15,140 | 21 | 1,672 |
 | End of Phase 2 | `b10c5f6` | 223,116 | 249,779 | 8,134 | 15,275 | 17 | 1,665 |
 | End of Phase 2b (the CVE fixes add 566 lines) | `e78cd44` | 223,682 | 250,881 | 8,134 | 15,376 | 17 | 1,679 |
+| End of Phase 2c (the bug fixes add 852 lines) | `bdde576` | 224,534 | 254,075 | 8,134 | 16,002 | 17 | 1,731 |
 
 Phase 1 removed 18,553 lines of handwritten Go (6.6%), 255,584 generated lines (codecgen) and 1,976 files.
 
