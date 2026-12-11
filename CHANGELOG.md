@@ -247,5 +247,12 @@ change it.
 - Fix CVE-2025-1296 (HCSEC-2025-04), the part outside the audit log. The
   events of the `ACLAuthMethod` topic sent the OIDC client secret. Now the
   events send `<redacted>` in place of the secret.
+- Fix CVE-2024-6717 (HCSEC-2024-15), CVE-2024-7625 (HCSEC-2024-17) and
+  GH-19887. A client unpacks a migration archive from the old node of an
+  allocation. A task on the old node controls that archive. The archive could
+  write outside the allocation directory. It could use `..` in a name, a
+  symbolic link to a path outside, or a path through a symbolic link. Now the
+  client stops the migration for such an entry. It never follows a symbolic
+  link when it unpacks.
 
 [Unreleased]: https://github.com/infrashift/openronin/compare/515895c...HEAD
