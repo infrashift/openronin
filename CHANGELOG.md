@@ -197,6 +197,7 @@ change it.
 
 ### Fixed
 
+- A client no longer panics on restore when its state file has an allocation entry with no allocation. It reports the entry as an error. Upstream reference: GH-19972.
 - `operator client-state` no longer panics on an allocation with no task state. It now also shows tasks that have no task handle. Upstream reference: GH-18996.
 - The `Allocation.Stub` method of the Go API no longer panics when the allocation has no job, or the job has no type or version. Upstream reference: GH-19115.
 - `alloc logs -f` with no stream or size option follows stdout and stderr. It no longer panics on an empty log frame, and it stops when both streams close. Upstream reference: GH-17815.

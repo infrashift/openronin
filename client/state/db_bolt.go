@@ -214,9 +214,13 @@ func (s *BoltStateDB) getAllAllocations(tx *boltdd.Tx) ([]*structs.Allocation, m
 			continue
 		}
 
-		// Handle upgrade path
+		// A corrupt entry can have no allocation. Report it like the other
+		// decode errors, so the client does not crash on restore.
+		if ae.Alloc == nil {
+			errs[allocID] = fmt.Errorf("alloc entry has no allocation")
+			continue
+		}
 		ae.Alloc.Canonicalize()
-		ae.Alloc.Job.Canonicalize()
 
 		allocs = append(allocs, ae.Alloc)
 	}
