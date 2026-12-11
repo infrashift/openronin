@@ -561,6 +561,11 @@ MAIN:
 
 		// Run the prestart hooks
 		if err := tr.prestart(); err != nil {
+			if errors.Is(err, errPrestartSkipped) {
+				// The allocation became terminal while the task waited
+				// to start. Do not start the task without its hooks.
+				break MAIN
+			}
 			tr.logger.Error("prestart failed", "error", err)
 			tr.restartTracker.SetStartError(err)
 			goto RESTART
