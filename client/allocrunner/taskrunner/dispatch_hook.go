@@ -5,12 +5,11 @@ package taskrunner
 
 import (
 	"context"
-	"os"
-	"path/filepath"
 
 	"github.com/golang/snappy"
 	hclog "github.com/hashicorp/go-hclog"
 	"github.com/hashicorp/nomad/client/allocrunner/interfaces"
+	"github.com/hashicorp/nomad/helper/escapingfs"
 	"github.com/hashicorp/nomad/nomad/structs"
 )
 
@@ -61,15 +60,12 @@ func (h *dispatchHook) Prestart(ctx context.Context, req *interfaces.TaskPrestar
 // writeDispatchPayload writes the payload to the given file or returns an
 // error.
 func writeDispatchPayload(base, filename string, payload []byte) error {
-	renderTo := filepath.Join(base, filename)
 	decoded, err := snappy.Decode(nil, payload)
 	if err != nil {
 		return err
 	}
 
-	if err := os.MkdirAll(filepath.Dir(renderTo), 0777); err != nil {
-		return err
-	}
-
-	return os.WriteFile(renderTo, decoded, 0777)
+	// The local directory can hold symbolic links from the task or from a
+	// sticky disk. Do not write through a link (CVE-2026-107347).
+	return escapingfs.WriteFileNoFollow(base, filename, decoded, 0o777, 0o777)
 }

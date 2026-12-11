@@ -10,6 +10,7 @@ import (
 	hclog "github.com/hashicorp/go-hclog"
 	plugin "github.com/hashicorp/go-plugin"
 
+	"github.com/hashicorp/nomad/helper/escapingfs"
 	"github.com/hashicorp/nomad/plugins/base"
 )
 
@@ -31,7 +32,9 @@ func init() {
 			os.Exit(1)
 		}
 
-		f, err := os.OpenFile(executorConfig.LogFile, os.O_CREATE|os.O_RDWR|os.O_APPEND, 0666)
+		// The log file is in the task directory, and the task can put a
+		// symbolic link there. Do not write through it (CVE-2026-107347).
+		f, err := escapingfs.OpenAppendNoFollow(executorConfig.LogFile, 0o666)
 		if err != nil {
 			hclog.L().Error(err.Error())
 			os.Exit(1)

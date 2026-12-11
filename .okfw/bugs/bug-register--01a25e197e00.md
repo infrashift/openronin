@@ -70,3 +70,5 @@ This register lists the upstream bugs that can apply to Nomad 1.6.1. Phase 2c fi
 | Local: `TestEvalEndpoint_Dequeue_WaitIndex_Eval` failed once in the `nomad` group and passed on rerun (Phase 2b) | `nomad` test | 6 | to triage | open |
 | Local: `TestEvent_Stream` (`api`) failed once and passed on rerun. The test server did not start in time (`server.go:314`), so the test did not reach the stream code (Phase 2b) | `api` test harness | 6 | to triage | open |
 | Local: `TestRegionsList` (`api`) failed once and passed on rerun. The test server did not start in time (`server.go:314`) (Phase 2b) | `api` test harness | 6 | to triage | open |
+| Local: `TestSearch_PrefixSearch` (`api`) failed once and passed on rerun. The test server did not start in time (`server.go:314`) (Phase 2b) | `api` test harness | 6 | to triage | open |
+| Local: `TestWatcher_FailDeployment_Running` failed once and passed on rerun: `watchersCount` was 0, not 1, right after `FailDeployment`. The watcher can stop the deployment before the check (Phase 2b) | `nomad/deploymentwatcher` test | 6 | to triage | open |

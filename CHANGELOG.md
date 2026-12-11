@@ -259,5 +259,13 @@ change it.
   host directory. After a sticky disk move on the same node, the client made
   that host directory writable for all users. The client now refuses to move
   or change a directory that is a symbolic link.
+- Fix CVE-2026-6959 (HCSEC-2026-14). A task could put a symbolic link in
+  place of its log FIFO. Then the executor wrote the task output into the
+  target, and logmon read the target into the task logs. Now the client opens
+  only a real FIFO, and logmon makes a new FIFO in place of a link. The Podman
+  driver checks its log FIFOs too.
+- Fix CVE-2026-107347 (HCSEC-2026-52). The client wrote the dispatch payload,
+  and the executor wrote its log file, through a symbolic link. Now both
+  refuse to follow a link.
 
 [Unreleased]: https://github.com/infrashift/openronin/compare/515895c...HEAD

@@ -4,6 +4,7 @@
 package fifo
 
 import (
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -27,13 +28,53 @@ func CreateAndRead(path string) (func() (io.ReadCloser, error), error) {
 	}, nil
 }
 
+// OpenReader opens the FIFO at path to read. It refuses a symbolic link or a
+// file that is not a FIFO (CVE-2026-6959).
 func OpenReader(path string) (io.ReadCloser, error) {
-	return os.OpenFile(path, unix.O_RDONLY, os.ModeNamedPipe)
+	return openFIFO(path, unix.O_RDONLY)
 }
 
-// OpenWriter opens a fifo file for writer, assuming it already exists, returns io.WriteCloser
+// OpenWriter opens the FIFO at path to write. The FIFO must exist. It refuses
+// a symbolic link or a file that is not a FIFO (CVE-2026-6959).
 func OpenWriter(path string) (io.WriteCloser, error) {
-	return os.OpenFile(path, unix.O_WRONLY, os.ModeNamedPipe)
+	return openFIFO(path, unix.O_WRONLY)
+}
+
+// OpenWriterNonBlocking opens the FIFO at path to write, with O_NONBLOCK. It
+// refuses a symbolic link or a file that is not a FIFO (CVE-2026-6959).
+func OpenWriterNonBlocking(path string) (io.WriteCloser, error) {
+	return openFIFO(path, unix.O_WRONLY|unix.O_NONBLOCK)
+}
+
+// IsFIFO returns true if path is a FIFO. It does not follow a symbolic link.
+func IsFIFO(path string) (bool, error) {
+	info, err := os.Lstat(path)
+	if err != nil {
+		return false, err
+	}
+	return info.Mode()&os.ModeNamedPipe != 0, nil
+}
+
+// openFIFO opens the FIFO at path with flags. A task can put a symbolic link
+// or a file in place of its log FIFO. The function checks the path. Then it
+// opens the path with O_NOFOLLOW and checks the open file again.
+func openFIFO(path string, flags int) (*os.File, error) {
+	ok, err := IsFIFO(path)
+	if err != nil {
+		return nil, err
+	}
+	if !ok {
+		return nil, fmt.Errorf("%s is not a fifo", path)
+	}
+	f, err := os.OpenFile(path, flags|unix.O_NOFOLLOW, os.ModeNamedPipe) //nolint:gosec // G304: the caller gives the path of a log FIFO, and O_NOFOLLOW refuses a link.
+	if err != nil {
+		return nil, err
+	}
+	info, err := f.Stat()
+	if err != nil || info.Mode()&os.ModeNamedPipe == 0 {
+		return nil, errors.Join(fmt.Errorf("%s is not a fifo", path), err, f.Close())
+	}
+	return f, nil
 }
 
 // Remove a fifo that already exists at a given path

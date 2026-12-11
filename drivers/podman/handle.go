@@ -7,12 +7,11 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"os"
 	"sync"
-	"syscall"
 	"time"
 
 	hclog "github.com/hashicorp/go-hclog"
+	"github.com/hashicorp/nomad/client/lib/fifo"
 	"github.com/hashicorp/nomad/drivers/podman/api"
 	shelpers "github.com/hashicorp/nomad/helper/stats"
 	"github.com/hashicorp/nomad/plugins/drivers"
@@ -148,13 +147,15 @@ func (h *TaskHandle) runStatsEmitter(ctx context.Context, statsChannel chan *dri
 }
 func (h *TaskHandle) runLogStreamer(ctx context.Context) {
 
-	stdout, err := os.OpenFile(h.taskConfig.StdoutPath, os.O_WRONLY|syscall.O_NONBLOCK, 0600)
+	// A task can put a symbolic link in place of its log FIFO. Do not write
+	// through it (CVE-2026-6959).
+	stdout, err := fifo.OpenWriterNonBlocking(h.taskConfig.StdoutPath)
 	if err != nil {
 		h.logger.Warn("Unable to open stdout fifo", "error", err)
 		return
 	}
 	defer stdout.Close()
-	stderr, err := os.OpenFile(h.taskConfig.StderrPath, os.O_WRONLY|syscall.O_NONBLOCK, 0600)
+	stderr, err := fifo.OpenWriterNonBlocking(h.taskConfig.StderrPath)
 	if err != nil {
 		h.logger.Warn("Unable to open stderr fifo", "error", err)
 		return

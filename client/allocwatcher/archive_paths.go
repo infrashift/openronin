@@ -8,10 +8,10 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"strings"
 	"syscall"
 
 	"github.com/hashicorp/nomad/helper/assert"
+	"github.com/hashicorp/nomad/helper/escapingfs"
 )
 
 // A migration archive comes from the allocation directory on the old node. A
@@ -52,45 +52,16 @@ func archivePath(dest, name string) (string, error) {
 		return "", fmt.Errorf("%w: %q", errArchiveEscape, name)
 	}
 	path := filepath.Join(dest, filepath.Clean(name))
-	if err := checkParents(dest, path); err != nil {
+	if err := escapingfs.CheckParents(dest, path); err != nil {
 		return "", fmt.Errorf("%w: %q: %w", errArchiveEscape, name, err)
 	}
 	return path, nil
 }
 
-// checkParents returns an error if a directory between dest and path is a
-// symbolic link. A directory that does not exist stops the check: the
-// directories under it cannot exist.
-func checkParents(dest, path string) error {
-	rel, err := filepath.Rel(dest, filepath.Dir(path))
-	if err != nil {
-		return err
-	}
-	if rel == "." {
-		return nil
-	}
-	current := dest
-	parts := strings.Split(rel, string(filepath.Separator))
-	for _, part := range parts {
-		current = filepath.Join(current, part)
-		info, err := os.Lstat(current)
-		if errors.Is(err, os.ErrNotExist) {
-			return nil
-		}
-		if err != nil {
-			return err
-		}
-		if info.Mode()&os.ModeSymlink != 0 {
-			return fmt.Errorf("parent %q is a symbolic link", current)
-		}
-	}
-	return nil
-}
-
 // checkLinkTarget returns an error if the symbolic link at path, with the
 // target link, can point outside dest. The target must be relative and in
 // clean form. In clean form, ".." can only come first, and these elements
-// go up through real directories: checkParents made sure of that. So a
+// go up through real directories: escapingfs.CheckParents made sure of that. So a
 // target that stays in dest by its text also stays in dest on the disk.
 func checkLinkTarget(dest, path, link string) error {
 	if link == "" || filepath.IsAbs(link) || filepath.Clean(link) != link {

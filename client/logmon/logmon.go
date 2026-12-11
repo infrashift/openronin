@@ -203,13 +203,23 @@ func newLogRotatorWrapper(path string, logger hclog.Logger, rotator io.WriteClos
 	var openFn func() (io.ReadCloser, error)
 	var err error
 
-	_, serr := os.Stat(path)
-	if os.IsNotExist(serr) {
-		openFn, err = fifo.CreateAndRead(path)
-	} else {
+	// Use a FIFO at path again, for example after a restart. A task can put
+	// a symbolic link or a file in place of the FIFO. Remove it and make a
+	// new FIFO (CVE-2026-6959).
+	isFIFO, serr := fifo.IsFIFO(path)
+	switch {
+	case serr == nil && isFIFO:
 		openFn = func() (io.ReadCloser, error) {
 			return fifo.OpenReader(path)
 		}
+	case serr == nil:
+		if err = fifo.Remove(path); err == nil {
+			openFn, err = fifo.CreateAndRead(path)
+		}
+	case os.IsNotExist(serr):
+		openFn, err = fifo.CreateAndRead(path)
+	default:
+		err = serr
 	}
 
 	if err != nil {
