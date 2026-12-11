@@ -30,4 +30,5 @@
 * [ADR-0024: Rootful Podman with a user namespace for each container](adr-0024-rootful-podman-with-a-user-namespace-for-each-container--01a260e40d7b.md) - Each Podman container gets its own user namespace. ID-mapped mounts keep the owners of the task files.
 * [ADR-0025: Release only tar.gz archives](adr-0025-release-only-tar-gz-archives--01a261022583.md) - Each release has tar.gz archives for amd64 and arm64 and a checksum file, and no Linux packages.
 * [ADR-0026: Use the OpenBao client module](adr-0026-use-the-openbao-client-module--01a261216ab3.md) - Phase 4 replaces the Vault client module with the OpenBao client module, which reads BAO_ variables first.
+* [ADR-0027: Agent logs use log/slog](adr-0027-agent-logs-use-log-slog--01a2631732b0.md) - Phase 4b moves the agent code from hclog to log/slog, with an adapter for the dependencies that need hclog.
 
