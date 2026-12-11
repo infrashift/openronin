@@ -159,7 +159,6 @@ var uninteresting = []string{
 	"client/vaultclient",
 	"e2e",
 	"nomad/mock",
-	"plugins/csi/fake",
 
 	// not core code
 	"demo",

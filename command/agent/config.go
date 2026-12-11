@@ -55,9 +55,6 @@ type Config struct {
 	// DataDir is the directory to store our state in
 	DataDir string `hcl:"data_dir"`
 
-	// PluginDir is the directory to lookup plugins.
-	PluginDir string `hcl:"plugin_dir"`
-
 	// LogLevel is the level of the logs to put out
 	LogLevel string `hcl:"log_level"`
 
@@ -129,9 +126,6 @@ type Config struct {
 	// Vault contains the configuration for the Vault Agent and
 	// parameters necessary to derive tokens.
 	Vault *config.VaultConfig `hcl:"vault"`
-
-	// UI is used to configure the web UI
-	UI *config.UIConfig `hcl:"ui"`
 
 	// NomadConfig is used to override the default config.
 	// This is largely used for testing purposes.
@@ -330,12 +324,6 @@ type ClientConfig struct {
 	// doest not exist Nomad will attempt to create it during startup. Defaults to '/nomad'
 	CgroupParent string `hcl:"cgroup_parent"`
 
-	// NomadServiceDiscovery is a boolean parameter which allows operators to
-	// enable/disable to Nomad native service discovery feature on the client.
-	// This parameter is exposed via the Nomad fingerprinter and used to ensure
-	// correct scheduling decisions on allocations which require this.
-	NomadServiceDiscovery *bool `hcl:"nomad_service_discovery"`
-
 	// Artifact contains the configuration for artifacts.
 	Artifact *config.ArtifactConfig `hcl:"artifact"`
 
@@ -362,7 +350,6 @@ func (c *ClientConfig) Copy() *ClientConfig {
 	nc.ServerJoin = c.ServerJoin.Copy()
 	nc.HostVolumes = helper.CopySlice(c.HostVolumes)
 	nc.HostNetworks = helper.CopySlice(c.HostNetworks)
-	nc.NomadServiceDiscovery = pointer.Copy(c.NomadServiceDiscovery)
 	nc.Artifact = c.Artifact.Copy()
 	nc.Drain = c.Drain.Copy()
 	nc.ExtraKeysHCL = slices.Clone(c.ExtraKeysHCL)
@@ -441,12 +428,6 @@ type ServerConfig struct {
 	// DataDir is the directory to store our state in
 	DataDir string `hcl:"data_dir"`
 
-	// ProtocolVersion is the protocol version to speak. This must be between
-	// ProtocolVersionMin and ProtocolVersionMax.
-	//
-	// Deprecated: This has never been used and will emit a warning if nonzero.
-	ProtocolVersion int `hcl:"protocol_version" json:"-"`
-
 	// RaftProtocol is the Raft protocol version to speak. This must be from [1-3].
 	RaftProtocol int `hcl:"raft_protocol"`
 
@@ -492,20 +473,6 @@ type ServerConfig struct {
 	// GCed but the threshold can be used to filter by age.
 	DeploymentGCThreshold string `hcl:"deployment_gc_threshold"`
 
-	// CSIVolumeClaimGCInterval is how often we dispatch a job to GC
-	// volume claims.
-	CSIVolumeClaimGCInterval string `hcl:"csi_volume_claim_gc_interval"`
-
-	// CSIVolumeClaimGCThreshold controls how "old" a CSI volume must be to
-	// have its claims collected by GC.	Age is not the only requirement for
-	// a volume to be GCed but the threshold can be used to filter by age.
-	CSIVolumeClaimGCThreshold string `hcl:"csi_volume_claim_gc_threshold"`
-
-	// CSIPluginGCThreshold controls how "old" a CSI plugin must be to be
-	// collected by GC. Age is not the only requirement for a plugin to be
-	// GCed but the threshold can be used to filter by age.
-	CSIPluginGCThreshold string `hcl:"csi_plugin_gc_threshold"`
-
 	// ACLTokenGCThreshold controls how "old" an expired ACL token must be to
 	// be collected by GC.
 	ACLTokenGCThreshold string `hcl:"acl_token_gc_threshold"`
@@ -543,29 +510,6 @@ type ServerConfig struct {
 	// of all the heartbeats.
 	FailoverHeartbeatTTL    time.Duration
 	FailoverHeartbeatTTLHCL string `hcl:"failover_heartbeat_ttl" json:"-"`
-
-	// StartJoin is a list of addresses to attempt to join when the
-	// agent starts. If Serf is unable to communicate with any of these
-	// addresses, then the agent will error and exit.
-	// Deprecated in Nomad 0.10
-	StartJoin []string `hcl:"start_join"`
-
-	// RetryJoin is a list of addresses to join with retry enabled.
-	// Deprecated in Nomad 0.10
-	RetryJoin []string `hcl:"retry_join"`
-
-	// RetryMaxAttempts specifies the maximum number of times to retry joining a
-	// host on startup. This is useful for cases where we know the node will be
-	// online eventually.
-	// Deprecated in Nomad 0.10
-	RetryMaxAttempts int `hcl:"retry_max"`
-
-	// RetryInterval specifies the amount of time to wait in between join
-	// attempts on agent start. The minimum allowed value is 1 second and
-	// the default is 30s.
-	// Deprecated in Nomad 0.10
-	RetryInterval    time.Duration
-	RetryIntervalHCL string `hcl:"retry_interval" json:"-"`
 
 	// RejoinAfterLeave controls our interaction with the cluster after leave.
 	// When set to false (default), a leave causes Nomad to not rejoin
@@ -661,8 +605,6 @@ func (s *ServerConfig) Copy() *ServerConfig {
 	ns.RaftMultiplier = pointer.Copy(s.RaftMultiplier)
 	ns.NumSchedulers = pointer.Copy(s.NumSchedulers)
 	ns.EnabledSchedulers = slices.Clone(s.EnabledSchedulers)
-	ns.StartJoin = slices.Clone(s.StartJoin)
-	ns.RetryJoin = slices.Clone(s.RetryJoin)
 	ns.ServerJoin = s.ServerJoin.Copy()
 	ns.DefaultSchedulerConfig = s.DefaultSchedulerConfig.Copy()
 	ns.PlanRejectionTracker = s.PlanRejectionTracker.Copy()
@@ -1206,7 +1148,6 @@ func DevConfig(mode *devModeConfig) *Config {
 	}
 	conf.Client.Options[fingerprint.TightenNetworkTimeoutsConfig] = "true"
 	conf.Client.BindWildcardDefaultHostNetwork = true
-	conf.Client.NomadServiceDiscovery = pointer.Of(true)
 	conf.Telemetry.PrometheusMetrics = true
 	conf.Telemetry.PublishAllocationMetrics = true
 	conf.Telemetry.PublishNodeMetrics = true
@@ -1230,7 +1171,6 @@ func DefaultConfig() *Config {
 		AdvertiseAddrs: &AdvertiseAddrs{},
 		Consul:         config.DefaultConsulConfig(),
 		Vault:          config.DefaultVaultConfig(),
-		UI:             config.DefaultUIConfig(),
 		Client: &ClientConfig{
 			Enabled:               false,
 			NodePool:              structs.NodePoolDefault,
@@ -1259,7 +1199,6 @@ func DefaultConfig() *Config {
 			BindWildcardDefaultHostNetwork: true,
 			CNIPath:                        "/opt/cni/bin",
 			CNIConfigDir:                   "/opt/cni/config",
-			NomadServiceDiscovery:          pointer.Of(true),
 			Artifact:                       config.DefaultArtifactConfig(),
 			Drain:                          nil,
 		},
@@ -1268,7 +1207,6 @@ func DefaultConfig() *Config {
 			EnableEventBroker: pointer.Of(true),
 			EventBufferSize:   pointer.Of(100),
 			RaftProtocol:      3,
-			StartJoin:         []string{},
 			PlanRejectionTracker: &PlanRejectionTracker{
 				Enabled:       pointer.Of(false),
 				NodeThreshold: 100,
@@ -1346,9 +1284,6 @@ func (c *Config) Merge(b *Config) *Config {
 	}
 	if b.DataDir != "" {
 		result.DataDir = b.DataDir
-	}
-	if b.PluginDir != "" {
-		result.PluginDir = b.PluginDir
 	}
 	if b.LogLevel != "" {
 		result.LogLevel = b.LogLevel
@@ -1473,14 +1408,6 @@ func (c *Config) Merge(b *Config) *Config {
 		result.Vault = result.Vault.Merge(b.Vault)
 	}
 
-	// Apply the UI Configuration
-	if result.UI == nil && b.UI != nil {
-		uiConfig := *b.UI
-		result.UI = &uiConfig
-	} else if b.UI != nil {
-		result.UI = result.UI.Merge(b.UI)
-	}
-
 	if result.Autopilot == nil && b.Autopilot != nil {
 		autopilot := *b.Autopilot
 		result.Autopilot = &autopilot
@@ -1531,7 +1458,6 @@ func (c *Config) Copy() *Config {
 	nc.Telemetry = c.Telemetry.Copy()
 	nc.Consul = c.Consul.Copy()
 	nc.Vault = c.Vault.Copy()
-	nc.UI = c.UI.Copy()
 
 	nc.NomadConfig = c.NomadConfig.Copy()
 	nc.ClientConfig = c.ClientConfig.Copy()
@@ -1819,9 +1745,6 @@ func (s *ServerConfig) Merge(b *ServerConfig) *ServerConfig {
 	if b.DataDir != "" {
 		result.DataDir = b.DataDir
 	}
-	if b.ProtocolVersion != 0 {
-		result.ProtocolVersion = b.ProtocolVersion
-	}
 	if b.RaftProtocol != 0 {
 		result.RaftProtocol = b.RaftProtocol
 	}
@@ -1856,15 +1779,6 @@ func (s *ServerConfig) Merge(b *ServerConfig) *ServerConfig {
 	if b.DeploymentGCThreshold != "" {
 		result.DeploymentGCThreshold = b.DeploymentGCThreshold
 	}
-	if b.CSIVolumeClaimGCInterval != "" {
-		result.CSIVolumeClaimGCInterval = b.CSIVolumeClaimGCInterval
-	}
-	if b.CSIVolumeClaimGCThreshold != "" {
-		result.CSIVolumeClaimGCThreshold = b.CSIVolumeClaimGCThreshold
-	}
-	if b.CSIPluginGCThreshold != "" {
-		result.CSIPluginGCThreshold = b.CSIPluginGCThreshold
-	}
 	if b.ACLTokenGCThreshold != "" {
 		result.ACLTokenGCThreshold = b.ACLTokenGCThreshold
 	}
@@ -1897,15 +1811,6 @@ func (s *ServerConfig) Merge(b *ServerConfig) *ServerConfig {
 	}
 	if b.FailoverHeartbeatTTLHCL != "" {
 		result.FailoverHeartbeatTTLHCL = b.FailoverHeartbeatTTLHCL
-	}
-	if b.RetryMaxAttempts != 0 {
-		result.RetryMaxAttempts = b.RetryMaxAttempts
-	}
-	if b.RetryInterval != 0 {
-		result.RetryInterval = b.RetryInterval
-	}
-	if b.RetryIntervalHCL != "" {
-		result.RetryIntervalHCL = b.RetryIntervalHCL
 	}
 	if b.RejoinAfterLeave {
 		result.RejoinAfterLeave = true
@@ -1970,16 +1875,6 @@ func (s *ServerConfig) Merge(b *ServerConfig) *ServerConfig {
 
 	// Add the schedulers
 	result.EnabledSchedulers = append(result.EnabledSchedulers, b.EnabledSchedulers...)
-
-	// Copy the start join addresses
-	result.StartJoin = make([]string, 0, len(s.StartJoin)+len(b.StartJoin))
-	result.StartJoin = append(result.StartJoin, s.StartJoin...)
-	result.StartJoin = append(result.StartJoin, b.StartJoin...)
-
-	// Copy the retry join addresses
-	result.RetryJoin = make([]string, 0, len(s.RetryJoin)+len(b.RetryJoin))
-	result.RetryJoin = append(result.RetryJoin, s.RetryJoin...)
-	result.RetryJoin = append(result.RetryJoin, b.RetryJoin...)
 
 	return &result
 }
@@ -2138,12 +2033,6 @@ func (a *ClientConfig) Merge(b *ClientConfig) *ClientConfig {
 
 	if b.BindWildcardDefaultHostNetwork {
 		result.BindWildcardDefaultHostNetwork = true
-	}
-
-	// This value is a pointer, therefore if it is not nil the user has
-	// supplied an override value.
-	if b.NomadServiceDiscovery != nil {
-		result.NomadServiceDiscovery = b.NomadServiceDiscovery
 	}
 
 	if b.CgroupParent != "" {

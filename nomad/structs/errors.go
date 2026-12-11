@@ -21,8 +21,6 @@ const (
 	errJobRegistrationDisabled    = "Job registration, dispatch, and scale are disabled by the scheduler configuration"
 	errNoNodeConn                 = "No path to node"
 	errUnknownMethod              = "Unknown rpc method"
-	errUnknownNomadVersion        = "Unable to determine Nomad version"
-	errNodeLacksRpc               = "Node does not support RPC; requires 0.8 or later"
 	errMissingAllocID             = "Missing allocation ID"
 	errIncompatibleFiltering      = "Filter expression cannot be used with other filter parameters"
 	errMalformedChooseParameter   = "Parameter for choose must be in form '<number>|<key>'"
@@ -59,8 +57,6 @@ var (
 	ErrJobRegistrationDisabled    = errors.New(errJobRegistrationDisabled)
 	ErrNoNodeConn                 = errors.New(errNoNodeConn)
 	ErrUnknownMethod              = errors.New(errUnknownMethod)
-	ErrUnknownNomadVersion        = errors.New(errUnknownNomadVersion)
-	ErrNodeLacksRpc               = errors.New(errNodeLacksRpc)
 	ErrMissingAllocID             = errors.New(errMissingAllocID)
 	ErrIncompatibleFiltering      = errors.New(errIncompatibleFiltering)
 	ErrMalformedChooseParameter   = errors.New(errMalformedChooseParameter)
@@ -76,11 +72,6 @@ var (
 	ErrDeploymentTerminalNoRun       = errors.New(errDeploymentTerminalNoRun)
 	ErrDeploymentTerminalNoSetHealth = errors.New(errDeploymentTerminalNoSetHealth)
 	ErrDeploymentRunningNoUnblock    = errors.New(errDeploymentRunningNoUnblock)
-
-	ErrCSIClientRPCIgnorable  = errors.New("CSI client error (ignorable)")
-	ErrCSIClientRPCRetryable  = errors.New("CSI client error (retryable)")
-	ErrCSIVolumeMaxClaims     = errors.New("volume max claims reached")
-	ErrCSIVolumeUnschedulable = errors.New("volume is currently unschedulable")
 )
 
 // IsErrNoLeader returns whether the error is due to there being no leader.
@@ -178,18 +169,6 @@ func IsErrUnknownEvaluation(err error) bool {
 // deployment.
 func IsErrUnknownDeployment(err error) bool {
 	return err != nil && strings.Contains(err.Error(), ErrUnknownDeploymentPrefix)
-}
-
-// IsErrUnknownNomadVersion returns whether the error is due to Nomad being
-// unable to determine the version of a node.
-func IsErrUnknownNomadVersion(err error) bool {
-	return err != nil && strings.Contains(err.Error(), errUnknownNomadVersion)
-}
-
-// IsErrNodeLacksRpc returns whether error is due to a Nomad server being
-// unable to connect to a client node because the client is too old (pre-v0.8).
-func IsErrNodeLacksRpc(err error) bool {
-	return err != nil && strings.Contains(err.Error(), errNodeLacksRpc)
 }
 
 func IsErrNoSuchFileOrDirectory(err error) bool {

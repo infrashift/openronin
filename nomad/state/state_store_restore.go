@@ -149,14 +149,6 @@ func (r *StateRestore) ACLTokenRestore(token *structs.ACLToken) error {
 	return nil
 }
 
-// OneTimeTokenRestore is used to restore a one-time token
-func (r *StateRestore) OneTimeTokenRestore(token *structs.OneTimeToken) error {
-	if err := r.txn.Insert("one_time_token", token); err != nil {
-		return fmt.Errorf("inserting one-time token failed: %v", err)
-	}
-	return nil
-}
-
 func (r *StateRestore) SchedulerConfigRestore(schedConfig *structs.SchedulerConfiguration) error {
 	if err := r.txn.Insert("scheduler_config", schedConfig); err != nil {
 		return fmt.Errorf("inserting scheduler config failed: %s", err)
@@ -179,22 +171,6 @@ func (r *StateRestore) ScalingPolicyRestore(scalingPolicy *structs.ScalingPolicy
 	return nil
 }
 
-// CSIPluginRestore is used to restore a CSI plugin
-func (r *StateRestore) CSIPluginRestore(plugin *structs.CSIPlugin) error {
-	if err := r.txn.Insert("csi_plugins", plugin); err != nil {
-		return fmt.Errorf("csi plugin insert failed: %v", err)
-	}
-	return nil
-}
-
-// CSIVolumeRestore is used to restore a CSI volume
-func (r *StateRestore) CSIVolumeRestore(volume *structs.CSIVolume) error {
-	if err := r.txn.Insert("csi_volumes", volume); err != nil {
-		return fmt.Errorf("csi volume insert failed: %v", err)
-	}
-	return nil
-}
-
 // ScalingEventsRestore is used to restore scaling events for a job
 func (r *StateRestore) ScalingEventsRestore(jobEvents *structs.JobScalingEvents) error {
 	if err := r.txn.Insert("scaling_event", jobEvents); err != nil {
@@ -209,33 +185,6 @@ func (r *StateRestore) NamespaceRestore(ns *structs.Namespace) error {
 	ns.Canonicalize()
 	if err := r.txn.Insert(TableNamespaces, ns); err != nil {
 		return fmt.Errorf("namespace insert failed: %v", err)
-	}
-	return nil
-}
-
-// ServiceRegistrationRestore is used to restore a single service registration
-// into the service_registrations table.
-func (r *StateRestore) ServiceRegistrationRestore(service *structs.ServiceRegistration) error {
-	if err := r.txn.Insert(TableServiceRegistrations, service); err != nil {
-		return fmt.Errorf("service registration insert failed: %v", err)
-	}
-	return nil
-}
-
-// VariablesRestore is used to restore a single variable into the variables
-// table.
-func (r *StateRestore) VariablesRestore(variable *structs.VariableEncrypted) error {
-	if err := r.txn.Insert(TableVariables, variable); err != nil {
-		return fmt.Errorf("variable insert failed: %v", err)
-	}
-	return nil
-}
-
-// VariablesQuotaRestore is used to restore a single variable quota into the
-// variables_quota table.
-func (r *StateRestore) VariablesQuotaRestore(quota *structs.VariablesQuota) error {
-	if err := r.txn.Insert(TableVariablesQuotas, quota); err != nil {
-		return fmt.Errorf("variable quota insert failed: %v", err)
 	}
 	return nil
 }

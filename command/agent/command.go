@@ -115,7 +115,6 @@ func (c *Command) readConfig() *Config {
 	flags.StringVar(&cmdConfig.BindAddr, "bind", "", "")
 	flags.StringVar(&cmdConfig.Region, "region", "", "")
 	flags.StringVar(&cmdConfig.DataDir, "data-dir", "", "")
-	flags.StringVar(&cmdConfig.PluginDir, "plugin-dir", "", "")
 	flags.StringVar(&cmdConfig.Datacenter, "dc", "", "")
 	flags.StringVar(&cmdConfig.LogLevel, "log-level", "", "")
 	flags.BoolVar(&cmdConfig.LogJson, "log-json", false, "")
@@ -278,12 +277,6 @@ func (c *Command) readConfig() *Config {
 		config.Vault.Namespace = os.Getenv("VAULT_NAMESPACE")
 	}
 
-	// Default the plugin directory to be under that of the data directory if it
-	// isn't explicitly specified.
-	if config.PluginDir == "" && config.DataDir != "" {
-		config.PluginDir = filepath.Join(config.DataDir, "plugins")
-	}
-
 	config.Server.DefaultSchedulerConfig.Canonicalize()
 
 	if !c.IsValidConfig(config, cmdConfig) {
@@ -339,10 +332,9 @@ func (c *Command) IsValidConfig(config, cmdConfig *Config) bool {
 
 	// Verify the paths are absolute.
 	dirs := map[string]string{
-		"data-dir":   config.DataDir,
-		"plugin-dir": config.PluginDir,
-		"alloc-dir":  config.Client.AllocDir,
-		"state-dir":  config.Client.StateDir,
+		"data-dir":  config.DataDir,
+		"alloc-dir": config.Client.AllocDir,
+		"state-dir": config.Client.StateDir,
 	}
 	for k, dir := range dirs {
 		if dir == "" {
@@ -439,8 +431,8 @@ func (c *Command) IsValidConfig(config, cmdConfig *Config) bool {
 		// The config is valid if the top-level data-dir is set or if both
 		// alloc-dir and state-dir are set.
 		if config.Client.Enabled && config.DataDir == "" {
-			if config.Client.AllocDir == "" || config.Client.StateDir == "" || config.PluginDir == "" {
-				c.Ui.Error("Must specify the state, alloc dir, and plugin dir if data-dir is omitted.")
+			if config.Client.AllocDir == "" || config.Client.StateDir == "" {
+				c.Ui.Error("Must specify the state and alloc dir if data-dir is omitted.")
 				return false
 			}
 		}
@@ -457,12 +449,6 @@ func (c *Command) IsValidConfig(config, cmdConfig *Config) bool {
 		if config.Server.Enabled && config.Server.BootstrapExpect%2 == 0 {
 			c.Ui.Error("WARNING: Number of bootstrap servers should ideally be set to an odd number.")
 		}
-	}
-
-	// ProtocolVersion has never been used. Warn if it is set as someone
-	// has probably made a mistake.
-	if config.Server.ProtocolVersion != 0 {
-		c.Ui.Warn("Please remove deprecated protocol_version field from config.")
 	}
 
 	return true
@@ -602,7 +588,6 @@ func (c *Command) AutocompleteFlags() complete.Flags {
 		"-bind":                          complete.PredictAnything,
 		"-region":                        complete.PredictAnything,
 		"-data-dir":                      complete.PredictDirs("*"),
-		"-plugin-dir":                    complete.PredictDirs("*"),
 		"-dc":                            complete.PredictAnything,
 		"-log-level":                     complete.PredictAnything,
 		"-json-logs":                     complete.PredictNothing,
@@ -793,36 +778,6 @@ func (c *Command) Run(args []string) int {
 // handleRetryJoin is used to start retry joining if it is configured.
 func (c *Command) handleRetryJoin(config *Config) error {
 	c.retryJoinErrCh = make(chan struct{})
-
-	if config.Server.Enabled && len(config.Server.RetryJoin) != 0 {
-		joiner := retryJoiner{
-			discover:      &discover.Discover{},
-			errCh:         c.retryJoinErrCh,
-			logger:        c.agent.logger.Named("joiner"),
-			serverJoin:    c.agent.server.Join,
-			serverEnabled: true,
-		}
-
-		if err := joiner.Validate(config); err != nil {
-			return err
-		}
-
-		// Remove the duplicate fields
-		if len(config.Server.RetryJoin) != 0 {
-			config.Server.ServerJoin.RetryJoin = config.Server.RetryJoin
-			config.Server.RetryJoin = nil
-		}
-		if config.Server.RetryMaxAttempts != 0 {
-			config.Server.ServerJoin.RetryMaxAttempts = config.Server.RetryMaxAttempts
-			config.Server.RetryMaxAttempts = 0
-		}
-		if config.Server.RetryInterval != 0 {
-			config.Server.ServerJoin.RetryInterval = config.Server.RetryInterval
-			config.Server.RetryInterval = 0
-		}
-
-		c.agent.logger.Warn("using deprecated retry_join fields. Upgrade configuration to use server_join")
-	}
 
 	if config.Server.Enabled &&
 		config.Server.ServerJoin != nil &&
@@ -1162,26 +1117,10 @@ func (c *Command) startupJoin(config *Config) error {
 		return nil
 	}
 
-	// Validate both old and new aren't being set
-	old := len(config.Server.StartJoin)
-	var new int
-	if config.Server.ServerJoin != nil {
-		new = len(config.Server.ServerJoin.StartJoin)
-	}
-	if old != 0 && new != 0 {
-		return fmt.Errorf("server_join and start_join cannot both be defined; prefer setting the server_join block")
-	}
-
-	// Nothing to do
-	if old+new == 0 {
+	if config.Server.ServerJoin == nil || len(config.Server.ServerJoin.StartJoin) == 0 {
 		return nil
 	}
-
-	// Combine the lists and join
-	joining := config.Server.StartJoin
-	if new != 0 {
-		joining = append(joining, config.Server.ServerJoin.StartJoin...)
-	}
+	joining := config.Server.ServerJoin.StartJoin
 
 	c.Ui.Output("Joining cluster...")
 	n, err := c.agent.server.Join(joining)
@@ -1272,10 +1211,6 @@ General Options (clients and servers):
     On client machines this is used to house allocation data such as
     downloaded artifacts used by drivers. On server nodes, the data
     dir is also used to store the replicated log.
-
-  -plugin-dir=<path>
-    The plugin directory is used to discover Nomad plugins. If not specified,
-    the plugin directory defaults to be that of <data-dir>/plugins/.
 
   -dc=<datacenter>
     The name of the datacenter this Nomad agent is a member of. By

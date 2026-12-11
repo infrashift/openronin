@@ -66,7 +66,7 @@ func TestDiffSystemAllocsForNode_Sysbatch_terminal(t *testing.T) {
 			},
 		}
 
-		diff := diffSystemAllocsForNode(job, "node1", eligible, nil, tainted, required, live, terminal, true)
+		diff := diffSystemAllocsForNode(job, "node1", eligible, nil, tainted, required, live, terminal)
 
 		assertDiffCount(t, diffResultCount{ignore: 1, place: 1}, diff)
 		if len(diff.ignore) > 0 {
@@ -88,7 +88,7 @@ func TestDiffSystemAllocsForNode_Sysbatch_terminal(t *testing.T) {
 			},
 		}
 
-		diff := diffSystemAllocsForNode(job, "node1", eligible, nil, tainted, required, live, terminal, true)
+		diff := diffSystemAllocsForNode(job, "node1", eligible, nil, tainted, required, live, terminal)
 		assertDiffCount(t, diffResultCount{update: 1, place: 1}, diff)
 	})
 
@@ -151,7 +151,7 @@ func TestDiffSystemAllocsForNode_Placements(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			diff := diffSystemAllocsForNode(
 				job, tc.nodeID, eligible, nil,
-				tainted, required, allocsForNode, terminal, true)
+				tainted, required, allocsForNode, terminal)
 
 			assertDiffCount(t, tc.expected, diff)
 		})
@@ -208,7 +208,7 @@ func TestDiffSystemAllocsForNode_Stops(t *testing.T) {
 	terminal := structs.TerminalByNodeByName{}
 
 	diff := diffSystemAllocsForNode(
-		job, node.ID, eligible, nil, tainted, required, allocs, terminal, true)
+		job, node.ID, eligible, nil, tainted, required, allocs, terminal)
 
 	assertDiffCount(t, diffResultCount{ignore: 1, stop: 1, update: 1}, diff)
 	if len(diff.update) > 0 {
@@ -278,7 +278,7 @@ func TestDiffSystemAllocsForNode_IneligibleNode(t *testing.T) {
 
 			diff := diffSystemAllocsForNode(
 				job, tc.nodeID, eligible, ineligible, tainted,
-				required, []*structs.Allocation{alloc}, terminal, true,
+				required, []*structs.Allocation{alloc}, terminal,
 			)
 			assertDiffCount(t, tc.expect, diff)
 		})
@@ -334,7 +334,7 @@ func TestDiffSystemAllocsForNode_DrainingNode(t *testing.T) {
 
 	diff := diffSystemAllocsForNode(
 		job, drainNode.ID, map[string]*structs.Node{}, nil,
-		tainted, required, allocs, terminal, true)
+		tainted, required, allocs, terminal)
 
 	assertDiffCount(t, diffResultCount{migrate: 1, ignore: 1}, diff)
 	if len(diff.migrate) > 0 {
@@ -385,7 +385,7 @@ func TestDiffSystemAllocsForNode_LostNode(t *testing.T) {
 
 	diff := diffSystemAllocsForNode(
 		job, deadNode.ID, map[string]*structs.Node{}, nil,
-		tainted, required, allocs, terminal, true)
+		tainted, required, allocs, terminal)
 
 	assertDiffCount(t, diffResultCount{lost: 2}, diff)
 	if len(diff.migrate) > 0 {
@@ -508,7 +508,7 @@ func TestDiffSystemAllocsForNode_DisconnectedNode(t *testing.T) {
 
 			got := diffSystemAllocsForNode(
 				job, tc.node.ID, eligibleNodes, nil, taintedNodes,
-				required, []*structs.Allocation{alloc}, terminal, true,
+				required, []*structs.Allocation{alloc}, terminal,
 			)
 			assertDiffCount(t, tc.expect, got)
 		})
@@ -594,7 +594,7 @@ func TestDiffSystemAllocs(t *testing.T) {
 		},
 	}
 
-	diff := diffSystemAllocs(job, nodes, nil, tainted, allocs, terminal, true)
+	diff := diffSystemAllocs(job, nodes, nil, tainted, allocs, terminal)
 
 	assertDiffCount(t, diffResultCount{
 		update: 1, ignore: 1, migrate: 1, lost: 1, place: 6}, diff)

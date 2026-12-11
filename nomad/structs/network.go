@@ -6,10 +6,8 @@ package structs
 import (
 	"fmt"
 	"math/rand"
-	"net"
 	"sync"
 
-	"golang.org/x/exp/maps"
 	"golang.org/x/exp/slices"
 )
 
@@ -44,10 +42,6 @@ var (
 // Fields are exported so they may be JSON serialized for debugging.
 // Fields are *not* intended to be used directly.
 type NetworkIndex struct {
-	// TaskNetworks are the node networks available for
-	// task.resources.network asks.
-	TaskNetworks []*NetworkResource
-
 	// GroupNetworks are the node networks available for group.network
 	// asks.
 	GroupNetworks []*NodeNetworkResource
@@ -64,10 +58,6 @@ type NetworkIndex struct {
 	// }
 	UsedPorts map[string]Bitmap
 
-	// Deprecated bandwidth fields
-	AvailBandwidth map[string]int // Bandwidth by device
-	UsedBandwidth  map[string]int // Bandwidth by device
-
 	MinDynamicPort int // The smallest dynamic port generated
 	MaxDynamicPort int // The largest dynamic port generated
 }
@@ -77,8 +67,6 @@ func NewNetworkIndex() *NetworkIndex {
 	return &NetworkIndex{
 		HostNetworks:   make(map[string][]NodeNetworkAddress),
 		UsedPorts:      make(map[string]Bitmap),
-		AvailBandwidth: make(map[string]int),
-		UsedBandwidth:  make(map[string]int),
 		MinDynamicPort: DefaultMinDynamicPort,
 		MaxDynamicPort: DefaultMaxDynamicPort,
 	}
@@ -108,39 +96,15 @@ func (idx *NetworkIndex) Copy() *NetworkIndex {
 	c := new(NetworkIndex)
 	*c = *idx
 
-	c.TaskNetworks = copyNetworkResources(idx.TaskNetworks)
 	c.GroupNetworks = copyNodeNetworks(idx.GroupNetworks)
 	c.HostNetworks = copyAvailAddresses(idx.HostNetworks)
-	if idx.AvailBandwidth != nil && len(idx.AvailBandwidth) == 0 {
-		c.AvailBandwidth = make(map[string]int)
-	} else {
-		c.AvailBandwidth = maps.Clone(idx.AvailBandwidth)
-	}
 	if len(idx.UsedPorts) > 0 {
 		c.UsedPorts = make(map[string]Bitmap, len(idx.UsedPorts))
 		for k, v := range idx.UsedPorts {
 			c.UsedPorts[k], _ = v.Copy()
 		}
 	}
-	if idx.UsedBandwidth != nil && len(idx.UsedBandwidth) == 0 {
-		c.UsedBandwidth = make(map[string]int)
-	} else {
-		c.UsedBandwidth = maps.Clone(idx.UsedBandwidth)
-	}
 
-	return c
-}
-
-func copyNetworkResources(resources []*NetworkResource) []*NetworkResource {
-	l := len(resources)
-	if l == 0 {
-		return nil
-	}
-
-	c := make([]*NetworkResource, l)
-	for i, resource := range resources {
-		c[i] = resource.Copy()
-	}
 	return c
 }
 
@@ -183,18 +147,6 @@ func (idx *NetworkIndex) Release() {
 	}
 }
 
-// Overcommitted checks if the network is overcommitted
-func (idx *NetworkIndex) Overcommitted() bool {
-	// TODO remove since bandwidth is deprecated
-	/*for device, used := range idx.UsedBandwidth {
-		avail := idx.AvailBandwidth[device]
-		if used > avail {
-			return true
-		}
-	}*/
-	return false
-}
-
 // SetNode is used to initialize a node's network index with available IPs,
 // reserved ports, and other details from a node's configuration and
 // fingerprinting.
@@ -212,17 +164,12 @@ func (idx *NetworkIndex) Overcommitted() bool {
 // to error. Data that cause SetNode to error should be caught upstream such as
 // a client agent refusing to start with an invalid configuration.
 func (idx *NetworkIndex) SetNode(node *Node) error {
-
-	// COMPAT(0.11): Deprecated. taskNetworks are only used for
-	// task.resources.network asks which have been deprecated since before
-	// 0.11.
-	// Grab the network resources, handling both new and old Node layouts
-	// from clients.
-	var taskNetworks []*NetworkResource
-	if node.NodeResources != nil && len(node.NodeResources.Networks) != 0 {
-		taskNetworks = node.NodeResources.Networks
-	} else if node.Resources != nil {
-		taskNetworks = node.Resources.Networks
+	// The client sends its network devices in NodeResources.Networks and
+	// in NodeResources.NodeNetworks. The ports of a group network come
+	// from NodeNetworks only.
+	var deviceNetworks []*NetworkResource
+	if node.NodeResources != nil {
+		deviceNetworks = node.NodeResources.Networks
 	}
 
 	// Reserved ports get merged downward. For example given an agent
@@ -232,7 +179,7 @@ func (idx *NetworkIndex) SetNode(node *Node) error {
 	// client.host_network["eth0"] = {reserved_ports = "80,443"}
 	// client.host_network["eth1"] = {reserved_ports = "1-1000"}
 	//
-	// Addresses on taskNetworks reserve port 22
+	// Addresses on deviceNetworks reserve port 22
 	// Addresses on eth0 reserve 22,80,443 (note 22 is also reserved!)
 	// Addresses on eth1 reserve 1-1000
 	globalResPorts := []uint{}
@@ -249,41 +196,12 @@ func (idx *NetworkIndex) SetNode(node *Node) error {
 		for i, p := range resPorts {
 			globalResPorts[i] = uint(p)
 		}
-	} else if node.Reserved != nil {
-		// COMPAT(0.11): Remove after 0.11. Nodes stopped reporting
-		// reserved ports under Node.Reserved.Resources in #4750 / v0.9
-		for _, n := range node.Reserved.Networks {
-			used := idx.getUsedPortsFor(n.IP)
-			for _, ports := range [][]Port{n.ReservedPorts, n.DynamicPorts} {
-				for _, p := range ports {
-					if p.Value > MaxValidPort || p.Value < 0 {
-						// This is a fatal error that
-						// should have been prevented
-						// by validation upstream.
-						return fmt.Errorf("invalid port %d for reserved_ports", p.Value)
-					}
-
-					globalResPorts = append(globalResPorts, uint(p.Value))
-					used.Set(uint(p.Value))
-				}
-			}
-
-			// Reserve mbits
-			if n.Device != "" {
-				idx.UsedBandwidth[n.Device] += n.MBits
-			}
-		}
 	}
 
-	// Filter task networks down to those with a device. For example
-	// taskNetworks may contain a "bridge" interface which has no device
-	// set and cannot be used to fulfill asks.
-	for _, n := range taskNetworks {
+	// Reserve the global ports on the IP of each network that has a
+	// device. A "bridge" network has no device.
+	for _, n := range deviceNetworks {
 		if n.Device != "" {
-			idx.TaskNetworks = append(idx.TaskNetworks, n)
-			idx.AvailBandwidth[n.Device] = n.MBits
-
-			// Reserve ports
 			used := idx.getUsedPortsFor(n.IP)
 			for _, p := range globalResPorts {
 				used.Set(p)
@@ -356,8 +274,8 @@ func (idx *NetworkIndex) AddAllocs(allocs []*Allocation) (collide bool, reason s
 		}
 
 		if alloc.AllocatedResources != nil {
-			// Only look at AllocatedPorts if populated, otherwise use pre 0.12 logic
-			// COMPAT(1.0): Remove when network resources struct is removed.
+			// Use the allocated ports if the allocation has them, else
+			// the shared networks. The scheduler gives both.
 			if len(alloc.AllocatedResources.Shared.Ports) > 0 {
 				if c, r := idx.AddReservedPorts(alloc.AllocatedResources.Shared.Ports); c {
 					collide = true
@@ -372,29 +290,6 @@ func (idx *NetworkIndex) AddAllocs(allocs []*Allocation) (collide bool, reason s
 							reason = fmt.Sprintf("collision when reserving port for network %s in alloc %s: %v", network.IP, alloc.ID, r)
 						}
 					}
-				}
-
-				for task, resources := range alloc.AllocatedResources.Tasks {
-					if len(resources.Networks) == 0 {
-						continue
-					}
-					n := resources.Networks[0]
-					if c, r := idx.AddReserved(n); c {
-						collide = true
-						reason = fmt.Sprintf("collision when reserving port for network %s in task %s of alloc %s: %v", n.IP, task, alloc.ID, r)
-					}
-				}
-			}
-		} else {
-			// COMPAT(0.11): Remove in 0.11
-			for task, resources := range alloc.TaskResources {
-				if len(resources.Networks) == 0 {
-					continue
-				}
-				n := resources.Networks[0]
-				if c, r := idx.AddReserved(n); c {
-					collide = true
-					reason = fmt.Sprintf("(deprecated) collision when reserving port for network %s in task %s of alloc %s: %v", n.IP, task, alloc.ID, r)
 				}
 			}
 		}
@@ -424,8 +319,6 @@ func (idx *NetworkIndex) AddReserved(n *NetworkResource) (collide bool, reasons 
 		}
 	}
 
-	// Add the bandwidth
-	idx.UsedBandwidth[n.Device] += n.MBits
 	return
 }
 
@@ -466,38 +359,6 @@ func (idx *NetworkIndex) AddReservedPortsForIP(ports []uint64, ip string) (colli
 	}
 
 	return
-}
-
-// yieldIP is used to iteratively invoke the callback with
-// an available IP
-func (idx *NetworkIndex) yieldIP(cb func(net *NetworkResource, offerIP net.IP) bool) {
-	for _, n := range idx.TaskNetworks {
-		ip, ipnet, err := net.ParseCIDR(n.CIDR)
-		if err != nil {
-			continue
-		}
-		for ip := ip.Mask(ipnet.Mask); ipnet.Contains(ip); incIP(ip) {
-			if cb(n, ip) {
-				return
-			}
-		}
-	}
-}
-
-func incIP(ip net.IP) {
-	// Iterate over IP octects from right to left
-	for j := len(ip) - 1; j >= 0; j-- {
-
-		// Increment octect
-		ip[j]++
-
-		// If this octect did not wrap around to 0, it's the next IP to
-		// try. If it did wrap (p[j]==0), then the next octect is
-		// incremented.
-		if ip[j] > 0 {
-			break
-		}
-	}
 }
 
 // AssignPorts based on an ask from the scheduler processing a group.network
@@ -597,92 +458,6 @@ func (idx *NetworkIndex) AssignPorts(ask *NetworkResource) (AllocatedPorts, erro
 	}
 
 	return offer, nil
-}
-
-// AssignTaskNetwork is used to offer network resources given a
-// task.resources.network ask.  If the ask cannot be satisfied, returns nil
-//
-// AssignTaskNetwork and task.resources.network are deprecated in favor of
-// AssignPorts and group.network. AssignTaskNetwork does not support multiple
-// interfaces and only uses the node's default interface. AssignPorts is the
-// method that is used for group.network asks.
-func (idx *NetworkIndex) AssignTaskNetwork(ask *NetworkResource) (out *NetworkResource, err error) {
-	err = fmt.Errorf("no networks available")
-	idx.yieldIP(func(n *NetworkResource, offerIP net.IP) (stop bool) {
-		// Convert the IP to a string
-		offerIPStr := offerIP.String()
-
-		// Check if we would exceed the bandwidth cap
-		availBandwidth := idx.AvailBandwidth[n.Device]
-		usedBandwidth := idx.UsedBandwidth[n.Device]
-		if usedBandwidth+ask.MBits > availBandwidth {
-			err = fmt.Errorf("bandwidth exceeded")
-			return
-		}
-
-		used := idx.UsedPorts[offerIPStr]
-
-		// Check if any of the reserved ports are in use
-		for _, port := range ask.ReservedPorts {
-			// Guard against invalid port
-			if port.Value < 0 || port.Value >= MaxValidPort {
-				err = fmt.Errorf("invalid port %d (out of range)", port.Value)
-				return
-			}
-
-			// Check if in use
-			if used != nil && used.Check(uint(port.Value)) {
-				err = fmt.Errorf("reserved port collision %s=%d", port.Label, port.Value)
-				return
-			}
-		}
-
-		// Create the offer
-		offer := &NetworkResource{
-			Mode:          ask.Mode,
-			Device:        n.Device,
-			IP:            offerIPStr,
-			MBits:         ask.MBits,
-			DNS:           ask.DNS,
-			ReservedPorts: ask.ReservedPorts,
-			DynamicPorts:  ask.DynamicPorts,
-		}
-
-		// Try to stochastically pick the dynamic ports as it is faster and
-		// lower memory usage.
-		var dynPorts []int
-		var dynErr error
-		dynPorts, dynErr = getDynamicPortsStochastic(used, nil,
-			idx.MinDynamicPort, idx.MaxDynamicPort, ask.ReservedPorts, len(ask.DynamicPorts))
-		if dynErr == nil {
-			goto BUILD_OFFER
-		}
-
-		// Fall back to the precise method if the random sampling failed.
-		dynPorts, dynErr = getDynamicPortsPrecise(used, nil,
-			idx.MinDynamicPort, idx.MaxDynamicPort, ask.ReservedPorts, len(ask.DynamicPorts))
-		if dynErr != nil {
-			err = dynErr
-			return
-		}
-
-	BUILD_OFFER:
-		for i, port := range dynPorts {
-			offer.DynamicPorts[i].Value = port
-
-			// This syntax allows you to set the mapped to port to the same port
-			// allocated by the scheduler on the host.
-			if offer.DynamicPorts[i].To == -1 {
-				offer.DynamicPorts[i].To = port
-			}
-		}
-
-		// Stop, we have an offer!
-		out = offer
-		err = nil
-		return true
-	})
-	return
 }
 
 // getDynamicPortsPrecise takes the nodes used port bitmap which may be nil if
@@ -785,8 +560,9 @@ func isPortReserved(haystack []int, needle int) bool {
 	return false
 }
 
-// AllocatedPortsToNetworkResouce is a COMPAT(1.0) remove when NetworkResource
-// is no longer used for materialized client view of ports.
+// AllocatedPortsToNetworkResouce makes the network resource of an allocation
+// from the network ask and the ports that the scheduler assigned. The client
+// and the API read the ports of an allocation from this network resource.
 func AllocatedPortsToNetworkResouce(ask *NetworkResource, ports AllocatedPorts, node *NodeResources) *NetworkResource {
 	out := ask.Copy()
 

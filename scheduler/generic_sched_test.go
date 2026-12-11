@@ -2732,16 +2732,12 @@ func TestServiceSched_JobModify_InPlace(t *testing.T) {
 	h.AssertEvalStatus(t, structs.EvalStatusComplete)
 
 	// Verify the allocated networks and devices did not change
-	rp := structs.Port{Label: "admin", Value: 5000}
 	for _, alloc := range out {
 		// Verify Shared Allocared Resources Persisted
 		require.Equal(t, alloc.AllocatedResources.Shared.Ports, asr.Ports)
 		require.Equal(t, alloc.AllocatedResources.Shared.Networks, asr.Networks)
 
 		for _, resources := range alloc.AllocatedResources.Tasks {
-			if resources.Networks[0].ReservedPorts[0] != rp {
-				t.Fatalf("bad: %#v", alloc)
-			}
 			if len(resources.Devices) == 0 || reflect.DeepEqual(resources.Devices[0], adr) {
 				t.Fatalf("bad devices has changed: %#v", alloc)
 			}
@@ -2756,94 +2752,6 @@ func TestServiceSched_JobModify_InPlace(t *testing.T) {
 			t.Fatalf("bad: deployment status not cleared")
 		}
 	}
-}
-
-// TestServiceSched_JobModify_InPlace08 asserts that inplace updates of
-// allocations created with Nomad 0.8 do not cause panics.
-//
-// COMPAT(0.11) - While we do not guarantee that upgrades from 0.8 -> 0.10
-// (skipping 0.9) are safe, we do want to avoid panics in the scheduler which
-// cause unrecoverable server outages with no chance of recovery.
-//
-// Safe to remove in 0.11.0 as no one should ever be trying to upgrade from 0.8
-// to 0.11!
-func TestServiceSched_JobModify_InPlace08(t *testing.T) {
-	ci.Parallel(t)
-
-	h := NewHarness(t)
-
-	// Create node
-	node := mock.Node()
-	require.NoError(t, h.State.UpsertNode(structs.MsgTypeTestSetup, h.NextIndex(), node))
-
-	// Generate a fake job with 0.8 allocations
-	job := mock.Job()
-	job.TaskGroups[0].Count = 1
-	require.NoError(t, h.State.UpsertJob(structs.MsgTypeTestSetup, h.NextIndex(), nil, job))
-
-	// Create 0.8 alloc
-	alloc := mock.Alloc()
-	alloc.Job = job.Copy()
-	alloc.JobID = job.ID
-	alloc.NodeID = node.ID
-	alloc.AllocatedResources = nil // 0.8 didn't have this
-	require.NoError(t, h.State.UpsertAllocs(structs.MsgTypeTestSetup, h.NextIndex(), []*structs.Allocation{alloc}))
-
-	// Update the job inplace
-	job2 := job.Copy()
-
-	job2.TaskGroups[0].Tasks[0].Services[0].Tags[0] = "newtag"
-	require.NoError(t, h.State.UpsertJob(structs.MsgTypeTestSetup, h.NextIndex(), nil, job2))
-
-	// Create a mock evaluation
-	eval := &structs.Evaluation{
-		Namespace:   structs.DefaultNamespace,
-		ID:          uuid.Generate(),
-		Priority:    50,
-		TriggeredBy: structs.EvalTriggerJobRegister,
-		JobID:       job.ID,
-		Status:      structs.EvalStatusPending,
-	}
-	require.NoError(t, h.State.UpsertEvals(structs.MsgTypeTestSetup, h.NextIndex(), []*structs.Evaluation{eval}))
-
-	// Process the evaluation
-	err := h.Process(NewServiceScheduler, eval)
-	require.NoError(t, err)
-
-	// Ensure a single plan
-	require.Len(t, h.Plans, 1)
-	plan := h.Plans[0]
-
-	// Ensure the plan did not evict any allocs
-	var update []*structs.Allocation
-	for _, updateList := range plan.NodeUpdate {
-		update = append(update, updateList...)
-	}
-	require.Zero(t, update)
-
-	// Ensure the plan updated the existing alloc
-	var planned []*structs.Allocation
-	for _, allocList := range plan.NodeAllocation {
-		planned = append(planned, allocList...)
-	}
-	require.Len(t, planned, 1)
-	for _, p := range planned {
-		require.Equal(t, job2, p.Job)
-	}
-
-	// Lookup the allocations by JobID
-	ws := memdb.NewWatchSet()
-	out, err := h.State.AllocsByJob(ws, job.Namespace, job.ID, false)
-	require.NoError(t, err)
-
-	// Ensure all allocations placed
-	require.Len(t, out, 1)
-	h.AssertEvalStatus(t, structs.EvalStatusComplete)
-
-	newAlloc := out[0]
-
-	// Verify AllocatedResources was set
-	require.NotNil(t, newAlloc.AllocatedResources)
 }
 
 func TestServiceSched_JobModify_DistinctProperty(t *testing.T) {
@@ -3511,6 +3419,59 @@ func TestServiceSched_StopAfterClientDisconnect(t *testing.T) {
 			}
 		})
 	}
+}
+
+// TestServiceSched_StopAfterClientDisconnect_Followup checks that the follow-up
+// evaluation replaces a lost allocation after stop_after_client_disconnect. The
+// harness applies plans in the format of the plan applier.
+func TestServiceSched_StopAfterClientDisconnect_Followup(t *testing.T) {
+	ci.Parallel(t)
+
+	h := NewHarness(t)
+	node := mock.Node()
+	node.Status = structs.NodeStatusDown
+	must.NoError(t, h.State.UpsertNode(structs.MsgTypeTestSetup, h.NextIndex(), node))
+
+	stop := 500 * time.Millisecond
+	job := mock.Job()
+	job.TaskGroups[0].Count = 1
+	job.TaskGroups[0].StopAfterClientDisconnect = &stop
+	must.NoError(t, h.State.UpsertJob(structs.MsgTypeTestSetup, h.NextIndex(), nil, job))
+
+	alloc := mock.Alloc()
+	alloc.Job = job
+	alloc.JobID = job.ID
+	alloc.NodeID = node.ID
+	alloc.Name = "my-job.web[0]"
+	alloc.ClientStatus = structs.AllocClientStatusRunning
+	must.NoError(t, h.State.UpsertAllocs(structs.MsgTypeTestSetup, h.NextIndex(), []*structs.Allocation{alloc}))
+
+	eval := &structs.Evaluation{
+		Namespace:   structs.DefaultNamespace,
+		ID:          uuid.Generate(),
+		Priority:    50,
+		TriggeredBy: structs.EvalTriggerNodeUpdate,
+		JobID:       job.ID,
+		NodeID:      node.ID,
+		Status:      structs.EvalStatusPending,
+	}
+	must.NoError(t, h.State.UpsertEvals(structs.MsgTypeTestSetup, h.NextIndex(), []*structs.Evaluation{eval}))
+	must.NoError(t, h.Process(NewServiceScheduler, eval))
+	must.Len(t, 1, h.CreateEvals)
+	followup := h.CreateEvals[0]
+	must.Eq(t, structs.EvalStatusPending, followup.Status)
+
+	// The followup evaluation runs when the delay is over. A new node is
+	// ready to receive the new allocation.
+	time.Sleep(time.Until(followup.WaitUntil) + 100*time.Millisecond)
+	must.NoError(t, h.State.UpsertNode(structs.MsgTypeTestSetup, h.NextIndex(), mock.Node()))
+	must.NoError(t, h.State.UpsertEvals(structs.MsgTypeTestSetup, h.NextIndex(), []*structs.Evaluation{followup}))
+	must.NoError(t, h.Process(NewServiceScheduler, followup))
+
+	allocs, err := h.State.AllocsByJob(nil, job.Namespace, job.ID, false)
+	must.NoError(t, err)
+	must.Len(t, 2, allocs, must.Sprint("the scheduler did not replace the lost allocation"))
+	must.Len(t, 1, h.CreateEvals, must.Sprint("the scheduler delayed the replacement again"))
 }
 
 func TestServiceSched_NodeUpdate(t *testing.T) {
@@ -5958,7 +5919,6 @@ func TestServiceSched_Preemption(t *testing.T) {
 
 	// Create a node
 	node := mock.Node()
-	node.Resources = nil
 	node.ReservedResources = nil
 	node.NodeResources = &structs.NodeResources{
 		Cpu: structs.NodeCpuResources{
@@ -6545,262 +6505,6 @@ func TestServiceSched_RunningWithNextAllocation(t *testing.T) {
 	}
 	require.Len(t, allocsByVersion[1], 2)
 	require.Len(t, allocsByVersion[0], 3)
-}
-
-func TestServiceSched_CSIVolumesPerAlloc(t *testing.T) {
-	ci.Parallel(t)
-
-	h := NewHarness(t)
-	require := require.New(t)
-
-	// Create some nodes, each running the CSI plugin
-	for i := 0; i < 5; i++ {
-		node := mock.Node()
-		node.CSINodePlugins = map[string]*structs.CSIInfo{
-			"test-plugin": {
-				PluginID: "test-plugin",
-				Healthy:  true,
-				NodeInfo: &structs.CSINodeInfo{MaxVolumes: 2},
-			},
-		}
-		require.NoError(h.State.UpsertNode(
-			structs.MsgTypeTestSetup, h.NextIndex(), node))
-	}
-
-	// create per-alloc volumes
-	vol0 := structs.NewCSIVolume("volume-unique[0]", 0)
-	vol0.PluginID = "test-plugin"
-	vol0.Namespace = structs.DefaultNamespace
-	vol0.AccessMode = structs.CSIVolumeAccessModeSingleNodeWriter
-	vol0.AttachmentMode = structs.CSIVolumeAttachmentModeFilesystem
-
-	vol1 := vol0.Copy()
-	vol1.ID = "volume-unique[1]"
-	vol2 := vol0.Copy()
-	vol2.ID = "volume-unique[2]"
-
-	// create shared volume
-	shared := vol0.Copy()
-	shared.ID = "volume-shared"
-	// TODO: this should cause a test failure, see GH-10157
-	// replace this value with structs.CSIVolumeAccessModeSingleNodeWriter
-	// once its been fixed
-	shared.AccessMode = structs.CSIVolumeAccessModeMultiNodeReader
-
-	require.NoError(h.State.UpsertCSIVolume(
-		h.NextIndex(), []*structs.CSIVolume{shared, vol0, vol1, vol2}))
-
-	// Create a job that uses both
-	job := mock.Job()
-	job.TaskGroups[0].Count = 3
-	job.TaskGroups[0].Volumes = map[string]*structs.VolumeRequest{
-		"shared": {
-			Type:     "csi",
-			Name:     "shared",
-			Source:   "volume-shared",
-			ReadOnly: true,
-		},
-		"unique": {
-			Type:     "csi",
-			Name:     "unique",
-			Source:   "volume-unique",
-			PerAlloc: true,
-		},
-	}
-
-	require.NoError(h.State.UpsertJob(structs.MsgTypeTestSetup, h.NextIndex(), nil, job))
-
-	// Create a mock evaluation to register the job
-	eval := &structs.Evaluation{
-		Namespace:   structs.DefaultNamespace,
-		ID:          uuid.Generate(),
-		Priority:    job.Priority,
-		TriggeredBy: structs.EvalTriggerJobRegister,
-		JobID:       job.ID,
-		Status:      structs.EvalStatusPending,
-	}
-
-	require.NoError(h.State.UpsertEvals(structs.MsgTypeTestSetup,
-		h.NextIndex(), []*structs.Evaluation{eval}))
-
-	// Process the evaluation and expect a single plan without annotations
-	err := h.Process(NewServiceScheduler, eval)
-	require.NoError(err)
-	require.Len(h.Plans, 1, "expected one plan")
-	require.Nil(h.Plans[0].Annotations, "expected no annotations")
-
-	// Expect the eval has not spawned a blocked eval
-	require.Equal(len(h.CreateEvals), 0)
-	require.Equal("", h.Evals[0].BlockedEval, "did not expect a blocked eval")
-	require.Equal(structs.EvalStatusComplete, h.Evals[0].Status)
-
-	// Ensure the plan allocated and we got expected placements
-	var planned []*structs.Allocation
-	for _, allocList := range h.Plans[0].NodeAllocation {
-		planned = append(planned, allocList...)
-	}
-	require.Len(planned, 3, "expected 3 planned allocations")
-
-	out, err := h.State.AllocsByJob(nil, job.Namespace, job.ID, false)
-	require.NoError(err)
-	require.Len(out, 3, "expected 3 placed allocations")
-
-	// Allocations don't have references to the actual volumes assigned, but
-	// because we set a max of 2 volumes per Node plugin, we can verify that
-	// they've been properly scheduled by making sure they're all on separate
-	// clients.
-	seen := map[string]struct{}{}
-	for _, alloc := range out {
-		_, ok := seen[alloc.NodeID]
-		require.False(ok, "allocations should be scheduled to separate nodes")
-		seen[alloc.NodeID] = struct{}{}
-	}
-
-	// Update the job to 5 instances
-	job.TaskGroups[0].Count = 5
-	require.NoError(h.State.UpsertJob(structs.MsgTypeTestSetup, h.NextIndex(), nil, job))
-
-	// Create a new eval and process it. It should not create a new plan.
-	eval.ID = uuid.Generate()
-	require.NoError(h.State.UpsertEvals(structs.MsgTypeTestSetup,
-		h.NextIndex(), []*structs.Evaluation{eval}))
-	err = h.Process(NewServiceScheduler, eval)
-	require.NoError(err)
-	require.Len(h.Plans, 1, "expected one plan")
-
-	// Expect the eval to have failed
-	require.NotEqual("", h.Evals[1].BlockedEval,
-		"expected a blocked eval to be spawned")
-	require.Equal(2, h.Evals[1].QueuedAllocations["web"], "expected 2 queued allocs")
-	require.Equal(5, h.Evals[1].FailedTGAllocs["web"].
-		ConstraintFiltered["missing CSI Volume volume-unique[3]"])
-
-	// Upsert 2 more per-alloc volumes
-	vol4 := vol0.Copy()
-	vol4.ID = "volume-unique[3]"
-	vol5 := vol0.Copy()
-	vol5.ID = "volume-unique[4]"
-	require.NoError(h.State.UpsertCSIVolume(
-		h.NextIndex(), []*structs.CSIVolume{vol4, vol5}))
-
-	// Process again with failure fixed. It should create a new plan
-	eval.ID = uuid.Generate()
-	require.NoError(h.State.UpsertEvals(structs.MsgTypeTestSetup,
-		h.NextIndex(), []*structs.Evaluation{eval}))
-	err = h.Process(NewServiceScheduler, eval)
-	require.NoError(err)
-	require.Len(h.Plans, 2, "expected two plans")
-	require.Nil(h.Plans[1].Annotations, "expected no annotations")
-
-	require.Equal("", h.Evals[2].BlockedEval, "did not expect a blocked eval")
-	require.Len(h.Evals[2].FailedTGAllocs, 0)
-
-	// Ensure the plan allocated and we got expected placements
-	planned = []*structs.Allocation{}
-	for _, allocList := range h.Plans[1].NodeAllocation {
-		planned = append(planned, allocList...)
-	}
-	require.Len(planned, 2, "expected 2 new planned allocations")
-
-	out, err = h.State.AllocsByJob(nil, job.Namespace, job.ID, false)
-	require.NoError(err)
-	require.Len(out, 5, "expected 5 placed allocations total")
-
-	// Make sure they're still all on seperate clients
-	seen = map[string]struct{}{}
-	for _, alloc := range out {
-		_, ok := seen[alloc.NodeID]
-		require.False(ok, "allocations should be scheduled to separate nodes")
-		seen[alloc.NodeID] = struct{}{}
-	}
-
-}
-
-func TestServiceSched_CSITopology(t *testing.T) {
-	ci.Parallel(t)
-	h := NewHarness(t)
-
-	zones := []string{"zone-0", "zone-1", "zone-2", "zone-3"}
-
-	// Create some nodes, each running a CSI plugin with topology for
-	// a different "zone"
-	for i := 0; i < 12; i++ {
-		node := mock.Node()
-		node.Datacenter = zones[i%4]
-		node.CSINodePlugins = map[string]*structs.CSIInfo{
-			"test-plugin-" + zones[i%4]: {
-				PluginID: "test-plugin-" + zones[i%4],
-				Healthy:  true,
-				NodeInfo: &structs.CSINodeInfo{
-					MaxVolumes: 3,
-					AccessibleTopology: &structs.CSITopology{
-						Segments: map[string]string{"zone": zones[i%4]}},
-				},
-			},
-		}
-		require.NoError(t, h.State.UpsertNode(
-			structs.MsgTypeTestSetup, h.NextIndex(), node))
-	}
-
-	// create 2 per-alloc volumes for those zones
-	vol0 := structs.NewCSIVolume("myvolume[0]", 0)
-	vol0.PluginID = "test-plugin-zone-0"
-	vol0.Namespace = structs.DefaultNamespace
-	vol0.AccessMode = structs.CSIVolumeAccessModeSingleNodeWriter
-	vol0.AttachmentMode = structs.CSIVolumeAttachmentModeFilesystem
-	vol0.RequestedTopologies = &structs.CSITopologyRequest{
-		Required: []*structs.CSITopology{{
-			Segments: map[string]string{"zone": "zone-0"},
-		}},
-	}
-
-	vol1 := vol0.Copy()
-	vol1.ID = "myvolume[1]"
-	vol1.PluginID = "test-plugin-zone-1"
-	vol1.RequestedTopologies.Required[0].Segments["zone"] = "zone-1"
-
-	require.NoError(t, h.State.UpsertCSIVolume(
-		h.NextIndex(), []*structs.CSIVolume{vol0, vol1}))
-
-	// Create a job that uses those volumes
-	job := mock.Job()
-	job.Datacenters = zones
-	job.TaskGroups[0].Count = 2
-	job.TaskGroups[0].Volumes = map[string]*structs.VolumeRequest{
-		"myvolume": {
-			Type:     "csi",
-			Name:     "unique",
-			Source:   "myvolume",
-			PerAlloc: true,
-		},
-	}
-
-	require.NoError(t, h.State.UpsertJob(structs.MsgTypeTestSetup, h.NextIndex(), nil, job))
-
-	// Create a mock evaluation to register the job
-	eval := &structs.Evaluation{
-		Namespace:   structs.DefaultNamespace,
-		ID:          uuid.Generate(),
-		Priority:    job.Priority,
-		TriggeredBy: structs.EvalTriggerJobRegister,
-		JobID:       job.ID,
-		Status:      structs.EvalStatusPending,
-	}
-
-	require.NoError(t, h.State.UpsertEvals(structs.MsgTypeTestSetup,
-		h.NextIndex(), []*structs.Evaluation{eval}))
-
-	// Process the evaluation and expect a single plan without annotations
-	err := h.Process(NewServiceScheduler, eval)
-	require.NoError(t, err)
-	require.Len(t, h.Plans, 1, "expected one plan")
-	require.Nil(t, h.Plans[0].Annotations, "expected no annotations")
-
-	// Expect the eval has not spawned a blocked eval
-	require.Equal(t, len(h.CreateEvals), 0)
-	require.Equal(t, "", h.Evals[0].BlockedEval, "did not expect a blocked eval")
-	require.Equal(t, structs.EvalStatusComplete, h.Evals[0].Status)
-
 }
 
 // TestPropagateTaskState asserts that propagateTaskState only copies state

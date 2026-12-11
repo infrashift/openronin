@@ -5,8 +5,6 @@ package nomad
 
 import (
 	"context"
-	"crypto/aes"
-	"crypto/cipher"
 	"crypto/ed25519"
 	"encoding/json"
 	"fmt"
@@ -30,8 +28,7 @@ import (
 
 const nomadKeystoreExtension = ".nks.json"
 
-// Encrypter is the keyring for encrypting variables and signing workload
-// identities.
+// Encrypter is the keyring that signs and verifies workload identities.
 type Encrypter struct {
 	srv          *Server
 	keystorePath string
@@ -42,7 +39,6 @@ type Encrypter struct {
 
 type keyset struct {
 	rootKey    *structs.RootKey
-	cipher     cipher.AEAD
 	privateKey ed25519.PrivateKey
 }
 
@@ -102,50 +98,6 @@ func (e *Encrypter) loadKeystore() error {
 		}
 		return nil
 	})
-}
-
-// Encrypt encrypts the clear data with the cipher for the current
-// root key, and returns the cipher text (including the nonce), and
-// the key ID used to encrypt it
-func (e *Encrypter) Encrypt(cleartext []byte) ([]byte, string, error) {
-
-	keyset, err := e.activeKeySet()
-	if err != nil {
-		return nil, "", err
-	}
-
-	nonce, err := crypto.Bytes(keyset.cipher.NonceSize())
-	if err != nil {
-		return nil, "", fmt.Errorf("failed to generate key wrapper nonce: %v", err)
-	}
-
-	keyID := keyset.rootKey.Meta.KeyID
-	additional := []byte(keyID) // include the keyID in the signature inputs
-
-	// we use the nonce as the dst buffer so that the ciphertext is
-	// appended to that buffer and we always keep the nonce and
-	// ciphertext together, and so that we're not tempted to reuse
-	// the cleartext buffer which the caller still owns
-	ciphertext := keyset.cipher.Seal(nonce, nonce, cleartext, additional)
-	return ciphertext, keyID, nil
-}
-
-// Decrypt takes an encrypted buffer and then root key ID. It extracts
-// the nonce, decrypts the content, and returns the cleartext data.
-func (e *Encrypter) Decrypt(ciphertext []byte, keyID string) ([]byte, error) {
-	e.lock.RLock()
-	defer e.lock.RUnlock()
-
-	keyset, err := e.keysetByIDLocked(keyID)
-	if err != nil {
-		return nil, err
-	}
-
-	nonceSize := keyset.cipher.NonceSize()
-	nonce := ciphertext[:nonceSize] // nonce was stored alongside ciphertext
-	additional := []byte(keyID)     // keyID was included in the signature inputs
-
-	return keyset.cipher.Open(nil, nonce, ciphertext[nonceSize:], additional)
 }
 
 // keyIDHeader is the JWT header for the Nomad Key ID used to sign the
@@ -239,26 +191,20 @@ func (e *Encrypter) AddKey(rootKey *structs.RootKey) error {
 	return nil
 }
 
-// addCipher stores the key in the keyring and creates a new cipher for it.
+// addCipher stores the key in the keyring. It also makes the Ed25519 private
+// key that signs the workload identities. The root key is its seed.
 func (e *Encrypter) addCipher(rootKey *structs.RootKey) error {
-
 	if rootKey == nil || rootKey.Meta == nil {
 		return fmt.Errorf("missing metadata")
 	}
-	var aead cipher.AEAD
-
-	switch rootKey.Meta.Algorithm {
-	case structs.EncryptionAlgorithmAES256GCM:
-		block, err := aes.NewCipher(rootKey.Key)
-		if err != nil {
-			return fmt.Errorf("could not create cipher: %v", err)
-		}
-		aead, err = cipher.NewGCM(block)
-		if err != nil {
-			return fmt.Errorf("could not create cipher: %v", err)
-		}
-	default:
+	if rootKey.Meta.Algorithm != structs.EncryptionAlgorithmAES256GCM {
 		return fmt.Errorf("invalid algorithm %s", rootKey.Meta.Algorithm)
+	}
+	// The key can come from a peer or from the keystore on disk.
+	// ed25519.NewKeyFromSeed panics when the seed has a different length.
+	if len(rootKey.Key) != ed25519.SeedSize {
+		return fmt.Errorf("invalid key length %d: want %d",
+			len(rootKey.Key), ed25519.SeedSize)
 	}
 
 	privateKey := ed25519.NewKeyFromSeed(rootKey.Key)
@@ -267,7 +213,6 @@ func (e *Encrypter) addCipher(rootKey *structs.RootKey) error {
 	defer e.lock.Unlock()
 	e.keyring[rootKey.Meta.KeyID] = &keyset{
 		rootKey:    rootKey,
-		cipher:     aead,
 		privateKey: privateKey,
 	}
 	return nil

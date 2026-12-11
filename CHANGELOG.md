@@ -40,16 +40,135 @@ change it.
 
 ### Added
 
+- Podman driver: the task options `ipc_mode`, `oom_score_adj` and
+  `security_opt` (from `nomad-driver-podman` #515, #425 and #382). Some
+  values need `allow_privileged = true` (ADR-0020).
+- The Podman task driver is part of the agent. OpenRonin imported it from
+  `nomad-driver-podman` v0.5.1. Configure it with a `plugin "podman"` block.
 - This changelog, with SemVer and CalVer version numbers.
 - zmake build tasks. A `Makefile` gives the same result. `zmake help` lists
   the tasks.
 
 ### Changed
 
+- Consul Connect: the default sidecar proxy and the gateway tasks use the
+  Podman driver.
+- `job init` writes examples that use the Podman driver.
+- Podman driver: privileged containers, extra capabilities and host volumes
+  need a plugin option. Set `allow_privileged = true`, add the capability to
+  `allow_caps`, or set `volumes { enabled = true }` (ADR-0020).
+- Podman driver: `devices`, `apparmor_profile = "unconfined"`, and the
+  `container:` and `ns:` forms of `network_mode` and `userns` need
+  `allow_privileged = true` (ADR-0020).
 - OpenRonin builds and runs on Linux only.
+- Go API: `Allocations().Stop` takes the allocation ID and `WriteOptions`.
+  `WriteOptions` has a new `Params` field for query parameters.
+- The `port_map` of the QEMU driver uses the ports of the `network` block of
+  the group. Each key is the label of a group port. A task with a `port_map`
+  and no group ports does not start.
+- The Podman driver gives a clear error for a `port_map` without task
+  networks: use `ports` with the `network` block of the group.
 
 ### Removed
 
+- The web UI, the `ui` agent block and the `nomad ui` command. A request to
+  `/` or `/ui/` gets 404 Not Found.
+- The one-time token API (`/v1/acl/token/onetime` and
+  `/v1/acl/token/onetime/exchange`). Only the web UI used it.
+- The Java task driver and the `classes` context of the fuzzy search.
+- The Docker task driver, its `docker.*` client options and the
+  `docker_logger` process. Use the Podman driver.
+- The HCL1 job file parser: the `-hcl1` flag of `job run`, `job plan` and
+  `job validate`, and the `hclv1` field of `/v1/jobs/parse`. Use HCL2 job
+  files.
+- Nomad Variables: the `var` commands, `/v1/vars` and `/v1/var/`, the `vars`
+  search context, and the `-template` and `-list-templates` options of
+  `job init`. Use Consul K/V for configuration data and Vault or OpenBao for
+  secrets. Templates cannot call `nomadVar`, `nomadVarList`,
+  `nomadVarListSafe` or `nomadVarExists`.
+- The `-full` option of `operator root keyring rotate` and the key state
+  `rekeying`. The option only encrypted the variables again with the new key.
+- The `variables` block of ACL policies, and the read access that each
+  workload had to the variables of its job. A policy with a `variables` block
+  does not load.
+- Nomad native service discovery. Use Consul. These parts are gone:
+  - `provider = "nomad"` services and the client service checks
+  - the `service` and `alloc checks` commands
+  - `/v1/services`, `/v1/service/` and the `services` endpoints of jobs and
+    allocations
+  - the `checks` endpoint of client allocations
+  - the `Service` event topic and the `nomad_service_discovery` client option
+
+  The server refuses a job with a `provider = "nomad"` service. Templates
+  cannot call `nomadService` or `nomadServices`.
+- CSI volumes and CSI plugins. Use host volumes. Phase 5c adds Ceph RBD
+  volumes (ADR-0022, ADR-0023). These parts are gone:
+  - the `volume` and `plugin` commands, `/v1/volumes`, `/v1/volume/csi/`,
+    `/v1/plugins` and `/v1/plugin/csi/`
+  - the `csi_plugin` task block, and the `access_mode`, `attachment_mode`
+    and `mount_options` fields of the `volume` block
+  - the `plugin` block of ACL policies, and the `csi-*` namespace
+    capabilities
+  - the server settings `csi_volume_claim_gc_interval`,
+    `csi_volume_claim_gc_threshold` and `csi_plugin_gc_threshold`
+  - the `plugins` and `volumes` search contexts, and the CSI files of the
+    `operator debug` bundle
+
+  The server refuses a job with a volume of a type other than `host`. An ACL
+  policy with a `plugin` block or a `csi-*` capability does not load. An
+  agent configuration with one of the three `csi_*` settings does not load.
+- External task driver and device plugins. The agent loads only the plugins
+  that are part of the binary. The `plugin_dir` setting and the `-plugin-dir`
+  flag are gone. An agent configuration with `plugin_dir` does not load, and
+  a `plugin` block that names no in-tree plugin stops the agent (ADR-0003).
+- The checks that kept a feature off until all servers ran a given Nomad
+  version. Servers now always use the newest behaviour, so the version
+  number of OpenRonin does not change what the servers do (ADR-0002).
+- Old names that Nomad kept for compatibility:
+  - the `vault_grace` template setting, which Vault ignores
+  - the `enabled` setting of the `logs` block, which the agent ignored. Use
+    `disabled`.
+  - the `function_blacklist` template setting of the client, which the
+    client ignored. Use `function_denylist`.
+  - the client options `driver.whitelist`, `driver.blacklist`,
+    `fingerprint.whitelist`, `fingerprint.blacklist`, `env.blacklist` and
+    `user.blacklist`. Use the `allowlist` and `denylist` names. An agent
+    with an old name does not start.
+  - the `-type` flag of `login`, which the command ignored
+- The `Resources` and `Reserved` fields of a node in the API. Use
+  `NodeResources` and `ReservedResources`. Clients have sent them since
+  Nomad 0.9.
+- The `Resources` and `TaskResources` fields of an allocation in the API, and
+  the `SharedResources` field in the server. Use `AllocatedResources`.
+  Servers have set it since Nomad 0.9.
+- The upgrade of client state databases from Nomad 0.8 and later. A client
+  does not start with a state database from another layout version. Stop the
+  agent and remove the client state directory.
+- Task networks: a `network` block in the `resources` block of a task. The
+  agent refuses a job that has one (HTTP 400). Move the block to the `network`
+  block of the group. Nomad 0.12 deprecated task networks.
+- The `iops` setting of task resources. Nomad 0.9 deprecated it.
+- The `Networks` field of `AllocatedTaskResources` in the Go package `api`.
+  The HTTP API sends the field, but it is always empty. The ports of an
+  allocation are in `AllocatedResources.Shared.Ports`.
+- The `Addresses` column of the task resources table of `alloc status`. The
+  "Allocation Addresses" table shows the ports of the allocation.
+- Bandwidth as a resource of the scheduler. The agent refuses a job that sets
+  `mbits` in a `network` block of a group. Nomad 0.12 deprecated `mbits`, and
+  Nomad 1.6.1 did not use bandwidth to place an allocation.
+- The client metrics `client.allocated.network` and
+  `client.unallocated.network`. They showed bandwidth that the scheduler did
+  not use.
+- The method `NetworkResource.Canonicalize` of the Go `api` package. It did
+  nothing.
+- The server settings `start_join`, `retry_join`, `retry_max` and
+  `retry_interval`. Nomad 0.10 deprecated them. Use the same settings in the
+  `server_join` block. The agent does not start with a configuration that
+  uses the old settings.
+- The server setting `protocol_version`. Nomad did not use it.
+- The scheduler does not accept a `driver.<name>` node attribute without the
+  driver information of the node. Nodes have sent driver information since
+  Nomad 0.8.
 - Support for Windows, macOS and FreeBSD.
 - The documentation website (`website/`), the end-to-end tests (`e2e/`), and
   the demo, Terraform and integration files.
@@ -76,8 +195,33 @@ change it.
   `disable_anonymous_signature` are also removed. An agent configuration that
   has one of these settings does not load.
 
+### Fixed
+
+- Scheduler: when the scheduler preempted allocations for a network ask, it
+  added bandwidth to the node in the memory of the server. The bandwidth
+  that later placements saw on that node increased each time.
+- A lost allocation that the scheduler stops shows when it became lost, in
+  `AllocStates`. Nomad 1.6.1 did not record the time.
+- `alloc stop -no-shutdown-delay` and `job restart -no-shutdown-delay` send
+  the parameter to the server. Nomad 1.6.1 did not send it.
+- Podman driver: the driver can read container data from Podman 5.0.
+- Podman driver: the driver removes the anonymous volumes of a container.
+- Podman driver: a `tmpfs` entry can have mount options, for example
+  `/cache:size=64m`.
+- Podman driver: the log stream closes its connection when Podman returns
+  an error.
+- Podman driver: incomplete Podman host information makes the driver
+  unhealthy. Before, the agent stopped with a panic.
+- Podman driver: `userns = "auto"` sends the ID mappings to Podman, and a
+  bad `userns` value stops the task with an error.
+
 ### Security
 
+- Update runc to 1.1.12 for CVE-2024-21626. The executor of the exec driver
+  uses runc.
+- Podman driver: the plugin configuration can disable volumes. Then a task
+  cannot mount a host path through a symbolic link in its allocation
+  directory (from `nomad-driver-podman` GH-527).
 - Close CVE-2024-12678 (HCSEC-2024-29). Release builds of Nomad 1.6.1 sent
   signed workload identities in HTTP API responses. OpenRonin removes the
   codecgen encoder, and this closes the problem. A test prevents a return of

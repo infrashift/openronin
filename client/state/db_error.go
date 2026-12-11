@@ -8,10 +8,6 @@ import (
 
 	arstate "github.com/hashicorp/nomad/client/allocrunner/state"
 	"github.com/hashicorp/nomad/client/allocrunner/taskrunner/state"
-	dmstate "github.com/hashicorp/nomad/client/devicemanager/state"
-	"github.com/hashicorp/nomad/client/dynamicplugins"
-	driverstate "github.com/hashicorp/nomad/client/pluginmanager/drivermanager/state"
-	"github.com/hashicorp/nomad/client/serviceregistration/checks"
 	cstructs "github.com/hashicorp/nomad/client/structs"
 	"github.com/hashicorp/nomad/nomad/structs"
 )
@@ -26,7 +22,8 @@ func (m *ErrDB) Name() string {
 	return "errdb"
 }
 
-func (m *ErrDB) Upgrade() error {
+// CheckVersion returns nil. The database has no layout version.
+func (m *ErrDB) CheckVersion() error {
 	return nil
 }
 
@@ -62,14 +59,6 @@ func (m *ErrDB) GetAcknowledgedState(allocID string) (*arstate.State, error) {
 	return nil, fmt.Errorf("Error!")
 }
 
-func (m *ErrDB) PutAllocVolumes(allocID string, state *arstate.AllocVolumes, opts ...WriteOption) error {
-	return fmt.Errorf("Error!")
-}
-
-func (m *ErrDB) GetAllocVolumes(allocID string) (*arstate.AllocVolumes, error) {
-	return nil, fmt.Errorf("Error!")
-}
-
 func (m *ErrDB) GetTaskRunnerState(allocID string, taskName string) (*state.LocalState, *structs.TaskState, error) {
 	return nil, nil, fmt.Errorf("Error!")
 }
@@ -87,46 +76,6 @@ func (m *ErrDB) DeleteTaskBucket(allocID, taskName string) error {
 }
 
 func (m *ErrDB) DeleteAllocationBucket(allocID string, opts ...WriteOption) error {
-	return fmt.Errorf("Error!")
-}
-
-func (m *ErrDB) PutDevicePluginState(ps *dmstate.PluginState) error {
-	return fmt.Errorf("Error!")
-}
-
-func (m *ErrDB) GetDynamicPluginRegistryState() (*dynamicplugins.RegistryState, error) {
-	return nil, fmt.Errorf("Error!")
-}
-
-func (m *ErrDB) PutDynamicPluginRegistryState(state *dynamicplugins.RegistryState) error {
-	return fmt.Errorf("Error!")
-}
-
-func (m *ErrDB) GetDevicePluginState() (*dmstate.PluginState, error) {
-	return nil, fmt.Errorf("Error!")
-}
-
-func (m *ErrDB) GetDriverPluginState() (*driverstate.PluginState, error) {
-	return nil, fmt.Errorf("Error!")
-}
-
-func (m *ErrDB) PutDriverPluginState(ps *driverstate.PluginState) error {
-	return fmt.Errorf("Error!")
-}
-
-func (m *ErrDB) PutCheckResult(allocID string, qr *structs.CheckQueryResult) error {
-	return fmt.Errorf("Error!")
-}
-
-func (m *ErrDB) GetCheckResults() (checks.ClientResults, error) {
-	return nil, fmt.Errorf("Error!")
-}
-
-func (m *ErrDB) DeleteCheckResults(allocID string, checkIDs []structs.CheckID) error {
-	return fmt.Errorf("Error!")
-}
-
-func (m *ErrDB) PurgeCheckResults(allocID string) error {
 	return fmt.Errorf("Error!")
 }
 

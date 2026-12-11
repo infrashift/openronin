@@ -11,42 +11,6 @@ import (
 	"github.com/hashicorp/nomad/plugins/drivers/proto"
 )
 
-var taskStateToProtoMap = map[TaskState]proto.TaskState{
-	TaskStateUnknown: proto.TaskState_UNKNOWN,
-	TaskStateRunning: proto.TaskState_RUNNING,
-	TaskStateExited:  proto.TaskState_EXITED,
-}
-
-var taskStateFromProtoMap = map[proto.TaskState]TaskState{
-	proto.TaskState_UNKNOWN: TaskStateUnknown,
-	proto.TaskState_RUNNING: TaskStateRunning,
-	proto.TaskState_EXITED:  TaskStateExited,
-}
-
-func healthStateToProto(health HealthState) proto.FingerprintResponse_HealthState {
-	switch health {
-	case HealthStateUndetected:
-		return proto.FingerprintResponse_UNDETECTED
-	case HealthStateUnhealthy:
-		return proto.FingerprintResponse_UNHEALTHY
-	case HealthStateHealthy:
-		return proto.FingerprintResponse_HEALTHY
-	}
-	return proto.FingerprintResponse_UNDETECTED
-}
-
-func healthStateFromProto(pb proto.FingerprintResponse_HealthState) HealthState {
-	switch pb {
-	case proto.FingerprintResponse_UNDETECTED:
-		return HealthStateUndetected
-	case proto.FingerprintResponse_UNHEALTHY:
-		return HealthStateUnhealthy
-	case proto.FingerprintResponse_HEALTHY:
-		return HealthStateHealthy
-	}
-	return HealthStateUndetected
-}
-
 func taskConfigFromProto(pb *proto.TaskConfig) *TaskConfig {
 	if pb == nil {
 		return &TaskConfig{}
@@ -123,27 +87,6 @@ func ResourcesFromProto(pb *proto.Resources) *Resources {
 			r.NomadResources.Memory.MemoryMB = pb.AllocatedResources.Memory.MemoryMb
 			r.NomadResources.Memory.MemoryMaxMB = pb.AllocatedResources.Memory.MemoryMaxMb
 		}
-
-		for _, network := range pb.AllocatedResources.Networks {
-			var n structs.NetworkResource
-			n.Device = network.Device
-			n.IP = network.Ip
-			n.CIDR = network.Cidr
-			n.MBits = int(network.Mbits)
-			for _, port := range network.ReservedPorts {
-				n.ReservedPorts = append(n.ReservedPorts, structs.Port{
-					Label: port.Label,
-					Value: int(port.Value),
-				})
-			}
-			for _, port := range network.DynamicPorts {
-				n.DynamicPorts = append(n.DynamicPorts, structs.Port{
-					Label: port.Label,
-					Value: int(port.Value),
-				})
-			}
-			r.NomadResources.Networks = append(r.NomadResources.Networks, &n)
-		}
 	}
 
 	if pb.LinuxResources != nil {
@@ -190,30 +133,8 @@ func ResourcesToProto(r *Resources) *proto.Resources {
 				MemoryMb:    r.NomadResources.Memory.MemoryMB,
 				MemoryMaxMb: r.NomadResources.Memory.MemoryMaxMB,
 			},
-			Networks: make([]*proto.NetworkResource, len(r.NomadResources.Networks)),
 		}
 
-		for i, network := range r.NomadResources.Networks {
-			var n proto.NetworkResource
-			n.Device = network.Device
-			n.Ip = network.IP
-			n.Cidr = network.CIDR
-			n.Mbits = int32(network.MBits)
-			n.ReservedPorts = []*proto.NetworkPort{}
-			for _, port := range network.ReservedPorts {
-				n.ReservedPorts = append(n.ReservedPorts, &proto.NetworkPort{
-					Label: port.Label,
-					Value: int32(port.Value),
-				})
-			}
-			for _, port := range network.DynamicPorts {
-				n.DynamicPorts = append(n.DynamicPorts, &proto.NetworkPort{
-					Label: port.Label,
-					Value: int32(port.Value),
-				})
-			}
-			pb.AllocatedResources.Networks[i] = &n
-		}
 	}
 
 	if r.LinuxResources != nil {
@@ -346,86 +267,6 @@ func MountToProto(mount *MountConfig) *proto.Mount {
 		Readonly:        mount.Readonly,
 		PropagationMode: mount.PropagationMode,
 	}
-}
-
-func taskHandleFromProto(pb *proto.TaskHandle) *TaskHandle {
-	if pb == nil {
-		return &TaskHandle{}
-	}
-	return &TaskHandle{
-		Version:     int(pb.Version),
-		Config:      taskConfigFromProto(pb.Config),
-		State:       taskStateFromProtoMap[pb.State],
-		DriverState: pb.DriverState,
-	}
-}
-
-func taskHandleToProto(handle *TaskHandle) *proto.TaskHandle {
-	return &proto.TaskHandle{
-		Version:     int32(handle.Version),
-		Config:      taskConfigToProto(handle.Config),
-		State:       taskStateToProtoMap[handle.State],
-		DriverState: handle.DriverState,
-	}
-}
-
-func exitResultToProto(result *ExitResult) *proto.ExitResult {
-	if result == nil {
-		return &proto.ExitResult{}
-	}
-	return &proto.ExitResult{
-		ExitCode:  int32(result.ExitCode),
-		Signal:    int32(result.Signal),
-		OomKilled: result.OOMKilled,
-	}
-}
-
-func exitResultFromProto(pb *proto.ExitResult) *ExitResult {
-	return &ExitResult{
-		ExitCode:  int(pb.ExitCode),
-		Signal:    int(pb.Signal),
-		OOMKilled: pb.OomKilled,
-	}
-}
-
-func taskStatusToProto(status *TaskStatus) (*proto.TaskStatus, error) {
-	started, err := ptypes.TimestampProto(status.StartedAt)
-	if err != nil {
-		return nil, err
-	}
-	completed, err := ptypes.TimestampProto(status.CompletedAt)
-	if err != nil {
-		return nil, err
-	}
-	return &proto.TaskStatus{
-		Id:          status.ID,
-		Name:        status.Name,
-		State:       taskStateToProtoMap[status.State],
-		StartedAt:   started,
-		CompletedAt: completed,
-		Result:      exitResultToProto(status.ExitResult),
-	}, nil
-}
-
-func taskStatusFromProto(pb *proto.TaskStatus) (*TaskStatus, error) {
-	started, err := ptypes.Timestamp(pb.StartedAt)
-	if err != nil {
-		return nil, err
-	}
-
-	completed, err := ptypes.Timestamp(pb.CompletedAt)
-	if err != nil {
-		return nil, err
-	}
-
-	return &TaskStatus{
-		ID:          pb.Id,
-		Name:        pb.Name,
-		State:       taskStateFromProtoMap[pb.State],
-		StartedAt:   started,
-		CompletedAt: completed,
-		ExitResult:  exitResultFromProto(pb.Result),
-	}, nil
 }
 
 func TaskStatsToProto(stats *TaskResourceUsage) (*proto.TaskStats, error) {

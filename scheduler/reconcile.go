@@ -86,10 +86,6 @@ type allocReconciler struct {
 	evalID       string
 	evalPriority int
 
-	// supportsDisconnectedClients indicates whether all servers meet the required
-	// minimum version to allow application of max_client_disconnect configuration.
-	supportsDisconnectedClients bool
-
 	// now is the time used when determining rescheduling eligibility
 	// defaults to time.Now, and overridden in unit tests
 	now time.Time
@@ -183,20 +179,20 @@ func (r *reconcileResults) Changes() int {
 func NewAllocReconciler(logger log.Logger, allocUpdateFn allocUpdateType, batch bool,
 	jobID string, job *structs.Job, deployment *structs.Deployment,
 	existingAllocs []*structs.Allocation, taintedNodes map[string]*structs.Node, evalID string,
-	evalPriority int, supportsDisconnectedClients bool) *allocReconciler {
+	evalPriority int,
+) *allocReconciler {
 	return &allocReconciler{
-		logger:                      logger.Named("reconciler"),
-		allocUpdateFn:               allocUpdateFn,
-		batch:                       batch,
-		jobID:                       jobID,
-		job:                         job,
-		deployment:                  deployment.Copy(),
-		existingAllocs:              existingAllocs,
-		taintedNodes:                taintedNodes,
-		evalID:                      evalID,
-		evalPriority:                evalPriority,
-		supportsDisconnectedClients: supportsDisconnectedClients,
-		now:                         time.Now(),
+		logger:         logger.Named("reconciler"),
+		allocUpdateFn:  allocUpdateFn,
+		batch:          batch,
+		jobID:          jobID,
+		job:            job,
+		deployment:     deployment.Copy(),
+		existingAllocs: existingAllocs,
+		taintedNodes:   taintedNodes,
+		evalID:         evalID,
+		evalPriority:   evalPriority,
+		now:            time.Now(),
 		result: &reconcileResults{
 			attributeUpdates:     make(map[string]*structs.Allocation),
 			disconnectUpdates:    make(map[string]*structs.Allocation),
@@ -339,13 +335,13 @@ func (a *allocReconciler) handleStop(m allocMatrix) {
 // filterAndStopAll stops all allocations in an allocSet. This is useful in when
 // stopping an entire job or task group.
 func (a *allocReconciler) filterAndStopAll(set allocSet) uint64 {
-	untainted, migrate, lost, disconnecting, reconnecting, ignore := set.filterByTainted(a.taintedNodes, a.supportsDisconnectedClients, a.now)
-	a.markStop(untainted, "", allocNotNeeded)
-	a.markStop(migrate, "", allocNotNeeded)
-	a.markStop(lost, structs.AllocClientStatusLost, allocLost)
-	a.markStop(disconnecting, "", allocNotNeeded)
-	a.markStop(reconnecting, "", allocNotNeeded)
-	a.markStop(ignore.filterByClientStatus(structs.AllocClientStatusUnknown), "", allocNotNeeded)
+	sets := set.filterByTainted(a.taintedNodes, a.now)
+	a.markStop(sets.untainted, "", allocNotNeeded)
+	a.markStop(sets.migrate, "", allocNotNeeded)
+	a.markStop(sets.lost, structs.AllocClientStatusLost, allocLost)
+	a.markStop(sets.disconnecting, "", allocNotNeeded)
+	a.markStop(sets.reconnecting, "", allocNotNeeded)
+	a.markStop(sets.ignore.filterByClientStatus(structs.AllocClientStatusUnknown), "", allocNotNeeded)
 	return uint64(len(set))
 }
 
@@ -402,7 +398,9 @@ func (a *allocReconciler) computeGroup(groupName string, all allocSet) bool {
 	canaries, all := a.cancelUnneededCanaries(all, desiredChanges)
 
 	// Determine what set of allocations are on tainted nodes
-	untainted, migrate, lost, disconnecting, reconnecting, ignore := all.filterByTainted(a.taintedNodes, a.supportsDisconnectedClients, a.now)
+	sets := all.filterByTainted(a.taintedNodes, a.now)
+	untainted, migrate, lost := sets.untainted, sets.migrate, sets.lost
+	disconnecting, reconnecting, ignore := sets.disconnecting, sets.reconnecting, sets.ignore
 	desiredChanges.Ignore += uint64(len(ignore))
 
 	// If there are allocations reconnecting we need to reconcile them and
@@ -636,7 +634,8 @@ func (a *allocReconciler) cancelUnneededCanaries(original allocSet, desiredChang
 		}
 
 		canaries = all.fromKeys(canaryIDs)
-		untainted, migrate, lost, _, _, _ := canaries.filterByTainted(a.taintedNodes, a.supportsDisconnectedClients, a.now)
+		sets := canaries.filterByTainted(a.taintedNodes, a.now)
+		untainted, migrate, lost := sets.untainted, sets.migrate, sets.lost
 		// We don't add these stops to desiredChanges because the deployment is
 		// still active. DesiredChanges is used to report deployment progress/final
 		// state. These transient failures aren't meaningful.

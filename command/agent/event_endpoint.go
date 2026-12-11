@@ -14,7 +14,6 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/docker/docker/pkg/ioutils"
 	"github.com/hashicorp/go-msgpack/codec"
 	"github.com/hashicorp/nomad/nomad/structs"
 	"golang.org/x/sync/errgroup"
@@ -79,7 +78,7 @@ func (s *HTTPServer) EventStream(resp http.ResponseWriter, req *http.Request) (i
 	}()
 
 	// Create an output that gets flushed on every write
-	output := ioutils.NewWriteFlusher(resp)
+	output := newFlushWriter(resp)
 
 	// send request and decode events
 	errs, errCtx := errgroup.WithContext(ctx)

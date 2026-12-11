@@ -8,18 +8,16 @@ import (
 
 	"github.com/hashicorp/nomad/ci"
 	"github.com/shoenig/test/must"
-	"github.com/stretchr/testify/require"
 )
 
 func TestVolumeRequest_Validate(t *testing.T) {
 	ci.Parallel(t)
 
 	testCases := []struct {
-		name           string
-		expected       []string
-		canariesCount  int
-		taskGroupCount int
-		req            *VolumeRequest
+		name          string
+		expected      []string
+		canariesCount int
+		req           *VolumeRequest
 	}{
 		{
 			name:     "host volume with empty source",
@@ -29,73 +27,39 @@ func TestVolumeRequest_Validate(t *testing.T) {
 			},
 		},
 		{
-			name: "host volume with CSI volume config",
-			expected: []string{
-				"host volumes cannot have an access mode",
-				"host volumes cannot have an attachment mode",
-				"host volumes cannot have mount options",
-				"volume cannot be per_alloc for system or sysbatch jobs",
-				"volume cannot be per_alloc when canaries are in use",
-			},
-			canariesCount: 1,
-			req: &VolumeRequest{
-				Type:           VolumeTypeHost,
-				ReadOnly:       false,
-				AccessMode:     CSIVolumeAccessModeSingleNodeReader,
-				AttachmentMode: CSIVolumeAttachmentModeBlockDevice,
-				MountOptions: &CSIMountOptions{
-					FSType:     "ext4",
-					MountFlags: []string{"ro"},
-				},
-				PerAlloc: true,
-			},
-		},
-		{
-			name: "CSI volume multi-reader-single-writer access mode",
-			expected: []string{
-				"volume with multi-node-single-writer access mode allows only one writer",
-			},
-			taskGroupCount: 2,
-			req: &VolumeRequest{
-				Type:       VolumeTypeCSI,
-				AccessMode: CSIVolumeAccessModeMultiNodeSingleWriter,
-			},
-		},
-		{
-			name: "CSI volume single reader access mode",
-			expected: []string{
-				"volume with single-node-reader-only access mode allows only one reader",
-			},
-			taskGroupCount: 2,
-			req: &VolumeRequest{
-				Type:       VolumeTypeCSI,
-				AccessMode: CSIVolumeAccessModeSingleNodeReader,
-				ReadOnly:   true,
-			},
-		},
-		{
-			name: "CSI volume per-alloc with canaries",
+			name: "host volume per-alloc with canaries",
 			expected: []string{
 				"volume cannot be per_alloc for system or sysbatch jobs",
 				"volume cannot be per_alloc when canaries are in use",
 			},
 			canariesCount: 1,
 			req: &VolumeRequest{
-				Type:     VolumeTypeCSI,
+				Type:     VolumeTypeHost,
+				Source:   "data",
 				PerAlloc: true,
+			},
+		},
+		{
+			// Phase 2 removed CSI (ADR-0022). The server must refuse a CSI
+			// volume request.
+			name:     "CSI volume",
+			expected: []string{`volume type must be "host"; not "csi"`},
+			req: &VolumeRequest{
+				Type:   "csi",
+				Source: "data",
 			},
 		},
 	}
 
 	for _, tc := range testCases {
 		t.Run(tc.name, func(t *testing.T) {
-			err := tc.req.Validate(JobTypeSystem, tc.taskGroupCount, tc.canariesCount)
+			err := tc.req.Validate(JobTypeSystem, tc.canariesCount)
+			must.Error(t, err)
 			for _, expected := range tc.expected {
-				require.Contains(t, err.Error(), expected)
+				must.StrContains(t, err.Error(), expected)
 			}
 		})
 	}
-
 }
 
 func TestVolumeRequest_Equal(t *testing.T) {
@@ -105,16 +69,10 @@ func TestVolumeRequest_Equal(t *testing.T) {
 	must.NotEqual[*VolumeRequest](t, nil, new(VolumeRequest))
 
 	must.StructEqual(t, &VolumeRequest{
-		Name:           "name",
-		Type:           "type",
-		Source:         "source",
-		ReadOnly:       true,
-		AccessMode:     "access",
-		AttachmentMode: "attachment",
-		MountOptions: &CSIMountOptions{
-			FSType:     "fs1",
-			MountFlags: []string{"flag1"},
-		},
+		Name:     "name",
+		Type:     "type",
+		Source:   "source",
+		ReadOnly: true,
 		PerAlloc: true,
 	}, []must.Tweak[*VolumeRequest]{{
 		Field: "Name",
@@ -128,15 +86,6 @@ func TestVolumeRequest_Equal(t *testing.T) {
 	}, {
 		Field: "ReadOnly",
 		Apply: func(vr *VolumeRequest) { vr.ReadOnly = false },
-	}, {
-		Field: "AccessMode",
-		Apply: func(vr *VolumeRequest) { vr.AccessMode = "access2" },
-	}, {
-		Field: "AttachmentMode",
-		Apply: func(vr *VolumeRequest) { vr.AttachmentMode = "attachment2" },
-	}, {
-		Field: "MountOptions",
-		Apply: func(vr *VolumeRequest) { vr.MountOptions = nil },
 	}, {
 		Field: "PerAlloc",
 		Apply: func(vr *VolumeRequest) { vr.PerAlloc = false },

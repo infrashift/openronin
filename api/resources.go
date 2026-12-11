@@ -15,14 +15,11 @@ type Resources struct {
 	MemoryMB    *int               `mapstructure:"memory" hcl:"memory,optional"`
 	MemoryMaxMB *int               `mapstructure:"memory_max" hcl:"memory_max,optional"`
 	DiskMB      *int               `mapstructure:"disk" hcl:"disk,optional"`
-	Networks    []*NetworkResource `hcl:"network,block"`
 	Devices     []*RequestedDevice `hcl:"device,block"`
 
-	// COMPAT(0.10)
-	// XXX Deprecated. Please do not use. The field will be removed in Nomad
-	// 0.10 and is only being kept to allow any references to be removed before
-	// then.
-	IOPS *int `hcl:"iops,optional"`
+	// Networks is not supported in task resources. The agent refuses a job
+	// that sets it. Set the networks in the network block of the group.
+	Networks []*NetworkResource `hcl:"network,block"`
 }
 
 // Canonicalize will supply missing values in the cases
@@ -124,27 +121,17 @@ type NetworkResource struct {
 	DynamicPorts  []Port     `hcl:"port,block"`
 	Hostname      string     `hcl:"hostname,optional"`
 
-	// COMPAT(0.13)
-	// XXX Deprecated. Please do not use. The field will be removed in Nomad
-	// 0.13 and is only being kept to allow any references to be removed before
-	// then.
+	// MBits is not supported. The agent refuses a job that sets it. The
+	// field stays so that the agent can find the value and not ignore it.
 	MBits *int `hcl:"mbits,optional"`
 }
 
-// COMPAT(0.13)
-// XXX Deprecated. Please do not use. The method will be removed in Nomad
-// 0.13 and is only being kept to allow any references to be removed before
-// then.
+// Megabits returns the value of MBits, or zero when MBits is not set.
 func (n *NetworkResource) Megabits() int {
 	if n == nil || n.MBits == nil {
 		return 0
 	}
 	return *n.MBits
-}
-
-func (n *NetworkResource) Canonicalize() {
-	// COMPAT(0.13)
-	// Noop to maintain backwards compatibility
 }
 
 func (n *NetworkResource) HasPorts() bool {

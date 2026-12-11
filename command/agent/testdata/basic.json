@@ -215,7 +215,6 @@
       ]
     }
   ],
-  "plugin_dir": "/tmp/nomad-plugins",
   "ports": [
     {
       "http": 1234,
@@ -229,8 +228,6 @@
       "acl_token_gc_threshold": "12h",
       "authoritative_region": "foobar",
       "bootstrap_expect": 5,
-      "csi_plugin_gc_threshold": "12h",
-      "csi_volume_claim_gc_threshold": "12h",
       "data_dir": "/tmp/data",
       "deployment_gc_threshold": "12h",
       "enabled": true,
@@ -241,7 +238,6 @@
       ],
       "encrypt": "abc",
       "eval_gc_threshold": "12h",
-      "csi_volume_claim_gc_interval": "3m",
       "heartbeat_grace": "30s",
       "job_gc_interval": "3m",
       "job_gc_threshold": "12h",
@@ -260,12 +256,6 @@
       "raft_multiplier": 4,
       "redundancy_zone": "foo",
       "rejoin_after_leave": true,
-      "retry_interval": "15s",
-      "retry_join": [
-        "1.1.1.1",
-        "2.2.2.2"
-      ],
-      "retry_max": 3,
       "server_join": [
         {
           "retry_interval": "15s",
@@ -275,10 +265,6 @@
           ],
           "retry_max": 3
         }
-      ],
-      "start_join": [
-        "1.1.1.1",
-        "2.2.2.2"
       ],
       "default_scheduler_config": [{
         "scheduler_algorithm": "spread",

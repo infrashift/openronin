@@ -10,7 +10,6 @@ import (
 	"time"
 
 	"github.com/hashicorp/nomad/client/devicemanager"
-	"github.com/hashicorp/nomad/client/pluginmanager/csimanager"
 	"github.com/hashicorp/nomad/client/pluginmanager/drivermanager"
 	"github.com/hashicorp/nomad/nomad/structs"
 )
@@ -46,23 +45,6 @@ SEND_BATCH:
 
 	newConfig := c.config.Copy()
 
-	// csi updates
-	var csiChanged bool
-	c.batchNodeUpdates.batchCSIUpdates(func(name string, info *structs.CSIInfo) {
-		if c.updateNodeFromCSIControllerLocked(name, info, newConfig.Node) {
-			if newConfig.Node.CSIControllerPlugins[name].UpdateTime.IsZero() {
-				newConfig.Node.CSIControllerPlugins[name].UpdateTime = time.Now()
-			}
-			csiChanged = true
-		}
-		if c.updateNodeFromCSINodeLocked(name, info, newConfig.Node) {
-			if newConfig.Node.CSINodePlugins[name].UpdateTime.IsZero() {
-				newConfig.Node.CSINodePlugins[name].UpdateTime = time.Now()
-			}
-			csiChanged = true
-		}
-	})
-
 	// driver node updates
 	var driverChanged bool
 	c.batchNodeUpdates.batchDriverUpdates(func(driver string, info *structs.DriverInfo) {
@@ -85,128 +67,12 @@ SEND_BATCH:
 	})
 
 	// only update the node if changes occurred
-	if driverChanged || devicesChanged || csiChanged {
+	if driverChanged || devicesChanged {
 		c.config = newConfig
 		c.updateNode()
 	}
 
 	close(c.fpInitialized)
-}
-
-// updateNodeFromCSI receives a CSIInfo struct for the plugin and updates the
-// node accordingly
-func (c *Client) updateNodeFromCSI(name string, info *structs.CSIInfo) {
-	c.configLock.Lock()
-	defer c.configLock.Unlock()
-
-	newConfig := c.config.Copy()
-
-	changed := false
-
-	if c.updateNodeFromCSIControllerLocked(name, info, newConfig.Node) {
-		if newConfig.Node.CSIControllerPlugins[name].UpdateTime.IsZero() {
-			newConfig.Node.CSIControllerPlugins[name].UpdateTime = time.Now()
-		}
-		changed = true
-	}
-
-	if c.updateNodeFromCSINodeLocked(name, info, newConfig.Node) {
-		if newConfig.Node.CSINodePlugins[name].UpdateTime.IsZero() {
-			newConfig.Node.CSINodePlugins[name].UpdateTime = time.Now()
-		}
-		changed = true
-	}
-
-	if changed {
-		c.config = newConfig
-		c.updateNode()
-	}
-}
-
-// updateNodeFromCSIControllerLocked makes the changes to the node from a csi
-// update but does not send the update to the server. c.configLock must be held
-// before calling this func.
-//
-// It is safe to call for all CSI Updates, but will only perform changes when
-// a ControllerInfo field is present.
-func (c *Client) updateNodeFromCSIControllerLocked(name string, info *structs.CSIInfo, node *structs.Node) bool {
-	var changed bool
-	if info.ControllerInfo == nil {
-		return false
-	}
-	i := info.Copy()
-	i.NodeInfo = nil
-
-	oldController, hadController := node.CSIControllerPlugins[name]
-	if !hadController {
-		// If the controller info has not yet been set, do that here
-		changed = true
-		node.CSIControllerPlugins[name] = i
-	} else {
-		// The controller info has already been set, fix it up
-		if !oldController.Equal(i) {
-			node.CSIControllerPlugins[name] = i
-			changed = true
-		}
-
-		// If health state has changed, trigger node event
-		if oldController.Healthy != i.Healthy || oldController.HealthDescription != i.HealthDescription {
-			changed = true
-			if i.HealthDescription != "" {
-				event := structs.NewNodeEvent().
-					SetSubsystem("CSI").
-					SetMessage(i.HealthDescription).
-					AddDetail("plugin", name).
-					AddDetail("type", "controller")
-				c.triggerNodeEvent(event)
-			}
-		}
-	}
-
-	return changed
-}
-
-// updateNodeFromCSINodeLocked makes the changes to the node from a csi
-// update but does not send the update to the server. c.configLock must be hel
-// before calling this func.
-//
-// It is safe to call for all CSI Updates, but will only perform changes when
-// a NodeInfo field is present.
-func (c *Client) updateNodeFromCSINodeLocked(name string, info *structs.CSIInfo, node *structs.Node) bool {
-	var changed bool
-	if info.NodeInfo == nil {
-		return false
-	}
-	i := info.Copy()
-	i.ControllerInfo = nil
-
-	oldNode, hadNode := node.CSINodePlugins[name]
-	if !hadNode {
-		// If the Node info has not yet been set, do that here
-		changed = true
-		node.CSINodePlugins[name] = i
-	} else {
-		// The node info has already been set, fix it up
-		if !oldNode.Equal(info) {
-			node.CSINodePlugins[name] = i
-			changed = true
-		}
-
-		// If health state has changed, trigger node event
-		if oldNode.Healthy != i.Healthy || oldNode.HealthDescription != i.HealthDescription {
-			changed = true
-			if i.HealthDescription != "" {
-				event := structs.NewNodeEvent().
-					SetSubsystem("CSI").
-					SetMessage(i.HealthDescription).
-					AddDetail("plugin", name).
-					AddDetail("type", "node")
-				c.triggerNodeEvent(event)
-			}
-		}
-	}
-
-	return changed
 }
 
 // updateNodeFromDriver receives a DriverInfo struct for the driver and updates
@@ -274,9 +140,8 @@ func (c *Client) applyNodeUpdatesFromDriver(name string, info *structs.DriverInf
 		}
 	}
 
-	// COMPAT Remove in Nomad 0.10
-	// We maintain the driver enabled attribute until all drivers expose
-	// their attributes as DriverInfo
+	// Set the attribute driver.<name> to 1 when the client detects the
+	// driver. Job constraints can use this attribute.
 	driverName := fmt.Sprintf("driver.%s", name)
 	if info.Detected {
 		node.Attributes[driverName] = "1"
@@ -291,9 +156,6 @@ func (c *Client) updateNodeFromDevices(devices []*structs.NodeDeviceResource) {
 	c.configLock.Lock()
 	defer c.configLock.Unlock()
 
-	// Not updating node.Resources: the field is deprecated and includes
-	// dispatched task resources and not appropriate for expressing
-	// node available device resources
 	if c.updateNodeFromDevicesLocked(devices) {
 		c.updateNode()
 	}
@@ -329,69 +191,18 @@ type batchNodeUpdates struct {
 	devicesBatched bool
 	devicesCB      devicemanager.UpdateNodeDevicesFn
 	devicesMu      sync.Mutex
-
-	// access to csi fields must hold csiMu lock
-	csiNodePlugins       map[string]*structs.CSIInfo
-	csiControllerPlugins map[string]*structs.CSIInfo
-	csiBatched           bool
-	csiCB                csimanager.UpdateNodeCSIInfoFunc
-	csiMu                sync.Mutex
 }
 
 func newBatchNodeUpdates(
 	driverCB drivermanager.UpdateNodeDriverInfoFn,
 	devicesCB devicemanager.UpdateNodeDevicesFn,
-	csiCB csimanager.UpdateNodeCSIInfoFunc) *batchNodeUpdates {
-
+) *batchNodeUpdates {
 	return &batchNodeUpdates{
-		drivers:              make(map[string]*structs.DriverInfo),
-		driverCB:             driverCB,
-		devices:              []*structs.NodeDeviceResource{},
-		devicesCB:            devicesCB,
-		csiNodePlugins:       make(map[string]*structs.CSIInfo),
-		csiControllerPlugins: make(map[string]*structs.CSIInfo),
-		csiCB:                csiCB,
+		drivers:   make(map[string]*structs.DriverInfo),
+		driverCB:  driverCB,
+		devices:   []*structs.NodeDeviceResource{},
+		devicesCB: devicesCB,
 	}
-}
-
-// updateNodeFromCSI implements csimanager.UpdateNodeCSIInfoFunc and is used in
-// the csi manager to send csi fingerprints to the server.
-func (b *batchNodeUpdates) updateNodeFromCSI(plugin string, info *structs.CSIInfo) {
-	b.csiMu.Lock()
-	defer b.csiMu.Unlock()
-	if b.csiBatched {
-		b.csiCB(plugin, info)
-		return
-	}
-
-	// Only one of these is expected to be set, but a future implementation that
-	// explicitly models monolith plugins with a single fingerprinter may set both
-	if info.ControllerInfo != nil {
-		b.csiControllerPlugins[plugin] = info
-	}
-
-	if info.NodeInfo != nil {
-		b.csiNodePlugins[plugin] = info
-	}
-}
-
-// batchCSIUpdates sends all of the batched CSI updates by calling f  for each
-// plugin batched
-func (b *batchNodeUpdates) batchCSIUpdates(f csimanager.UpdateNodeCSIInfoFunc) error {
-	b.csiMu.Lock()
-	defer b.csiMu.Unlock()
-	if b.csiBatched {
-		return fmt.Errorf("csi updates already batched")
-	}
-
-	b.csiBatched = true
-	for plugin, info := range b.csiNodePlugins {
-		f(plugin, info)
-	}
-	for plugin, info := range b.csiControllerPlugins {
-		f(plugin, info)
-	}
-	return nil
 }
 
 // updateNodeFromDriver implements drivermanager.UpdateNodeDriverInfoFn and is

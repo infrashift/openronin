@@ -99,7 +99,6 @@ func TestStateStore_Blocking_MinQuery(t *testing.T) {
 	}
 }
 
-// COMPAT 0.11: Uses AllocUpdateRequest.Alloc
 // This test checks that:
 // 1) The job is denormalized
 // 2) Allocations are created
@@ -126,8 +125,8 @@ func TestStateStore_UpsertPlanResults_AllocationsCreated_Denormalized(t *testing
 	// Create a plan result
 	res := structs.ApplyPlanResultsRequest{
 		AllocUpdateRequest: structs.AllocUpdateRequest{
-			Alloc: []*structs.Allocation{alloc},
-			Job:   job,
+			AllocsUpdated: []*structs.Allocation{alloc},
+			Job:           job,
 		},
 		EvalID: eval.ID,
 	}
@@ -154,10 +153,73 @@ func TestStateStore_UpsertPlanResults_AllocationsCreated_Denormalized(t *testing
 	assert.EqualValues(1000, evalOut.ModifyIndex)
 }
 
-// This test checks that:
-// 1) The job is denormalized
-// 2) Allocations are denormalized and updated with the diff
-// That stopped allocs Job is unmodified
+// TestStateStore_UpsertPlanResults_FullAllocs checks that the state store
+// refuses plan results with full allocations. The plan applier sends only
+// allocation diffs and updated allocations.
+func TestStateStore_UpsertPlanResults_FullAllocs(t *testing.T) {
+	ci.Parallel(t)
+
+	state := testStateStore(t)
+	alloc := mock.Alloc()
+	res := structs.ApplyPlanResultsRequest{
+		AllocUpdateRequest: structs.AllocUpdateRequest{
+			Alloc: []*structs.Allocation{alloc},
+			Job:   alloc.Job,
+		},
+	}
+	err := state.UpsertPlanResults(structs.MsgTypeTestSetup, 1000, &res)
+	must.ErrorContains(t, err, "plan results must not contain full allocations")
+
+	out, err := state.AllocByID(nil, alloc.ID)
+	must.NoError(t, err)
+	must.Nil(t, out)
+}
+
+// TestStateStore_UpsertPlanResults_StoppedLostState checks that a stopped
+// allocation diff with a new client status adds a state record with the time
+// of the diff. Nomad 1.6.1 did not add the record, so a lost allocation
+// did not show when it became lost.
+func TestStateStore_UpsertPlanResults_StoppedLostState(t *testing.T) {
+	ci.Parallel(t)
+
+	state := testStateStore(t)
+	alloc := mock.Alloc()
+	alloc.ClientStatus = structs.AllocClientStatusRunning
+	must.NoError(t, state.UpsertJob(structs.MsgTypeTestSetup, 999, nil, alloc.Job))
+	must.NoError(t, state.UpsertAllocs(structs.MsgTypeTestSetup, 1000, []*structs.Allocation{alloc}))
+
+	lostAt := time.Date(2026, 12, 10, 12, 0, 0, 0, time.UTC)
+	diff := &structs.AllocationDiff{
+		ID:           alloc.ID,
+		ClientStatus: structs.AllocClientStatusLost,
+		ModifyTime:   lostAt.UnixNano(),
+	}
+	res := structs.ApplyPlanResultsRequest{
+		AllocUpdateRequest: structs.AllocUpdateRequest{
+			AllocsStopped: []*structs.AllocationDiff{diff},
+			Job:           alloc.Job,
+		},
+	}
+	must.NoError(t, state.UpsertPlanResults(structs.MsgTypeTestSetup, 1001, &res))
+
+	out, err := state.AllocByID(nil, alloc.ID)
+	must.NoError(t, err)
+	must.Eq(t, structs.AllocClientStatusLost, out.ClientStatus)
+	must.Len(t, 1, out.AllocStates)
+	must.Eq(t, structs.AllocClientStatusLost, out.AllocStates[0].Value)
+	must.Eq(t, lostAt, out.AllocStates[0].Time)
+
+	// A diff with the same client status adds no record.
+	diff.ModifyTime = lostAt.Add(time.Minute).UnixNano()
+	must.NoError(t, state.UpsertPlanResults(structs.MsgTypeTestSetup, 1002, &res))
+	out, err = state.AllocByID(nil, alloc.ID)
+	must.NoError(t, err)
+	must.Len(t, 1, out.AllocStates)
+}
+
+// TestStateStore_UpsertPlanResults_AllocationsDenormalized checks that the
+// state store puts the job into the allocations and applies the diffs. The job
+// of a stopped allocation does not change.
 func TestStateStore_UpsertPlanResults_AllocationsDenormalized(t *testing.T) {
 	ci.Parallel(t)
 
@@ -282,8 +344,8 @@ func TestStateStore_UpsertPlanResults_Deployment(t *testing.T) {
 	// Create a plan result
 	res := structs.ApplyPlanResultsRequest{
 		AllocUpdateRequest: structs.AllocUpdateRequest{
-			Alloc: []*structs.Allocation{alloc, alloc2},
-			Job:   job,
+			AllocsUpdated: []*structs.Allocation{alloc, alloc2},
+			Job:           job,
 		},
 		Deployment: d,
 		EvalID:     eval.ID,
@@ -330,8 +392,8 @@ func TestStateStore_UpsertPlanResults_Deployment(t *testing.T) {
 	// Create another plan
 	res = structs.ApplyPlanResultsRequest{
 		AllocUpdateRequest: structs.AllocUpdateRequest{
-			Alloc: []*structs.Allocation{allocNew, allocNew2},
-			Job:   job,
+			AllocsUpdated: []*structs.Allocation{allocNew, allocNew2},
+			Job:           job,
 		},
 		Deployment: d2,
 		EvalID:     eval.ID,
@@ -397,11 +459,11 @@ func TestStateStore_UpsertPlanResults_PreemptedAllocs(t *testing.T) {
 	// Create a plan result
 	res := structs.ApplyPlanResultsRequest{
 		AllocUpdateRequest: structs.AllocUpdateRequest{
-			Alloc: []*structs.Allocation{alloc},
-			Job:   job,
+			AllocsUpdated: []*structs.Allocation{alloc},
+			Job:           job,
 		},
 		EvalID:          eval.ID,
-		NodePreemptions: []*structs.Allocation{minimalPreemptedAlloc},
+		AllocsPreempted: []*structs.AllocationDiff{minimalPreemptedAlloc.AllocationDiff()},
 		PreemptionEvals: []*structs.Evaluation{eval2},
 	}
 
@@ -483,8 +545,8 @@ func TestStateStore_UpsertPlanResults_DeploymentUpdates(t *testing.T) {
 	// Create a plan result
 	res := structs.ApplyPlanResultsRequest{
 		AllocUpdateRequest: structs.AllocUpdateRequest{
-			Alloc: []*structs.Allocation{alloc},
-			Job:   job,
+			AllocsUpdated: []*structs.Allocation{alloc},
+			Job:           job,
 		},
 		Deployment:        dnew,
 		DeploymentUpdates: []*structs.DeploymentStatusUpdate{update},
@@ -1001,79 +1063,6 @@ func TestStateStore_DeleteNamespaces_NonTerminalJobs(t *testing.T) {
 	err = state.DeleteNamespaces(1002, []string{ns.Name})
 	require.Error(t, err)
 	require.Contains(t, err.Error(), "one non-terminal")
-	require.False(t, watchFired(ws))
-
-	ws = memdb.NewWatchSet()
-	out, err := state.NamespaceByName(ws, ns.Name)
-	require.NoError(t, err)
-	require.NotNil(t, out)
-
-	index, err := state.Index(TableNamespaces)
-	require.NoError(t, err)
-	require.EqualValues(t, 1000, index)
-	require.False(t, watchFired(ws))
-}
-
-func TestStateStore_DeleteNamespaces_CSIVolumes(t *testing.T) {
-	ci.Parallel(t)
-
-	state := testStateStore(t)
-
-	ns := mock.Namespace()
-	require.NoError(t, state.UpsertNamespaces(1000, []*structs.Namespace{ns}))
-
-	plugin := mock.CSIPlugin()
-	vol := mock.CSIVolume(plugin)
-	vol.Namespace = ns.Name
-
-	require.NoError(t, state.UpsertCSIVolume(1001, []*structs.CSIVolume{vol}))
-
-	// Create a watchset so we can test that delete fires the watch
-	ws := memdb.NewWatchSet()
-	_, err := state.NamespaceByName(ws, ns.Name)
-	require.NoError(t, err)
-
-	err = state.DeleteNamespaces(1002, []string{ns.Name})
-	require.Error(t, err)
-	require.Contains(t, err.Error(), "one CSI volume")
-	require.False(t, watchFired(ws))
-
-	ws = memdb.NewWatchSet()
-	out, err := state.NamespaceByName(ws, ns.Name)
-	require.NoError(t, err)
-	require.NotNil(t, out)
-
-	index, err := state.Index(TableNamespaces)
-	require.NoError(t, err)
-	require.EqualValues(t, 1000, index)
-	require.False(t, watchFired(ws))
-}
-
-func TestStateStore_DeleteNamespaces_Variables(t *testing.T) {
-	ci.Parallel(t)
-
-	state := testStateStore(t)
-
-	ns := mock.Namespace()
-	require.NoError(t, state.UpsertNamespaces(1000, []*structs.Namespace{ns}))
-
-	sv := mock.VariableEncrypted()
-	sv.Namespace = ns.Name
-
-	resp := state.VarSet(1001, &structs.VarApplyStateRequest{
-		Op:  structs.VarOpSet,
-		Var: sv,
-	})
-	require.NoError(t, resp.Error)
-
-	// Create a watchset so we can test that delete fires the watch
-	ws := memdb.NewWatchSet()
-	_, err := state.NamespaceByName(ws, ns.Name)
-	require.NoError(t, err)
-
-	err = state.DeleteNamespaces(1002, []string{ns.Name})
-	require.Error(t, err)
-	require.Contains(t, err.Error(), "one variable")
 	require.False(t, watchFired(ws))
 
 	ws = memdb.NewWatchSet()
@@ -3689,593 +3678,6 @@ func TestStateStore_PeriodicLaunches(t *testing.T) {
 	if watchFired(ws) {
 		t.Fatalf("bad")
 	}
-}
-
-// TestStateStore_CSIVolume checks register, list and deregister for csi_volumes
-func TestStateStore_CSIVolume(t *testing.T) {
-	state := testStateStore(t)
-	index := uint64(1000)
-
-	// Volume IDs
-	vol0, vol1 := uuid.Generate(), uuid.Generate()
-
-	// Create a node running a healthy instance of the plugin
-	node := mock.Node()
-	pluginID := "minnie"
-	alloc := mock.Alloc()
-	alloc.DesiredStatus = "run"
-	alloc.ClientStatus = "running"
-	alloc.NodeID = node.ID
-	alloc.Job.TaskGroups[0].Volumes = map[string]*structs.VolumeRequest{
-		"foo": {
-			Name:   "foo",
-			Source: vol0,
-			Type:   "csi",
-		},
-	}
-
-	node.CSINodePlugins = map[string]*structs.CSIInfo{
-		pluginID: {
-			PluginID:                 pluginID,
-			AllocID:                  alloc.ID,
-			Healthy:                  true,
-			HealthDescription:        "healthy",
-			RequiresControllerPlugin: false,
-			RequiresTopologies:       false,
-			NodeInfo: &structs.CSINodeInfo{
-				ID:                      node.ID,
-				MaxVolumes:              64,
-				RequiresNodeStageVolume: true,
-			},
-		},
-	}
-
-	index++
-	err := state.UpsertNode(structs.MsgTypeTestSetup, index, node)
-	require.NoError(t, err)
-	defer state.DeleteNode(structs.MsgTypeTestSetup, 9999, []string{pluginID})
-
-	index++
-	err = state.UpsertAllocs(structs.MsgTypeTestSetup, index, []*structs.Allocation{alloc})
-	require.NoError(t, err)
-
-	ns := structs.DefaultNamespace
-
-	v0 := structs.NewCSIVolume("foo", index)
-	v0.ID = vol0
-	v0.Namespace = ns
-	v0.PluginID = "minnie"
-	v0.Schedulable = true
-	v0.AccessMode = structs.CSIVolumeAccessModeMultiNodeSingleWriter
-	v0.AttachmentMode = structs.CSIVolumeAttachmentModeFilesystem
-	v0.RequestedCapabilities = []*structs.CSIVolumeCapability{{
-		AccessMode:     structs.CSIVolumeAccessModeMultiNodeSingleWriter,
-		AttachmentMode: structs.CSIVolumeAttachmentModeFilesystem,
-	}}
-
-	index++
-	v1 := structs.NewCSIVolume("foo", index)
-	v1.ID = vol1
-	v1.Namespace = ns
-	v1.PluginID = "adam"
-	v1.Schedulable = true
-	v1.AccessMode = structs.CSIVolumeAccessModeMultiNodeSingleWriter
-	v1.AttachmentMode = structs.CSIVolumeAttachmentModeFilesystem
-	v1.RequestedCapabilities = []*structs.CSIVolumeCapability{{
-		AccessMode:     structs.CSIVolumeAccessModeMultiNodeSingleWriter,
-		AttachmentMode: structs.CSIVolumeAttachmentModeFilesystem,
-	}}
-
-	index++
-	err = state.UpsertCSIVolume(index, []*structs.CSIVolume{v0, v1})
-	require.NoError(t, err)
-
-	// volume registration is idempotent, unless identies are changed
-	index++
-	err = state.UpsertCSIVolume(index, []*structs.CSIVolume{v0, v1})
-	require.NoError(t, err)
-
-	index++
-	v2 := v0.Copy()
-	v2.PluginID = "new-id"
-	err = state.UpsertCSIVolume(index, []*structs.CSIVolume{v2})
-	require.Error(t, err, fmt.Sprintf("volume exists: %s", v0.ID))
-
-	ws := memdb.NewWatchSet()
-	iter, err := state.CSIVolumesByNamespace(ws, ns, "")
-	require.NoError(t, err)
-
-	slurp := func(iter memdb.ResultIterator) (vs []*structs.CSIVolume) {
-		for {
-			raw := iter.Next()
-			if raw == nil {
-				break
-			}
-			vol := raw.(*structs.CSIVolume)
-			vs = append(vs, vol)
-		}
-		return vs
-	}
-
-	vs := slurp(iter)
-	require.Equal(t, 2, len(vs))
-
-	ws = memdb.NewWatchSet()
-	iter, err = state.CSIVolumesByPluginID(ws, ns, "", "minnie")
-	require.NoError(t, err)
-	vs = slurp(iter)
-	require.Equal(t, 1, len(vs))
-
-	ws = memdb.NewWatchSet()
-	iter, err = state.CSIVolumesByNodeID(ws, "", node.ID)
-	require.NoError(t, err)
-	vs = slurp(iter)
-	require.Equal(t, 1, len(vs))
-
-	// Allocs
-	a0 := mock.Alloc()
-	a1 := mock.Alloc()
-	index++
-	err = state.UpsertAllocs(structs.MsgTypeTestSetup, index, []*structs.Allocation{a0, a1})
-	require.NoError(t, err)
-
-	// Claims
-	r := structs.CSIVolumeClaimRead
-	w := structs.CSIVolumeClaimWrite
-	u := structs.CSIVolumeClaimGC
-	claim0 := &structs.CSIVolumeClaim{
-		AllocationID: a0.ID,
-		NodeID:       node.ID,
-		Mode:         r,
-	}
-	claim1 := &structs.CSIVolumeClaim{
-		AllocationID: a1.ID,
-		NodeID:       node.ID,
-		Mode:         w,
-	}
-
-	index++
-	err = state.CSIVolumeClaim(index, ns, vol0, claim0)
-	require.NoError(t, err)
-	index++
-	err = state.CSIVolumeClaim(index, ns, vol0, claim1)
-	require.NoError(t, err)
-
-	ws = memdb.NewWatchSet()
-	iter, err = state.CSIVolumesByPluginID(ws, ns, "", "minnie")
-	require.NoError(t, err)
-	vs = slurp(iter)
-	require.False(t, vs[0].HasFreeWriteClaims())
-
-	claim2 := new(structs.CSIVolumeClaim)
-	*claim2 = *claim0
-	claim2.Mode = u
-	err = state.CSIVolumeClaim(2, ns, vol0, claim2)
-	require.NoError(t, err)
-	ws = memdb.NewWatchSet()
-	iter, err = state.CSIVolumesByPluginID(ws, ns, "", "minnie")
-	require.NoError(t, err)
-	vs = slurp(iter)
-	require.True(t, vs[0].ReadSchedulable())
-
-	// registration is an error when the volume is in use
-	index++
-	err = state.UpsertCSIVolume(index, []*structs.CSIVolume{v0})
-	require.Error(t, err, "volume re-registered while in use")
-	// as is deregistration
-	index++
-	err = state.CSIVolumeDeregister(index, ns, []string{vol0}, false)
-	require.Error(t, err, "volume deregistered while in use")
-
-	// even if forced, because we have a non-terminal claim
-	index++
-	err = state.CSIVolumeDeregister(index, ns, []string{vol0}, true)
-	require.Error(t, err, "volume force deregistered while in use")
-
-	// we use the ID, not a prefix
-	index++
-	err = state.CSIVolumeDeregister(index, ns, []string{"fo"}, true)
-	require.Error(t, err, "volume deregistered by prefix")
-
-	// release claims to unblock deregister
-	index++
-	claim3 := new(structs.CSIVolumeClaim)
-	*claim3 = *claim2
-	claim3.State = structs.CSIVolumeClaimStateReadyToFree
-	err = state.CSIVolumeClaim(index, ns, vol0, claim3)
-	require.NoError(t, err)
-	index++
-	claim1.Mode = u
-	claim1.State = structs.CSIVolumeClaimStateReadyToFree
-	err = state.CSIVolumeClaim(index, ns, vol0, claim1)
-	require.NoError(t, err)
-
-	index++
-	err = state.CSIVolumeDeregister(index, ns, []string{vol0}, false)
-	require.NoError(t, err)
-
-	// List, now omitting the deregistered volume
-	ws = memdb.NewWatchSet()
-	iter, err = state.CSIVolumesByPluginID(ws, ns, "", "minnie")
-	require.NoError(t, err)
-	vs = slurp(iter)
-	require.Equal(t, 0, len(vs))
-
-	ws = memdb.NewWatchSet()
-	iter, err = state.CSIVolumesByNamespace(ws, ns, "")
-	require.NoError(t, err)
-	vs = slurp(iter)
-	require.Equal(t, 1, len(vs))
-}
-
-func TestStateStore_CSIPlugin_Lifecycle(t *testing.T) {
-	ci.Parallel(t)
-
-	store := testStateStore(t)
-	plugID := "foo"
-	var err error
-	var controllerJobID string
-	var nodeJobID string
-	allocIDs := []string{}
-
-	type pluginCounts struct {
-		controllerFingerprints int
-		nodeFingerprints       int
-		controllersHealthy     int
-		nodesHealthy           int
-		controllersExpected    int
-		nodesExpected          int
-	}
-
-	// helper function for test assertions
-	checkPlugin := func(counts pluginCounts) *structs.CSIPlugin {
-		plug, err := store.CSIPluginByID(memdb.NewWatchSet(), plugID)
-		require.NotNil(t, plug, "plugin was nil")
-		require.NoError(t, err)
-		require.Equal(t, counts.controllerFingerprints, len(plug.Controllers), "controllers fingerprinted")
-		require.Equal(t, counts.nodeFingerprints, len(plug.Nodes), "nodes fingerprinted")
-		require.Equal(t, counts.controllersHealthy, plug.ControllersHealthy, "controllers healthy")
-		require.Equal(t, counts.nodesHealthy, plug.NodesHealthy, "nodes healthy")
-		require.Equal(t, counts.controllersExpected, plug.ControllersExpected, "controllers expected")
-		require.Equal(t, counts.nodesExpected, plug.NodesExpected, "nodes expected")
-		return plug.Copy()
-	}
-
-	type allocUpdateKind int
-	const (
-		SERVER allocUpdateKind = iota
-		CLIENT
-	)
-
-	// helper function calling client-side update with with
-	// UpsertAllocs and/or UpdateAllocsFromClient, depending on which
-	// status(es) are set
-	updateAllocsFn := func(allocIDs []string, kind allocUpdateKind,
-		transform func(alloc *structs.Allocation)) []*structs.Allocation {
-		allocs := []*structs.Allocation{}
-		ws := memdb.NewWatchSet()
-		for _, id := range allocIDs {
-			alloc, err := store.AllocByID(ws, id)
-			require.NoError(t, err)
-			alloc = alloc.Copy()
-			transform(alloc)
-			allocs = append(allocs, alloc)
-		}
-		switch kind {
-		case SERVER:
-			err = store.UpsertAllocs(structs.MsgTypeTestSetup, nextIndex(store), allocs)
-		case CLIENT:
-			// this is somewhat artificial b/c we get alloc updates
-			// from multiple nodes concurrently but not in a single
-			// RPC call. But this guarantees we'll trigger any nested
-			// transaction setup bugs
-			err = store.UpdateAllocsFromClient(structs.MsgTypeTestSetup, nextIndex(store), allocs)
-		}
-		require.NoError(t, err)
-		return allocs
-	}
-
-	// helper function calling UpsertNode for fingerprinting
-	updateNodeFn := func(nodeID string, transform func(node *structs.Node)) {
-		ws := memdb.NewWatchSet()
-		node, _ := store.NodeByID(ws, nodeID)
-		node = node.Copy()
-		transform(node)
-		err = store.UpsertNode(structs.MsgTypeTestSetup, nextIndex(store), node)
-		require.NoError(t, err)
-	}
-
-	nodes := []*structs.Node{mock.Node(), mock.Node(), mock.Node()}
-	for _, node := range nodes {
-		err = store.UpsertNode(structs.MsgTypeTestSetup, nextIndex(store), node)
-		require.NoError(t, err)
-	}
-
-	// Note: these are all subtests for clarity but are expected to be
-	// ordered, because they walk through all the phases of plugin
-	// instance registration and deregistration
-
-	t.Run("register plugin jobs", func(t *testing.T) {
-
-		controllerJob := mock.CSIPluginJob(structs.CSIPluginTypeController, plugID)
-		controllerJobID = controllerJob.ID
-		err = store.UpsertJob(structs.MsgTypeTestSetup, nextIndex(store), nil, controllerJob)
-
-		nodeJob := mock.CSIPluginJob(structs.CSIPluginTypeNode, plugID)
-		nodeJobID = nodeJob.ID
-		err = store.UpsertJob(structs.MsgTypeTestSetup, nextIndex(store), nil, nodeJob)
-
-		// plugins created, but no fingerprints or allocs yet
-		// note: there's no job summary yet, but we know the task
-		// group count for the non-system job
-		//
-		// TODO: that's the current code but we really should be able
-		// to figure out the system jobs too
-		plug := checkPlugin(pluginCounts{
-			controllerFingerprints: 0,
-			nodeFingerprints:       0,
-			controllersHealthy:     0,
-			nodesHealthy:           0,
-			controllersExpected:    2,
-			nodesExpected:          0,
-		})
-		require.False(t, plug.ControllerRequired)
-	})
-
-	t.Run("plan apply upserts allocations", func(t *testing.T) {
-
-		allocForJob := func(job *structs.Job) *structs.Allocation {
-			alloc := mock.Alloc()
-			alloc.Job = job.Copy()
-			alloc.JobID = job.ID
-			alloc.TaskGroup = job.TaskGroups[0].Name
-			alloc.DesiredStatus = structs.AllocDesiredStatusRun
-			alloc.ClientStatus = structs.AllocClientStatusPending
-			return alloc
-		}
-
-		ws := memdb.NewWatchSet()
-		controllerJob, _ := store.JobByID(ws, structs.DefaultNamespace, controllerJobID)
-		controllerAlloc0 := allocForJob(controllerJob)
-		controllerAlloc0.NodeID = nodes[0].ID
-		allocIDs = append(allocIDs, controllerAlloc0.ID)
-
-		controllerAlloc1 := allocForJob(controllerJob)
-		controllerAlloc1.NodeID = nodes[1].ID
-		allocIDs = append(allocIDs, controllerAlloc1.ID)
-
-		allocs := []*structs.Allocation{controllerAlloc0, controllerAlloc1}
-
-		nodeJob, _ := store.JobByID(ws, structs.DefaultNamespace, nodeJobID)
-		for _, node := range nodes {
-			nodeAlloc := allocForJob(nodeJob)
-			nodeAlloc.NodeID = node.ID
-			allocIDs = append(allocIDs, nodeAlloc.ID)
-			allocs = append(allocs, nodeAlloc)
-		}
-		err = store.UpsertAllocs(structs.MsgTypeTestSetup, nextIndex(store), allocs)
-		require.NoError(t, err)
-
-		// node plugin now has expected counts too
-		plug := checkPlugin(pluginCounts{
-			controllerFingerprints: 0,
-			nodeFingerprints:       0,
-			controllersHealthy:     0,
-			nodesHealthy:           0,
-			controllersExpected:    2,
-			nodesExpected:          3,
-		})
-		require.False(t, plug.ControllerRequired)
-	})
-
-	t.Run("client upserts alloc status", func(t *testing.T) {
-
-		updateAllocsFn(allocIDs, CLIENT, func(alloc *structs.Allocation) {
-			alloc.ClientStatus = structs.AllocClientStatusRunning
-		})
-
-		// plugin still has allocs but no fingerprints
-		plug := checkPlugin(pluginCounts{
-			controllerFingerprints: 0,
-			nodeFingerprints:       0,
-			controllersHealthy:     0,
-			nodesHealthy:           0,
-			controllersExpected:    2,
-			nodesExpected:          3,
-		})
-		require.False(t, plug.ControllerRequired)
-	})
-
-	t.Run("client upserts node fingerprints", func(t *testing.T) {
-
-		nodeFingerprint := map[string]*structs.CSIInfo{
-			plugID: {
-				PluginID:                 plugID,
-				Healthy:                  true,
-				UpdateTime:               time.Now(),
-				RequiresControllerPlugin: true,
-				RequiresTopologies:       false,
-				NodeInfo:                 &structs.CSINodeInfo{},
-			},
-		}
-		for _, node := range nodes {
-			updateNodeFn(node.ID, func(node *structs.Node) {
-				node.CSINodePlugins = nodeFingerprint
-			})
-		}
-
-		controllerFingerprint := map[string]*structs.CSIInfo{
-			plugID: {
-				PluginID:                 plugID,
-				Healthy:                  true,
-				UpdateTime:               time.Now(),
-				RequiresControllerPlugin: true,
-				RequiresTopologies:       false,
-				ControllerInfo: &structs.CSIControllerInfo{
-					SupportsReadOnlyAttach: true,
-					SupportsListVolumes:    true,
-				},
-			},
-		}
-		for n := 0; n < 2; n++ {
-			updateNodeFn(nodes[n].ID, func(node *structs.Node) {
-				node.CSIControllerPlugins = controllerFingerprint
-			})
-		}
-
-		// plugins have been fingerprinted so we have healthy counts
-		plug := checkPlugin(pluginCounts{
-			controllerFingerprints: 2,
-			nodeFingerprints:       3,
-			controllersHealthy:     2,
-			nodesHealthy:           3,
-			controllersExpected:    2,
-			nodesExpected:          3,
-		})
-		require.True(t, plug.ControllerRequired)
-	})
-
-	t.Run("node marked for drain", func(t *testing.T) {
-		ws := memdb.NewWatchSet()
-		nodeAllocs, err := store.AllocsByNode(ws, nodes[0].ID)
-		require.NoError(t, err)
-		require.Len(t, nodeAllocs, 2)
-
-		updateAllocsFn([]string{nodeAllocs[0].ID, nodeAllocs[1].ID},
-			SERVER, func(alloc *structs.Allocation) {
-				alloc.DesiredStatus = structs.AllocDesiredStatusStop
-			})
-
-		plug := checkPlugin(pluginCounts{
-			controllerFingerprints: 2,
-			nodeFingerprints:       3,
-			controllersHealthy:     2,
-			nodesHealthy:           3,
-			controllersExpected:    2, // job summary hasn't changed
-			nodesExpected:          3, // job summary hasn't changed
-		})
-		require.True(t, plug.ControllerRequired)
-	})
-
-	t.Run("client removes fingerprints after node drain", func(t *testing.T) {
-		updateNodeFn(nodes[0].ID, func(node *structs.Node) {
-			node.CSIControllerPlugins = nil
-			node.CSINodePlugins = nil
-		})
-
-		plug := checkPlugin(pluginCounts{
-			controllerFingerprints: 1,
-			nodeFingerprints:       2,
-			controllersHealthy:     1,
-			nodesHealthy:           2,
-			controllersExpected:    2,
-			nodesExpected:          3,
-		})
-		require.True(t, plug.ControllerRequired)
-	})
-
-	t.Run("client updates alloc status to stopped after node drain", func(t *testing.T) {
-		nodeAllocs, err := store.AllocsByNode(memdb.NewWatchSet(), nodes[0].ID)
-		require.NoError(t, err)
-		require.Len(t, nodeAllocs, 2)
-
-		updateAllocsFn([]string{nodeAllocs[0].ID, nodeAllocs[1].ID}, CLIENT,
-			func(alloc *structs.Allocation) {
-				alloc.ClientStatus = structs.AllocClientStatusComplete
-			})
-
-		plug := checkPlugin(pluginCounts{
-			controllerFingerprints: 1,
-			nodeFingerprints:       2,
-			controllersHealthy:     1,
-			nodesHealthy:           2,
-			controllersExpected:    2, // still 2 because count=2
-			nodesExpected:          2, // has to use nodes we're actually placed on
-		})
-		require.True(t, plug.ControllerRequired)
-	})
-
-	t.Run("job stop with purge", func(t *testing.T) {
-
-		vol := &structs.CSIVolume{
-			ID:        uuid.Generate(),
-			Namespace: structs.DefaultNamespace,
-			PluginID:  plugID,
-		}
-		err = store.UpsertCSIVolume(nextIndex(store), []*structs.CSIVolume{vol})
-		require.NoError(t, err)
-
-		err = store.DeleteJob(nextIndex(store), structs.DefaultNamespace, controllerJobID)
-		require.NoError(t, err)
-
-		err = store.DeleteJob(nextIndex(store), structs.DefaultNamespace, nodeJobID)
-		require.NoError(t, err)
-
-		plug := checkPlugin(pluginCounts{
-			controllerFingerprints: 1, // no changes till we get fingerprint
-			nodeFingerprints:       2,
-			controllersHealthy:     1,
-			nodesHealthy:           2,
-			controllersExpected:    0,
-			nodesExpected:          0,
-		})
-		require.True(t, plug.ControllerRequired)
-		require.False(t, plug.IsEmpty())
-
-		updateAllocsFn(allocIDs, SERVER,
-			func(alloc *structs.Allocation) {
-				alloc.DesiredStatus = structs.AllocDesiredStatusStop
-			})
-
-		updateAllocsFn(allocIDs, CLIENT,
-			func(alloc *structs.Allocation) {
-				alloc.ClientStatus = structs.AllocClientStatusComplete
-			})
-
-		plug = checkPlugin(pluginCounts{
-			controllerFingerprints: 1,
-			nodeFingerprints:       2,
-			controllersHealthy:     1,
-			nodesHealthy:           2,
-			controllersExpected:    0,
-			nodesExpected:          0,
-		})
-		require.True(t, plug.ControllerRequired)
-		require.False(t, plug.IsEmpty())
-
-		for _, node := range nodes {
-			updateNodeFn(node.ID, func(node *structs.Node) {
-				node.CSIControllerPlugins = nil
-			})
-		}
-
-		plug = checkPlugin(pluginCounts{
-			controllerFingerprints: 0,
-			nodeFingerprints:       2, // haven't removed fingerprints yet
-			controllersHealthy:     0,
-			nodesHealthy:           2,
-			controllersExpected:    0,
-			nodesExpected:          0,
-		})
-		require.True(t, plug.ControllerRequired)
-		require.False(t, plug.IsEmpty())
-
-		for _, node := range nodes {
-			updateNodeFn(node.ID, func(node *structs.Node) {
-				node.CSINodePlugins = nil
-			})
-		}
-
-		ws := memdb.NewWatchSet()
-		plug, err := store.CSIPluginByID(ws, plugID)
-		require.NoError(t, err)
-		require.Nil(t, plug, "plugin was not deleted")
-
-		vol, err = store.CSIVolumeByID(ws, vol.Namespace, vol.ID)
-		require.NoError(t, err)
-		require.NotNil(t, vol, "volume should be queryable even if plugin is deleted")
-		require.False(t, vol.Schedulable)
-	})
 }
 
 func TestStateStore_Indexes(t *testing.T) {
@@ -9652,140 +9054,6 @@ func TestStateStore_ACLTokensByGlobal(t *testing.T) {
 	})
 }
 
-func TestStateStore_OneTimeTokens(t *testing.T) {
-	ci.Parallel(t)
-	index := uint64(100)
-	state := testStateStore(t)
-
-	// create some ACL tokens
-
-	token1 := mock.ACLToken()
-	token2 := mock.ACLToken()
-	token3 := mock.ACLToken()
-	index++
-	require.Nil(t, state.UpsertACLTokens(
-		structs.MsgTypeTestSetup, index,
-		[]*structs.ACLToken{token1, token2, token3}))
-
-	otts := []*structs.OneTimeToken{
-		{
-			// expired OTT for token1
-			OneTimeSecretID: uuid.Generate(),
-			AccessorID:      token1.AccessorID,
-			ExpiresAt:       time.Now().Add(-1 * time.Minute),
-		},
-		{
-			// valid OTT for token2
-			OneTimeSecretID: uuid.Generate(),
-			AccessorID:      token2.AccessorID,
-			ExpiresAt:       time.Now().Add(10 * time.Minute),
-		},
-		{
-			// new but expired OTT for token2; this will be accepted even
-			// though it's expired and overwrite the other one
-			OneTimeSecretID: uuid.Generate(),
-			AccessorID:      token2.AccessorID,
-			ExpiresAt:       time.Now().Add(-10 * time.Minute),
-		},
-		{
-			// valid OTT for token3
-			AccessorID:      token3.AccessorID,
-			OneTimeSecretID: uuid.Generate(),
-			ExpiresAt:       time.Now().Add(10 * time.Minute),
-		},
-		{
-			// new valid OTT for token3
-			OneTimeSecretID: uuid.Generate(),
-			AccessorID:      token3.AccessorID,
-			ExpiresAt:       time.Now().Add(5 * time.Minute),
-		},
-	}
-
-	for _, ott := range otts {
-		index++
-		require.NoError(t, state.UpsertOneTimeToken(structs.MsgTypeTestSetup, index, ott))
-	}
-
-	// verify that we have exactly one OTT for each AccessorID
-
-	txn := state.db.ReadTxn()
-	iter, err := txn.Get("one_time_token", "id")
-	require.NoError(t, err)
-	results := []*structs.OneTimeToken{}
-	for {
-		raw := iter.Next()
-		if raw == nil {
-			break
-		}
-		ott, ok := raw.(*structs.OneTimeToken)
-		require.True(t, ok)
-		results = append(results, ott)
-	}
-
-	// results aren't ordered but if we have 3 OTT and all 3 tokens, we know
-	// we have no duplicate accessors
-	require.Len(t, results, 3)
-	accessors := []string{
-		results[0].AccessorID, results[1].AccessorID, results[2].AccessorID}
-	require.Contains(t, accessors, token1.AccessorID)
-	require.Contains(t, accessors, token2.AccessorID)
-	require.Contains(t, accessors, token3.AccessorID)
-
-	// now verify expiration
-
-	getExpiredTokens := func(now time.Time) []*structs.OneTimeToken {
-		txn := state.db.ReadTxn()
-		iter, err := state.oneTimeTokensExpiredTxn(txn, nil, now)
-		require.NoError(t, err)
-
-		results := []*structs.OneTimeToken{}
-		for {
-			raw := iter.Next()
-			if raw == nil {
-				break
-			}
-			ott, ok := raw.(*structs.OneTimeToken)
-			require.True(t, ok)
-			results = append(results, ott)
-		}
-		return results
-	}
-
-	results = getExpiredTokens(time.Now())
-	require.Len(t, results, 2)
-
-	// results aren't ordered
-	expiredAccessors := []string{results[0].AccessorID, results[1].AccessorID}
-	require.Contains(t, expiredAccessors, token1.AccessorID)
-	require.Contains(t, expiredAccessors, token2.AccessorID)
-	require.True(t, time.Now().After(results[0].ExpiresAt))
-	require.True(t, time.Now().After(results[1].ExpiresAt))
-
-	// clear the expired tokens and verify they're gone
-	index++
-	require.NoError(t, state.ExpireOneTimeTokens(
-		structs.MsgTypeTestSetup, index, time.Now()))
-
-	results = getExpiredTokens(time.Now())
-	require.Len(t, results, 0)
-
-	// query the unexpired token
-	ott, err := state.OneTimeTokenBySecret(nil, otts[len(otts)-1].OneTimeSecretID)
-	require.NoError(t, err)
-	require.Equal(t, token3.AccessorID, ott.AccessorID)
-	require.True(t, time.Now().Before(ott.ExpiresAt))
-
-	restore, err := state.Restore()
-	require.NoError(t, err)
-	err = restore.OneTimeTokenRestore(ott)
-	require.NoError(t, err)
-	require.NoError(t, restore.Commit())
-
-	ott, err = state.OneTimeTokenBySecret(nil, otts[len(otts)-1].OneTimeSecretID)
-	require.NoError(t, err)
-	require.Equal(t, token3.AccessorID, ott.AccessorID)
-}
-
 func TestStateStore_ClusterMetadata(t *testing.T) {
 	require := require.New(t)
 
@@ -10744,7 +10012,7 @@ func TestStateStore_RootKeyMetaData_CRUD(t *testing.T) {
 			key.SetActive()
 		}
 		index++
-		require.NoError(t, store.UpsertRootKeyMeta(index, key, false))
+		require.NoError(t, store.UpsertRootKeyMeta(index, key))
 	}
 
 	// retrieve the active key
@@ -10760,7 +10028,7 @@ func TestStateStore_RootKeyMetaData_CRUD(t *testing.T) {
 	newlyActiveKey := inactiveKey.Copy()
 	newlyActiveKey.SetActive()
 	index++
-	require.NoError(t, store.UpsertRootKeyMeta(index, newlyActiveKey, false))
+	require.NoError(t, store.UpsertRootKeyMeta(index, newlyActiveKey))
 
 	iter, err := store.RootKeyMetas(nil)
 	require.NoError(t, err)
@@ -11000,12 +10268,4 @@ func (n AllocIDSort) Less(i, j int) bool {
 
 func (n AllocIDSort) Swap(i, j int) {
 	n[i], n[j] = n[j], n[i]
-}
-
-// nextIndex gets the LatestIndex for this store and assumes no error
-// note: this helper is not safe for concurrent use
-func nextIndex(s *StateStore) uint64 {
-	index, _ := s.LatestIndex()
-	index++
-	return index
 }

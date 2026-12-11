@@ -796,12 +796,10 @@ func TestSystemSched_JobModify_InPlace(t *testing.T) {
 	require.Len(t, out, 10)
 	h.AssertEvalStatus(t, structs.EvalStatusComplete)
 
-	// Verify the network did not change
+	// Verify the group network did not change
 	rp := structs.Port{Label: "admin", Value: 5000}
 	for _, alloc := range out {
-		for _, resources := range alloc.TaskResources {
-			require.Equal(t, rp, resources.Networks[0].ReservedPorts[0])
-		}
+		require.Equal(t, rp, alloc.AllocatedResources.Shared.Networks[0].ReservedPorts[0])
 	}
 }
 
@@ -1861,17 +1859,6 @@ func TestSystemSched_Preemption(t *testing.T) {
 	nodes := make([]*structs.Node, 0)
 	for i := 0; i < 2; i++ {
 		node := mock.Node()
-		// TODO: remove in 0.11
-		node.Resources = &structs.Resources{
-			CPU:      3072,
-			MemoryMB: 5034,
-			DiskMB:   20 * 1024,
-			Networks: []*structs.NetworkResource{{
-				Device: "eth0",
-				CIDR:   "192.168.0.100/32",
-				MBits:  1000,
-			}},
-		}
 		node.NodeResources = &structs.NodeResources{
 			Cpu:    structs.NodeCpuResources{CpuShares: 3072},
 			Memory: structs.NodeMemoryResources{MemoryMB: 5034},
@@ -1911,14 +1898,15 @@ func TestSystemSched_Preemption(t *testing.T) {
 	job1.TaskGroups[0].Tasks[0].Resources = &structs.Resources{
 		CPU:      512,
 		MemoryMB: 1024,
-		Networks: []*structs.NetworkResource{{
-			MBits: 200,
-			ReservedPorts: []structs.Port{{
-				Label: "web",
-				Value: 80,
-			}},
-		}},
 	}
+	job1.TaskGroups[0].Networks = []*structs.NetworkResource{{
+		MBits: 200,
+		ReservedPorts: []structs.Port{{
+			Label:       "web",
+			Value:       80,
+			HostNetwork: "default",
+		}},
+	}}
 
 	alloc1 := mock.Alloc()
 	alloc1.Job = job1
@@ -1931,14 +1919,16 @@ func TestSystemSched_Preemption(t *testing.T) {
 			"web": {
 				Cpu:    structs.AllocatedCpuResources{CpuShares: 512},
 				Memory: structs.AllocatedMemoryResources{MemoryMB: 1024},
-				Networks: []*structs.NetworkResource{{
-					Device: "eth0",
-					IP:     "192.168.0.100",
-					MBits:  200,
-				}},
 			},
 		},
-		Shared: structs.AllocatedSharedResources{DiskMB: 5 * 1024},
+		Shared: structs.AllocatedSharedResources{
+			DiskMB: 5 * 1024,
+			Networks: []*structs.NetworkResource{{
+				Device: "eth0",
+				IP:     "192.168.0.100",
+				MBits:  200,
+			}},
+		},
 	}
 	require.NoError(t, h.State.UpsertJob(structs.MsgTypeTestSetup, h.NextIndex(), nil, job1))
 
@@ -1948,8 +1938,8 @@ func TestSystemSched_Preemption(t *testing.T) {
 	job2.TaskGroups[0].Tasks[0].Resources = &structs.Resources{
 		CPU:      512,
 		MemoryMB: 1024,
-		Networks: []*structs.NetworkResource{{MBits: 200}},
 	}
+	job2.TaskGroups[0].Networks = []*structs.NetworkResource{{MBits: 200}}
 
 	alloc2 := mock.Alloc()
 	alloc2.Job = job2
@@ -1962,14 +1952,16 @@ func TestSystemSched_Preemption(t *testing.T) {
 			"web": {
 				Cpu:    structs.AllocatedCpuResources{CpuShares: 512},
 				Memory: structs.AllocatedMemoryResources{MemoryMB: 1024},
-				Networks: []*structs.NetworkResource{{
-					Device: "eth0",
-					IP:     "192.168.0.100",
-					MBits:  200,
-				}},
 			},
 		},
-		Shared: structs.AllocatedSharedResources{DiskMB: 5 * 1024},
+		Shared: structs.AllocatedSharedResources{
+			DiskMB: 5 * 1024,
+			Networks: []*structs.NetworkResource{{
+				Device: "eth0",
+				IP:     "192.168.0.100",
+				MBits:  200,
+			}},
+		},
 	}
 	require.NoError(t, h.State.UpsertJob(structs.MsgTypeTestSetup, h.NextIndex(), nil, job2))
 
@@ -1979,11 +1971,11 @@ func TestSystemSched_Preemption(t *testing.T) {
 	job3.TaskGroups[0].Tasks[0].Resources = &structs.Resources{
 		CPU:      1024,
 		MemoryMB: 2048,
-		Networks: []*structs.NetworkResource{{
-			Device: "eth0",
-			MBits:  400,
-		}},
 	}
+	job3.TaskGroups[0].Networks = []*structs.NetworkResource{{
+		Device: "eth0",
+		MBits:  400,
+	}}
 
 	alloc3 := mock.Alloc()
 	alloc3.Job = job3
@@ -1996,14 +1988,16 @@ func TestSystemSched_Preemption(t *testing.T) {
 			"web": {
 				Cpu:    structs.AllocatedCpuResources{CpuShares: 1024},
 				Memory: structs.AllocatedMemoryResources{MemoryMB: 25},
-				Networks: []*structs.NetworkResource{{
-					Device: "eth0",
-					IP:     "192.168.0.100",
-					MBits:  400,
-				}},
 			},
 		},
-		Shared: structs.AllocatedSharedResources{DiskMB: 5 * 1024},
+		Shared: structs.AllocatedSharedResources{
+			DiskMB: 5 * 1024,
+			Networks: []*structs.NetworkResource{{
+				Device: "eth0",
+				IP:     "192.168.0.100",
+				MBits:  400,
+			}},
+		},
 	}
 	require.NoError(t, h.State.UpsertAllocs(structs.MsgTypeTestSetup, h.NextIndex(), []*structs.Allocation{alloc1, alloc2, alloc3}))
 
@@ -2016,8 +2010,8 @@ func TestSystemSched_Preemption(t *testing.T) {
 	job4.TaskGroups[0].Tasks[0].Resources = &structs.Resources{
 		CPU:      1024,
 		MemoryMB: 2048,
-		Networks: []*structs.NetworkResource{{MBits: 100}},
 	}
+	job4.TaskGroups[0].Networks = []*structs.NetworkResource{{MBits: 100}}
 
 	alloc4 := mock.Alloc()
 	alloc4.Job = job4
@@ -2034,17 +2028,17 @@ func TestSystemSched_Preemption(t *testing.T) {
 				Memory: structs.AllocatedMemoryResources{
 					MemoryMB: 2048,
 				},
-				Networks: []*structs.NetworkResource{
-					{
-						Device:        "eth0",
-						IP:            "192.168.0.100",
-						ReservedPorts: []structs.Port{{Label: "web", Value: 80}},
-						MBits:         100,
-					},
-				},
 			},
 		},
 		Shared: structs.AllocatedSharedResources{
+			Networks: []*structs.NetworkResource{
+				{
+					Device:        "eth0",
+					IP:            "192.168.0.100",
+					ReservedPorts: []structs.Port{{Label: "web", Value: 80}},
+					MBits:         100,
+				},
+			},
 			DiskMB: 2 * 1024,
 		},
 	}
@@ -2056,11 +2050,11 @@ func TestSystemSched_Preemption(t *testing.T) {
 	job.TaskGroups[0].Tasks[0].Resources = &structs.Resources{
 		CPU:      1948,
 		MemoryMB: 256,
-		Networks: []*structs.NetworkResource{{
-			MBits:        800,
-			DynamicPorts: []structs.Port{{Label: "http"}},
-		}},
 	}
+	job.TaskGroups[0].Networks = []*structs.NetworkResource{{
+		MBits:        800,
+		DynamicPorts: []structs.Port{{Label: "http", HostNetwork: "default"}},
+	}}
 	require.NoError(t, h.State.UpsertJob(structs.MsgTypeTestSetup, h.NextIndex(), nil, job))
 
 	// Create a mock evaluation to register the job
@@ -2920,7 +2914,7 @@ func TestSystemSched_NodeDisconnected(t *testing.T) {
 
 			if tc.modifyJob {
 				if tc.jobType == structs.JobTypeSystem {
-					job.TaskGroups[0].Tasks[0].Resources.Networks[0].DynamicPorts = []structs.Port{{Label: "grpc"}}
+					job.TaskGroups[0].Networks[0].DynamicPorts = []structs.Port{{Label: "grpc", HostNetwork: "default"}}
 				}
 				if tc.jobType == structs.JobTypeSysBatch {
 					alloc.Job.TaskGroups[0].Tasks[0].Driver = "raw_exec"
@@ -3004,91 +2998,4 @@ func TestSystemSched_NodeDisconnected(t *testing.T) {
 			h.AssertEvalStatus(t, structs.EvalStatusComplete)
 		})
 	}
-}
-
-func TestSystemSched_CSITopology(t *testing.T) {
-	ci.Parallel(t)
-	h := NewHarness(t)
-
-	zones := []string{"zone-0", "zone-1", "zone-2", "zone-3"}
-
-	// Create some nodes, each running a CSI plugin with topology for
-	// a different "zone"
-	for i := 0; i < 12; i++ {
-		node := mock.Node()
-		node.Datacenter = zones[i%4]
-		node.CSINodePlugins = map[string]*structs.CSIInfo{
-			"test-plugin-" + zones[i%4]: {
-				PluginID: "test-plugin-" + zones[i%4],
-				Healthy:  true,
-				NodeInfo: &structs.CSINodeInfo{
-					MaxVolumes: 3,
-					AccessibleTopology: &structs.CSITopology{
-						Segments: map[string]string{"zone": zones[i%4]}},
-				},
-			},
-		}
-		must.NoError(t, h.State.UpsertNode(
-			structs.MsgTypeTestSetup, h.NextIndex(), node))
-	}
-
-	// create a non-default namespace for the job and volume
-	ns := "non-default-namespace"
-	must.NoError(t, h.State.UpsertNamespaces(h.NextIndex(),
-		[]*structs.Namespace{{Name: ns}}))
-
-	// create a volume that lives in one zone
-	vol0 := structs.NewCSIVolume("myvolume", 0)
-	vol0.PluginID = "test-plugin-zone-0"
-	vol0.Namespace = ns
-	vol0.AccessMode = structs.CSIVolumeAccessModeMultiNodeMultiWriter
-	vol0.AttachmentMode = structs.CSIVolumeAttachmentModeFilesystem
-	vol0.RequestedTopologies = &structs.CSITopologyRequest{
-		Required: []*structs.CSITopology{{
-			Segments: map[string]string{"zone": "zone-0"},
-		}},
-	}
-
-	must.NoError(t, h.State.UpsertCSIVolume(
-		h.NextIndex(), []*structs.CSIVolume{vol0}))
-
-	// Create a job that uses that volumes
-	job := mock.SystemJob()
-	job.Datacenters = zones
-	job.Namespace = ns
-	job.TaskGroups[0].Volumes = map[string]*structs.VolumeRequest{
-		"myvolume": {
-			Type:   "csi",
-			Name:   "unique",
-			Source: "myvolume",
-		},
-	}
-
-	must.NoError(t, h.State.UpsertJob(structs.MsgTypeTestSetup, h.NextIndex(), nil, job))
-
-	// Create a mock evaluation to register the job
-	eval := &structs.Evaluation{
-		Namespace:   ns,
-		ID:          uuid.Generate(),
-		Priority:    job.Priority,
-		TriggeredBy: structs.EvalTriggerJobRegister,
-		JobID:       job.ID,
-		Status:      structs.EvalStatusPending,
-	}
-
-	must.NoError(t, h.State.UpsertEvals(structs.MsgTypeTestSetup,
-		h.NextIndex(), []*structs.Evaluation{eval}))
-
-	// Process the evaluation and expect a single plan without annotations
-	err := h.Process(NewSystemScheduler, eval)
-	must.NoError(t, err)
-
-	must.Len(t, 1, h.Plans, must.Sprint("expected one plan"))
-	must.Nil(t, h.Plans[0].Annotations, must.Sprint("expected no annotations"))
-
-	// Expect the eval has not spawned a blocked eval
-	must.Eq(t, len(h.CreateEvals), 0)
-	must.Eq(t, "", h.Evals[0].BlockedEval, must.Sprint("did not expect a blocked eval"))
-	must.Eq(t, structs.EvalStatusComplete, h.Evals[0].Status)
-
 }

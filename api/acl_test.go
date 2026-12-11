@@ -446,40 +446,6 @@ func TestACLTokens_Delete(t *testing.T) {
 	assertWriteMeta(t, wm)
 }
 
-func TestACL_OneTimeToken(t *testing.T) {
-	testutil.Parallel(t)
-
-	c, s, _ := makeACLClient(t, nil, nil)
-	defer s.Stop()
-	at := c.ACLTokens()
-
-	token := &ACLToken{
-		Name:     "foo",
-		Type:     "client",
-		Policies: []string{"foo1"},
-	}
-
-	// Create the ACL token
-	out, wm, err := at.Create(token, nil)
-	must.NoError(t, err)
-	assertWriteMeta(t, wm)
-	must.NotNil(t, out)
-
-	// Get a one-time token
-	c.SetSecretID(out.SecretID)
-	out2, wm, err := at.UpsertOneTimeToken(nil)
-	must.NoError(t, err)
-	assertWriteMeta(t, wm)
-	must.NotNil(t, out2)
-
-	// Exchange the one-time token
-	out3, wm, err := at.ExchangeOneTimeToken(out2.OneTimeSecretID, nil)
-	must.NoError(t, err)
-	assertWriteMeta(t, wm)
-	must.NotNil(t, out3)
-	must.Eq(t, out.AccessorID, out3.AccessorID)
-}
-
 func TestACLTokens_BootstrapInvalidToken(t *testing.T) {
 	testutil.Parallel(t)
 

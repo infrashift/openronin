@@ -115,8 +115,8 @@ func TestAllocStatusCommand_LifecycleInfo(t *testing.T) {
 	}
 
 	tg.Tasks = append(tg.Tasks, initTask, prestartSidecarTask)
-	a.TaskResources["init_task"] = a.TaskResources["web"]
-	a.TaskResources["prestart_sidecar"] = a.TaskResources["web"]
+	a.AllocatedResources.Tasks["init_task"] = a.AllocatedResources.Tasks["web"]
+	a.AllocatedResources.Tasks["prestart_sidecar"] = a.AllocatedResources.Tasks["web"]
 	a.TaskStates = map[string]*structs.TaskState{
 		"web":              {State: "pending"},
 		"init_task":        {State: "running"},
@@ -370,117 +370,4 @@ func TestAllocStatusCommand_HostVolumes(t *testing.T) {
 	must.StrContains(t, out, "Host Volumes")
 	must.StrContains(t, out, fmt.Sprintf("%s  true", vol0))
 	must.StrNotContains(t, out, "CSI Volumes")
-}
-
-func TestAllocStatusCommand_CSIVolumes(t *testing.T) {
-	ci.Parallel(t)
-	srv, _, url := testServer(t, true, nil)
-	defer srv.Shutdown()
-
-	state := srv.Agent.Server().State()
-
-	// Upsert the node, plugin, and volume
-	vol0 := uuid.Generate()
-	node := mock.Node()
-	node.CSINodePlugins = map[string]*structs.CSIInfo{
-		"minnie": {
-			PluginID: "minnie",
-			Healthy:  true,
-			NodeInfo: &structs.CSINodeInfo{},
-		},
-	}
-	err := state.UpsertNode(structs.MsgTypeTestSetup, 1001, node)
-	must.NoError(t, err)
-
-	vols := []*structs.CSIVolume{{
-		ID:             vol0,
-		Namespace:      structs.DefaultNamespace,
-		PluginID:       "minnie",
-		AccessMode:     structs.CSIVolumeAccessModeMultiNodeSingleWriter,
-		AttachmentMode: structs.CSIVolumeAttachmentModeFilesystem,
-		Topologies: []*structs.CSITopology{{
-			Segments: map[string]string{"foo": "bar"},
-		}},
-	}}
-	err = state.UpsertCSIVolume(1002, vols)
-	must.NoError(t, err)
-
-	// Upsert the job and alloc
-	alloc := mock.Alloc()
-	alloc.Metrics = &structs.AllocMetric{}
-	alloc.NodeID = node.ID
-	job := alloc.Job
-	job.TaskGroups[0].Volumes = map[string]*structs.VolumeRequest{
-		vol0: {
-			Name:   vol0,
-			Type:   structs.VolumeTypeCSI,
-			Source: vol0,
-		},
-	}
-	job.TaskGroups[0].Tasks[0].VolumeMounts = []*structs.VolumeMount{
-		{
-			Volume:          vol0,
-			Destination:     "/var/www",
-			ReadOnly:        true,
-			PropagationMode: "private",
-		},
-	}
-	// if we don't set a task state, there's nothing to iterate on alloc status
-	alloc.TaskStates = map[string]*structs.TaskState{
-		"web": {
-			Events: []*structs.TaskEvent{
-				structs.NewTaskEvent("test event").SetMessage("test msg"),
-			},
-		},
-	}
-	summary := mock.JobSummary(alloc.JobID)
-	must.NoError(t, state.UpsertJobSummary(1004, summary))
-	must.NoError(t, state.UpsertAllocs(structs.MsgTypeTestSetup, 1005, []*structs.Allocation{alloc}))
-
-	ui := cli.NewMockUi()
-	cmd := &AllocStatusCommand{Meta: Meta{Ui: ui}}
-	if code := cmd.Run([]string{"-address=" + url, "-verbose", alloc.ID}); code != 0 {
-		t.Fatalf("expected exit 0, got: %d", code)
-	}
-	out := ui.OutputWriter.String()
-	must.StrContains(t, out, "CSI Volumes")
-	must.StrContains(t, out, fmt.Sprintf("%s  minnie", vol0))
-	must.StrNotContains(t, out, "Host Volumes")
-}
-
-func TestAllocStatusCommand_NSD_Checks(t *testing.T) {
-	ci.Parallel(t)
-	srv, client, url := testServer(t, true, nil)
-	defer srv.Shutdown()
-
-	// wait for nodes
-	waitForNodes(t, client)
-
-	jobID := "job1_checks"
-	job1 := testNomadServiceJob(jobID)
-
-	resp, _, err := client.Jobs().Register(job1, nil)
-	must.NoError(t, err)
-
-	// wait for registration success
-	ui := cli.NewMockUi()
-	code := waitForSuccess(ui, client, fullId, t, resp.EvalID)
-	must.Zero(t, code)
-
-	// Get an alloc id
-	allocID := getAllocFromJob(t, client, jobID)
-
-	// wait for the check to be marked failure
-	waitForCheckStatus(t, client, allocID, "failure")
-
-	// Run command
-	cmd := &AllocStatusCommand{Meta: Meta{Ui: ui, flagAddress: url}}
-	code = cmd.Run([]string{"-address=" + url, allocID})
-	must.Zero(t, code)
-
-	// check output
-	out := ui.OutputWriter.String()
-	must.StrContains(t, out, `Nomad Service Checks:`)
-	must.RegexMatch(t, regexp.MustCompile(`Service\s+Task\s+Name\s+Mode\s+Status`), out)
-	must.RegexMatch(t, regexp.MustCompile(`service1\s+\(group\)\s+check1\s+healthiness\s+(pending|failure)`), out)
 }

@@ -894,9 +894,9 @@ func (c *JobRestartCommand) stopAlloc(alloc AllocationListStubWithJob) error {
 		alloc.TaskGroup,
 	))
 
-	var q *api.QueryOptions
+	var q *api.WriteOptions
 	if c.noShutdownDelay {
-		q = &api.QueryOptions{
+		q = &api.WriteOptions{
 			Params: map[string]string{"no_shutdown_delay": "true"},
 		}
 	}
@@ -904,7 +904,7 @@ func (c *JobRestartCommand) stopAlloc(alloc AllocationListStubWithJob) error {
 	// Stop allocation and wait for its replacement to be running or for a
 	// blocked evaluation that prevents placements for this task group to
 	// happen.
-	resp, err := c.client.Allocations().Stop(&api.Allocation{ID: alloc.ID}, q)
+	resp, err := c.client.Allocations().Stop(alloc.ID, q)
 	if err != nil {
 		return fmt.Errorf("Failed to stop allocation: %w", err)
 	}

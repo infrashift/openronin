@@ -13,10 +13,6 @@ import (
 	hclog "github.com/hashicorp/go-hclog"
 	arstate "github.com/hashicorp/nomad/client/allocrunner/state"
 	trstate "github.com/hashicorp/nomad/client/allocrunner/taskrunner/state"
-	dmstate "github.com/hashicorp/nomad/client/devicemanager/state"
-	"github.com/hashicorp/nomad/client/dynamicplugins"
-	driverstate "github.com/hashicorp/nomad/client/pluginmanager/drivermanager/state"
-	"github.com/hashicorp/nomad/client/serviceregistration/checks"
 	cstructs "github.com/hashicorp/nomad/client/structs"
 	"github.com/hashicorp/nomad/helper/boltdd"
 	"github.com/hashicorp/nomad/nomad/structs"
@@ -35,21 +31,9 @@ allocations/
 	 |--> deploy_status  -> deployStatusEntry{*structs.AllocDeploymentStatus}
 	 |--> network_status -> networkStatusEntry{*structs.AllocNetworkStatus}
 	 |--> acknowledged_state -> acknowledgedStateEntry{*arstate.State}
-	 |--> alloc_volumes -> allocVolumeStatesEntry{arstate.AllocVolumes}
    |--> task-<name>/
       |--> local_state -> *trstate.LocalState # Local-only state
       |--> task_state  -> *structs.TaskState  # Syncs to servers
-   |--> checks/
-      |--> check-<id> -> *structs.CheckState # Syncs to servers
-
-devicemanager/
-|--> plugin_state -> *dmstate.PluginState
-
-drivermanager/
-|--> plugin_state -> *driverstate.PluginState
-
-dynamicplugins/
-|--> registry_state -> *dynamicplugins.RegistryState
 
 nodemeta/
 |--> meta -> map[string]*string
@@ -65,14 +49,9 @@ var (
 	// metaVersionKey is the key the state schema version is stored under.
 	metaVersionKey = []byte("version")
 
-	// metaVersion is the value of the state schema version to detect when
-	// an upgrade is needed. It skips the usual boltdd/msgpack backend to
-	// be as portable and futureproof as possible.
+	// metaVersion is the layout version of the database. It does not use
+	// the usual boltdd/msgpack encoding, so that any version can read it.
 	metaVersion = []byte{'3'}
-
-	// metaUpgradedKey is the key that stores the timestamp of the last
-	// time the schema was upgraded.
-	metaUpgradedKey = []byte("upgraded")
 
 	// allocationsBucketName is the bucket name containing all allocation related
 	// data
@@ -93,33 +72,9 @@ var (
 	// acknowledgedStateKey is the key *arstate.State is stored under
 	acknowledgedStateKey = []byte("acknowledged_state")
 
-	allocVolumeKey = []byte("alloc_volume")
-
-	// checkResultsBucket is the bucket name in which check query results are stored
-	checkResultsBucket = []byte("check_results")
-
 	// allocations -> $allocid -> task-$taskname -> the keys below
 	taskLocalStateKey = []byte("local_state")
 	taskStateKey      = []byte("task_state")
-
-	// devManagerBucket is the bucket name containing all device manager related
-	// data
-	devManagerBucket = []byte("devicemanager")
-
-	// driverManagerBucket is the bucket name containing all driver manager
-	// related data
-	driverManagerBucket = []byte("drivermanager")
-
-	// managerPluginStateKey is the key by which plugin manager plugin state is
-	// stored at
-	managerPluginStateKey = []byte("plugin_state")
-
-	// dynamicPluginBucketName is the bucket name containing all dynamic plugin
-	// registry data. each dynamic plugin registry will have its own subbucket.
-	dynamicPluginBucketName = []byte("dynamicplugins")
-
-	// registryStateKey is the key at which dynamic plugin registry state is stored
-	registryStateKey = []byte("registry_state")
 
 	// nodeMetaBucket is the bucket name in which dynamically updated node
 	// metadata is stored
@@ -158,9 +113,8 @@ func GetStateDBFactory(devMode bool) NewStateDBFunc {
 // BoltStateDB persists and restores Nomad client state in a boltdb. All
 // methods are safe for concurrent access.
 type BoltStateDB struct {
-	stateDir string
-	db       *boltdd.DB
-	logger   hclog.Logger
+	db     *boltdd.DB
+	logger hclog.Logger
 }
 
 // NewBoltStateDB creates or opens an existing boltdb state file or returns an
@@ -187,9 +141,8 @@ func NewBoltStateDB(logger hclog.Logger, stateDir string) (StateDB, error) {
 	}
 
 	sdb := &BoltStateDB{
-		stateDir: stateDir,
-		db:       db,
-		logger:   logger,
+		db:     db,
+		logger: logger,
 	}
 
 	// If db did not already exist, initialize metadata fields
@@ -458,59 +411,6 @@ func (s *BoltStateDB) GetAcknowledgedState(allocID string) (*arstate.State, erro
 	return entry.State, nil
 }
 
-type allocVolumeStatesEntry struct {
-	State *arstate.AllocVolumes
-}
-
-// PutAllocVolumes stores stubs of an allocation's dynamic volume mounts so they
-// can be restored.
-func (s *BoltStateDB) PutAllocVolumes(allocID string, state *arstate.AllocVolumes, opts ...WriteOption) error {
-	return s.updateWithOptions(opts, func(tx *boltdd.Tx) error {
-		allocBkt, err := getAllocationBucket(tx, allocID)
-		if err != nil {
-			return err
-		}
-
-		entry := allocVolumeStatesEntry{
-			State: state,
-		}
-		return allocBkt.Put(allocVolumeKey, &entry)
-	})
-}
-
-// GetAllocVolumes retrieves stubs of an allocation's dynamic volume mounts so
-// they can be restored.
-func (s *BoltStateDB) GetAllocVolumes(allocID string) (*arstate.AllocVolumes, error) {
-	var entry allocVolumeStatesEntry
-
-	err := s.db.View(func(tx *boltdd.Tx) error {
-		allAllocsBkt := tx.Bucket(allocationsBucketName)
-		if allAllocsBkt == nil {
-			// No state, return
-			return nil
-		}
-
-		allocBkt := allAllocsBkt.Bucket([]byte(allocID))
-		if allocBkt == nil {
-			// No state for alloc, return
-			return nil
-		}
-
-		return allocBkt.Get(allocVolumeKey, &entry)
-	})
-
-	// It's valid for this field to be nil/missing
-	if boltdd.IsErrNotFound(err) {
-		return nil, nil
-	}
-
-	if err != nil {
-		return nil, err
-	}
-
-	return entry.State, nil
-}
-
 // GetTaskRunnerState returns the LocalState and TaskState for a
 // TaskRunner. LocalState or TaskState will be nil if they do not exist.
 //
@@ -717,211 +617,6 @@ func getTaskBucket(tx *boltdd.Tx, allocID, taskName string) (*boltdd.Bucket, err
 	return task, nil
 }
 
-// PutDevicePluginState stores the device manager's plugin state or returns an
-// error.
-func (s *BoltStateDB) PutDevicePluginState(ps *dmstate.PluginState) error {
-	return s.db.Update(func(tx *boltdd.Tx) error {
-		// Retrieve the root device manager bucket
-		devBkt, err := tx.CreateBucketIfNotExists(devManagerBucket)
-		if err != nil {
-			return err
-		}
-
-		return devBkt.Put(managerPluginStateKey, ps)
-	})
-}
-
-// GetDevicePluginState stores the device manager's plugin state or returns an
-// error.
-func (s *BoltStateDB) GetDevicePluginState() (*dmstate.PluginState, error) {
-	var ps *dmstate.PluginState
-
-	err := s.db.View(func(tx *boltdd.Tx) error {
-		devBkt := tx.Bucket(devManagerBucket)
-		if devBkt == nil {
-			// No state, return
-			return nil
-		}
-
-		// Restore Plugin State if it exists
-		ps = &dmstate.PluginState{}
-		if err := devBkt.Get(managerPluginStateKey, ps); err != nil {
-			if !boltdd.IsErrNotFound(err) {
-				return fmt.Errorf("failed to read device manager plugin state: %v", err)
-			}
-
-			// Key not found, reset ps to nil
-			ps = nil
-		}
-
-		return nil
-	})
-
-	if err != nil {
-		return nil, err
-	}
-
-	return ps, nil
-}
-
-// PutDriverPluginState stores the driver manager's plugin state or returns an
-// error.
-func (s *BoltStateDB) PutDriverPluginState(ps *driverstate.PluginState) error {
-	return s.db.Update(func(tx *boltdd.Tx) error {
-		// Retrieve the root driver manager bucket
-		driverBkt, err := tx.CreateBucketIfNotExists(driverManagerBucket)
-		if err != nil {
-			return err
-		}
-
-		return driverBkt.Put(managerPluginStateKey, ps)
-	})
-}
-
-// GetDriverPluginState stores the driver manager's plugin state or returns an
-// error.
-func (s *BoltStateDB) GetDriverPluginState() (*driverstate.PluginState, error) {
-	var ps *driverstate.PluginState
-
-	err := s.db.View(func(tx *boltdd.Tx) error {
-		driverBkt := tx.Bucket(driverManagerBucket)
-		if driverBkt == nil {
-			// No state, return
-			return nil
-		}
-
-		// Restore Plugin State if it exists
-		ps = &driverstate.PluginState{}
-		if err := driverBkt.Get(managerPluginStateKey, ps); err != nil {
-			if !boltdd.IsErrNotFound(err) {
-				return fmt.Errorf("failed to read driver manager plugin state: %v", err)
-			}
-
-			// Key not found, reset ps to nil
-			ps = nil
-		}
-
-		return nil
-	})
-
-	if err != nil {
-		return nil, err
-	}
-
-	return ps, nil
-}
-
-// PutDynamicPluginRegistryState stores the dynamic plugin registry's
-// state or returns an error.
-func (s *BoltStateDB) PutDynamicPluginRegistryState(ps *dynamicplugins.RegistryState) error {
-	return s.db.Update(func(tx *boltdd.Tx) error {
-		// Retrieve the root dynamic plugin manager bucket
-		dynamicBkt, err := tx.CreateBucketIfNotExists(dynamicPluginBucketName)
-		if err != nil {
-			return err
-		}
-		return dynamicBkt.Put(registryStateKey, ps)
-	})
-}
-
-// GetDynamicPluginRegistryState stores the dynamic plugin registry's
-// registry state or returns an error.
-func (s *BoltStateDB) GetDynamicPluginRegistryState() (*dynamicplugins.RegistryState, error) {
-	var ps *dynamicplugins.RegistryState
-
-	err := s.db.View(func(tx *boltdd.Tx) error {
-		dynamicBkt := tx.Bucket(dynamicPluginBucketName)
-		if dynamicBkt == nil {
-			// No state, return
-			return nil
-		}
-
-		// Restore Plugin State if it exists
-		ps = &dynamicplugins.RegistryState{}
-		if err := dynamicBkt.Get(registryStateKey, ps); err != nil {
-			if !boltdd.IsErrNotFound(err) {
-				return fmt.Errorf("failed to read dynamic plugin registry state: %v", err)
-			}
-
-			// Key not found, reset ps to nil
-			ps = nil
-		}
-
-		return nil
-	})
-
-	if err != nil {
-		return nil, err
-	}
-
-	return ps, nil
-}
-
-func keyForCheck(allocID string, checkID structs.CheckID) []byte {
-	return []byte(fmt.Sprintf("%s_%s", allocID, checkID))
-}
-
-// PutCheckResult puts qr into the state store.
-func (s *BoltStateDB) PutCheckResult(allocID string, qr *structs.CheckQueryResult) error {
-	return s.db.Update(func(tx *boltdd.Tx) error {
-		bkt, err := tx.CreateBucketIfNotExists(checkResultsBucket)
-		if err != nil {
-			return err
-		}
-		key := keyForCheck(allocID, qr.ID)
-		return bkt.Put(key, qr)
-	})
-}
-
-// GetCheckResults gets the check results associated with allocID from the state store.
-func (s *BoltStateDB) GetCheckResults() (checks.ClientResults, error) {
-	m := make(checks.ClientResults)
-
-	err := s.db.View(func(tx *boltdd.Tx) error {
-		bkt := tx.Bucket(checkResultsBucket)
-		if bkt == nil {
-			return nil // nothing set yet
-		}
-
-		if err := boltdd.Iterate(bkt, nil, func(key []byte, qr structs.CheckQueryResult) {
-			parts := bytes.SplitN(key, []byte("_"), 2)
-			allocID, _ := parts[0], parts[1]
-			m.Insert(string(allocID), &qr)
-		}); err != nil {
-			return err
-		}
-		return nil
-	})
-	return m, err
-}
-
-func (s *BoltStateDB) DeleteCheckResults(allocID string, checkIDs []structs.CheckID) error {
-	return s.db.Update(func(tx *boltdd.Tx) error {
-		bkt := tx.Bucket(checkResultsBucket)
-		if bkt == nil {
-			return nil // nothing set yet
-		}
-
-		for _, id := range checkIDs {
-			key := keyForCheck(allocID, id)
-			if err := bkt.Delete(key); err != nil {
-				return err
-			}
-		}
-		return nil
-	})
-}
-
-func (s *BoltStateDB) PurgeCheckResults(allocID string) error {
-	return s.db.Update(func(tx *boltdd.Tx) error {
-		bkt := tx.Bucket(checkResultsBucket)
-		if bkt == nil {
-			return nil // nothing set yet
-		}
-		return bkt.DeletePrefix([]byte(allocID + "_"))
-	})
-}
-
 // PutNodeMeta sets dynamic node metadata for merging with the copy from the
 // Client's config.
 //
@@ -1017,57 +712,35 @@ func (s *BoltStateDB) updateWithOptions(opts []WriteOption, updateFn func(tx *bo
 	}
 }
 
-// Upgrade bolt state db from 0.8 schema to 0.9 schema. Noop if already using
-// 0.9 schema. Creates a backup before upgrading.
-func (s *BoltStateDB) Upgrade() error {
-	// Check to see if the underlying DB needs upgrading.
-	upgrade09, upgrade13, err := NeedsUpgrade(s.db.BoltDB())
+// CheckVersion returns an error if the layout version of the database is not
+// the version of this agent. The agent does not change the layout of a
+// database from an older version.
+func (s *BoltStateDB) CheckVersion() error {
+	return s.db.View(func(tx *boltdd.Tx) error {
+		return checkMeta(tx.BoltTx())
+	})
+}
+
+// checkMeta compares the layout version in the metadata bucket with
+// metaVersion.
+func checkMeta(tx *bbolt.Tx) error {
+	var version []byte
+	if bkt := tx.Bucket(metaBucketName); bkt != nil {
+		version = bkt.Get(metaVersionKey)
+	}
+	if !bytes.Equal(version, metaVersion) {
+		return fmt.Errorf("client state database has layout version %q, but this agent reads only version %q: stop the agent and remove the client state directory", version, metaVersion)
+	}
+	return nil
+}
+
+// addMeta writes the layout version to the metadata bucket of a new database.
+func addMeta(tx *bbolt.Tx) error {
+	bkt, err := tx.CreateBucketIfNotExists(metaBucketName)
 	if err != nil {
 		return err
 	}
-	if !upgrade09 && !upgrade13 {
-		// No upgrade needed!
-		return nil
-	}
-
-	// Upgraded needed. Backup the boltdb first.
-	backupFileName := filepath.Join(s.stateDir, "state.db.backup")
-	if err := backupDB(s.db.BoltDB(), backupFileName); err != nil {
-		return fmt.Errorf("error backing up state db: %v", err)
-	}
-
-	// Perform the upgrade
-	if err := s.db.Update(func(tx *boltdd.Tx) error {
-
-		if upgrade09 {
-			if err := UpgradeAllocs(s.logger, tx); err != nil {
-				return err
-			}
-		}
-		if upgrade13 {
-			if err := UpgradeDynamicPluginRegistry(s.logger, tx); err != nil {
-				return err
-			}
-		}
-
-		// Add standard metadata
-		if err := addMeta(tx.BoltTx()); err != nil {
-			return err
-		}
-
-		// Write the time the upgrade was done
-		bkt, err := tx.CreateBucketIfNotExists(metaBucketName)
-		if err != nil {
-			return err
-		}
-
-		return bkt.Put(metaUpgradedKey, time.Now().Format(time.RFC3339))
-	}); err != nil {
-		return err
-	}
-
-	s.logger.Info("successfully upgraded state")
-	return nil
+	return bkt.Put(metaVersionKey, metaVersion)
 }
 
 // DB allows access to the underlying BoltDB for testing purposes.

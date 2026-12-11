@@ -1096,156 +1096,6 @@ func (a *ACL) ResolveToken(args *structs.ResolveACLTokenRequest, reply *structs.
 	return nil
 }
 
-func (a *ACL) UpsertOneTimeToken(args *structs.OneTimeTokenUpsertRequest, reply *structs.OneTimeTokenUpsertResponse) error {
-	if !a.srv.config.ACLEnabled {
-		return aclDisabled
-	}
-	if done, err := a.srv.forward(
-		"ACL.UpsertOneTimeToken", args, args, reply); done {
-		return err
-	}
-	defer metrics.MeasureSince(
-		[]string{"nomad", "acl", "upsert_one_time_token"}, time.Now())
-
-	if !ServersMeetMinimumVersion(a.srv.Members(), a.srv.Region(), minOneTimeAuthenticationTokenVersion, false) {
-		return fmt.Errorf("All servers should be running version %v or later to use one-time authentication tokens", minOneTimeAuthenticationTokenVersion)
-	}
-
-	// Snapshot the state
-	state, err := a.srv.State().Snapshot()
-	if err != nil {
-		return err
-	}
-
-	// Look up the token; there's no capability check as you can only
-	// request a OTT for your own ACL token
-	aclToken, err := state.ACLTokenBySecretID(nil, args.AuthToken)
-	if err != nil {
-		return err
-	}
-	if aclToken == nil {
-		return structs.ErrPermissionDenied
-	}
-
-	ott := &structs.OneTimeToken{
-		OneTimeSecretID: uuid.Generate(),
-		AccessorID:      aclToken.AccessorID,
-		ExpiresAt:       time.Now().Add(10 * time.Minute),
-	}
-
-	// Update via Raft
-	_, index, err := a.srv.raftApply(structs.OneTimeTokenUpsertRequestType, ott)
-	if err != nil {
-		return err
-	}
-
-	ott.ModifyIndex = index
-	ott.CreateIndex = index
-	reply.OneTimeToken = ott
-	reply.Index = index
-	return nil
-}
-
-// ExchangeOneTimeToken provides a one-time token's secret ID to exchange it
-// for the ACL token that created that one-time token
-func (a *ACL) ExchangeOneTimeToken(args *structs.OneTimeTokenExchangeRequest, reply *structs.OneTimeTokenExchangeResponse) error {
-	if !a.srv.config.ACLEnabled {
-		return aclDisabled
-	}
-	if done, err := a.srv.forward(
-		"ACL.ExchangeOneTimeToken", args, args, reply); done {
-		return err
-	}
-	defer metrics.MeasureSince(
-		[]string{"nomad", "acl", "exchange_one_time_token"}, time.Now())
-
-	if !ServersMeetMinimumVersion(a.srv.Members(), a.srv.Region(), minOneTimeAuthenticationTokenVersion, false) {
-		return fmt.Errorf("All servers should be running version %v or later to use one-time authentication tokens", minOneTimeAuthenticationTokenVersion)
-	}
-
-	// Snapshot the state
-	state, err := a.srv.State().Snapshot()
-	if err != nil {
-		return err
-	}
-
-	ott, err := state.OneTimeTokenBySecret(nil, args.OneTimeSecretID)
-	if err != nil {
-		return err
-	}
-	if ott == nil {
-		return structs.ErrPermissionDenied
-	}
-	if ott.ExpiresAt.Before(time.Now()) {
-		// we return early and leave cleaning up the expired token for GC
-		return structs.ErrPermissionDenied
-	}
-
-	// Look for the token; it may have been deleted, in which case, 403
-	aclToken, err := state.ACLTokenByAccessorID(nil, ott.AccessorID)
-	if err != nil {
-		return err
-	}
-	if aclToken == nil {
-		return structs.ErrPermissionDenied
-	}
-
-	// Expire token via raft; because this is the only write in the RPC the
-	// caller can safely retry with the same token if the raft write fails
-	_, index, err := a.srv.raftApply(structs.OneTimeTokenDeleteRequestType,
-		&structs.OneTimeTokenDeleteRequest{
-			AccessorIDs: []string{ott.AccessorID},
-		})
-	if err != nil {
-		return err
-	}
-
-	reply.Token = aclToken
-	reply.Index = index
-	return nil
-}
-
-// ExpireOneTimeTokens removes all expired tokens from the state store. It is
-// called only by garbage collection
-func (a *ACL) ExpireOneTimeTokens(args *structs.OneTimeTokenExpireRequest, reply *structs.GenericResponse) error {
-
-	authErr := a.srv.Authenticate(a.ctx, args)
-	if done, err := a.srv.forward(
-		"ACL.ExpireOneTimeTokens", args, args, reply); done {
-		return err
-	}
-	a.srv.MeasureRPCRate("acl", structs.RateMetricWrite, args)
-	if authErr != nil {
-		return structs.ErrPermissionDenied
-	}
-	defer metrics.MeasureSince(
-		[]string{"nomad", "acl", "expire_one_time_tokens"}, time.Now())
-
-	if !ServersMeetMinimumVersion(a.srv.Members(), a.srv.Region(), minOneTimeAuthenticationTokenVersion, false) {
-		return fmt.Errorf("All servers should be running version %v or later to use one-time authentication tokens", minOneTimeAuthenticationTokenVersion)
-	}
-
-	// Check management level permissions
-	if a.srv.config.ACLEnabled {
-		if acl, err := a.srv.ResolveACL(args); err != nil {
-			return err
-		} else if acl == nil || !acl.IsManagement() {
-			return structs.ErrPermissionDenied
-		}
-	}
-
-	args.Timestamp = time.Now() // use the leader's timestamp
-
-	// Expire token via raft; because this is the only write in the RPC the
-	// caller can safely retry with the same token if the raft write fails
-	_, index, err := a.srv.raftApply(structs.OneTimeTokenExpireRequestType, args)
-	if err != nil {
-		return err
-	}
-	reply.Index = index
-	return nil
-}
-
 // UpsertRoles creates or updates ACL roles held within Nomad.
 func (a *ACL) UpsertRoles(
 	args *structs.ACLRolesUpsertRequest,
@@ -1268,13 +1118,6 @@ func (a *ACL) UpsertRoles(
 		return structs.ErrPermissionDenied
 	}
 	defer metrics.MeasureSince([]string{"nomad", "acl", "upsert_roles"}, time.Now())
-
-	// ACL roles can only be used once all servers, in all federated regions
-	// have been upgraded to 1.4.0 or greater.
-	if !ServersMeetMinimumVersion(a.srv.Members(), AllRegions, minACLRoleVersion, false) {
-		return fmt.Errorf("all servers should be running version %v or later to use ACL roles",
-			minACLRoleVersion)
-	}
 
 	// Only management level permissions can create ACL roles.
 	if acl, err := a.srv.ResolveACL(args); err != nil {
@@ -1412,13 +1255,6 @@ func (a *ACL) DeleteRolesByID(
 		return structs.ErrPermissionDenied
 	}
 	defer metrics.MeasureSince([]string{"nomad", "acl", "delete_roles"}, time.Now())
-
-	// ACL roles can only be used once all servers, in all federated regions
-	// have been upgraded to 1.4.0 or greater.
-	if !ServersMeetMinimumVersion(a.srv.Members(), AllRegions, minACLRoleVersion, false) {
-		return fmt.Errorf("all servers should be running version %v or later to use ACL roles",
-			minACLRoleVersion)
-	}
 
 	// Only management level permissions can create ACL roles.
 	if acl, err := a.srv.ResolveACL(args); err != nil {
@@ -1854,13 +1690,6 @@ func (a *ACL) UpsertAuthMethods(
 	}
 	defer metrics.MeasureSince([]string{"nomad", "acl", "upsert_auth_methods"}, time.Now())
 
-	// ACL auth methods can only be used once all servers in all federated
-	// regions have been upgraded to 1.5.0 or greater.
-	if !ServersMeetMinimumVersion(a.srv.Members(), AllRegions, minACLAuthMethodVersion, false) {
-		return fmt.Errorf("all servers should be running version %v or later to use ACL auth methods",
-			minACLAuthMethodVersion)
-	}
-
 	// Check management level permissions
 	if acl, err := a.srv.ResolveACL(args); err != nil {
 		return err
@@ -1956,13 +1785,6 @@ func (a *ACL) DeleteAuthMethods(
 		return structs.ErrPermissionDenied
 	}
 	defer metrics.MeasureSince([]string{"nomad", "acl", "delete_auth_methods_by_name"}, time.Now())
-
-	// ACL auth methods can only be used once all servers in all federated
-	// regions have been upgraded to 1.5.0 or greater.
-	if !ServersMeetMinimumVersion(a.srv.Members(), AllRegions, minACLRoleVersion, false) {
-		return fmt.Errorf("all servers should be running version %v or later to use ACL auth methods",
-			minACLAuthMethodVersion)
-	}
 
 	// Check management level permissions
 	if acl, err := a.srv.ResolveACL(args); err != nil {
@@ -2201,13 +2023,6 @@ func (a *ACL) UpsertBindingRules(
 	}
 	defer metrics.MeasureSince([]string{"nomad", "acl", "upsert_binding_rules"}, time.Now())
 
-	// ACL binding rules can only be used once all servers in all federated
-	// regions have been upgraded to 1.5.0 or greater.
-	if !ServersMeetMinimumVersion(a.srv.Members(), AllRegions, minACLBindingRuleVersion, false) {
-		return fmt.Errorf("all servers should be running version %v or later to use ACL binding rules",
-			minACLBindingRuleVersion)
-	}
-
 	// Check management level permissions
 	if acl, err := a.srv.ResolveACL(args); err != nil {
 		return err
@@ -2327,13 +2142,6 @@ func (a *ACL) DeleteBindingRules(
 		return structs.ErrPermissionDenied
 	}
 	defer metrics.MeasureSince([]string{"nomad", "acl", "delete_binding_rules"}, time.Now())
-
-	// ACL binding rules can only be used once all servers in all federated
-	// regions have been upgraded to 1.5.0 or greater.
-	if !ServersMeetMinimumVersion(a.srv.Members(), AllRegions, minACLBindingRuleVersion, false) {
-		return fmt.Errorf("all servers should be running version %v or later to use ACL binding rules",
-			minACLBindingRuleVersion)
-	}
 
 	// Check management level permissions.
 	if acl, err := a.srv.ResolveACL(args); err != nil {
@@ -2816,14 +2624,6 @@ func (a *ACL) Login(args *structs.ACLLoginRequest, reply *structs.ACLLoginRespon
 
 	// Measure the login endpoint performance.
 	defer metrics.MeasureSince([]string{"nomad", "acl", "login"}, time.Now())
-
-	// This endpoint can only be used once all servers in all federated regions
-	// have been upgraded to minACLJWTAuthMethodVersion or greater, since JWT Auth
-	// method was introduced then.
-	if !ServersMeetMinimumVersion(a.srv.Members(), AllRegions, minACLJWTAuthMethodVersion, false) {
-		return fmt.Errorf("all servers should be running version %v or later to use JWT ACL auth methods",
-			minACLJWTAuthMethodVersion)
-	}
 
 	// Validate the request arguments to ensure it contains all the data it
 	// needs.

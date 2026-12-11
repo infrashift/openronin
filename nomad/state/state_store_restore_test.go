@@ -219,47 +219,6 @@ func TestStateStore_RestoreJobSummary(t *testing.T) {
 	}
 }
 
-func TestStateStore_RestoreCSIPlugin(t *testing.T) {
-	ci.Parallel(t)
-	require := require.New(t)
-
-	state := testStateStore(t)
-	plugin := mock.CSIPlugin()
-
-	restore, err := state.Restore()
-	require.NoError(err)
-
-	err = restore.CSIPluginRestore(plugin)
-	require.NoError(err)
-	require.NoError(restore.Commit())
-
-	ws := memdb.NewWatchSet()
-	out, err := state.CSIPluginByID(ws, plugin.ID)
-	require.NoError(err)
-	require.EqualValues(out, plugin)
-}
-
-func TestStateStore_RestoreCSIVolume(t *testing.T) {
-	ci.Parallel(t)
-	require := require.New(t)
-
-	state := testStateStore(t)
-	plugin := mock.CSIPlugin()
-	volume := mock.CSIVolume(plugin)
-
-	restore, err := state.Restore()
-	require.NoError(err)
-
-	err = restore.CSIVolumeRestore(volume)
-	require.NoError(err)
-	restore.Commit()
-
-	ws := memdb.NewWatchSet()
-	out, err := state.CSIVolumeByID(ws, "default", volume.ID)
-	require.NoError(err)
-	require.EqualValues(out, volume)
-}
-
 func TestStateStore_RestoreIndex(t *testing.T) {
 	ci.Parallel(t)
 
@@ -553,68 +512,6 @@ func TestStateStore_RestoreSchedulerConfig(t *testing.T) {
 	require.Equal(schedConfig.ModifyIndex, modIndex)
 
 	require.Equal(schedConfig, out)
-}
-
-func TestStateStore_ServiceRegistrationRestore(t *testing.T) {
-	ci.Parallel(t)
-	testState := testStateStore(t)
-
-	// Set up our test registrations and index.
-	expectedIndex := uint64(13)
-	serviceRegs := mock.ServiceRegistrations()
-
-	restore, err := testState.Restore()
-	require.NoError(t, err)
-
-	// Iterate the service registrations, restore, and commit. Set the indexes
-	// on the objects, so we can check these.
-	for i := range serviceRegs {
-		serviceRegs[i].ModifyIndex = expectedIndex
-		serviceRegs[i].CreateIndex = expectedIndex
-		require.NoError(t, restore.ServiceRegistrationRestore(serviceRegs[i]))
-	}
-	require.NoError(t, restore.Commit())
-
-	// Check the state is now populated as we expect and that we can find the
-	// restored registrations.
-	ws := memdb.NewWatchSet()
-
-	for i := range serviceRegs {
-		out, err := testState.GetServiceRegistrationByID(ws, serviceRegs[i].Namespace, serviceRegs[i].ID)
-		require.NoError(t, err)
-		require.Equal(t, serviceRegs[i], out)
-	}
-}
-
-func TestStateStore_VariablesRestore(t *testing.T) {
-	ci.Parallel(t)
-	testState := testStateStore(t)
-
-	// Set up our test variables and index.
-	expectedIndex := uint64(13)
-	svs := mock.VariablesEncrypted(5, 5)
-
-	restore, err := testState.Restore()
-	require.NoError(t, err)
-
-	// Iterate the variables, restore, and commit. Set the indexes
-	// on the objects, so we can check these.
-	for i := range svs {
-		svs[i].ModifyIndex = expectedIndex
-		svs[i].CreateIndex = expectedIndex
-		require.NoError(t, restore.VariablesRestore(svs[i]))
-	}
-	require.NoError(t, restore.Commit())
-
-	// Check the state is now populated as we expect and that we can find the
-	// restored variables.
-	ws := memdb.NewWatchSet()
-
-	for i := range svs {
-		out, err := testState.GetVariable(ws, svs[i].Namespace, svs[i].Path)
-		require.NoError(t, err)
-		require.Equal(t, svs[i], out)
-	}
 }
 
 func TestStateStore_ACLRoleRestore(t *testing.T) {

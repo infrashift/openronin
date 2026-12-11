@@ -367,6 +367,12 @@ RUN_QUERY:
 
 // UpsertPlanResults is used to upsert the results of a plan.
 func (s *StateStore) UpsertPlanResults(msgType structs.MessageType, index uint64, results *structs.ApplyPlanResultsRequest) error {
+	// The plan applier sends only allocation diffs. The full allocation list
+	// is for allocation updates from clients.
+	if len(results.Alloc) != 0 {
+		return fmt.Errorf("plan results must not contain full allocations: got %d", len(results.Alloc))
+	}
+
 	snapshot, err := s.Snapshot()
 	if err != nil {
 		return err
@@ -378,12 +384,6 @@ func (s *StateStore) UpsertPlanResults(msgType structs.MessageType, index uint64
 	}
 
 	allocsPreempted, err := snapshot.DenormalizeAllocationDiffSlice(results.AllocsPreempted)
-	if err != nil {
-		return err
-	}
-
-	// COMPAT 0.11: Remove this denormalization when NodePreemptions is removed
-	results.NodePreemptions, err = snapshot.DenormalizeAllocationSlice(results.NodePreemptions)
 	if err != nil {
 		return err
 	}
@@ -425,33 +425,17 @@ func (s *StateStore) UpsertPlanResults(msgType structs.MessageType, index uint64
 		}
 	}
 
-	numAllocs := 0
-	if len(results.Alloc) > 0 || len(results.NodePreemptions) > 0 {
-		// COMPAT 0.11: This branch will be removed, when Alloc is removed
-		// Attach the job to all the allocations. It is pulled out in the payload to
-		// avoid the redundancy of encoding, but should be denormalized prior to
-		// being inserted into MemDB.
-		addComputedAllocAttrs(results.Alloc, results.Job)
-		numAllocs = len(results.Alloc) + len(results.NodePreemptions)
-	} else {
-		// Attach the job to all the allocations. It is pulled out in the payload to
-		// avoid the redundancy of encoding, but should be denormalized prior to
-		// being inserted into MemDB.
-		addComputedAllocAttrs(results.AllocsUpdated, results.Job)
-		numAllocs = len(allocsStopped) + len(results.AllocsUpdated) + len(allocsPreempted)
-	}
+	// The request has the job one time, not in each allocation. Put the job
+	// into each updated allocation before the write to MemDB.
+	addComputedAllocAttrs(results.AllocsUpdated, results.Job)
+	numAllocs := len(allocsStopped) + len(results.AllocsUpdated) + len(allocsPreempted)
 
 	allocsToUpsert := make([]*structs.Allocation, 0, numAllocs)
-
-	// COMPAT 0.11: Both these appends should be removed when Alloc and NodePreemptions are removed
-	allocsToUpsert = append(allocsToUpsert, results.Alloc...)
-	allocsToUpsert = append(allocsToUpsert, results.NodePreemptions...)
-
 	allocsToUpsert = append(allocsToUpsert, allocsStopped...)
 	allocsToUpsert = append(allocsToUpsert, results.AllocsUpdated...)
 	allocsToUpsert = append(allocsToUpsert, allocsPreempted...)
 
-	// handle upgrade path
+	// Set the defaults of the jobs of the allocations.
 	for _, alloc := range allocsToUpsert {
 		alloc.Canonicalize()
 	}
@@ -474,24 +458,6 @@ func (s *StateStore) UpsertPlanResults(msgType structs.MessageType, index uint64
 // This method is used when an allocation is being denormalized.
 func addComputedAllocAttrs(allocs []*structs.Allocation, job *structs.Job) {
 	structs.DenormalizeAllocationJobs(job, allocs)
-
-	// COMPAT(0.11): Remove in 0.11
-	// Calculate the total resources of allocations. It is pulled out in the
-	// payload to avoid encoding something that can be computed, but should be
-	// denormalized prior to being inserted into MemDB.
-	for _, alloc := range allocs {
-		if alloc.Resources != nil {
-			continue
-		}
-
-		alloc.Resources = new(structs.Resources)
-		for _, task := range alloc.TaskResources {
-			alloc.Resources.Add(task)
-		}
-
-		// Add the shared resources
-		alloc.Resources.Add(alloc.SharedResources)
-	}
 }
 
 // upsertDeploymentUpdates updates the deployments given the passed status
@@ -986,9 +952,6 @@ func upsertNodeTxn(txn *txn, index uint64, node *structs.Node) error {
 	if err := txn.Insert("index", &IndexEntry{"nodes", index}); err != nil {
 		return fmt.Errorf("index update failed: %v", err)
 	}
-	if err := upsertCSIPluginsForNode(txn, node, index); err != nil {
-		return fmt.Errorf("csi plugin update failed: %v", err)
-	}
 
 	return nil
 }
@@ -1022,11 +985,6 @@ func deleteNodeTxn(txn *txn, index uint64, nodes []string) error {
 		// Delete the node
 		if err := txn.Delete("nodes", existing); err != nil {
 			return fmt.Errorf("node delete failed: %s: %v", nodeID, err)
-		}
-
-		node := existing.(*structs.Node)
-		if err := deleteNodeCSIPlugins(txn, node, index); err != nil {
-			return fmt.Errorf("csi plugin delete failed: %v", err)
 		}
 	}
 
@@ -1325,282 +1283,6 @@ func appendNodeEvents(index uint64, node *structs.Node, events []*structs.NodeEv
 	}
 }
 
-// upsertCSIPluginsForNode indexes csi plugins for volume retrieval, with health. It's called
-// on upsertNodeEvents, so that event driven health changes are updated
-func upsertCSIPluginsForNode(txn *txn, node *structs.Node, index uint64) error {
-
-	upsertFn := func(info *structs.CSIInfo) error {
-		raw, err := txn.First("csi_plugins", "id", info.PluginID)
-		if err != nil {
-			return fmt.Errorf("csi_plugin lookup error: %s %v", info.PluginID, err)
-		}
-
-		var plug *structs.CSIPlugin
-		if raw != nil {
-			plug = raw.(*structs.CSIPlugin).Copy()
-		} else {
-			if !info.Healthy {
-				// we don't want to create new plugins for unhealthy
-				// allocs, otherwise we'd recreate the plugin when we
-				// get the update for the alloc becoming terminal
-				return nil
-			}
-			plug = structs.NewCSIPlugin(info.PluginID, index)
-		}
-
-		// the plugin may have been created by the job being updated, in which case
-		// this data will not be configured, it's only available to the fingerprint
-		// system
-		plug.Provider = info.Provider
-		plug.Version = info.ProviderVersion
-
-		err = plug.AddPlugin(node.ID, info)
-		if err != nil {
-			return err
-		}
-
-		plug.ModifyIndex = index
-
-		err = txn.Insert("csi_plugins", plug)
-		if err != nil {
-			return fmt.Errorf("csi_plugins insert error: %v", err)
-		}
-
-		return nil
-	}
-
-	inUseController := map[string]struct{}{}
-	inUseNode := map[string]struct{}{}
-
-	for _, info := range node.CSIControllerPlugins {
-		err := upsertFn(info)
-		if err != nil {
-			return err
-		}
-		inUseController[info.PluginID] = struct{}{}
-	}
-
-	for _, info := range node.CSINodePlugins {
-		err := upsertFn(info)
-		if err != nil {
-			return err
-		}
-		inUseNode[info.PluginID] = struct{}{}
-	}
-
-	// remove the client node from any plugin that's not
-	// running on it.
-	iter, err := txn.Get("csi_plugins", "id")
-	if err != nil {
-		return fmt.Errorf("csi_plugins lookup failed: %v", err)
-	}
-	for {
-		raw := iter.Next()
-		if raw == nil {
-			break
-		}
-		plug, ok := raw.(*structs.CSIPlugin)
-		if !ok {
-			continue
-		}
-		plug = plug.Copy()
-
-		var hadDelete bool
-		if _, ok := inUseController[plug.ID]; !ok {
-			if _, asController := plug.Controllers[node.ID]; asController {
-				err := plug.DeleteNodeForType(node.ID, structs.CSIPluginTypeController)
-				if err != nil {
-					return err
-				}
-				hadDelete = true
-			}
-		}
-		if _, ok := inUseNode[plug.ID]; !ok {
-			if _, asNode := plug.Nodes[node.ID]; asNode {
-				err := plug.DeleteNodeForType(node.ID, structs.CSIPluginTypeNode)
-				if err != nil {
-					return err
-				}
-				hadDelete = true
-			}
-		}
-		// we check this flag both for performance and to make sure we
-		// don't delete a plugin when registering a node plugin but
-		// no controller
-		if hadDelete {
-			err = updateOrGCPlugin(index, txn, plug)
-			if err != nil {
-				return err
-			}
-		}
-	}
-
-	if err := txn.Insert("index", &IndexEntry{"csi_plugins", index}); err != nil {
-		return fmt.Errorf("index update failed: %v", err)
-	}
-
-	return nil
-}
-
-// deleteNodeCSIPlugins cleans up CSIInfo node health status, called in DeleteNode
-func deleteNodeCSIPlugins(txn *txn, node *structs.Node, index uint64) error {
-	if len(node.CSIControllerPlugins) == 0 && len(node.CSINodePlugins) == 0 {
-		return nil
-	}
-
-	names := map[string]struct{}{}
-	for _, info := range node.CSIControllerPlugins {
-		names[info.PluginID] = struct{}{}
-	}
-	for _, info := range node.CSINodePlugins {
-		names[info.PluginID] = struct{}{}
-	}
-
-	for id := range names {
-		raw, err := txn.First("csi_plugins", "id", id)
-		if err != nil {
-			return fmt.Errorf("csi_plugins lookup error %s: %v", id, err)
-		}
-		if raw == nil {
-			// plugin may have been deregistered but we didn't
-			// update the fingerprint yet
-			continue
-		}
-
-		plug := raw.(*structs.CSIPlugin).Copy()
-		err = plug.DeleteNode(node.ID)
-		if err != nil {
-			return err
-		}
-		err = updateOrGCPlugin(index, txn, plug)
-		if err != nil {
-			return err
-		}
-	}
-
-	if err := txn.Insert("index", &IndexEntry{"csi_plugins", index}); err != nil {
-		return fmt.Errorf("index update failed: %v", err)
-	}
-
-	return nil
-}
-
-// updateOrGCPlugin updates a plugin but will delete it if the plugin is empty
-func updateOrGCPlugin(index uint64, txn Txn, plug *structs.CSIPlugin) error {
-	if plug.IsEmpty() {
-		err := txn.Delete("csi_plugins", plug)
-		if err != nil {
-			return fmt.Errorf("csi_plugins delete error: %v", err)
-		}
-	} else {
-		plug.ModifyIndex = index
-		err := txn.Insert("csi_plugins", plug)
-		if err != nil {
-			return fmt.Errorf("csi_plugins update error %s: %v", plug.ID, err)
-		}
-	}
-	return nil
-}
-
-// deleteJobFromPlugins removes the allocations of this job from any plugins the job is
-// running, possibly deleting the plugin if it's no longer in use. It's called in DeleteJobTxn
-func (s *StateStore) deleteJobFromPlugins(index uint64, txn Txn, job *structs.Job) error {
-	ws := memdb.NewWatchSet()
-	summary, err := s.JobSummaryByID(ws, job.Namespace, job.ID)
-	if err != nil {
-		return fmt.Errorf("error getting job summary: %v", err)
-	}
-
-	allocs, err := s.AllocsByJob(ws, job.Namespace, job.ID, false)
-	if err != nil {
-		return fmt.Errorf("error getting allocations: %v", err)
-	}
-
-	type pair struct {
-		pluginID string
-		alloc    *structs.Allocation
-	}
-
-	plugAllocs := []*pair{}
-	found := map[string]struct{}{}
-
-	// Find plugins for allocs that belong to this job
-	for _, a := range allocs {
-		tg := a.Job.LookupTaskGroup(a.TaskGroup)
-		found[tg.Name] = struct{}{}
-		for _, t := range tg.Tasks {
-			if t.CSIPluginConfig == nil {
-				continue
-			}
-			plugAllocs = append(plugAllocs, &pair{
-				pluginID: t.CSIPluginConfig.ID,
-				alloc:    a,
-			})
-		}
-	}
-
-	// Find any plugins that do not yet have allocs for this job
-	for _, tg := range job.TaskGroups {
-		if _, ok := found[tg.Name]; ok {
-			continue
-		}
-
-		for _, t := range tg.Tasks {
-			if t.CSIPluginConfig == nil {
-				continue
-			}
-			plugAllocs = append(plugAllocs, &pair{
-				pluginID: t.CSIPluginConfig.ID,
-			})
-		}
-	}
-
-	plugins := map[string]*structs.CSIPlugin{}
-
-	for _, x := range plugAllocs {
-		plug, ok := plugins[x.pluginID]
-
-		if !ok {
-			plug, err = s.CSIPluginByIDTxn(txn, nil, x.pluginID)
-			if err != nil {
-				return fmt.Errorf("error getting plugin: %s, %v", x.pluginID, err)
-			}
-			if plug == nil {
-				// plugin was never successfully registered or has been
-				// GC'd out from under us
-				continue
-			}
-			// only copy once, so we update the same plugin on each alloc
-			plugins[x.pluginID] = plug.Copy()
-			plug = plugins[x.pluginID]
-		}
-
-		if x.alloc == nil {
-			continue
-		}
-		err := plug.DeleteAlloc(x.alloc.ID, x.alloc.NodeID)
-		if err != nil {
-			return err
-		}
-	}
-
-	for _, plug := range plugins {
-		plug.DeleteJob(job, summary)
-		err = updateOrGCPlugin(index, txn, plug)
-		if err != nil {
-			return err
-		}
-	}
-
-	if len(plugins) > 0 {
-		if err = txn.Insert("index", &IndexEntry{"csi_plugins", index}); err != nil {
-			return fmt.Errorf("index update failed: %v", err)
-		}
-	}
-
-	return nil
-}
-
 // NodeByID is used to lookup a node by ID
 func (s *StateStore) NodeByID(ws memdb.WatchSet, nodeID string) (*structs.Node, error) {
 	txn := s.db.ReadTxn()
@@ -1775,10 +1457,6 @@ func (s *StateStore) upsertJobImpl(index uint64, sub *structs.JobSubmission, job
 		return fmt.Errorf("unable to update job scaling policies: %v", err)
 	}
 
-	if err := s.updateJobCSIPlugins(index, job, existingJob, txn); err != nil {
-		return fmt.Errorf("unable to update job csi plugins: %v", err)
-	}
-
 	if err := s.updateJobSubmission(index, sub, job.Namespace, job.ID, job.Version, txn); err != nil {
 		return fmt.Errorf("unable to update job submission: %v", err)
 	}
@@ -1875,12 +1553,6 @@ func (s *StateStore) DeleteJobTxn(index uint64, namespace, jobID string, txn Txn
 	// Delete the job versions
 	if err := s.deleteJobVersions(index, job, txn); err != nil {
 		return err
-	}
-
-	// Cleanup plugins registered by this job, before we delete the summary
-	err = s.deleteJobFromPlugins(index, txn, job)
-	if err != nil {
-		return fmt.Errorf("deleting job from plugin: %v", err)
 	}
 
 	// Delete the job summary
@@ -2339,12 +2011,14 @@ func (s *StateStore) JobSummaryByID(ws memdb.WatchSet, namespace, jobID string) 
 
 	ws.Add(watchCh)
 
-	if existing != nil {
-		summary := existing.(*structs.JobSummary)
-		return summary, nil
+	if existing == nil {
+		return nil, nil
 	}
-
-	return nil, nil
+	summary, ok := existing.(*structs.JobSummary)
+	if !ok {
+		return nil, fmt.Errorf("job_summary table holds a %T, not a job summary", existing)
+	}
+	return summary, nil
 }
 
 // JobSummaries walks the entire job summary table and returns all the job
@@ -2362,685 +2036,19 @@ func (s *StateStore) JobSummaries(ws memdb.WatchSet) (memdb.ResultIterator, erro
 	return iter, nil
 }
 
-// JobSummaryByPrefix is used to look up Job Summary by id prefix
+// JobSummaryByPrefix returns the job summaries with an ID that starts with the
+// prefix.
 func (s *StateStore) JobSummaryByPrefix(ws memdb.WatchSet, namespace, id string) (memdb.ResultIterator, error) {
 	txn := s.db.ReadTxn()
 
 	iter, err := txn.Get("job_summary", "id_prefix", namespace, id)
 	if err != nil {
-		return nil, fmt.Errorf("job_summary lookup failed: %v", err)
+		return nil, fmt.Errorf("job_summary lookup failed: %w", err)
 	}
 
 	ws.Add(iter.WatchCh())
 
 	return iter, nil
-}
-
-// UpsertCSIVolume inserts a volume in the state store.
-func (s *StateStore) UpsertCSIVolume(index uint64, volumes []*structs.CSIVolume) error {
-	txn := s.db.WriteTxn(index)
-	defer txn.Abort()
-
-	for _, v := range volumes {
-		if exists, err := s.namespaceExists(txn, v.Namespace); err != nil {
-			return err
-		} else if !exists {
-			return fmt.Errorf("volume %s is in nonexistent namespace %s", v.ID, v.Namespace)
-		}
-
-		obj, err := txn.First("csi_volumes", "id", v.Namespace, v.ID)
-		if err != nil {
-			return fmt.Errorf("volume existence check error: %v", err)
-		}
-		if obj != nil {
-			// Allow some properties of a volume to be updated in place, but
-			// prevent accidentally overwriting important properties, or
-			// overwriting a volume in use
-			old := obj.(*structs.CSIVolume)
-			if old.ExternalID != v.ExternalID ||
-				old.PluginID != v.PluginID ||
-				old.Provider != v.Provider {
-				return fmt.Errorf("volume identity cannot be updated: %s", v.ID)
-			}
-			s.CSIVolumeDenormalize(nil, old.Copy())
-			if old.InUse() {
-				return fmt.Errorf("volume cannot be updated while in use")
-			}
-
-			v.CreateIndex = old.CreateIndex
-			v.ModifyIndex = index
-		} else {
-			v.CreateIndex = index
-			v.ModifyIndex = index
-		}
-
-		// Allocations are copy on write, so we want to keep the Allocation ID
-		// but we need to clear the pointer so that we don't store it when we
-		// write the volume to the state store. We'll get it from the db in
-		// denormalize.
-		for allocID := range v.ReadAllocs {
-			v.ReadAllocs[allocID] = nil
-		}
-		for allocID := range v.WriteAllocs {
-			v.WriteAllocs[allocID] = nil
-		}
-
-		err = txn.Insert("csi_volumes", v)
-		if err != nil {
-			return fmt.Errorf("volume insert: %v", err)
-		}
-	}
-
-	if err := txn.Insert("index", &IndexEntry{"csi_volumes", index}); err != nil {
-		return fmt.Errorf("index update failed: %v", err)
-	}
-
-	return txn.Commit()
-}
-
-// CSIVolumes returns the unfiltered list of all volumes. Caller should
-// snapshot if it wants to also denormalize the plugins.
-func (s *StateStore) CSIVolumes(ws memdb.WatchSet) (memdb.ResultIterator, error) {
-	txn := s.db.ReadTxn()
-	defer txn.Abort()
-
-	iter, err := txn.Get("csi_volumes", "id")
-	if err != nil {
-		return nil, fmt.Errorf("csi_volumes lookup failed: %v", err)
-	}
-
-	ws.Add(iter.WatchCh())
-
-	return iter, nil
-}
-
-// CSIVolumeByID is used to lookup a single volume. Returns a copy of the
-// volume because its plugins and allocations are denormalized to provide
-// accurate Health.
-func (s *StateStore) CSIVolumeByID(ws memdb.WatchSet, namespace, id string) (*structs.CSIVolume, error) {
-	txn := s.db.ReadTxn()
-
-	watchCh, obj, err := txn.FirstWatch("csi_volumes", "id", namespace, id)
-	if err != nil {
-		return nil, fmt.Errorf("volume lookup failed for %s: %v", id, err)
-	}
-	ws.Add(watchCh)
-
-	if obj == nil {
-		return nil, nil
-	}
-	vol := obj.(*structs.CSIVolume)
-
-	// we return the volume with the plugins denormalized by default,
-	// because the scheduler needs them for feasibility checking
-	return s.csiVolumeDenormalizePluginsTxn(txn, vol.Copy())
-}
-
-// CSIVolumesByPluginID looks up csi_volumes by pluginID. Caller should
-// snapshot if it wants to also denormalize the plugins.
-func (s *StateStore) CSIVolumesByPluginID(ws memdb.WatchSet, namespace, prefix, pluginID string) (memdb.ResultIterator, error) {
-	txn := s.db.ReadTxn()
-
-	iter, err := txn.Get("csi_volumes", "plugin_id", pluginID)
-	if err != nil {
-		return nil, fmt.Errorf("volume lookup failed: %v", err)
-	}
-
-	// Filter the iterator by namespace
-	f := func(raw interface{}) bool {
-		v, ok := raw.(*structs.CSIVolume)
-		if !ok {
-			return false
-		}
-		return v.Namespace != namespace && strings.HasPrefix(v.ID, prefix)
-	}
-
-	wrap := memdb.NewFilterIterator(iter, f)
-	return wrap, nil
-}
-
-// CSIVolumesByIDPrefix supports search. Caller should snapshot if it wants to
-// also denormalize the plugins. If using a prefix with the wildcard namespace,
-// the results will not use the index prefix.
-func (s *StateStore) CSIVolumesByIDPrefix(ws memdb.WatchSet, namespace, volumeID string) (memdb.ResultIterator, error) {
-	if namespace == structs.AllNamespacesSentinel {
-		return s.csiVolumeByIDPrefixAllNamespaces(ws, volumeID)
-	}
-
-	txn := s.db.ReadTxn()
-
-	iter, err := txn.Get("csi_volumes", "id_prefix", namespace, volumeID)
-	if err != nil {
-		return nil, err
-	}
-
-	ws.Add(iter.WatchCh())
-
-	return iter, nil
-}
-
-func (s *StateStore) csiVolumeByIDPrefixAllNamespaces(ws memdb.WatchSet, prefix string) (memdb.ResultIterator, error) {
-	txn := s.db.ReadTxn()
-
-	// Walk the entire csi_volumes table
-	iter, err := txn.Get("csi_volumes", "id")
-
-	if err != nil {
-		return nil, err
-	}
-
-	ws.Add(iter.WatchCh())
-
-	// Filter the iterator by ID prefix
-	f := func(raw interface{}) bool {
-		v, ok := raw.(*structs.CSIVolume)
-		if !ok {
-			return false
-		}
-		return !strings.HasPrefix(v.ID, prefix)
-	}
-	wrap := memdb.NewFilterIterator(iter, f)
-	return wrap, nil
-}
-
-// CSIVolumesByNodeID looks up CSIVolumes in use on a node. Caller should
-// snapshot if it wants to also denormalize the plugins.
-func (s *StateStore) CSIVolumesByNodeID(ws memdb.WatchSet, prefix, nodeID string) (memdb.ResultIterator, error) {
-	allocs, err := s.AllocsByNode(ws, nodeID)
-	if err != nil {
-		return nil, fmt.Errorf("alloc lookup failed: %v", err)
-	}
-
-	// Find volume ids for CSI volumes in running allocs, or allocs that we desire to run
-	ids := map[string]string{} // Map volumeID to Namespace
-	for _, a := range allocs {
-		tg := a.Job.LookupTaskGroup(a.TaskGroup)
-
-		if !(a.DesiredStatus == structs.AllocDesiredStatusRun ||
-			a.ClientStatus == structs.AllocClientStatusRunning) ||
-			len(tg.Volumes) == 0 {
-			continue
-		}
-
-		for _, v := range tg.Volumes {
-			if v.Type != structs.VolumeTypeCSI {
-				continue
-			}
-			ids[v.Source] = a.Namespace
-		}
-	}
-
-	// Lookup the raw CSIVolumes to match the other list interfaces
-	iter := NewSliceIterator()
-	txn := s.db.ReadTxn()
-	for id, namespace := range ids {
-		if strings.HasPrefix(id, prefix) {
-			watchCh, raw, err := txn.FirstWatch("csi_volumes", "id", namespace, id)
-			if err != nil {
-				return nil, fmt.Errorf("volume lookup failed: %s %v", id, err)
-			}
-			ws.Add(watchCh)
-			iter.Add(raw)
-		}
-	}
-
-	return iter, nil
-}
-
-// CSIVolumesByNamespace looks up the entire csi_volumes table
-func (s *StateStore) CSIVolumesByNamespace(ws memdb.WatchSet, namespace, prefix string) (memdb.ResultIterator, error) {
-	txn := s.db.ReadTxn()
-
-	return s.csiVolumesByNamespaceImpl(txn, ws, namespace, prefix)
-}
-
-func (s *StateStore) csiVolumesByNamespaceImpl(txn *txn, ws memdb.WatchSet, namespace, prefix string) (memdb.ResultIterator, error) {
-
-	iter, err := txn.Get("csi_volumes", "id_prefix", namespace, prefix)
-	if err != nil {
-		return nil, fmt.Errorf("volume lookup failed: %v", err)
-	}
-
-	ws.Add(iter.WatchCh())
-
-	return iter, nil
-}
-
-// CSIVolumeClaim updates the volume's claim count and allocation list
-func (s *StateStore) CSIVolumeClaim(index uint64, namespace, id string, claim *structs.CSIVolumeClaim) error {
-	txn := s.db.WriteTxn(index)
-	defer txn.Abort()
-
-	row, err := txn.First("csi_volumes", "id", namespace, id)
-	if err != nil {
-		return fmt.Errorf("volume lookup failed: %s: %v", id, err)
-	}
-	if row == nil {
-		return fmt.Errorf("volume not found: %s", id)
-	}
-
-	orig, ok := row.(*structs.CSIVolume)
-	if !ok {
-		return fmt.Errorf("volume row conversion error")
-	}
-
-	var alloc *structs.Allocation
-	if claim.State == structs.CSIVolumeClaimStateTaken {
-		alloc, err = s.allocByIDImpl(txn, nil, claim.AllocationID)
-		if err != nil {
-			s.logger.Error("AllocByID failed", "error", err)
-			return fmt.Errorf(structs.ErrUnknownAllocationPrefix)
-		}
-		if alloc == nil {
-			s.logger.Error("AllocByID failed to find alloc", "alloc_id", claim.AllocationID)
-			if err != nil {
-				return fmt.Errorf(structs.ErrUnknownAllocationPrefix)
-			}
-		}
-	}
-
-	volume, err := s.csiVolumeDenormalizePluginsTxn(txn, orig.Copy())
-	if err != nil {
-		return err
-	}
-	volume, err = s.csiVolumeDenormalizeTxn(txn, nil, volume)
-	if err != nil {
-		return err
-	}
-
-	// in the case of a job deregistration, there will be no allocation ID
-	// for the claim but we still want to write an updated index to the volume
-	// so that volume reaping is triggered
-	if claim.AllocationID != "" {
-		err = volume.Claim(claim, alloc)
-		if err != nil {
-			return err
-		}
-	}
-
-	volume.ModifyIndex = index
-
-	// Allocations are copy on write, so we want to keep the Allocation ID
-	// but we need to clear the pointer so that we don't store it when we
-	// write the volume to the state store. We'll get it from the db in
-	// denormalize.
-	for allocID := range volume.ReadAllocs {
-		volume.ReadAllocs[allocID] = nil
-	}
-	for allocID := range volume.WriteAllocs {
-		volume.WriteAllocs[allocID] = nil
-	}
-
-	if err = txn.Insert("csi_volumes", volume); err != nil {
-		return fmt.Errorf("volume update failed: %s: %v", id, err)
-	}
-
-	if err = txn.Insert("index", &IndexEntry{"csi_volumes", index}); err != nil {
-		return fmt.Errorf("index update failed: %v", err)
-	}
-
-	return txn.Commit()
-}
-
-// CSIVolumeDeregister removes the volume from the server
-func (s *StateStore) CSIVolumeDeregister(index uint64, namespace string, ids []string, force bool) error {
-	txn := s.db.WriteTxn(index)
-	defer txn.Abort()
-
-	for _, id := range ids {
-		existing, err := txn.First("csi_volumes", "id", namespace, id)
-		if err != nil {
-			return fmt.Errorf("volume lookup failed: %s: %v", id, err)
-		}
-
-		if existing == nil {
-			return fmt.Errorf("volume not found: %s", id)
-		}
-
-		vol, ok := existing.(*structs.CSIVolume)
-		if !ok {
-			return fmt.Errorf("volume row conversion error: %s", id)
-		}
-
-		// The common case for a volume deregister is when the volume is
-		// unused, but we can also let an operator intervene in the case where
-		// allocations have been stopped but claims can't be freed because
-		// ex. the plugins have all been removed.
-		if vol.InUse() {
-			if !force || !s.volSafeToForce(txn, vol) {
-				return fmt.Errorf("volume in use: %s", id)
-			}
-		}
-
-		if err = txn.Delete("csi_volumes", existing); err != nil {
-			return fmt.Errorf("volume delete failed: %s: %v", id, err)
-		}
-	}
-
-	if err := txn.Insert("index", &IndexEntry{"csi_volumes", index}); err != nil {
-		return fmt.Errorf("index update failed: %v", err)
-	}
-
-	return txn.Commit()
-}
-
-// volSafeToForce checks if the any of the remaining allocations
-// are in a non-terminal state.
-func (s *StateStore) volSafeToForce(txn Txn, v *structs.CSIVolume) bool {
-	v = v.Copy()
-	vol, err := s.csiVolumeDenormalizeTxn(txn, nil, v)
-	if err != nil {
-		return false
-	}
-
-	for _, alloc := range vol.ReadAllocs {
-		if alloc != nil && !alloc.TerminalStatus() {
-			return false
-		}
-	}
-	for _, alloc := range vol.WriteAllocs {
-		if alloc != nil && !alloc.TerminalStatus() {
-			return false
-		}
-	}
-	return true
-}
-
-// CSIVolumeDenormalizePlugins returns a CSIVolume with current health and
-// plugins, but without allocations.
-// Use this for current volume metadata, handling lists of volumes.
-// Use CSIVolumeDenormalize for volumes containing both health and current
-// allocations.
-func (s *StateStore) CSIVolumeDenormalizePlugins(ws memdb.WatchSet, vol *structs.CSIVolume) (*structs.CSIVolume, error) {
-	if vol == nil {
-		return nil, nil
-	}
-	txn := s.db.ReadTxn()
-	defer txn.Abort()
-	return s.csiVolumeDenormalizePluginsTxn(txn, vol)
-}
-
-// csiVolumeDenormalizePluginsTxn implements
-// CSIVolumeDenormalizePlugins, inside a transaction.
-func (s *StateStore) csiVolumeDenormalizePluginsTxn(txn Txn, vol *structs.CSIVolume) (*structs.CSIVolume, error) {
-	if vol == nil {
-		return nil, nil
-	}
-	plug, err := s.CSIPluginByIDTxn(txn, nil, vol.PluginID)
-	if err != nil {
-		return nil, fmt.Errorf("plugin lookup error: %s %v", vol.PluginID, err)
-	}
-	if plug == nil {
-		vol.ControllersHealthy = 0
-		vol.NodesHealthy = 0
-		vol.Schedulable = false
-		return vol, nil
-	}
-
-	vol.Provider = plug.Provider
-	vol.ProviderVersion = plug.Version
-	vol.ControllerRequired = plug.ControllerRequired
-	vol.ControllersHealthy = plug.ControllersHealthy
-	vol.NodesHealthy = plug.NodesHealthy
-
-	// This value may be stale, but stale is ok
-	vol.ControllersExpected = plug.ControllersExpected
-	vol.NodesExpected = plug.NodesExpected
-
-	vol.Schedulable = vol.NodesHealthy > 0
-	if vol.ControllerRequired {
-		vol.Schedulable = vol.ControllersHealthy > 0 && vol.Schedulable
-	}
-
-	return vol, nil
-}
-
-// CSIVolumeDenormalize returns a CSIVolume with its current
-// Allocations and Claims, including creating new PastClaims for
-// terminal or garbage collected allocations. This ensures we have a
-// consistent state. Note that it mutates the original volume and so
-// should always be called on a Copy after reading from the state
-// store.
-func (s *StateStore) CSIVolumeDenormalize(ws memdb.WatchSet, vol *structs.CSIVolume) (*structs.CSIVolume, error) {
-	txn := s.db.ReadTxn()
-	return s.csiVolumeDenormalizeTxn(txn, ws, vol)
-}
-
-// csiVolumeDenormalizeTxn implements CSIVolumeDenormalize inside a transaction
-func (s *StateStore) csiVolumeDenormalizeTxn(txn Txn, ws memdb.WatchSet, vol *structs.CSIVolume) (*structs.CSIVolume, error) {
-	if vol == nil {
-		return nil, nil
-	}
-
-	// note: denormalize mutates the maps we pass in!
-	denormalize := func(
-		currentAllocs map[string]*structs.Allocation,
-		currentClaims, pastClaims map[string]*structs.CSIVolumeClaim,
-		fallbackMode structs.CSIVolumeClaimMode) error {
-
-		for id := range currentAllocs {
-			a, err := s.allocByIDImpl(txn, ws, id)
-			if err != nil {
-				return err
-			}
-			pastClaim := pastClaims[id]
-			currentClaim := currentClaims[id]
-			if currentClaim == nil {
-				// COMPAT(1.4.0): the CSIVolumeClaim fields were added
-				// after 0.11.1, so claims made before that may be
-				// missing this value. No clusters should see this
-				// anymore, so warn nosily in the logs so that
-				// operators ask us about it. Remove this block and
-				// the now-unused fallbackMode parameter, and return
-				// an error if currentClaim is nil in 1.4.0
-				s.logger.Warn("volume was missing claim for allocation",
-					"volume_id", vol.ID, "alloc", id)
-				currentClaim = &structs.CSIVolumeClaim{
-					AllocationID: a.ID,
-					NodeID:       a.NodeID,
-					Mode:         fallbackMode,
-					State:        structs.CSIVolumeClaimStateTaken,
-				}
-				currentClaims[id] = currentClaim
-			}
-
-			currentAllocs[id] = a
-			if (a == nil || a.TerminalStatus()) && pastClaim == nil {
-				// the alloc is garbage collected but nothing has written a PastClaim,
-				// so create one now
-				pastClaim = &structs.CSIVolumeClaim{
-					AllocationID:   id,
-					NodeID:         currentClaim.NodeID,
-					Mode:           currentClaim.Mode,
-					State:          structs.CSIVolumeClaimStateUnpublishing,
-					AccessMode:     currentClaim.AccessMode,
-					AttachmentMode: currentClaim.AttachmentMode,
-				}
-				pastClaims[id] = pastClaim
-			}
-
-		}
-		return nil
-	}
-
-	err := denormalize(vol.ReadAllocs, vol.ReadClaims, vol.PastClaims,
-		structs.CSIVolumeClaimRead)
-	if err != nil {
-		return nil, err
-	}
-	err = denormalize(vol.WriteAllocs, vol.WriteClaims, vol.PastClaims,
-		structs.CSIVolumeClaimWrite)
-	if err != nil {
-		return nil, err
-	}
-
-	// COMPAT: the AccessMode and AttachmentMode fields were added to claims
-	// in 1.1.0, so claims made before that may be missing this value. In this
-	// case, the volume will already have AccessMode/AttachmentMode until it
-	// no longer has any claims, so set from those values
-	for _, claim := range vol.ReadClaims {
-		if claim.AccessMode == "" || claim.AttachmentMode == "" {
-			claim.AccessMode = vol.AccessMode
-			claim.AttachmentMode = vol.AttachmentMode
-		}
-	}
-	for _, claim := range vol.WriteClaims {
-		if claim.AccessMode == "" || claim.AttachmentMode == "" {
-			claim.AccessMode = vol.AccessMode
-			claim.AttachmentMode = vol.AttachmentMode
-		}
-	}
-
-	return vol, nil
-}
-
-// CSIPlugins returns the unfiltered list of all plugin health status
-func (s *StateStore) CSIPlugins(ws memdb.WatchSet) (memdb.ResultIterator, error) {
-	txn := s.db.ReadTxn()
-	defer txn.Abort()
-
-	iter, err := txn.Get("csi_plugins", "id")
-	if err != nil {
-		return nil, fmt.Errorf("csi_plugins lookup failed: %v", err)
-	}
-
-	ws.Add(iter.WatchCh())
-
-	return iter, nil
-}
-
-// CSIPluginsByIDPrefix supports search
-func (s *StateStore) CSIPluginsByIDPrefix(ws memdb.WatchSet, pluginID string) (memdb.ResultIterator, error) {
-	txn := s.db.ReadTxn()
-
-	iter, err := txn.Get("csi_plugins", "id_prefix", pluginID)
-	if err != nil {
-		return nil, err
-	}
-
-	ws.Add(iter.WatchCh())
-
-	return iter, nil
-}
-
-// CSIPluginByID returns a named CSIPlugin. This method creates a new
-// transaction so you should not call it from within another transaction.
-func (s *StateStore) CSIPluginByID(ws memdb.WatchSet, id string) (*structs.CSIPlugin, error) {
-	txn := s.db.ReadTxn()
-	plugin, err := s.CSIPluginByIDTxn(txn, ws, id)
-	if err != nil {
-		return nil, err
-	}
-	return plugin, nil
-}
-
-// CSIPluginByIDTxn returns a named CSIPlugin
-func (s *StateStore) CSIPluginByIDTxn(txn Txn, ws memdb.WatchSet, id string) (*structs.CSIPlugin, error) {
-
-	watchCh, obj, err := txn.FirstWatch("csi_plugins", "id", id)
-	if err != nil {
-		return nil, fmt.Errorf("csi_plugin lookup failed: %s %v", id, err)
-	}
-
-	ws.Add(watchCh)
-
-	if obj != nil {
-		return obj.(*structs.CSIPlugin), nil
-	}
-	return nil, nil
-}
-
-// CSIPluginDenormalize returns a CSIPlugin with allocation details. Always called on a copy of the plugin.
-func (s *StateStore) CSIPluginDenormalize(ws memdb.WatchSet, plug *structs.CSIPlugin) (*structs.CSIPlugin, error) {
-	txn := s.db.ReadTxn()
-	return s.CSIPluginDenormalizeTxn(txn, ws, plug)
-}
-
-func (s *StateStore) CSIPluginDenormalizeTxn(txn Txn, ws memdb.WatchSet, plug *structs.CSIPlugin) (*structs.CSIPlugin, error) {
-	if plug == nil {
-		return nil, nil
-	}
-
-	// Get the unique list of allocation ids
-	ids := map[string]struct{}{}
-	for _, info := range plug.Controllers {
-		ids[info.AllocID] = struct{}{}
-	}
-	for _, info := range plug.Nodes {
-		ids[info.AllocID] = struct{}{}
-	}
-
-	for id := range ids {
-		alloc, err := s.allocByIDImpl(txn, ws, id)
-		if err != nil {
-			return nil, err
-		}
-		if alloc == nil {
-			continue
-		}
-		plug.Allocations = append(plug.Allocations, alloc.Stub(nil))
-	}
-	sort.Slice(plug.Allocations, func(i, j int) bool {
-		return plug.Allocations[i].ModifyIndex > plug.Allocations[j].ModifyIndex
-	})
-
-	return plug, nil
-}
-
-// UpsertCSIPlugin writes the plugin to the state store. Note: there
-// is currently no raft message for this, as it's intended to support
-// testing use cases.
-func (s *StateStore) UpsertCSIPlugin(index uint64, plug *structs.CSIPlugin) error {
-	txn := s.db.WriteTxn(index)
-	defer txn.Abort()
-
-	existing, err := txn.First("csi_plugins", "id", plug.ID)
-	if err != nil {
-		return fmt.Errorf("csi_plugin lookup error: %s %v", plug.ID, err)
-	}
-
-	plug.ModifyIndex = index
-	if existing != nil {
-		plug.CreateIndex = existing.(*structs.CSIPlugin).CreateIndex
-	}
-
-	err = txn.Insert("csi_plugins", plug)
-	if err != nil {
-		return fmt.Errorf("csi_plugins insert error: %v", err)
-	}
-	if err := txn.Insert("index", &IndexEntry{"csi_plugins", index}); err != nil {
-		return fmt.Errorf("index update failed: %v", err)
-	}
-	return txn.Commit()
-}
-
-// DeleteCSIPlugin deletes the plugin if it's not in use.
-func (s *StateStore) DeleteCSIPlugin(index uint64, id string) error {
-	txn := s.db.WriteTxn(index)
-	defer txn.Abort()
-
-	plug, err := s.CSIPluginByIDTxn(txn, nil, id)
-	if err != nil {
-		return err
-	}
-
-	if plug == nil {
-		return nil
-	}
-
-	plug, err = s.CSIPluginDenormalizeTxn(txn, nil, plug.Copy())
-	if err != nil {
-		return err
-	}
-	if !plug.IsEmpty() {
-		return fmt.Errorf("plugin in use")
-	}
-
-	err = txn.Delete("csi_plugins", plug)
-	if err != nil {
-		return fmt.Errorf("csi_plugins delete error: %v", err)
-	}
-	return txn.Commit()
 }
 
 // UpsertPeriodicLaunch is used to register a launch or update it.
@@ -3823,10 +2831,6 @@ func (s *StateStore) nestedUpdateAllocFromClient(txn *txn, index uint64, alloc *
 		return err
 	}
 
-	if err := s.updatePluginForTerminalAlloc(index, copyAlloc, txn); err != nil {
-		return err
-	}
-
 	// Update the allocation
 	if err := txn.Insert("allocs", copyAlloc); err != nil {
 		return fmt.Errorf("alloc insert failed: %v", err)
@@ -3952,10 +2956,6 @@ func (s *StateStore) upsertAllocsImpl(index uint64, allocs []*structs.Allocation
 		}
 
 		if err := s.updateEntWithAlloc(index, alloc, exist, txn); err != nil {
-			return err
-		}
-
-		if err := s.updatePluginForTerminalAlloc(index, alloc, txn); err != nil {
 			return err
 		}
 
@@ -5013,7 +4013,6 @@ func (s *StateStore) ReconcileJobSummaries(index uint64) error {
 	if err != nil {
 		return err
 	}
-	// COMPAT: Remove after 0.11
 	// Iterate over jobs to build a list of parent jobs and their children
 	parentMap := make(map[string][]*structs.Job)
 	for {
@@ -5035,6 +4034,7 @@ func (s *StateStore) ReconcileJobSummaries(index uint64) error {
 		return err
 	}
 
+	// semscope: allow(NASA-P10-02) The loop ends when the iterator has no more jobs. The table is finite.
 	for {
 		rawJob := iter.Next()
 		if rawJob == nil {
@@ -5043,10 +4043,8 @@ func (s *StateStore) ReconcileJobSummaries(index uint64) error {
 		job := rawJob.(*structs.Job)
 
 		if job.IsParameterized() || job.IsPeriodic() {
-			// COMPAT: Remove after 0.11
-
-			// The following block of code fixes incorrect child summaries due to a bug
-			// See https://github.com/hashicorp/nomad/issues/3886 for details
+			// A periodic or parameterized job is a parent job. Its summary
+			// counts its child jobs, not allocations.
 			rawSummary, err := txn.First("job_summary", "id", job.Namespace, job.ID)
 			if err != nil {
 				return err
@@ -5529,69 +4527,6 @@ func (s *StateStore) pruneJobSubmissions(namespace, jobID string, txn *txn) erro
 	return nil
 }
 
-// updateJobCSIPlugins runs on job update, and indexes the job in the plugin
-func (s *StateStore) updateJobCSIPlugins(index uint64, job, prev *structs.Job, txn *txn) error {
-	plugIns := make(map[string]*structs.CSIPlugin)
-
-	upsertFn := func(job *structs.Job, delete bool) error {
-		for _, tg := range job.TaskGroups {
-			for _, t := range tg.Tasks {
-				if t.CSIPluginConfig == nil {
-					continue
-				}
-
-				plugIn, ok := plugIns[t.CSIPluginConfig.ID]
-				if !ok {
-					p, err := s.CSIPluginByIDTxn(txn, nil, t.CSIPluginConfig.ID)
-					if err != nil {
-						return err
-					}
-					if p == nil {
-						plugIn = structs.NewCSIPlugin(t.CSIPluginConfig.ID, index)
-					} else {
-						plugIn = p.Copy()
-						plugIn.ModifyIndex = index
-					}
-					plugIns[plugIn.ID] = plugIn
-				}
-
-				if delete {
-					plugIn.DeleteJob(job, nil)
-				} else {
-					plugIn.AddJob(job, nil)
-				}
-			}
-		}
-
-		return nil
-	}
-
-	if prev != nil {
-		err := upsertFn(prev, true)
-		if err != nil {
-			return err
-		}
-	}
-
-	err := upsertFn(job, false)
-	if err != nil {
-		return err
-	}
-
-	for _, plugIn := range plugIns {
-		err = txn.Insert("csi_plugins", plugIn)
-		if err != nil {
-			return fmt.Errorf("csi_plugins insert error: %v", err)
-		}
-	}
-
-	if err := txn.Insert("index", &IndexEntry{"csi_plugins", index}); err != nil {
-		return fmt.Errorf("index update failed: %v", err)
-	}
-
-	return nil
-}
-
 // updateDeploymentWithAlloc is used to update the deployment state associated
 // with the given allocation. The passed alloc may be updated if the deployment
 // status has changed to capture the modify index at which it has changed.
@@ -5809,8 +4744,6 @@ func (s *StateStore) updateSummaryWithAlloc(index uint64, alloc *structs.Allocat
 	if summaryChanged {
 		jobSummary.ModifyIndex = index
 
-		s.updatePluginWithJobSummary(index, jobSummary, alloc, txn)
-
 		// Update the indexes table for job summary
 		if err := txn.Insert("index", &IndexEntry{"job_summary", index}); err != nil {
 			return fmt.Errorf("index update failed: %v", err)
@@ -5818,79 +4751,6 @@ func (s *StateStore) updateSummaryWithAlloc(index uint64, alloc *structs.Allocat
 
 		if err := txn.Insert("job_summary", jobSummary); err != nil {
 			return fmt.Errorf("updating job summary failed: %v", err)
-		}
-	}
-
-	return nil
-}
-
-// updatePluginForTerminalAlloc updates the CSI plugins for an alloc when the
-// allocation is updated or inserted with a terminal server status.
-func (s *StateStore) updatePluginForTerminalAlloc(index uint64, alloc *structs.Allocation,
-	txn *txn) error {
-
-	if !alloc.ServerTerminalStatus() {
-		return nil
-	}
-
-	tg := alloc.Job.LookupTaskGroup(alloc.TaskGroup)
-	for _, t := range tg.Tasks {
-		if t.CSIPluginConfig != nil {
-			pluginID := t.CSIPluginConfig.ID
-			plug, err := s.CSIPluginByIDTxn(txn, nil, pluginID)
-			if err != nil {
-				return err
-			}
-			if plug == nil {
-				// plugin may not have been created because it never
-				// became healthy, just move on
-				return nil
-			}
-			plug = plug.Copy()
-			err = plug.DeleteAlloc(alloc.ID, alloc.NodeID)
-			if err != nil {
-				return err
-			}
-			err = updateOrGCPlugin(index, txn, plug)
-			if err != nil {
-				return err
-			}
-		}
-	}
-
-	return nil
-}
-
-// updatePluginWithJobSummary updates the CSI plugins for a job when the
-// job summary is updated by an alloc
-func (s *StateStore) updatePluginWithJobSummary(index uint64, summary *structs.JobSummary, alloc *structs.Allocation,
-	txn *txn) error {
-
-	tg := alloc.Job.LookupTaskGroup(alloc.TaskGroup)
-	if tg == nil {
-		return nil
-	}
-
-	for _, t := range tg.Tasks {
-		if t.CSIPluginConfig != nil {
-			pluginID := t.CSIPluginConfig.ID
-			plug, err := s.CSIPluginByIDTxn(txn, nil, pluginID)
-			if err != nil {
-				return err
-			}
-			if plug == nil {
-				plug = structs.NewCSIPlugin(pluginID, index)
-			} else {
-				plug = plug.Copy()
-			}
-
-			plug.UpdateExpectedWithJob(alloc.Job, summary,
-				alloc.Job.Status == structs.JobStatusDead)
-
-			err = updateOrGCPlugin(index, txn, plug)
-			if err != nil {
-				return err
-			}
 		}
 	}
 
@@ -6252,136 +5112,6 @@ func (s *StateStore) BootstrapACLTokens(msgType structs.MessageType, index uint6
 		return fmt.Errorf("index update failed: %v", err)
 	}
 	return txn.Commit()
-}
-
-// UpsertOneTimeToken is used to create or update a set of ACL
-// tokens. Validating that we're not upserting an already-expired token is
-// made the responsibility of the caller to facilitate testing.
-func (s *StateStore) UpsertOneTimeToken(msgType structs.MessageType, index uint64, token *structs.OneTimeToken) error {
-	txn := s.db.WriteTxnMsgT(msgType, index)
-	defer txn.Abort()
-
-	// we expect the RPC call to set the ExpiresAt
-	if token.ExpiresAt.IsZero() {
-		return fmt.Errorf("one-time token must have an ExpiresAt time")
-	}
-
-	// Update all the indexes
-	token.CreateIndex = index
-	token.ModifyIndex = index
-
-	// Create the token
-	if err := txn.Insert("one_time_token", token); err != nil {
-		return fmt.Errorf("upserting one-time token failed: %v", err)
-	}
-
-	// Update the indexes table
-	if err := txn.Insert("index", &IndexEntry{"one_time_token", index}); err != nil {
-		return fmt.Errorf("index update failed: %v", err)
-	}
-	return txn.Commit()
-}
-
-// DeleteOneTimeTokens deletes the tokens with the given ACLToken Accessor IDs
-func (s *StateStore) DeleteOneTimeTokens(msgType structs.MessageType, index uint64, ids []string) error {
-	txn := s.db.WriteTxnMsgT(msgType, index)
-	defer txn.Abort()
-
-	var deleted int
-	for _, id := range ids {
-		d, err := txn.DeleteAll("one_time_token", "id", id)
-		if err != nil {
-			return fmt.Errorf("deleting one-time token failed: %v", err)
-		}
-		deleted += d
-	}
-
-	if deleted > 0 {
-		if err := txn.Insert("index", &IndexEntry{"one_time_token", index}); err != nil {
-			return fmt.Errorf("index update failed: %v", err)
-		}
-	}
-	return txn.Commit()
-}
-
-// ExpireOneTimeTokens deletes tokens that have expired
-func (s *StateStore) ExpireOneTimeTokens(msgType structs.MessageType, index uint64, timestamp time.Time) error {
-	txn := s.db.WriteTxnMsgT(msgType, index)
-	defer txn.Abort()
-
-	iter, err := s.oneTimeTokensExpiredTxn(txn, nil, timestamp)
-	if err != nil {
-		return err
-	}
-
-	var deleted int
-	for {
-		raw := iter.Next()
-		if raw == nil {
-			break
-		}
-		ott, ok := raw.(*structs.OneTimeToken)
-		if !ok || ott == nil {
-			return fmt.Errorf("could not decode one-time token")
-		}
-		d, err := txn.DeleteAll("one_time_token", "secret", ott.OneTimeSecretID)
-		if err != nil {
-			return fmt.Errorf("deleting one-time token failed: %v", err)
-		}
-		deleted += d
-	}
-
-	if deleted > 0 {
-		if err := txn.Insert("index", &IndexEntry{"one_time_token", index}); err != nil {
-			return fmt.Errorf("index update failed: %v", err)
-		}
-	}
-	return txn.Commit()
-}
-
-// oneTimeTokensExpiredTxn returns an iterator over all expired one-time tokens
-func (s *StateStore) oneTimeTokensExpiredTxn(txn *txn, ws memdb.WatchSet, timestamp time.Time) (memdb.ResultIterator, error) {
-	iter, err := txn.Get("one_time_token", "id")
-	if err != nil {
-		return nil, fmt.Errorf("one-time token lookup failed: %v", err)
-	}
-
-	ws.Add(iter.WatchCh())
-	iter = memdb.NewFilterIterator(iter, expiredOneTimeTokenFilter(timestamp))
-	return iter, nil
-}
-
-// OneTimeTokenBySecret is used to lookup a token by secret
-func (s *StateStore) OneTimeTokenBySecret(ws memdb.WatchSet, secret string) (*structs.OneTimeToken, error) {
-	if secret == "" {
-		return nil, fmt.Errorf("one-time token lookup failed: missing secret")
-	}
-
-	txn := s.db.ReadTxn()
-
-	watchCh, existing, err := txn.FirstWatch("one_time_token", "secret", secret)
-	if err != nil {
-		return nil, fmt.Errorf("one-time token lookup failed: %v", err)
-	}
-	ws.Add(watchCh)
-
-	if existing != nil {
-		return existing.(*structs.OneTimeToken), nil
-	}
-	return nil, nil
-}
-
-// expiredOneTimeTokenFilter returns a filter function that returns only
-// expired one-time tokens
-func expiredOneTimeTokenFilter(now time.Time) func(interface{}) bool {
-	return func(raw interface{}) bool {
-		ott, ok := raw.(*structs.OneTimeToken)
-		if !ok {
-			return true
-		}
-
-		return ott.ExpiresAt.After(now)
-	}
 }
 
 // SchedulerConfig is used to get the current Scheduler configuration.
@@ -6791,28 +5521,6 @@ func (s *StateStore) DeleteNamespaces(index uint64, names []string) error {
 			}
 		}
 
-		vIter, err := s.csiVolumesByNamespaceImpl(txn, nil, name, "")
-		if err != nil {
-			return err
-		}
-		rawVol := vIter.Next()
-		if rawVol != nil {
-			vol := rawVol.(*structs.CSIVolume)
-			return fmt.Errorf("namespace %q contains at least one CSI volume %q. "+
-				"All CSI volumes in namespace must be deleted before it can be deleted", name, vol.ID)
-		}
-
-		varIter, err := s.getVariablesByNamespaceImpl(txn, nil, name)
-		if err != nil {
-			return err
-		}
-		if varIter.Next() != nil {
-			// unlike job/volume, don't show the path here because the user may
-			// not have List permissions on the vars in this namespace
-			return fmt.Errorf("namespace %q contains at least one variable. "+
-				"All variables in namespace must be deleted before it can be deleted", name)
-		}
-
 		// Delete the namespace
 		if err := txn.Delete(TableNamespaces, existing); err != nil {
 			return fmt.Errorf("namespace deletion failed: %v", err)
@@ -7082,6 +5790,23 @@ func (s *StateSnapshot) DenormalizeAllocationSlice(allocs []*structs.Allocation)
 	return s.DenormalizeAllocationDiffSlice(allocDiffs)
 }
 
+// clientStatusStates returns the state records of alloc with a record for the
+// new client status of the diff. The record uses the time of the diff, so that
+// each server records the same time. The records do not change if the client
+// status is the same or if the diff has no time.
+func clientStatusStates(alloc *structs.Allocation, allocDiff *structs.AllocationDiff) []*structs.AllocState {
+	if allocDiff.ClientStatus == alloc.ClientStatus || allocDiff.ModifyTime == 0 {
+		return alloc.AllocStates
+	}
+	states := make([]*structs.AllocState, 0, len(alloc.AllocStates)+1)
+	states = append(states, alloc.AllocStates...)
+	return append(states, &structs.AllocState{
+		Field: structs.AllocStateFieldClientStatus,
+		Value: allocDiff.ClientStatus,
+		Time:  time.Unix(0, allocDiff.ModifyTime).UTC(),
+	})
+}
+
 // DenormalizeAllocationDiffSlice queries the Allocation for each AllocationDiff and merges
 // the updated attributes with the existing Allocation, and attaches the Job provided.
 //
@@ -7113,6 +5838,7 @@ func (s *StateSnapshot) DenormalizeAllocationDiffSlice(allocDiffs []*structs.All
 			allocCopy.DesiredDescription = allocDiff.DesiredDescription
 			allocCopy.DesiredStatus = structs.AllocDesiredStatusStop
 			if allocDiff.ClientStatus != "" {
+				allocCopy.AllocStates = clientStatusStates(alloc, allocDiff)
 				allocCopy.ClientStatus = allocDiff.ClientStatus
 			}
 			if allocDiff.FollowupEvalID != "" {
@@ -7137,7 +5863,7 @@ func getPreemptedAllocDesiredDescription(preemptedByAllocID string) string {
 }
 
 // UpsertRootKeyMeta saves root key meta or updates it in-place.
-func (s *StateStore) UpsertRootKeyMeta(index uint64, rootKeyMeta *structs.RootKeyMeta, rekey bool) error {
+func (s *StateStore) UpsertRootKeyMeta(index uint64, rootKeyMeta *structs.RootKeyMeta) error {
 	txn := s.db.WriteTxn(index)
 	defer txn.Abort()
 
@@ -7160,49 +5886,11 @@ func (s *StateStore) UpsertRootKeyMeta(index uint64, rootKeyMeta *structs.RootKe
 	}
 	rootKeyMeta.ModifyIndex = index
 
-	if rekey && !isRotation {
-		return fmt.Errorf("cannot rekey without setting the new key active")
-	}
-
 	// if the upsert is for a newly-active key, we need to set all the
 	// other keys as inactive in the same transaction.
 	if isRotation {
-		iter, err := txn.Get(TableRootKeyMeta, indexID)
-		if err != nil {
+		if err := deactivateRootKeys(txn, index); err != nil {
 			return err
-		}
-		for {
-			raw := iter.Next()
-			if raw == nil {
-				break
-			}
-			key := raw.(*structs.RootKeyMeta)
-			modified := false
-
-			switch key.State {
-			case structs.RootKeyStateInactive:
-				if rekey {
-					key.SetRekeying()
-					modified = true
-				}
-			case structs.RootKeyStateActive:
-				if rekey {
-					key.SetRekeying()
-				} else {
-					key.SetInactive()
-				}
-				modified = true
-			case structs.RootKeyStateRekeying, structs.RootKeyStateDeprecated:
-				// nothing to do
-			}
-
-			if modified {
-				key.ModifyIndex = index
-				if err := txn.Insert(TableRootKeyMeta, key); err != nil {
-					return err
-				}
-			}
-
 		}
 	}
 
@@ -7215,6 +5903,31 @@ func (s *StateStore) UpsertRootKeyMeta(index uint64, rootKeyMeta *structs.RootKe
 		return fmt.Errorf("index update failed: %v", err)
 	}
 	return txn.Commit()
+}
+
+// deactivateRootKeys sets each active root key to inactive at index. The
+// keyring holds few keys, and the iterator ends after the last one.
+func deactivateRootKeys(txn *txn, index uint64) error {
+	iter, err := txn.Get(TableRootKeyMeta, indexID)
+	if err != nil {
+		return err
+	}
+	for raw := iter.Next(); raw != nil; raw = iter.Next() {
+		key, ok := raw.(*structs.RootKeyMeta)
+		if !ok {
+			return fmt.Errorf("unexpected type %T in the root key table", raw)
+		}
+		if !key.Active() {
+			continue
+		}
+		inactive := key.Copy()
+		inactive.SetInactive()
+		inactive.ModifyIndex = index
+		if err := txn.Insert(TableRootKeyMeta, inactive); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // DeleteRootKeyMeta deletes a single root key, or returns an error if
@@ -7296,7 +6009,7 @@ func (s *StateStore) GetActiveRootKeyMeta(ws memdb.WatchSet) (*structs.RootKeyMe
 }
 
 // IsRootKeyMetaInUse determines whether a key has been used to sign a workload
-// identity for a live allocation or encrypt any variables
+// identity for a live allocation
 func (s *StateStore) IsRootKeyMetaInUse(keyID string) (bool, error) {
 	txn := s.db.ReadTxn()
 
@@ -7305,18 +6018,5 @@ func (s *StateStore) IsRootKeyMetaInUse(keyID string) (bool, error) {
 		return false, err
 	}
 	alloc := iter.Next()
-	if alloc != nil {
-		return true, nil
-	}
-
-	iter, err = txn.Get(TableVariables, indexKeyID, keyID)
-	if err != nil {
-		return false, err
-	}
-	variable := iter.Next()
-	if variable != nil {
-		return true, nil
-	}
-
-	return false, nil
+	return alloc != nil, nil
 }

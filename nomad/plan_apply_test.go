@@ -67,7 +67,8 @@ func testRegisterJob(t *testing.T, s *Server, j *structs.Job) {
 	}
 }
 
-// COMPAT 0.11: Tests the older unoptimized code path for applyPlan
+// TestPlanApply_applyPlan applies a plan with full allocations in
+// NodeUpdate and NodeAllocation.
 func TestPlanApply_applyPlan(t *testing.T) {
 	ci.Parallel(t)
 
@@ -465,6 +466,15 @@ func TestPlanApply_EvalPlan_Preemption(t *testing.T) {
 	preemptedAlloc.NodeID = node.ID
 	preemptedAlloc.AllocatedResources = &structs.AllocatedResources{
 		Shared: structs.AllocatedSharedResources{
+			Networks: []*structs.NetworkResource{
+				{
+					Device:        "eth0",
+					IP:            "192.168.0.100",
+					ReservedPorts: []structs.Port{{Label: "admin", Value: 5000}},
+					MBits:         800,
+					DynamicPorts:  []structs.Port{{Label: "http", Value: 9876}},
+				},
+			},
 			DiskMB: 25 * 1024,
 		},
 		Tasks: map[string]*structs.AllocatedTaskResources{
@@ -474,15 +484,6 @@ func TestPlanApply_EvalPlan_Preemption(t *testing.T) {
 				},
 				Memory: structs.AllocatedMemoryResources{
 					MemoryMB: 4000,
-				},
-				Networks: []*structs.NetworkResource{
-					{
-						Device:        "eth0",
-						IP:            "192.168.0.100",
-						ReservedPorts: []structs.Port{{Label: "admin", Value: 5000}},
-						MBits:         800,
-						DynamicPorts:  []structs.Port{{Label: "http", Value: 9876}},
-					},
 				},
 			},
 		},
@@ -494,6 +495,15 @@ func TestPlanApply_EvalPlan_Preemption(t *testing.T) {
 	alloc := mock.Alloc()
 	alloc.AllocatedResources = &structs.AllocatedResources{
 		Shared: structs.AllocatedSharedResources{
+			Networks: []*structs.NetworkResource{
+				{
+					Device:        "eth0",
+					IP:            "192.168.0.100",
+					ReservedPorts: []structs.Port{{Label: "admin", Value: 5000}},
+					MBits:         800,
+					DynamicPorts:  []structs.Port{{Label: "http", Value: 9876}},
+				},
+			},
 			DiskMB: 24 * 1024,
 		},
 		Tasks: map[string]*structs.AllocatedTaskResources{
@@ -503,15 +513,6 @@ func TestPlanApply_EvalPlan_Preemption(t *testing.T) {
 				},
 				Memory: structs.AllocatedMemoryResources{
 					MemoryMB: 3200,
-				},
-				Networks: []*structs.NetworkResource{
-					{
-						Device:        "eth0",
-						IP:            "192.168.0.100",
-						ReservedPorts: []structs.Port{{Label: "admin", Value: 5000}},
-						MBits:         800,
-						DynamicPorts:  []structs.Port{{Label: "http", Value: 9876}},
-					},
 				},
 			},
 		},
@@ -832,7 +833,8 @@ func TestPlanApply_EvalNodePlan_NodeFull_Device(t *testing.T) {
 
 	// Alloc2 tries to use the same device
 	alloc2 := mock.Alloc()
-	alloc2.AllocatedResources.Tasks["web"].Networks = nil
+	alloc2.AllocatedResources.Shared.Networks = nil
+	alloc2.AllocatedResources.Shared.Ports = nil
 	alloc2.AllocatedResources.Tasks["web"].Devices = []*structs.AllocatedDeviceResource{
 		{
 			Type:      "gpu",
@@ -864,7 +866,6 @@ func TestPlanApply_EvalNodePlan_UpdateExisting(t *testing.T) {
 	state := testStateStore(t)
 	node := mock.Node()
 	node.ReservedResources = nil
-	node.Reserved = nil
 	alloc.NodeID = node.ID
 	alloc.AllocatedResources = structs.NodeResourcesToAllocatedResources(node.NodeResources)
 	state.UpsertNode(structs.MsgTypeTestSetup, 1000, node)
@@ -896,7 +897,6 @@ func TestPlanApply_EvalNodePlan_UpdateExisting_Ineligible(t *testing.T) {
 	state := testStateStore(t)
 	node := mock.Node()
 	node.ReservedResources = nil
-	node.Reserved = nil
 	node.SchedulingEligibility = structs.NodeSchedulingIneligible
 	alloc.NodeID = node.ID
 	alloc.AllocatedResources = structs.NodeResourcesToAllocatedResources(node.NodeResources)

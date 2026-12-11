@@ -95,14 +95,11 @@ func HostVolumeSliceMerge(a, b []*ClientHostVolumeConfig) []*ClientHostVolumeCon
 
 // VolumeRequest is a representation of a storage volume that a TaskGroup wishes to use.
 type VolumeRequest struct {
-	Name           string
-	Type           string
-	Source         string
-	ReadOnly       bool
-	AccessMode     CSIVolumeAccessMode
-	AttachmentMode CSIVolumeAttachmentMode
-	MountOptions   *CSIMountOptions
-	PerAlloc       bool
+	Name     string
+	Type     string
+	Source   string
+	ReadOnly bool
+	PerAlloc bool
 }
 
 func (v *VolumeRequest) Equal(o *VolumeRequest) bool {
@@ -118,22 +115,17 @@ func (v *VolumeRequest) Equal(o *VolumeRequest) bool {
 		return false
 	case v.ReadOnly != o.ReadOnly:
 		return false
-	case v.AccessMode != o.AccessMode:
-		return false
-	case v.AttachmentMode != o.AttachmentMode:
-		return false
-	case !v.MountOptions.Equal(o.MountOptions):
-		return false
 	case v.PerAlloc != o.PerAlloc:
 		return false
 	}
 	return true
 }
 
-func (v *VolumeRequest) Validate(jobType string, taskGroupCount, canaries int) error {
-	if !(v.Type == VolumeTypeHost ||
-		v.Type == VolumeTypeCSI) {
-		return fmt.Errorf("volume has unrecognized type %s", v.Type)
+//nolint:revive // STE does not approve the method name, so the method has no doc comment.
+func (v *VolumeRequest) Validate(jobType string, canaries int) error {
+	// Host volumes are the only type. Phase 2 removed CSI (ADR-0022).
+	if v.Type != VolumeTypeHost {
+		return fmt.Errorf("volume type must be %q; not %q", VolumeTypeHost, v.Type)
 	}
 
 	var mErr multierror.Error
@@ -152,59 +144,6 @@ func (v *VolumeRequest) Validate(jobType string, taskGroupCount, canaries int) e
 			addErr("volume cannot be per_alloc when canaries are in use")
 		}
 	}
-
-	switch v.Type {
-
-	case VolumeTypeHost:
-		if v.AttachmentMode != CSIVolumeAttachmentModeUnknown {
-			addErr("host volumes cannot have an attachment mode")
-		}
-		if v.AccessMode != CSIVolumeAccessModeUnknown {
-			addErr("host volumes cannot have an access mode")
-		}
-		if v.MountOptions != nil {
-			addErr("host volumes cannot have mount options")
-		}
-
-	case VolumeTypeCSI:
-
-		switch v.AttachmentMode {
-		case CSIVolumeAttachmentModeUnknown:
-			addErr("CSI volumes must have an attachment mode")
-		case CSIVolumeAttachmentModeBlockDevice:
-			if v.MountOptions != nil {
-				addErr("block devices cannot have mount options")
-			}
-		}
-
-		switch v.AccessMode {
-		case CSIVolumeAccessModeUnknown:
-			addErr("CSI volumes must have an access mode")
-		case CSIVolumeAccessModeSingleNodeReader:
-			if !v.ReadOnly {
-				addErr("%s volumes must be read-only", v.AccessMode)
-			}
-			if taskGroupCount > 1 && !v.PerAlloc {
-				addErr("volume with %s access mode allows only one reader", v.AccessMode)
-			}
-		case CSIVolumeAccessModeSingleNodeWriter:
-			// note: we allow read-only mount of this volume, but only one
-			if taskGroupCount > 1 && !v.PerAlloc {
-				addErr("volume with %s access mode allows only one reader or writer", v.AccessMode)
-			}
-		case CSIVolumeAccessModeMultiNodeReader:
-			if !v.ReadOnly {
-				addErr("%s volumes must be read-only", v.AccessMode)
-			}
-		case CSIVolumeAccessModeMultiNodeSingleWriter:
-			if !v.ReadOnly && taskGroupCount > 1 && !v.PerAlloc {
-				addErr("volume with %s access mode allows only one writer", v.AccessMode)
-			}
-		case CSIVolumeAccessModeMultiNodeMultiWriter:
-			// note: we intentionally allow read-only mount of this mode
-		}
-	}
-
 	return mErr.ErrorOrNil()
 }
 
@@ -214,11 +153,6 @@ func (v *VolumeRequest) Copy() *VolumeRequest {
 	}
 	nv := new(VolumeRequest)
 	*nv = *v
-
-	if v.MountOptions != nil {
-		nv.MountOptions = v.MountOptions.Copy()
-	}
-
 	return nv
 }
 

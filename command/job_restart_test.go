@@ -1125,10 +1125,6 @@ func TestJobRestartCommand_shutdownDelay_reschedule(t *testing.T) {
 			job.TaskGroups[0].Count = pointer.Of(2)
 			job.TaskGroups[0].Tasks[0].Config["run_for"] = "10m"
 			job.TaskGroups[0].Tasks[0].ShutdownDelay = shutdownDelay
-			job.TaskGroups[0].Tasks[0].Services = []*api.Service{{
-				Name:     "service",
-				Provider: "nomad",
-			}}
 
 			resp, _, err := client.Jobs().Register(job, nil)
 			must.NoError(t, err)
@@ -1182,9 +1178,9 @@ func TestJobRestartCommand_shutdownDelay_reschedule(t *testing.T) {
 					if tc.shutdownDelay {
 						must.GreaterEq(t, shutdownDelay, time.Duration(diff))
 					} else {
-						// Add a bit of slack to account for the actual
-						// shutdown time of the task.
-						must.Between(t, shutdownDelay, time.Duration(diff), shutdownDelay+time.Second)
+						// Nomad 1.6.1 did not send -no-shutdown-delay, so
+						// this test expected the delay here too.
+						must.Less(t, shutdownDelay, time.Duration(diff))
 					}
 				}
 			}

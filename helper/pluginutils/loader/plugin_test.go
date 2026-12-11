@@ -5,94 +5,13 @@ package loader
 
 import (
 	"context"
-	"flag"
-	"fmt"
-	"os"
-	"testing"
 	"time"
 
 	log "github.com/hashicorp/go-hclog"
-	plugin "github.com/hashicorp/go-plugin"
 	"github.com/hashicorp/nomad/plugins/base"
 	"github.com/hashicorp/nomad/plugins/device"
 	"github.com/hashicorp/nomad/plugins/shared/hclspec"
 )
-
-type stringSliceFlags []string
-
-func (i *stringSliceFlags) String() string {
-	return "my string representation"
-}
-
-func (i *stringSliceFlags) Set(value string) error {
-	*i = append(*i, value)
-	return nil
-}
-
-// TestMain runs either the tests or runs a mock plugin based on the passed
-// flags
-func TestMain(m *testing.M) {
-	var plugin, configSchema bool
-	var name, pluginType, pluginVersion string
-	var pluginApiVersions stringSliceFlags
-	flag.BoolVar(&plugin, "plugin", false, "run binary as a plugin")
-	flag.BoolVar(&configSchema, "config-schema", true, "return a config schema")
-	flag.StringVar(&name, "name", "", "plugin name")
-	flag.StringVar(&pluginType, "type", "", "plugin type")
-	flag.StringVar(&pluginVersion, "version", "", "plugin version")
-	flag.Var(&pluginApiVersions, "api-version", "supported plugin API version")
-	flag.Parse()
-
-	if plugin {
-		if err := pluginMain(name, pluginType, pluginVersion, pluginApiVersions, configSchema); err != nil {
-			fmt.Println(err.Error())
-			os.Exit(1)
-		}
-	} else {
-		os.Exit(m.Run())
-	}
-}
-
-// pluginMain starts a mock plugin using the passed parameters
-func pluginMain(name, pluginType, version string, apiVersions []string, config bool) error {
-	// Validate passed parameters
-	if name == "" || pluginType == "" {
-		return fmt.Errorf("name and plugin type must be specified")
-	}
-
-	switch pluginType {
-	case base.PluginTypeDevice:
-	default:
-		return fmt.Errorf("unsupported plugin type %q", pluginType)
-	}
-
-	// Create the mock plugin
-	m := &mockPlugin{
-		name:         name,
-		ptype:        pluginType,
-		version:      version,
-		apiVersions:  apiVersions,
-		configSchema: config,
-	}
-
-	// Build the plugin map
-	pmap := map[string]plugin.Plugin{
-		base.PluginTypeBase: &base.PluginBase{Impl: m},
-	}
-	switch pluginType {
-	case base.PluginTypeDevice:
-		pmap[base.PluginTypeDevice] = &device.PluginDevice{Impl: m}
-	}
-
-	// Serve the plugin
-	plugin.Serve(&plugin.ServeConfig{
-		HandshakeConfig: base.Handshake,
-		Plugins:         pmap,
-		GRPCServer:      plugin.DefaultGRPCServer,
-	})
-
-	return nil
-}
 
 // mockFactory returns a PluginFactory method which creates the mock plugin with
 // the passed parameters

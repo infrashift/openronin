@@ -6,10 +6,6 @@ package state
 import (
 	arstate "github.com/hashicorp/nomad/client/allocrunner/state"
 	"github.com/hashicorp/nomad/client/allocrunner/taskrunner/state"
-	dmstate "github.com/hashicorp/nomad/client/devicemanager/state"
-	"github.com/hashicorp/nomad/client/dynamicplugins"
-	driverstate "github.com/hashicorp/nomad/client/pluginmanager/drivermanager/state"
-	"github.com/hashicorp/nomad/client/serviceregistration/checks"
 	cstructs "github.com/hashicorp/nomad/client/structs"
 	"github.com/hashicorp/nomad/nomad/structs"
 )
@@ -19,10 +15,9 @@ type StateDB interface {
 	// Name of implementation.
 	Name() string
 
-	// Upgrade ensures the layout of the database is at the latest version
-	// or returns an error. Corrupt data will be dropped when possible.
-	// Errors should be considered critical and unrecoverable.
-	Upgrade() error
+	// CheckVersion returns an error if the layout version of the database
+	// is not the version of this agent.
+	CheckVersion() error
 
 	// GetAllAllocations returns all valid allocations and a map of
 	// allocation IDs to retrieval errors.
@@ -54,14 +49,6 @@ type StateDB interface {
 	// state. It may be nil even if there's no error
 	GetAcknowledgedState(string) (*arstate.State, error)
 
-	// PutAllocVolumes stores stubs of an allocation's dynamic volume mounts so
-	// they can be restored.
-	PutAllocVolumes(allocID string, state *arstate.AllocVolumes, opts ...WriteOption) error
-
-	// GetAllocVolumes retrieves stubs of an allocation's dynamic volume mounts
-	// so they can be restored.
-	GetAllocVolumes(allocID string) (*arstate.AllocVolumes, error)
-
 	// GetTaskRunnerState returns the LocalState and TaskState for a
 	// TaskRunner. Either state may be nil if it is not found, but if an
 	// error is encountered only the error will be non-nil.
@@ -82,40 +69,6 @@ type StateDB interface {
 	// DeleteAllocationBucket deletes an allocation's state bucket if it
 	// exists. No error is returned if it does not exist.
 	DeleteAllocationBucket(allocID string, opts ...WriteOption) error
-
-	// GetDevicePluginState is used to retrieve the device manager's plugin
-	// state.
-	GetDevicePluginState() (*dmstate.PluginState, error)
-
-	// PutDevicePluginState is used to store the device manager's plugin
-	// state.
-	PutDevicePluginState(state *dmstate.PluginState) error
-
-	// GetDriverPluginState is used to retrieve the driver manager's plugin
-	// state.
-	GetDriverPluginState() (*driverstate.PluginState, error)
-
-	// PutDriverPluginState is used to store the driver manager's plugin
-	// state.
-	PutDriverPluginState(state *driverstate.PluginState) error
-
-	// GetDynamicPluginRegistryState is used to retrieve a dynamic plugin manager's state.
-	GetDynamicPluginRegistryState() (*dynamicplugins.RegistryState, error)
-
-	// PutDynamicPluginRegistryState is used to store the dynamic plugin manager's state.
-	PutDynamicPluginRegistryState(state *dynamicplugins.RegistryState) error
-
-	// PutCheckResult sets the query result for the check implied in qr.
-	PutCheckResult(allocID string, qr *structs.CheckQueryResult) error
-
-	// DeleteCheckResults removes the given set of check results.
-	DeleteCheckResults(allocID string, checkIDs []structs.CheckID) error
-
-	// PurgeCheckResults removes all check results of the given allocation.
-	PurgeCheckResults(allocID string) error
-
-	// GetCheckResults is used to restore the set of check results on this Client.
-	GetCheckResults() (checks.ClientResults, error)
 
 	// PutNodeMeta sets dynamic node metadata for merging with the copy from the
 	// Client's config.

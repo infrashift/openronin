@@ -11,9 +11,7 @@ import (
 	"time"
 
 	log "github.com/hashicorp/go-hclog"
-	plugin "github.com/hashicorp/go-plugin"
 	"github.com/hashicorp/nomad/ci"
-	"github.com/hashicorp/nomad/client/state"
 	"github.com/hashicorp/nomad/helper/pluginutils/loader"
 	"github.com/hashicorp/nomad/helper/pointer"
 	"github.com/hashicorp/nomad/helper/testlog"
@@ -128,7 +126,6 @@ func baseTestConfig(t *testing.T) (
 		Logger:        logger,
 		PluginConfig:  &base.AgentConfig{},
 		StatsInterval: 100 * time.Millisecond,
-		State:         state.NewMemDB(logger),
 		Updater:       updateFn,
 		Loader:        mc,
 	}
@@ -139,16 +136,6 @@ func baseTestConfig(t *testing.T) (
 func configureCatalogWith(catalog *loader.MockCatalog, plugins map[*base.PluginInfoResponse]loader.PluginInstance) {
 
 	catalog.DispenseF = func(name, _ string, _ *base.AgentConfig, _ log.Logger) (loader.PluginInstance, error) {
-		for info, v := range plugins {
-			if info.Name == name {
-				return v, nil
-			}
-		}
-
-		return nil, fmt.Errorf("no matching plugin")
-	}
-
-	catalog.ReattachF = func(name, _ string, _ *plugin.ReattachConfig) (loader.PluginInstance, error) {
 		for info, v := range plugins {
 			if info.Name == name {
 				return v, nil
@@ -179,19 +166,6 @@ func pluginInfoResponse(name string) *base.PluginInfoResponse {
 	}
 }
 
-// drainNodeDeviceUpdates drains all updates to the node device fingerprint channel
-func drainNodeDeviceUpdates(ctx context.Context, in chan []*structs.NodeDeviceResource) {
-	go func() {
-		for {
-			select {
-			case <-ctx.Done():
-				return
-			case <-in:
-			}
-		}
-	}()
-}
-
 func deviceReserveFn(ids []string) (*device.ContainerReservation, error) {
 	return &device.ContainerReservation{
 		Envs: map[string]string{
@@ -214,7 +188,7 @@ func nvidiaAndIntelDefaultPlugins(catalog *loader.MockCatalog) {
 		ReserveF:     deviceReserveFn,
 		StatsF:       device.StaticStats([]*device.DeviceGroupStats{nvidiaDeviceGroupStats}),
 	}
-	pluginNvidia := loader.MockBasicExternalPlugin(deviceNvidia, device.ApiVersion010)
+	pluginNvidia := loader.MockBasicPlugin(deviceNvidia, device.ApiVersion010)
 
 	pluginInfoIntel := pluginInfoResponse("intel")
 	deviceIntel := &device.MockDevicePlugin{
@@ -227,7 +201,7 @@ func nvidiaAndIntelDefaultPlugins(catalog *loader.MockCatalog) {
 		ReserveF:     deviceReserveFn,
 		StatsF:       device.StaticStats([]*device.DeviceGroupStats{intelDeviceGroupStats}),
 	}
-	pluginIntel := loader.MockBasicExternalPlugin(deviceIntel, device.ApiVersion010)
+	pluginIntel := loader.MockBasicPlugin(deviceIntel, device.ApiVersion010)
 
 	// Configure the catalog with two plugins
 	configureCatalogWith(catalog, map[*base.PluginInfoResponse]loader.PluginInstance{
@@ -452,44 +426,10 @@ func TestManager_Shutdown(t *testing.T) {
 	m.Shutdown()
 
 	for _, resp := range catalog.Catalog()[base.PluginTypeDevice] {
-		pinst, _ := catalog.Dispense(resp.Name, resp.Type, &base.AgentConfig{}, config.Logger)
-		require.True(pinst.Exited())
+		pinst, err := catalog.Dispense(resp.Name, resp.Type, &base.AgentConfig{}, config.Logger)
+		require.NoError(err)
+		mock, ok := pinst.(*loader.MockInstance)
+		require.True(ok)
+		require.True(mock.Killed())
 	}
-}
-
-// Test that startup shutsdown previously launched plugins
-func TestManager_Run_ShutdownOld(t *testing.T) {
-	ci.Parallel(t)
-	require := require.New(t)
-
-	config, _, catalog := baseTestConfig(t)
-	nvidiaAndIntelDefaultPlugins(catalog)
-
-	m := New(config)
-	m.Run()
-	defer m.Shutdown()
-
-	// Wait till we get a fingerprint result
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	defer cancel()
-	<-m.WaitForFirstFingerprint(ctx)
-	require.NoError(ctx.Err())
-
-	// Create a new manager with the same config so that it reads the old state
-	m2 := New(config)
-	go m2.Run()
-	defer m2.Shutdown()
-
-	testutil.WaitForResult(func() (bool, error) {
-		for _, resp := range catalog.Catalog()[base.PluginTypeDevice] {
-			pinst, _ := catalog.Dispense(resp.Name, resp.Type, &base.AgentConfig{}, config.Logger)
-			if !pinst.Exited() {
-				return false, fmt.Errorf("plugin %q not shutdown", resp.Name)
-			}
-		}
-
-		return true, nil
-	}, func(err error) {
-		t.Fatal(err)
-	})
 }

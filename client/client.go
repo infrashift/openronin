@@ -29,18 +29,13 @@ import (
 	"github.com/hashicorp/nomad/client/config"
 	consulApi "github.com/hashicorp/nomad/client/consul"
 	"github.com/hashicorp/nomad/client/devicemanager"
-	"github.com/hashicorp/nomad/client/dynamicplugins"
 	"github.com/hashicorp/nomad/client/fingerprint"
 	cinterfaces "github.com/hashicorp/nomad/client/interfaces"
 	"github.com/hashicorp/nomad/client/lib/cgutil"
 	"github.com/hashicorp/nomad/client/pluginmanager"
-	"github.com/hashicorp/nomad/client/pluginmanager/csimanager"
 	"github.com/hashicorp/nomad/client/pluginmanager/drivermanager"
 	"github.com/hashicorp/nomad/client/servers"
 	"github.com/hashicorp/nomad/client/serviceregistration"
-	"github.com/hashicorp/nomad/client/serviceregistration/checks/checkstore"
-	"github.com/hashicorp/nomad/client/serviceregistration/nsd"
-	"github.com/hashicorp/nomad/client/serviceregistration/wrapper"
 	"github.com/hashicorp/nomad/client/state"
 	"github.com/hashicorp/nomad/client/stats"
 	cstructs "github.com/hashicorp/nomad/client/structs"
@@ -55,7 +50,6 @@ import (
 	"github.com/hashicorp/nomad/helper/uuid"
 	"github.com/hashicorp/nomad/nomad/structs"
 	nconfig "github.com/hashicorp/nomad/nomad/structs/config"
-	"github.com/hashicorp/nomad/plugins/csi"
 	"github.com/hashicorp/nomad/plugins/device"
 	vaultapi "github.com/hashicorp/vault/api"
 	"github.com/shirou/gopsutil/v3/host"
@@ -221,18 +215,9 @@ type Client struct {
 	// and checks.
 	consulService serviceregistration.Handler
 
-	// nomadService is the Nomad handler implementation for managing service
-	// registrations.
-	nomadService serviceregistration.Handler
-
-	// checkStore is used to store group and task checks and their current pass/fail
-	// status.
-	checkStore checkstore.Shim
-
-	// serviceRegWrapper wraps the consulService and nomadService
-	// implementations so that the alloc and task runner service hooks can call
-	// this without needing to identify which backend provider should be used.
-	serviceRegWrapper *wrapper.HandlerWrapper
+	// serviceRegHandler is the handler that the alloc and task runner service
+	// hooks use. Consul is the only service provider (ADR-0007).
+	serviceRegHandler serviceregistration.Handler
 
 	// consulProxies is Nomad's custom Consul client for looking up supported
 	// envoy versions
@@ -282,9 +267,6 @@ type Client struct {
 	// pluginManagers is the set of PluginManagers registered by the client
 	pluginManagers *pluginmanager.PluginGroup
 
-	// csimanager is responsible for managing csi plugins.
-	csimanager csimanager.Manager
-
 	// devicemanger is responsible for managing device plugins.
 	devicemanager devicemanager.Manager
 
@@ -310,10 +292,6 @@ type Client struct {
 	// successfully run once.
 	serversContactedCh   chan struct{}
 	serversContactedOnce sync.Once
-
-	// dynamicRegistry provides access to plugins that are dynamically registered
-	// with a nomad client. Currently only used for CSI.
-	dynamicRegistry dynamicplugins.Registry
 
 	// cpusetManager configures cpusets on supported platforms
 	cpusetManager cgutil.CpusetManager
@@ -392,7 +370,6 @@ func NewClient(cfg *config.Config, consulCatalog consul.CatalogAPI, consulProxie
 	c.batchNodeUpdates = newBatchNodeUpdates(
 		c.updateNodeFromDriver,
 		c.updateNodeFromDevices,
-		c.updateNodeFromCSI,
 	)
 
 	// Initialize the server manager
@@ -405,17 +382,6 @@ func NewClient(cfg *config.Config, consulCatalog consul.CatalogAPI, consulProxie
 	if err := c.init(); err != nil {
 		return nil, fmt.Errorf("failed to initialize client: %v", err)
 	}
-
-	// initialize the dynamic registry (needs to happen after init)
-	c.dynamicRegistry =
-		dynamicplugins.NewRegistry(c.stateDB, map[string]dynamicplugins.PluginDispenser{
-			dynamicplugins.PluginTypeCSIController: func(info *dynamicplugins.PluginInfo) (interface{}, error) {
-				return csi.NewClient(info.ConnectionInfo.SocketPath, logger.Named("csi_client").With("plugin.name", info.Name, "plugin.type", "controller")), nil
-			},
-			dynamicplugins.PluginTypeCSINode: func(info *dynamicplugins.PluginInfo) (interface{}, error) {
-				return csi.NewClient(info.ConnectionInfo.SocketPath, logger.Named("csi_client").With("plugin.name", info.Name, "plugin.type", "client")), nil
-			},
-		})
 
 	// Setup the clients RPC server
 	c.setupClientRpc(rpcs)
@@ -441,19 +407,8 @@ func NewClient(cfg *config.Config, consulCatalog consul.CatalogAPI, consulProxie
 
 	// Build the allow/denylists of drivers.
 	// COMPAT(1.0) uses inclusive language. white/blacklist are there for backward compatible reasons only.
-	allowlistDrivers := cfg.ReadStringListToMap("driver.allowlist", "driver.whitelist")
-	blocklistDrivers := cfg.ReadStringListToMap("driver.denylist", "driver.blacklist")
-
-	// Setup the csi manager
-	csiConfig := &csimanager.Config{
-		Logger:                c.logger,
-		DynamicRegistry:       c.dynamicRegistry,
-		UpdateNodeCSIInfoFunc: c.batchNodeUpdates.updateNodeFromCSI,
-		TriggerNodeEvent:      c.triggerNodeEvent,
-	}
-	csiManager := csimanager.New(csiConfig)
-	c.csimanager = csiManager
-	c.pluginManagers.RegisterAndRun(csiManager.PluginManager())
+	allowlistDrivers := cfg.ReadStringListToMap("driver.allowlist")
+	blocklistDrivers := cfg.ReadStringListToMap("driver.denylist")
 
 	// Setup the driver manager
 	driverConfig := &drivermanager.Config{
@@ -462,7 +417,6 @@ func NewClient(cfg *config.Config, consulCatalog consul.CatalogAPI, consulProxie
 		PluginConfig:        cfg.NomadPluginConfig(),
 		Updater:             c.batchNodeUpdates.updateNodeFromDriver,
 		EventHandlerFactory: c.GetTaskEventHandler,
-		State:               c.stateDB,
 		AllowedDrivers:      allowlistDrivers,
 		BlockedDrivers:      blocklistDrivers,
 	}
@@ -477,17 +431,12 @@ func NewClient(cfg *config.Config, consulCatalog consul.CatalogAPI, consulProxie
 		PluginConfig:  cfg.NomadPluginConfig(),
 		Updater:       c.batchNodeUpdates.updateNodeFromDevices,
 		StatsInterval: cfg.StatsCollectionInterval,
-		State:         c.stateDB,
 	}
 	devManager := devicemanager.New(devConfig)
 	c.devicemanager = devManager
 	c.pluginManagers.RegisterAndRun(devManager)
 
-	// Set up the service registration wrapper using the Consul and Nomad
-	// implementations. The Nomad implementation is only ever used on the
-	// client, so we do that here rather than within the agent.
-	c.setupNomadServiceRegistrationHandler()
-	c.serviceRegWrapper = wrapper.NewHandlerWrapper(c.logger, c.consulService, c.nomadService)
+	c.serviceRegHandler = c.consulService
 
 	// Batching of initial fingerprints is done to reduce the number of node
 	// updates sent to the server on startup.
@@ -512,7 +461,7 @@ func NewClient(cfg *config.Config, consulCatalog consul.CatalogAPI, consulProxie
 		InodeUsageThreshold: cfg.GCInodeUsageThreshold,
 		Interval:            cfg.GCInterval,
 		ParallelDestroys:    cfg.GCParallelDestroys,
-		ReservedDiskMB:      cfg.Node.Reserved.DiskMB,
+		ReservedDiskMB:      int(cfg.Node.ReservedResources.Disk.DiskMB),
 	}
 	c.garbageCollector = NewAllocGarbageCollector(c.logger, statsCollector, c, gcConfig)
 	go c.garbageCollector.Run()
@@ -623,14 +572,9 @@ func (c *Client) init() error {
 		return fmt.Errorf("failed to open state database: %v", err)
 	}
 
-	// Upgrade the state database
-	if err := db.Upgrade(); err != nil {
-		// Upgrade only returns an error on critical persistence
-		// failures in which an operator should intervene before the
-		// node is accessible. Upgrade drops and logs corrupt state it
-		// encounters, so failing to start the agent should be extremely
-		// rare.
-		return fmt.Errorf("failed to upgrade state database: %v", err)
+	// Refuse a state database that an older agent wrote.
+	if err := db.CheckVersion(); err != nil {
+		return fmt.Errorf("failed to open state database: %w", err)
 	}
 
 	c.stateDB = db
@@ -678,9 +622,6 @@ func (c *Client) init() error {
 
 	// startup the CPUSet manager
 	c.cpusetManager.Init()
-
-	// setup the nsd check store
-	c.checkStore = checkstore.NewStore(c.logger, c.stateDB)
 
 	return nil
 }
@@ -851,13 +792,6 @@ func (c *Client) Shutdown() error {
 		}
 	}
 	arGroup.Wait()
-
-	// Assert the implementation, so we can trigger the shutdown call. This is
-	// the only place this occurs, so it's OK to store the interface rather
-	// than the implementation.
-	if h, ok := c.nomadService.(*nsd.ServiceRegistrationHandler); ok {
-		h.Shutdown()
-	}
 
 	// Shutdown the plugin managers
 	c.pluginManagers.Shutdown()
@@ -1166,14 +1100,6 @@ func (c *Client) restoreState() error {
 		return nil
 	}
 
-	//XXX REMOVED! make a note in backward compat / upgrading doc
-	// COMPAT: Remove in 0.7.0
-	// 0.6.0 transitioned from individual state files to a single bolt-db.
-	// The upgrade path is to:
-	// Check if old state exists
-	//   If so, restore from that and delete old state
-	// Restore using state database
-
 	// Restore allocations
 	allocs, allocErrs, err := c.stateDB.GetAllAllocations()
 	if err != nil {
@@ -1191,10 +1117,9 @@ func (c *Client) restoreState() error {
 	// Load each alloc back
 	for _, alloc := range allocs {
 
-		// COMPAT(0.12): remove once upgrading from 0.9.5 is no longer supported
-		// See hasLocalState for details.  Skipping suspicious allocs
-		// now.  If allocs should be run, they will be started when the client
-		// gets allocs from servers.
+		// Do not restore an allocation that has no task state. See
+		// hasLocalState. If the allocation must run, the client starts it
+		// when it gets the allocations from the servers.
 		if !c.hasLocalState(alloc) {
 			c.logger.Warn("found an alloc without any local state, skipping restore", "alloc_id", alloc.ID)
 			continue
@@ -1219,14 +1144,11 @@ func (c *Client) restoreState() error {
 			Vault:               c.vaultClient,
 			PrevAllocWatcher:    prevAllocWatcher,
 			PrevAllocMigrator:   prevAllocMigrator,
-			DynamicRegistry:     c.dynamicRegistry,
-			CSIManager:          c.csimanager,
 			CpusetManager:       c.cpusetManager,
 			DeviceManager:       c.devicemanager,
 			DriverManager:       c.drivermanager,
 			ServersContactedCh:  c.serversContactedCh,
-			ServiceRegWrapper:   c.serviceRegWrapper,
-			CheckStore:          c.checkStore,
+			ServiceRegHandler:   c.serviceRegHandler,
 			RPCClient:           c,
 			Getter:              c.getter,
 		}
@@ -1299,8 +1221,6 @@ func (c *Client) restoreState() error {
 // See:
 //   - https://github.com/hashicorp/nomad/pull/6207
 //   - https://github.com/hashicorp/nomad/issues/5984
-//
-// COMPAT(0.12): remove once upgrading from 0.9.5 is no longer supported
 func (c *Client) hasLocalState(alloc *structs.Allocation) bool {
 	tg := alloc.Job.LookupTaskGroup(alloc.TaskGroup)
 	if tg == nil {
@@ -1471,12 +1391,6 @@ func (c *Client) setupNode() error {
 	if node.Drivers == nil {
 		node.Drivers = make(map[string]*structs.DriverInfo)
 	}
-	if node.CSIControllerPlugins == nil {
-		node.CSIControllerPlugins = make(map[string]*structs.CSIInfo)
-	}
-	if node.CSINodePlugins == nil {
-		node.CSINodePlugins = make(map[string]*structs.CSIInfo)
-	}
 	if node.Meta == nil {
 		node.Meta = make(map[string]string)
 	}
@@ -1487,12 +1401,6 @@ func (c *Client) setupNode() error {
 	}
 	if node.ReservedResources == nil {
 		node.ReservedResources = &structs.NodeReservedResources{}
-	}
-	if node.Resources == nil {
-		node.Resources = &structs.Resources{}
-	}
-	if node.Reserved == nil {
-		node.Reserved = &structs.Resources{}
 	}
 	if node.Datacenter == "" {
 		node.Datacenter = "dc1"
@@ -1617,19 +1525,6 @@ func (c *Client) updateNodeFromFingerprint(response *fingerprint.FingerprintResp
 			delete(newConfig.Node.Links, name)
 		} else {
 			newConfig.Node.Links[name] = newVal
-		}
-	}
-
-	// COMPAT(0.10): Remove in 0.10
-	// update the response networks with the config
-	// if we still have node changes, merge them
-	if response.Resources != nil {
-		response.Resources.Networks = updateNetworks(
-			response.Resources.Networks,
-			newConfig)
-		if !newConfig.Node.Resources.Equal(response.Resources) {
-			newConfig.Node.Resources.Merge(response.Resources)
-			nodeHasChanged = true
 		}
 	}
 
@@ -2286,6 +2181,7 @@ func (c *Client) watchAllocations(updates chan *allocUpdates) {
 	var allocsResp structs.AllocsGetResponse
 
 OUTER:
+	// semscope: allow(NASA-P10-02) The client watches its allocations until it stops. The loop ends on shutdown.
 	for {
 		// Get the allocation modify index map, blocking for updates. We will
 		// use this to determine exactly what allocations need to be downloaded
@@ -2300,9 +2196,8 @@ OUTER:
 			default:
 			}
 
-			// COMPAT: Remove in 0.6. This is to allow the case in which the
-			// servers are not fully upgraded before the clients register. This
-			// can cause the SecretID to be lost
+			// If the servers do not know the secret ID of the node, register
+			// the node again.
 			if strings.Contains(err.Error(), "node secret ID does not match") {
 				c.logger.Debug("secret mismatch; re-registering node", "error", err)
 				c.retryRegisterNode()
@@ -2694,13 +2589,10 @@ func (c *Client) addAlloc(alloc *structs.Allocation, migrateToken string) error 
 		DeviceStatsReporter: c,
 		PrevAllocWatcher:    prevAllocWatcher,
 		PrevAllocMigrator:   prevAllocMigrator,
-		DynamicRegistry:     c.dynamicRegistry,
-		CSIManager:          c.csimanager,
 		CpusetManager:       c.cpusetManager,
 		DeviceManager:       c.devicemanager,
 		DriverManager:       c.drivermanager,
-		ServiceRegWrapper:   c.serviceRegWrapper,
-		CheckStore:          c.checkStore,
+		ServiceRegHandler:   c.serviceRegHandler,
 		RPCClient:           c,
 		Getter:              c.getter,
 	}
@@ -2746,23 +2638,6 @@ func (c *Client) setupVaultClient() error {
 	c.vaultClient.Start()
 
 	return nil
-}
-
-// setupNomadServiceRegistrationHandler sets up the registration handler to use
-// for native service discovery.
-func (c *Client) setupNomadServiceRegistrationHandler() {
-	cfg := nsd.ServiceRegistrationHandlerCfg{
-		Datacenter: c.Datacenter(),
-		Enabled:    c.GetConfig().NomadServiceDiscovery,
-		NodeID:     c.NodeID(),
-		NodeSecret: c.secretNodeID(),
-		Region:     c.Region(),
-		RPCFn:      c.RPC,
-		CheckWatcher: serviceregistration.NewCheckWatcher(
-			c.logger, nsd.NewStatusGetter(c.checkStore),
-		),
-	}
-	c.nomadService = nsd.NewServiceRegistrationHandler(c.logger, &cfg)
 }
 
 // deriveToken takes in an allocation and a set of tasks and derives vault
@@ -3145,21 +3020,13 @@ func (c *Client) setGaugeForAllocationStats(nodeID string, baseLabels []metrics.
 	node := c.GetConfig().Node
 	total := node.NodeResources
 	res := node.ReservedResources
-	allocated := c.getAllocatedResources(node)
+	allocated := c.getAllocatedResources()
 
 	// Emit allocated
 	metrics.SetGaugeWithLabels([]string{"client", "allocated", "memory"}, float32(allocated.Flattened.Memory.MemoryMB), baseLabels)
 	metrics.SetGaugeWithLabels([]string{"client", "allocated", "max_memory"}, float32(allocated.Flattened.Memory.MemoryMaxMB), baseLabels)
 	metrics.SetGaugeWithLabels([]string{"client", "allocated", "disk"}, float32(allocated.Shared.DiskMB), baseLabels)
 	metrics.SetGaugeWithLabels([]string{"client", "allocated", "cpu"}, float32(allocated.Flattened.Cpu.CpuShares), baseLabels)
-
-	for _, n := range allocated.Flattened.Networks {
-		labels := append(baseLabels, metrics.Label{ //nolint:gocritic
-			Name:  "device",
-			Value: n.Device,
-		})
-		metrics.SetGaugeWithLabels([]string{"client", "allocated", "network"}, float32(n.MBits), labels)
-	}
 
 	// Emit unallocated
 	unallocatedMem := total.Memory.MemoryMB - res.Memory.MemoryMB - allocated.Flattened.Memory.MemoryMB
@@ -3169,23 +3036,6 @@ func (c *Client) setGaugeForAllocationStats(nodeID string, baseLabels []metrics.
 	metrics.SetGaugeWithLabels([]string{"client", "unallocated", "memory"}, float32(unallocatedMem), baseLabels)
 	metrics.SetGaugeWithLabels([]string{"client", "unallocated", "disk"}, float32(unallocatedDisk), baseLabels)
 	metrics.SetGaugeWithLabels([]string{"client", "unallocated", "cpu"}, float32(unallocatedCpu), baseLabels)
-
-	totalComparable := total.Comparable()
-	for _, n := range totalComparable.Flattened.Networks {
-		// Determined the used resources
-		var usedMbits int
-		totalIdx := allocated.Flattened.Networks.NetIndex(n)
-		if totalIdx != -1 {
-			usedMbits = allocated.Flattened.Networks[totalIdx].MBits
-		}
-
-		unallocatedMbits := n.MBits - usedMbits
-		labels := append(baseLabels, metrics.Label{ //nolint:gocritic
-			Name:  "device",
-			Value: n.Device,
-		})
-		metrics.SetGaugeWithLabels([]string{"client", "unallocated", "network"}, float32(unallocatedMbits), labels)
-	}
 }
 
 // No labels are required so we emit with only a key/value syntax
@@ -3249,67 +3099,19 @@ func (c *Client) labels() []metrics.Label {
 	)
 }
 
-func (c *Client) getAllocatedResources(selfNode *structs.Node) *structs.ComparableResources {
-	// Unfortunately the allocs only have IP so we need to match them to the
-	// device
-	cidrToDevice := make(map[*net.IPNet]string, len(selfNode.Resources.Networks))
-	for _, n := range selfNode.NodeResources.Networks {
-		_, ipnet, err := net.ParseCIDR(n.CIDR)
-		if err != nil {
-			continue
-		}
-		cidrToDevice[ipnet] = n.Device
-	}
-
-	// Sum the allocated resources
+// getAllocatedResources returns the sum of the resources of the allocations
+// that are not terminal. The flattened sum has no networks: the client sends
+// no bandwidth metrics.
+func (c *Client) getAllocatedResources() *structs.ComparableResources {
 	var allocated structs.ComparableResources
-	allocatedDeviceMbits := make(map[string]int)
 	for _, ar := range c.getAllocRunners() {
 		alloc := ar.Alloc()
 		if alloc.ServerTerminalStatus() || ar.AllocState().ClientTerminalStatus() {
 			continue
 		}
-
-		// Add the resources
-		// COMPAT(0.11): Just use the allocated resources
 		allocated.Add(alloc.ComparableResources())
-
-		// Add the used network
-		if alloc.AllocatedResources != nil {
-			for _, tr := range alloc.AllocatedResources.Tasks {
-				for _, allocatedNetwork := range tr.Networks {
-					for cidr, dev := range cidrToDevice {
-						ip := net.ParseIP(allocatedNetwork.IP)
-						if cidr.Contains(ip) {
-							allocatedDeviceMbits[dev] += allocatedNetwork.MBits
-							break
-						}
-					}
-				}
-			}
-		} else if alloc.Resources != nil {
-			for _, allocatedNetwork := range alloc.Resources.Networks {
-				for cidr, dev := range cidrToDevice {
-					ip := net.ParseIP(allocatedNetwork.IP)
-					if cidr.Contains(ip) {
-						allocatedDeviceMbits[dev] += allocatedNetwork.MBits
-						break
-					}
-				}
-			}
-		}
 	}
-
-	// Clear the networks
 	allocated.Flattened.Networks = nil
-	for dev, speed := range allocatedDeviceMbits {
-		net := &structs.NetworkResource{
-			Device: dev,
-			MBits:  speed,
-		}
-		allocated.Flattened.Networks = append(allocated.Flattened.Networks, net)
-	}
-
 	return &allocated
 }
 

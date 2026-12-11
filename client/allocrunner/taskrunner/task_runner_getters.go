@@ -106,15 +106,11 @@ func (tr *TaskRunner) getDriverHandle() *DriverHandle {
 	return tr.handle
 }
 
-// setDriverHandle sets the driver handle and updates the driver network in the
-// task's environment.
+// setDriverHandle sets the driver handle.
 func (tr *TaskRunner) setDriverHandle(handle *DriverHandle) {
 	tr.handleLock.Lock()
 	defer tr.handleLock.Unlock()
 	tr.handle = handle
-
-	// Update the environment's driver network
-	tr.envBuilder.SetDriverNetwork(handle.net)
 }
 
 func (tr *TaskRunner) clearDriverHandle() {

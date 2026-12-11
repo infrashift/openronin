@@ -385,42 +385,6 @@ func nodeDrivers(n *api.Node) []string {
 	return drivers
 }
 
-func nodeCSIControllerNames(n *api.Node) []string {
-	var names []string
-	for name := range n.CSIControllerPlugins {
-		names = append(names, name)
-	}
-	sort.Strings(names)
-	return names
-}
-
-func nodeCSINodeNames(n *api.Node) []string {
-	var names []string
-	for name := range n.CSINodePlugins {
-		names = append(names, name)
-	}
-	sort.Strings(names)
-	return names
-}
-
-func nodeCSIVolumeNames(allocs []*api.Allocation) []string {
-	var names []string
-	for _, alloc := range allocs {
-		tg := alloc.GetTaskGroup()
-		if tg == nil || len(tg.Volumes) == 0 {
-			continue
-		}
-
-		for _, v := range tg.Volumes {
-			if v.Type == api.CSIVolumeTypeCSI {
-				names = append(names, v.Name)
-			}
-		}
-	}
-	sort.Strings(names)
-	return names
-}
-
 func nodeVolumeNames(n *api.Node) []string {
 	var volumes []string
 	for name := range n.HostVolumes {
@@ -487,14 +451,11 @@ func (c *NodeStatusCommand) formatNode(client *api.Client, node *api.Node) int {
 		fmt.Sprintf("Drain|%v", formatDrain(node)),
 		fmt.Sprintf("Eligibility|%s", node.SchedulingEligibility),
 		fmt.Sprintf("Status|%s", node.Status),
-		fmt.Sprintf("CSI Controllers|%s", strings.Join(nodeCSIControllerNames(node), ",")),
-		fmt.Sprintf("CSI Drivers|%s", strings.Join(nodeCSINodeNames(node), ",")),
 	}
 
 	if c.short {
 		basic = append(basic, fmt.Sprintf("Host Volumes|%s", strings.Join(nodeVolumeNames(node), ",")))
 		basic = append(basic, fmt.Sprintf("Host Networks|%s", strings.Join(nodeNetworkNames(node), ",")))
-		basic = append(basic, fmt.Sprintf("CSI Volumes|%s", strings.Join(nodeCSIVolumeNames(runningAllocs), ",")))
 		basic = append(basic, fmt.Sprintf("Drivers|%s", strings.Join(nodeDrivers(node), ",")))
 		c.Ui.Output(c.Colorize().Color(formatKV(basic)))
 
@@ -523,7 +484,6 @@ func (c *NodeStatusCommand) formatNode(client *api.Client, node *api.Node) int {
 	if !c.verbose {
 		basic = append(basic, fmt.Sprintf("Host Volumes|%s", strings.Join(nodeVolumeNames(node), ",")))
 		basic = append(basic, fmt.Sprintf("Host Networks|%s", strings.Join(nodeNetworkNames(node), ",")))
-		basic = append(basic, fmt.Sprintf("CSI Volumes|%s", strings.Join(nodeCSIVolumeNames(runningAllocs), ",")))
 		driverStatus := fmt.Sprintf("Driver Status| %s", c.outputTruncatedNodeDriverInfo(node))
 		basic = append(basic, driverStatus)
 	}
@@ -535,7 +495,6 @@ func (c *NodeStatusCommand) formatNode(client *api.Client, node *api.Node) int {
 	if c.verbose {
 		c.outputNodeVolumeInfo(node)
 		c.outputNodeNetworkInfo(node)
-		c.outputNodeCSIVolumeInfo(client, node, runningAllocs)
 		c.outputNodeDriverInfo(node)
 	}
 
@@ -657,66 +616,6 @@ func (c *NodeStatusCommand) outputNodeNetworkInfo(node *api.Node) {
 			info := node.HostNetworks[hostNetworkName]
 			output = append(output, fmt.Sprintf("%s|%v|%s|%s", hostNetworkName, info.CIDR, info.Interface, info.ReservedPorts))
 		}
-		c.Ui.Output(formatList(output))
-	}
-}
-
-func (c *NodeStatusCommand) outputNodeCSIVolumeInfo(client *api.Client, node *api.Node, runningAllocs []*api.Allocation) {
-
-	// Duplicate nodeCSIVolumeNames to sort by name but also index volume names to ids
-	var names []string
-	requests := map[string]*api.VolumeRequest{}
-	for _, alloc := range runningAllocs {
-		tg := alloc.GetTaskGroup()
-		if tg == nil || len(tg.Volumes) == 0 {
-			continue
-		}
-
-		for _, v := range tg.Volumes {
-			if v.Type == api.CSIVolumeTypeCSI {
-				names = append(names, v.Name)
-				requests[v.Source] = v
-			}
-		}
-	}
-	if len(names) == 0 {
-		return
-	}
-	sort.Strings(names)
-
-	// Fetch the volume objects with current status
-	// Ignore an error, all we're going to do is omit the volumes
-	volumes := map[string]*api.CSIVolumeListStub{}
-	vs, _ := client.Nodes().CSIVolumes(node.ID, nil)
-	for _, v := range vs {
-		n, ok := requests[v.ID]
-		if ok {
-			volumes[n.Name] = v
-		}
-	}
-
-	if len(names) > 0 {
-		c.Ui.Output(c.Colorize().Color("\n[bold]CSI Volumes"))
-
-		// Output the volumes in name order
-		output := make([]string, 0, len(names)+1)
-		output = append(output, "ID|Name|Namespace|Plugin ID|Schedulable|Provider|Access Mode")
-		for _, name := range names {
-			v, ok := volumes[name]
-			if ok {
-				output = append(output, fmt.Sprintf(
-					"%s|%s|%s|%s|%t|%s|%s",
-					v.ID,
-					name,
-					v.Namespace,
-					v.PluginID,
-					v.Schedulable,
-					v.Provider,
-					v.AccessMode,
-				))
-			}
-		}
-
 		c.Ui.Output(formatList(output))
 	}
 }
@@ -907,9 +806,15 @@ func getAllocatedResources(client *api.Client, runningAllocs []*api.Allocation, 
 	// Get Resources
 	var cpu, mem, disk int
 	for _, alloc := range runningAllocs {
-		cpu += *alloc.Resources.CPU
-		mem += *alloc.Resources.MemoryMB
-		disk += *alloc.Resources.DiskMB
+		ar := alloc.AllocatedResources
+		if ar == nil {
+			continue
+		}
+		for _, tr := range ar.Tasks {
+			cpu += int(tr.Cpu.CpuShares)
+			mem += int(tr.Memory.MemoryMB)
+		}
+		disk += int(ar.Shared.DiskMB)
 	}
 
 	resources := make([]string, 2)
@@ -928,17 +833,38 @@ func getAllocatedResources(client *api.Client, runningAllocs []*api.Allocation, 
 // computeNodeTotalResources returns the total allocatable resources (resources
 // minus reserved)
 func computeNodeTotalResources(node *api.Node) api.Resources {
-	total := api.Resources{}
-
-	r := node.Resources
-	res := node.Reserved
-	if res == nil {
-		res = &api.Resources{}
+	var cpu, mem, disk int64
+	if r := node.NodeResources; r != nil {
+		cpu, mem, disk = r.Cpu.CpuShares, r.Memory.MemoryMB, r.Disk.DiskMB
 	}
-	total.CPU = pointer.Of(*r.CPU - *res.CPU)
-	total.MemoryMB = pointer.Of(*r.MemoryMB - *res.MemoryMB)
-	total.DiskMB = pointer.Of(*r.DiskMB - *res.DiskMB)
-	return total
+	if res := node.ReservedResources; res != nil {
+		cpu -= clampInt64(res.Cpu.CpuShares)
+		mem -= clampInt64(res.Memory.MemoryMB)
+		disk -= clampInt64(res.Disk.DiskMB)
+	}
+	return api.Resources{
+		CPU:      pointer.Of(int(cpu)),
+		MemoryMB: pointer.Of(int(mem)),
+		DiskMB:   pointer.Of(int(disk)),
+	}
+}
+
+// clampInt64 returns u as an int64. A value larger than the largest int64
+// becomes the largest int64.
+func clampInt64(u uint64) int64 {
+	if u > math.MaxInt64 {
+		return math.MaxInt64
+	}
+	return int64(u)
+}
+
+// nodeCPUShares returns the CPU shares of the node, or 0 if the node has no
+// node resources.
+func nodeCPUShares(node *api.Node) int64 {
+	if node.NodeResources == nil {
+		return 0
+	}
+	return node.NodeResources.Cpu.CpuShares
 }
 
 // getActualResources returns the actual resource usage of the allocations.
@@ -999,7 +925,7 @@ func getHostResources(hostStats *api.HostStats, node *api.Node) ([]string, error
 	if physical {
 		resources[1] = fmt.Sprintf("%v/%d MHz|%s/%s|%s/%s",
 			math.Floor(hostStats.CPUTicksConsumed),
-			*node.Resources.CPU,
+			nodeCPUShares(node),
 			humanize.IBytes(hostStats.Memory.Used),
 			humanize.IBytes(hostStats.Memory.Total),
 			humanize.IBytes(diskUsed),
@@ -1010,7 +936,7 @@ func getHostResources(hostStats *api.HostStats, node *api.Node) ([]string, error
 		// since nomad doesn't collect the stats data.
 		resources[1] = fmt.Sprintf("%v/%d MHz|%s/%s|(%s)",
 			math.Floor(hostStats.CPUTicksConsumed),
-			*node.Resources.CPU,
+			nodeCPUShares(node),
 			humanize.IBytes(hostStats.Memory.Used),
 			humanize.IBytes(hostStats.Memory.Total),
 			storageDevice,

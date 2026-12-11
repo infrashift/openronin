@@ -49,7 +49,6 @@ var (
 	DefaultUserCheckedDrivers = strings.Join([]string{
 		"exec",
 		"qemu",
-		"java",
 	}, ",")
 
 	// DefaultChrootEnv is a mapping of directories on the host OS to attempt to embed inside each
@@ -301,10 +300,6 @@ type Config struct {
 	// ReservableCores if set overrides the set of reservable cores reported in fingerprinting.
 	ReservableCores []uint16
 
-	// NomadServiceDiscovery determines whether the Nomad native service
-	// discovery client functionality is enabled.
-	NomadServiceDiscovery bool
-
 	// TemplateDialer is our custom HTTP dialer for consul-template. This is
 	// used for template functions which require access to the Nomad API.
 	TemplateDialer *bufconndialer.BufConnWrapper
@@ -342,10 +337,6 @@ type ClientTemplateConfig struct {
 	// FunctionDenylist disables functions in consul-template that
 	// are unsafe because they expose information from the client host.
 	FunctionDenylist []string `hcl:"function_denylist"`
-
-	// Deprecated: COMPAT(1.0) consul-template uses inclusive language from
-	// v0.25.0 - function_blacklist is kept for compatibility
-	FunctionBlacklist []string `hcl:"function_blacklist"`
 
 	// DisableSandbox allows templates to access arbitrary files on the
 	// client host. By default templates can access files only within
@@ -458,7 +449,6 @@ func (c *ClientTemplateConfig) IsEmpty() bool {
 
 	return !c.DisableSandbox &&
 		c.FunctionDenylist == nil &&
-		c.FunctionBlacklist == nil &&
 		c.BlockQueryWaitTime == nil &&
 		c.BlockQueryWaitTimeHCL == "" &&
 		c.MaxStale == nil &&
@@ -896,8 +886,8 @@ func (c *Config) ReadDurationDefault(id string, defaultValue time.Duration) time
 
 // ReadStringListToMap tries to parse the specified option(s) as a comma separated list.
 // If there is an error in parsing, an empty list is returned.
-func (c *Config) ReadStringListToMap(keys ...string) map[string]struct{} {
-	val := c.ReadAlternativeDefault(keys, "")
+func (c *Config) ReadStringListToMap(key string) map[string]struct{} {
+	val := c.ReadDefault(key, "")
 
 	return splitValue(val)
 }
@@ -905,15 +895,7 @@ func (c *Config) ReadStringListToMap(keys ...string) map[string]struct{} {
 // ReadStringListToMapDefault tries to parse the specified option as a comma
 // separated list. If there is an error in parsing, an empty list is returned.
 func (c *Config) ReadStringListToMapDefault(key, defaultValue string) map[string]struct{} {
-	return c.ReadStringListAlternativeToMapDefault([]string{key}, defaultValue)
-}
-
-// ReadStringListAlternativeToMapDefault tries to parse the specified options as a comma sparated list.
-// If there is an error in parsing, an empty list is returned.
-func (c *Config) ReadStringListAlternativeToMapDefault(keys []string, defaultValue string) map[string]struct{} {
-	val := c.ReadAlternativeDefault(keys, defaultValue)
-
-	return splitValue(val)
+	return splitValue(c.ReadDefault(key, defaultValue))
 }
 
 // splitValue parses the value as a comma separated list.

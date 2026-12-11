@@ -9,13 +9,8 @@ import (
 	"github.com/hashicorp/go-hclog"
 	arstate "github.com/hashicorp/nomad/client/allocrunner/state"
 	"github.com/hashicorp/nomad/client/allocrunner/taskrunner/state"
-	dmstate "github.com/hashicorp/nomad/client/devicemanager/state"
-	"github.com/hashicorp/nomad/client/dynamicplugins"
-	driverstate "github.com/hashicorp/nomad/client/pluginmanager/drivermanager/state"
-	"github.com/hashicorp/nomad/client/serviceregistration/checks"
 	cstructs "github.com/hashicorp/nomad/client/structs"
 	"github.com/hashicorp/nomad/nomad/structs"
-	"golang.org/x/exp/maps"
 )
 
 // MemDB implements a StateDB that stores data in memory and should only be
@@ -33,24 +28,9 @@ type MemDB struct {
 	// alloc_id -> value
 	acknowledgedState map[string]*arstate.State
 
-	// alloc_id -> value
-	allocVolumeStates map[string]*arstate.AllocVolumes
-
 	// alloc_id -> task_name -> value
 	localTaskState map[string]map[string]*state.LocalState
 	taskState      map[string]map[string]*structs.TaskState
-
-	// alloc_id -> check_id -> result
-	checks checks.ClientResults
-
-	// devicemanager -> plugin-state
-	devManagerPs *dmstate.PluginState
-
-	// drivermanager -> plugin-state
-	driverManagerPs *driverstate.PluginState
-
-	// dynamicmanager -> registry-state
-	dynamicManagerPs *dynamicplugins.RegistryState
 
 	// key -> value or nil
 	nodeMeta map[string]*string
@@ -71,7 +51,6 @@ func NewMemDB(logger hclog.Logger) *MemDB {
 		acknowledgedState: make(map[string]*arstate.State),
 		localTaskState:    make(map[string]map[string]*state.LocalState),
 		taskState:         make(map[string]map[string]*structs.TaskState),
-		checks:            make(checks.ClientResults),
 		logger:            logger,
 	}
 }
@@ -80,7 +59,8 @@ func (m *MemDB) Name() string {
 	return "memdb"
 }
 
-func (m *MemDB) Upgrade() error {
+// CheckVersion returns nil. The database has no layout version.
+func (m *MemDB) CheckVersion() error {
 	return nil
 }
 
@@ -140,19 +120,6 @@ func (m *MemDB) GetAcknowledgedState(allocID string) (*arstate.State, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	return m.acknowledgedState[allocID], nil
-}
-
-func (m *MemDB) PutAllocVolumes(allocID string, state *arstate.AllocVolumes, opts ...WriteOption) error {
-	m.mu.Lock()
-	m.allocVolumeStates[allocID] = state
-	defer m.mu.Unlock()
-	return nil
-}
-
-func (m *MemDB) GetAllocVolumes(allocID string) (*arstate.AllocVolumes, error) {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	return m.allocVolumeStates[allocID], nil
 }
 
 func (m *MemDB) GetTaskRunnerState(allocID string, taskName string) (*state.LocalState, *structs.TaskState, error) {
@@ -232,81 +199,6 @@ func (m *MemDB) DeleteAllocationBucket(allocID string, _ ...WriteOption) error {
 	delete(m.taskState, allocID)
 	delete(m.localTaskState, allocID)
 
-	return nil
-}
-
-func (m *MemDB) PutDevicePluginState(ps *dmstate.PluginState) error {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	m.devManagerPs = ps
-	return nil
-}
-
-// GetDevicePluginState stores the device manager's plugin state or returns an
-// error.
-func (m *MemDB) GetDevicePluginState() (*dmstate.PluginState, error) {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	return m.devManagerPs, nil
-}
-
-func (m *MemDB) GetDriverPluginState() (*driverstate.PluginState, error) {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	return m.driverManagerPs, nil
-}
-
-func (m *MemDB) PutDriverPluginState(ps *driverstate.PluginState) error {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	m.driverManagerPs = ps
-	return nil
-}
-
-func (m *MemDB) GetDynamicPluginRegistryState() (*dynamicplugins.RegistryState, error) {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	return m.dynamicManagerPs, nil
-}
-
-func (m *MemDB) PutDynamicPluginRegistryState(ps *dynamicplugins.RegistryState) error {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	m.dynamicManagerPs = ps
-	return nil
-}
-
-func (m *MemDB) PutCheckResult(allocID string, qr *structs.CheckQueryResult) error {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-
-	if _, exists := m.checks[allocID]; !exists {
-		m.checks[allocID] = make(checks.AllocationResults)
-	}
-
-	m.checks[allocID][qr.ID] = qr
-	return nil
-}
-
-func (m *MemDB) GetCheckResults() (checks.ClientResults, error) {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	return maps.Clone(m.checks), nil
-}
-
-func (m *MemDB) DeleteCheckResults(allocID string, checkIDs []structs.CheckID) error {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	for _, id := range checkIDs {
-		delete(m.checks[allocID], id)
-	}
-	return nil
-}
-
-func (m *MemDB) PurgeCheckResults(allocID string) error {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	delete(m.checks, allocID)
 	return nil
 }
 

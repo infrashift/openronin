@@ -54,10 +54,8 @@ func (r *restarter) apply(ctx context.Context, now time.Time, status string) boo
 		}
 	}
 	switch status {
-	case "critical": // consul
-	case string(structs.CheckFailure): // nomad
-	case string(structs.CheckPending): // nomad
-	case "warning": // consul
+	case "critical":
+	case "warning":
 		if r.ignoreWarnings {
 			// Warnings are ignored, reset state and exit
 			healthy()

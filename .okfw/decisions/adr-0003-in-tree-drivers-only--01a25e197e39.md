@@ -23,9 +23,25 @@ Nomad 1.6.1 loads task drivers and device plugins as external go-plugin processe
 - OpenRonin compiles all task drivers into the binary.
 - OpenRonin does not load external task drivers or device plugins.
 - The executor, logmon and docklog processes continue to use go-plugin. They run outside the agent process. This keeps a fault in a task away from the agent.
-- CSI plugins stay. The CSI standard uses gRPC, not HCL.
+- CSI plugins stay. The CSI standard uses gRPC, not HCL. Later, [ADR-0022](/decisions/adr-0022-remove-csi--01a260e235f0.md) removed CSI.
 
 ## Consequences
 
 - We can remove the external plugin loader, the external gRPC servers and `hclspec`.
 - Third-party Nomad driver plugins do not operate with OpenRonin.
+
+## Implementation (Phase 2)
+
+- Step A removed the code that loads external plugins:
+  - the scan of the plugin directory, the start of plugin processes, and the reattach to a plugin process after an agent restart
+  - the `plugin_dir` agent setting and the `-plugin-dir` flag
+  - the reattach data that the driver manager and the device manager kept in the client state database
+- The loader now creates each plugin from its in-tree factory. A `plugin` block that names no in-tree plugin stops the agent with an error. Nomad 1.6.1 ignored such a block, because the name could be an external plugin.
+- The driver manager and the device manager keep one instance of each plugin. An in-tree plugin cannot exit by itself, so the managers do not start a plugin again.
+- Step B removed the gRPC layer for external plugins:
+  - the gRPC client and server of the base, driver and device plugins, and the base and device protobuf packages
+  - `plugins/serve.go`, the plugin launcher and the example device plugin
+  - the driver test harness now calls the driver directly, as the agent does
+- The logmon and executor processes keep go-plugin and their protobuf packages. The executor protobuf uses messages from the driver protobuf, so that package stays.
+- The driver protobuf still defines the `Driver` gRPC service. No code uses it. Phase 4 removes it when it generates the protobuf code again.
+

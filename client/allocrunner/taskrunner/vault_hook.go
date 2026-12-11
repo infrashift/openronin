@@ -276,7 +276,6 @@ OUTER:
 					return
 				}
 			case structs.VaultChangeModeRestart:
-				const noFailure = false
 				h.lifecycle.Restart(h.ctx,
 					structs.NewTaskEvent(structs.TaskRestartSignal).
 						SetDisplayMessage("Vault: new Vault token acquired"), false)

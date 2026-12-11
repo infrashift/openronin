@@ -25,7 +25,6 @@ import (
 
 	"github.com/hashicorp/go-cleanhttp"
 	"github.com/hashicorp/go-multierror"
-	goversion "github.com/hashicorp/go-version"
 	"github.com/hashicorp/nomad/api"
 	"github.com/hashicorp/nomad/api/contexts"
 	"github.com/hashicorp/nomad/helper"
@@ -64,12 +63,11 @@ type OperatorDebugCommand struct {
 }
 
 const (
-	userAgent                     = "nomad operator debug"
-	clusterDir                    = "cluster"
-	clientDir                     = "client"
-	serverDir                     = "server"
-	intervalDir                   = "interval"
-	minimumVersionPprofConstraint = ">= 0.11.0, <= 0.11.2"
+	userAgent   = "nomad operator debug"
+	clusterDir  = "cluster"
+	clientDir   = "client"
+	serverDir   = "server"
+	intervalDir = "interval"
 )
 
 func (c *OperatorDebugCommand) Help() string {
@@ -933,27 +931,8 @@ func (c *OperatorDebugCommand) collectAgentHost(path, id string, client *api.Cli
 
 func (c *OperatorDebugCommand) collectPeriodicPprofs(client *api.Client) {
 
-	pprofNodeIDs := []string{}
-	pprofServerIDs := []string{}
-
-	// threadcreate pprof causes a panic on Nomad 0.11.0 to 0.11.2 -- skip those versions
-	for _, serverID := range c.serverIDs {
-		version := c.getNomadVersion(serverID, "")
-		err := checkVersion(version, minimumVersionPprofConstraint)
-		if err != nil {
-			c.Ui.Warn(fmt.Sprintf("Skipping pprof: %v", err))
-		}
-		pprofServerIDs = append(pprofServerIDs, serverID)
-	}
-
-	for _, nodeID := range c.nodeIDs {
-		version := c.getNomadVersion("", nodeID)
-		err := checkVersion(version, minimumVersionPprofConstraint)
-		if err != nil {
-			c.Ui.Warn(fmt.Sprintf("Skipping pprof: %v", err))
-		}
-		pprofNodeIDs = append(pprofNodeIDs, nodeID)
-	}
+	pprofServerIDs := c.serverIDs
+	pprofNodeIDs := c.nodeIDs
 
 	// Take the first set of pprofs synchronously...
 	c.Ui.Output("    Capture pprofInterval 0000")
@@ -1137,29 +1116,6 @@ func (c *OperatorDebugCommand) collectNomad(dir string, client *api.Client) erro
 
 	ns, _, err := client.Nodes().List(c.queryOpts())
 	c.reportErr(writeResponseStreamOrErrorToFile(ns, err, c.newFile(dir, "nodes.json")))
-
-	// CSI Plugins - /v1/plugins?type=csi
-	ps, _, err := client.CSIPlugins().List(c.queryOpts())
-	c.reportErr(writeResponseStreamOrErrorToFile(ps, err, c.newFile(dir, "csi-plugins.json")))
-
-	// CSI Plugin details - /v1/plugin/csi/:plugin_id
-	for _, p := range ps {
-		csiPlugin, _, err := client.CSIPlugins().Info(p.ID, c.queryOpts())
-		csiPluginFileName := fmt.Sprintf("csi-plugin-id-%s.json", p.ID)
-		c.reportErr(writeResponseOrErrorToFile(csiPlugin, err, c.newFile(dir, csiPluginFileName)))
-	}
-
-	// CSI Volumes - /v1/volumes?type=csi
-	csiVolumes, _, err := client.CSIVolumes().List(c.queryOpts())
-	c.reportErr(writeResponseStreamOrErrorToFile(
-		csiVolumes, err, c.newFile(dir, "csi-volumes.json")))
-
-	// CSI Volume details - /v1/volumes/csi/:volume-id
-	for _, v := range csiVolumes {
-		csiVolume, _, err := client.CSIVolumes().Info(v.ID, c.queryOpts())
-		csiFileName := fmt.Sprintf("csi-volume-id-%s.json", v.ID)
-		c.reportErr(writeResponseOrErrorToFile(csiVolume, err, c.newFile(dir, csiFileName)))
-	}
 
 	metrics, _, err := client.Operator().MetricsSummary(c.queryOpts())
 	c.reportErr(writeResponseOrErrorToFile(metrics, err, c.newFile(dir, "metrics.json")))
@@ -1899,54 +1855,4 @@ func isRedirectError(err error) bool {
 
 	const redirectErr string = `invalid character '<' looking for beginning of value`
 	return strings.Contains(err.Error(), redirectErr)
-}
-
-// getNomadVersion fetches the version of Nomad running on a given server/client node ID
-func (c *OperatorDebugCommand) getNomadVersion(serverID string, nodeID string) string {
-	if serverID == "" && nodeID == "" {
-		return ""
-	}
-
-	version := ""
-	if serverID != "" {
-		for _, server := range c.members.Members {
-			// Raft v2 server
-			if server.Name == serverID {
-				version = server.Tags["build"]
-			}
-
-			// Raft v3 server
-			if server.Tags["id"] == serverID {
-				version = server.Tags["version"]
-			}
-		}
-	}
-
-	if nodeID != "" {
-		for _, node := range c.nodes {
-			if node.ID == nodeID {
-				version = node.Version
-			}
-		}
-	}
-
-	return version
-}
-
-// checkVersion verifies that version satisfies the constraint
-func checkVersion(version string, versionConstraint string) error {
-	v, err := goversion.NewVersion(version)
-	if err != nil {
-		return fmt.Errorf("error: %v", err)
-	}
-
-	c, err := goversion.NewConstraint(versionConstraint)
-	if err != nil {
-		return fmt.Errorf("error: %v", err)
-	}
-
-	if !c.Check(v) {
-		return nil
-	}
-	return fmt.Errorf("unsupported version=%s matches version filter %s", version, minimumVersionPprofConstraint)
 }

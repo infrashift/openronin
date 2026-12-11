@@ -11,7 +11,6 @@ import (
 	"github.com/hashicorp/go-hclog"
 	"github.com/hashicorp/nomad/client/allocrunner/interfaces"
 	"github.com/hashicorp/nomad/client/serviceregistration"
-	"github.com/hashicorp/nomad/client/serviceregistration/wrapper"
 	"github.com/hashicorp/nomad/client/taskenv"
 	"github.com/hashicorp/nomad/helper"
 	"github.com/hashicorp/nomad/nomad/structs"
@@ -38,9 +37,9 @@ type groupServiceHook struct {
 	// registrations will be made. This field may be updated.
 	providerNamespace string
 
-	// serviceRegWrapper is the handler wrapper that is used to perform service
-	// and check registration and deregistration.
-	serviceRegWrapper *wrapper.HandlerWrapper
+	// serviceRegHandler is the Consul service handler. The hook uses it to register
+	// and deregister services and checks.
+	serviceRegHandler serviceregistration.Handler
 
 	logger hclog.Logger
 
@@ -69,9 +68,9 @@ type groupServiceHookConfig struct {
 	// registrations will be made.
 	providerNamespace string
 
-	// serviceRegWrapper is the handler wrapper that is used to perform service
-	// and check registration and deregistration.
-	serviceRegWrapper *wrapper.HandlerWrapper
+	// serviceRegHandler is the Consul service handler. The hook uses it to register
+	// and deregister services and checks.
+	serviceRegHandler serviceregistration.Handler
 }
 
 func newGroupServiceHook(cfg groupServiceHookConfig) *groupServiceHook {
@@ -93,7 +92,7 @@ func newGroupServiceHook(cfg groupServiceHookConfig) *groupServiceHook {
 		delay:             shutdownDelay,
 		networkStatus:     cfg.networkStatus,
 		logger:            cfg.logger.Named(groupServiceHookName),
-		serviceRegWrapper: cfg.serviceRegWrapper,
+		serviceRegHandler: cfg.serviceRegHandler,
 		services:          tg.Services,
 		shutdownDelayCtx:  cfg.shutdownDelayCtx,
 	}
@@ -133,7 +132,7 @@ func (h *groupServiceHook) preRunLocked() error {
 	}
 
 	services := h.getWorkloadServicesLocked()
-	return h.serviceRegWrapper.RegisterWorkload(services)
+	return h.serviceRegHandler.RegisterWorkload(services)
 }
 
 // Update is run when a job submitter modifies service(s) (but not much else -
@@ -182,7 +181,7 @@ func (h *groupServiceHook) Update(req *interfaces.RunnerUpdateRequest) error {
 		return nil
 	}
 
-	return h.serviceRegWrapper.UpdateWorkload(oldWorkloadServices, newWorkloadServices)
+	return h.serviceRegHandler.UpdateWorkload(oldWorkloadServices, newWorkloadServices)
 }
 
 func (h *groupServiceHook) PreTaskRestart() error {
@@ -243,7 +242,7 @@ func (h *groupServiceHook) deregisterLocked() {
 
 	if len(h.services) > 0 {
 		workloadServices := h.getWorkloadServicesLocked()
-		h.serviceRegWrapper.RemoveWorkload(workloadServices)
+		h.serviceRegHandler.RemoveWorkload(workloadServices)
 	}
 
 	h.deregistered = true

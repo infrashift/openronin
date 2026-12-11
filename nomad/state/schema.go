@@ -12,19 +12,17 @@ import (
 	"github.com/hashicorp/nomad/nomad/structs"
 )
 
-const (
-	tableIndex = "index"
+const tableIndex = "index"
 
-	TableNamespaces           = "namespaces"
-	TableNodePools            = "node_pools"
-	TableServiceRegistrations = "service_registrations"
-	TableVariables            = "variables"
-	TableVariablesQuotas      = "variables_quota"
-	TableRootKeyMeta          = "root_key_meta"
-	TableACLRoles             = "acl_roles"
-	TableACLAuthMethods       = "acl_auth_methods"
-	TableACLBindingRules      = "acl_binding_rules"
-	TableAllocs               = "allocs"
+// The names of the state tables.
+const (
+	TableNamespaces      = "namespaces"
+	TableNodePools       = "node_pools"
+	TableRootKeyMeta     = "root_key_meta"
+	TableACLRoles        = "acl_roles"
+	TableACLAuthMethods  = "acl_auth_methods"
+	TableACLBindingRules = "acl_binding_rules"
+	TableAllocs          = "allocs"
 )
 
 const (
@@ -80,18 +78,12 @@ func init() {
 		siTokenAccessorTableSchema,
 		aclPolicyTableSchema,
 		aclTokenTableSchema,
-		oneTimeTokenTableSchema,
 		autopilotConfigTableSchema,
 		schedulerConfigTableSchema,
 		clusterMetaTableSchema,
-		csiVolumeTableSchema,
-		csiPluginTableSchema,
 		scalingPolicyTableSchema,
 		scalingEventTableSchema,
 		namespaceTableSchema,
-		serviceRegistrationsTableSchema,
-		variablesTableSchema,
-		variablesQuotasTableSchema,
 		variablesRootKeyMetaSchema,
 		aclRolesTableSchema,
 		aclAuthMethodsTableSchema,
@@ -1066,32 +1058,6 @@ func indexExpiresFromACLToken(raw interface{}, global bool) ([]byte, error) {
 	return b.Bytes(), nil
 }
 
-// oneTimeTokenTableSchema returns the MemDB schema for the tokens table.
-// This table is used to store one-time tokens for ACL tokens
-func oneTimeTokenTableSchema() *memdb.TableSchema {
-	return &memdb.TableSchema{
-		Name: "one_time_token",
-		Indexes: map[string]*memdb.IndexSchema{
-			"secret": {
-				Name:         "secret",
-				AllowMissing: false,
-				Unique:       true,
-				Indexer: &memdb.UUIDFieldIndex{
-					Field: "OneTimeSecretID",
-				},
-			},
-			"id": {
-				Name:         "id",
-				AllowMissing: false,
-				Unique:       true,
-				Indexer: &memdb.UUIDFieldIndex{
-					Field: "AccessorID",
-				},
-			},
-		},
-	}
-}
-
 // singletonRecord can be used to describe tables which should contain only 1 entry.
 // Example uses include storing node config or cluster metadata blobs.
 var singletonRecord = &memdb.ConditionalIndex{
@@ -1124,55 +1090,6 @@ func clusterMetaTableSchema() *memdb.TableSchema {
 				AllowMissing: false,
 				Unique:       true,
 				Indexer:      singletonRecord, // we store only 1 cluster metadata
-			},
-		},
-	}
-}
-
-// CSIVolumes are identified by id globally, and searchable by driver
-func csiVolumeTableSchema() *memdb.TableSchema {
-	return &memdb.TableSchema{
-		Name: "csi_volumes",
-		Indexes: map[string]*memdb.IndexSchema{
-			"id": {
-				Name:         "id",
-				AllowMissing: false,
-				Unique:       true,
-				Indexer: &memdb.CompoundIndex{
-					Indexes: []memdb.Indexer{
-						&memdb.StringFieldIndex{
-							Field: "Namespace",
-						},
-						&memdb.StringFieldIndex{
-							Field: "ID",
-						},
-					},
-				},
-			},
-			"plugin_id": {
-				Name:         "plugin_id",
-				AllowMissing: false,
-				Unique:       false,
-				Indexer: &memdb.StringFieldIndex{
-					Field: "PluginID",
-				},
-			},
-		},
-	}
-}
-
-// CSIPlugins are identified by id globally, and searchable by driver
-func csiPluginTableSchema() *memdb.TableSchema {
-	return &memdb.TableSchema{
-		Name: "csi_plugins",
-		Indexes: map[string]*memdb.IndexSchema{
-			"id": {
-				Name:         "id",
-				AllowMissing: false,
-				Unique:       true,
-				Indexer: &memdb.StringFieldIndex{
-					Field: "ID",
-				},
 			},
 		},
 	}
@@ -1356,191 +1273,6 @@ func namespaceTableSchema() *memdb.TableSchema {
 				Unique:       false,
 				Indexer: &memdb.StringFieldIndex{
 					Field: "Quota",
-				},
-			},
-		},
-	}
-}
-
-// serviceRegistrationsTableSchema returns the MemDB schema for Nomad native
-// service registrations.
-func serviceRegistrationsTableSchema() *memdb.TableSchema {
-	return &memdb.TableSchema{
-		Name: TableServiceRegistrations,
-		Indexes: map[string]*memdb.IndexSchema{
-			// The serviceID in combination with namespace forms a unique
-			// identifier for a service registration. This is used to look up
-			// and delete services in individual isolation.
-			indexID: {
-				Name:         indexID,
-				AllowMissing: false,
-				Unique:       true,
-				Indexer: &memdb.CompoundIndex{
-					Indexes: []memdb.Indexer{
-						&memdb.StringFieldIndex{
-							Field: "Namespace",
-						},
-						&memdb.StringFieldIndex{
-							Field: "ID",
-						},
-					},
-				},
-			},
-			indexServiceName: {
-				Name:         indexServiceName,
-				AllowMissing: false,
-				Unique:       false,
-				Indexer: &memdb.CompoundIndex{
-					Indexes: []memdb.Indexer{
-						&memdb.StringFieldIndex{
-							Field: "Namespace",
-						},
-						&memdb.StringFieldIndex{
-							Field: "ServiceName",
-						},
-					},
-				},
-			},
-			indexJob: {
-				Name:         indexJob,
-				AllowMissing: false,
-				Unique:       false,
-				Indexer: &memdb.CompoundIndex{
-					Indexes: []memdb.Indexer{
-						&memdb.StringFieldIndex{
-							Field: "Namespace",
-						},
-						&memdb.StringFieldIndex{
-							Field: "JobID",
-						},
-					},
-				},
-			},
-			// The nodeID index allows lookups and deletions to be performed
-			// for an entire node. This is primarily used when a node becomes
-			// lost.
-			indexNodeID: {
-				Name:         indexNodeID,
-				AllowMissing: false,
-				Unique:       false,
-				Indexer: &memdb.StringFieldIndex{
-					Field: "NodeID",
-				},
-			},
-			indexAllocID: {
-				Name:         indexAllocID,
-				AllowMissing: false,
-				Unique:       false,
-				Indexer: &memdb.StringFieldIndex{
-					Field: "AllocID",
-				},
-			},
-		},
-	}
-}
-
-// variablesTableSchema returns the MemDB schema for Nomad variables.
-func variablesTableSchema() *memdb.TableSchema {
-	return &memdb.TableSchema{
-		Name: TableVariables,
-		Indexes: map[string]*memdb.IndexSchema{
-			indexID: {
-				Name:         indexID,
-				AllowMissing: false,
-				Unique:       true,
-				Indexer: &memdb.CompoundIndex{
-					Indexes: []memdb.Indexer{
-						&memdb.StringFieldIndex{
-							Field: "Namespace",
-						},
-						&memdb.StringFieldIndex{
-							Field: "Path",
-						},
-					},
-				},
-			},
-			indexKeyID: {
-				Name:         indexKeyID,
-				AllowMissing: false,
-				Indexer:      &variableKeyIDFieldIndexer{},
-			},
-			indexPath: {
-				Name:         indexPath,
-				AllowMissing: false,
-				Unique:       false,
-				Indexer: &memdb.StringFieldIndex{
-					Field: "Path",
-				},
-			},
-		},
-	}
-}
-
-type variableKeyIDFieldIndexer struct{}
-
-// FromArgs implements go-memdb/Indexer and is used to build an exact
-// index lookup based on arguments
-func (s *variableKeyIDFieldIndexer) FromArgs(args ...interface{}) ([]byte, error) {
-	if len(args) != 1 {
-		return nil, fmt.Errorf("must provide only a single argument")
-	}
-	arg, ok := args[0].(string)
-	if !ok {
-		return nil, fmt.Errorf("argument must be a string: %#v", args[0])
-	}
-	// Add the null character as a terminator
-	arg += "\x00"
-	return []byte(arg), nil
-}
-
-// PrefixFromArgs implements go-memdb/PrefixIndexer and returns a
-// prefix that should be used for scanning based on the arguments
-func (s *variableKeyIDFieldIndexer) PrefixFromArgs(args ...interface{}) ([]byte, error) {
-	val, err := s.FromArgs(args...)
-	if err != nil {
-		return nil, err
-	}
-
-	// Strip the null terminator, the rest is a prefix
-	n := len(val)
-	if n > 0 {
-		return val[:n-1], nil
-	}
-	return val, nil
-}
-
-// FromObject implements go-memdb/SingleIndexer and is used to extract
-// an index value from an object or to indicate that the index value
-// is missing.
-func (s *variableKeyIDFieldIndexer) FromObject(obj interface{}) (bool, []byte, error) {
-	variable, ok := obj.(*structs.VariableEncrypted)
-	if !ok {
-		return false, nil, fmt.Errorf("object %#v is not a Variable", obj)
-	}
-
-	keyID := variable.KeyID
-	if keyID == "" {
-		return false, nil, nil
-	}
-
-	// Add the null character as a terminator
-	keyID += "\x00"
-	return true, []byte(keyID), nil
-}
-
-// variablesQuotasTableSchema returns the MemDB schema for Nomad variables
-// quotas tracking
-func variablesQuotasTableSchema() *memdb.TableSchema {
-	return &memdb.TableSchema{
-		Name: TableVariablesQuotas,
-		Indexes: map[string]*memdb.IndexSchema{
-			indexID: {
-				Name:         indexID,
-				AllowMissing: false,
-				Unique:       true,
-				Indexer: &memdb.StringFieldIndex{
-					Field:     "Namespace",
-					Lowercase: true,
 				},
 			},
 		},

@@ -786,6 +786,18 @@ func (s *Server) raftApply(t structs.MessageType, msg any) (any, uint64, error) 
 	return resp, future.Index(), nil
 }
 
+// replySetIndex sets the index of the reply to the last index that changed the
+// table. It also sets the other fields of the query metadata.
+func (s *Server) replySetIndex(table string, reply *structs.QueryMeta) error {
+	index, err := s.fsm.State().Index(table)
+	if err != nil {
+		return err
+	}
+	reply.Index = index
+	s.setQueryMeta(reply)
+	return nil
+}
+
 // setQueryMeta is used to populate the QueryMeta data for an RPC call
 func (r *rpcHandler) setQueryMeta(m *structs.QueryMeta) {
 	if r.IsLeader() {

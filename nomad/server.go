@@ -44,7 +44,6 @@ import (
 	"github.com/hashicorp/nomad/nomad/state"
 	"github.com/hashicorp/nomad/nomad/structs"
 	"github.com/hashicorp/nomad/nomad/structs/config"
-	"github.com/hashicorp/nomad/nomad/volumewatcher"
 	"github.com/hashicorp/nomad/scheduler"
 )
 
@@ -214,16 +213,6 @@ type Server struct {
 
 	// nodeDrainer is used to drain allocations from nodes.
 	nodeDrainer *drainer.NodeDrainer
-
-	// volumeWatcher is used to release volume claims
-	volumeWatcher *volumewatcher.Watcher
-
-	// volumeControllerFutures is a map of plugin IDs to pending controller RPCs. If
-	// no RPC is pending for a given plugin, this may be nil.
-	volumeControllerFutures map[string]context.Context
-
-	// volumeControllerLock synchronizes access controllerFutures map
-	volumeControllerLock sync.Mutex
 
 	// keyringReplicator is used to replicate root encryption keys from the
 	// leader
@@ -438,13 +427,6 @@ func NewServer(config *Config, consulCatalog consul.CatalogAPI, consulConfigEntr
 		s.logger.Error("failed to create deployment watcher", "error", err)
 		return nil, fmt.Errorf("failed to create deployment watcher: %v", err)
 	}
-
-	// Setup the volume watcher
-	if err := s.setupVolumeWatcher(); err != nil {
-		s.logger.Error("failed to create volume watcher", "error", err)
-		return nil, fmt.Errorf("failed to create volume watcher: %v", err)
-	}
-	s.volumeControllerFutures = map[string]context.Context{}
 
 	// Start the eval broker notification system so any subscribers can get
 	// updates when the processes SetEnabled is triggered.
@@ -1079,14 +1061,6 @@ func (s *Server) setupDeploymentWatcher() error {
 	return nil
 }
 
-// setupVolumeWatcher creates a volume watcher that sends CSI RPCs
-func (s *Server) setupVolumeWatcher() error {
-	s.volumeWatcher = volumewatcher.NewVolumesWatcher(
-		s.logger, NewCSIVolumeEndpoint(s, nil), s.getLeaderAcl())
-
-	return nil
-}
-
 // setupNodeDrainer creates a node drainer which will be enabled when a server
 // becomes a leader.
 func (s *Server) setupNodeDrainer() {
@@ -1232,9 +1206,6 @@ func (s *Server) setupRpcServer(server *rpc.Server, ctx *RPCContext) {
 
 	_ = server.Register(NewACLEndpoint(s, ctx))
 	_ = server.Register(NewAllocEndpoint(s, ctx))
-	_ = server.Register(NewClientCSIEndpoint(s, ctx))
-	_ = server.Register(NewCSIVolumeEndpoint(s, ctx))
-	_ = server.Register(NewCSIPluginEndpoint(s, ctx))
 	_ = server.Register(NewDeploymentEndpoint(s, ctx))
 	_ = server.Register(NewEvalEndpoint(s, ctx))
 	_ = server.Register(NewJobEndpoints(s, ctx))
@@ -1247,10 +1218,8 @@ func (s *Server) setupRpcServer(server *rpc.Server, ctx *RPCContext) {
 	_ = server.Register(NewRegionEndpoint(s, ctx))
 	_ = server.Register(NewScalingEndpoint(s, ctx))
 	_ = server.Register(NewSearchEndpoint(s, ctx))
-	_ = server.Register(NewServiceRegistrationEndpoint(s, ctx))
 	_ = server.Register(NewStatusEndpoint(s, ctx))
 	_ = server.Register(NewSystemEndpoint(s, ctx))
-	_ = server.Register(NewVariablesEndpoint(s, ctx, s.encrypter))
 
 	// Register non-streaming
 }
@@ -1488,7 +1457,6 @@ func (s *Server) setupSerf(conf *serf.Config, ch chan serf.Event, path string) (
 	conf.Tags["dc"] = s.config.Datacenter
 	conf.Tags["build"] = s.config.Build
 	conf.Tags["revision"] = s.config.Revision
-	conf.Tags["vsn"] = deprecatedAPIMajorVersionStr // for Nomad <= v1.2 compat
 	conf.Tags["raft_vsn"] = fmt.Sprintf("%d", s.config.RaftConfig.ProtocolVersion)
 	conf.Tags["id"] = s.config.NodeID
 	conf.Tags["rpc_addr"] = s.clientRpcAdvertise.(*net.TCPAddr).IP.String()         // Address that clients will use to RPC to servers

@@ -177,36 +177,6 @@ func (a *ACLTokens) Self(q *QueryOptions) (*ACLToken, *QueryMeta, error) {
 	return &resp, wm, nil
 }
 
-// UpsertOneTimeToken is used to create a one-time token
-func (a *ACLTokens) UpsertOneTimeToken(q *WriteOptions) (*OneTimeToken, *WriteMeta, error) {
-	var resp *OneTimeTokenUpsertResponse
-	wm, err := a.client.put("/v1/acl/token/onetime", nil, &resp, q)
-	if err != nil {
-		return nil, nil, err
-	}
-	if resp == nil {
-		return nil, nil, errors.New("no one-time token returned")
-	}
-	return resp.OneTimeToken, wm, nil
-}
-
-// ExchangeOneTimeToken is used to create a one-time token
-func (a *ACLTokens) ExchangeOneTimeToken(secret string, q *WriteOptions) (*ACLToken, *WriteMeta, error) {
-	if secret == "" {
-		return nil, nil, errors.New("missing secret ID")
-	}
-	req := &OneTimeTokenExchangeRequest{OneTimeSecretID: secret}
-	var resp *OneTimeTokenExchangeResponse
-	wm, err := a.client.put("/v1/acl/token/onetime/exchange", req, &resp, q)
-	if err != nil {
-		return nil, nil, err
-	}
-	if resp == nil {
-		return nil, nil, errors.New("no ACL token returned")
-	}
-	return resp.Token, wm, nil
-}
-
 var (
 	// errMissingACLRoleID is the generic errors to use when a call is missing
 	// the required ACL Role ID parameter.
@@ -638,26 +608,6 @@ type ACLTokenListStub struct {
 
 	CreateIndex uint64
 	ModifyIndex uint64
-}
-
-type OneTimeToken struct {
-	OneTimeSecretID string
-	AccessorID      string
-	ExpiresAt       time.Time
-	CreateIndex     uint64
-	ModifyIndex     uint64
-}
-
-type OneTimeTokenUpsertResponse struct {
-	OneTimeToken *OneTimeToken
-}
-
-type OneTimeTokenExchangeRequest struct {
-	OneTimeSecretID string
-}
-
-type OneTimeTokenExchangeResponse struct {
-	Token *ACLToken
 }
 
 // BootstrapRequest is used for when operators provide an ACL Bootstrap Token

@@ -9,7 +9,6 @@ import (
 	"time"
 
 	"github.com/hashicorp/nomad/ci"
-	"github.com/hashicorp/nomad/helper"
 	"github.com/hashicorp/nomad/helper/pointer"
 	"github.com/hashicorp/nomad/helper/testlog"
 	"github.com/hashicorp/nomad/nomad/mock"
@@ -59,56 +58,6 @@ func TestJobEndpointConnect_isSidecarForService(t *testing.T) {
 	}
 }
 
-func TestJobEndpointConnect_groupConnectGuessTaskDriver(t *testing.T) {
-	ci.Parallel(t)
-
-	cases := []struct {
-		name    string
-		drivers []string
-		exp     string
-	}{
-		{
-			name:    "none",
-			drivers: nil,
-			exp:     "docker",
-		},
-		{
-			name:    "neither",
-			drivers: []string{"exec", "raw_exec", "rkt"},
-			exp:     "docker",
-		},
-		{
-			name:    "docker only",
-			drivers: []string{"docker"},
-			exp:     "docker",
-		},
-		{
-			name:    "podman only",
-			drivers: []string{"podman"},
-			exp:     "podman",
-		},
-		{
-			name:    "mix with docker",
-			drivers: []string{"podman", "docker", "exec"},
-			exp:     "docker",
-		},
-		{
-			name:    "mix without docker",
-			drivers: []string{"exec", "podman", "raw_exec"},
-			exp:     "podman",
-		},
-	}
-
-	for _, tc := range cases {
-		tasks := helper.ConvertSlice(tc.drivers, func(driver string) *structs.Task {
-			return &structs.Task{Driver: driver}
-		})
-		tg := &structs.TaskGroup{Tasks: tasks}
-		result := groupConnectGuessTaskDriver(tg)
-		must.Eq(t, tc.exp, result)
-	}
-}
-
 func TestJobEndpointConnect_newConnectSidecarTask(t *testing.T) {
 	ci.Parallel(t)
 
@@ -154,8 +103,8 @@ func TestJobEndpointConnect_groupConnectHook(t *testing.T) {
 	// Expected tasks
 	tgExp := job.TaskGroups[0].Copy()
 	tgExp.Tasks = []*structs.Task{
-		newConnectSidecarTask("backend", "docker"),
-		newConnectSidecarTask("admin", "docker"),
+		newConnectSidecarTask("backend", connectProxyDriver),
+		newConnectSidecarTask("admin", connectProxyDriver),
 	}
 	tgExp.Services[0].Name = "backend"
 	tgExp.Services[1].Name = "admin"

@@ -1729,7 +1729,6 @@ func TestFSM_ApplyPlanResults(t *testing.T) {
 	fsm.evalBroker.SetEnabled(true)
 	// Create the request and create a deployment
 	alloc := mock.Alloc()
-	alloc.Resources = &structs.Resources{} // COMPAT(0.11): Remove in 0.11, used to bypass resource creation in state store
 	job := alloc.Job
 	alloc.Job = nil
 
@@ -1771,12 +1770,12 @@ func TestFSM_ApplyPlanResults(t *testing.T) {
 
 	req := structs.ApplyPlanResultsRequest{
 		AllocUpdateRequest: structs.AllocUpdateRequest{
-			Job:   job,
-			Alloc: []*structs.Allocation{alloc},
+			Job:           job,
+			AllocsUpdated: []*structs.Allocation{alloc},
 		},
 		Deployment:      d,
 		EvalID:          eval.ID,
-		NodePreemptions: []*structs.Allocation{alloc1, alloc2},
+		AllocsPreempted: []*structs.AllocationDiff{alloc1.AllocationDiff(), alloc2.AllocationDiff()},
 		PreemptionEvals: []*structs.Evaluation{eval1, eval2},
 	}
 	buf, err := structs.Encode(structs.ApplyPlanResultsRequestType, req)
@@ -1836,11 +1835,10 @@ func TestFSM_ApplyPlanResults(t *testing.T) {
 	fsm.State().UpsertEvals(structs.MsgTypeTestSetup, 2, []*structs.Evaluation{eval})
 
 	evictAlloc.Job = nil
-	evictAlloc.DesiredStatus = structs.AllocDesiredStatusEvict
 	req2 := structs.ApplyPlanResultsRequest{
 		AllocUpdateRequest: structs.AllocUpdateRequest{
-			Job:   job,
-			Alloc: []*structs.Allocation{evictAlloc},
+			Job:           job,
+			AllocsStopped: []*structs.AllocationDiff{evictAlloc.AllocationDiff()},
 		},
 		EvalID: eval.ID,
 	}
@@ -1853,10 +1851,10 @@ func TestFSM_ApplyPlanResults(t *testing.T) {
 	resp = fsm.Apply(log)
 	assert.Nil(resp)
 
-	// Verify we are evicted
+	// Make sure that the allocation stops.
 	out, err = fsm.State().AllocByID(ws, alloc.ID)
 	assert.Nil(err)
-	assert.Equal(structs.AllocDesiredStatusEvict, out.DesiredStatus)
+	assert.Equal(structs.AllocDesiredStatusStop, out.DesiredStatus)
 	assert.NotNil(out.Job)
 	assert.NotEqual(123, out.Job.Priority)
 
@@ -2520,33 +2518,6 @@ func TestFSM_SnapshotRestore_Allocs(t *testing.T) {
 	}
 }
 
-func TestFSM_SnapshotRestore_Allocs_Canonicalize(t *testing.T) {
-	ci.Parallel(t)
-	// Add some state
-	fsm := testFSM(t)
-	state := fsm.State()
-	alloc := mock.Alloc()
-
-	// remove old versions to force migration path
-	alloc.AllocatedResources = nil
-
-	state.UpsertJobSummary(998, mock.JobSummary(alloc.JobID))
-	state.UpsertAllocs(structs.MsgTypeTestSetup, 1000, []*structs.Allocation{alloc})
-
-	// Verify the contents
-	fsm2 := testSnapshotRestore(t, fsm)
-	state2 := fsm2.State()
-	ws := memdb.NewWatchSet()
-	out, err := state2.AllocByID(ws, alloc.ID)
-	require.NoError(t, err)
-
-	require.NotNil(t, out.AllocatedResources)
-	require.Contains(t, out.AllocatedResources.Tasks, "web")
-
-	alloc.Canonicalize()
-	require.Equal(t, alloc, out)
-}
-
 func TestFSM_SnapshotRestore_Indexes(t *testing.T) {
 	ci.Parallel(t)
 	// Add some state
@@ -2814,34 +2785,6 @@ func TestFSM_SnapshotRestore_ClusterMetadata(t *testing.T) {
 	require.Equal(clusterID, out.ClusterID)
 }
 
-func TestFSM_SnapshotRestore_ServiceRegistrations(t *testing.T) {
-	ci.Parallel(t)
-
-	// Create our initial FSM which will be snapshotted.
-	fsm := testFSM(t)
-	testState := fsm.State()
-
-	// Generate and upsert some service registrations.
-	serviceRegs := mock.ServiceRegistrations()
-	require.NoError(t, testState.UpsertServiceRegistrations(structs.MsgTypeTestSetup, 10, serviceRegs))
-
-	// Perform a snapshot restore.
-	restoredFSM := testSnapshotRestore(t, fsm)
-	restoredState := restoredFSM.State()
-
-	// List the service registrations from restored state and ensure everything
-	// is as expected.
-	iter, err := restoredState.GetServiceRegistrations(memdb.NewWatchSet())
-	require.NoError(t, err)
-
-	var restoredRegs []*structs.ServiceRegistration
-
-	for raw := iter.Next(); raw != nil; raw = iter.Next() {
-		restoredRegs = append(restoredRegs, raw.(*structs.ServiceRegistration))
-	}
-	require.ElementsMatch(t, restoredRegs, serviceRegs)
-}
-
 func TestFSM_SnapshotRestore_ACLRoles(t *testing.T) {
 	ci.Parallel(t)
 
@@ -3013,7 +2956,8 @@ func TestFSM_ReconcileSummaries(t *testing.T) {
 	}
 }
 
-// COMPAT: Remove in 0.11
+// TestFSM_ReconcileParentJobSummary checks the summary of a parent job after
+// a reconcile of the job summaries.
 func TestFSM_ReconcileParentJobSummary(t *testing.T) {
 	// This test exercises code to handle https://github.com/hashicorp/nomad/issues/3886
 	ci.Parallel(t)
@@ -3083,24 +3027,6 @@ func TestFSM_ReconcileParentJobSummary(t *testing.T) {
 		},
 	}
 	require.Equal(&expected, out1)
-}
-
-func TestFSM_LeakedDeployments(t *testing.T) {
-	ci.Parallel(t)
-	require := require.New(t)
-
-	// Add some state
-	fsm := testFSM(t)
-	state := fsm.State()
-	d := mock.Deployment()
-	require.NoError(state.UpsertDeployment(1000, d))
-
-	// Verify the contents
-	fsm2 := testSnapshotRestore(t, fsm)
-	state2 := fsm2.State()
-	out, _ := state2.DeploymentByID(nil, d.ID)
-	require.NotNil(out)
-	require.Equal(structs.DeploymentStatusCancelled, out.Status)
 }
 
 func TestFSM_Autopilot(t *testing.T) {
@@ -3327,139 +3253,6 @@ func TestFSM_SnapshotRestore_Namespaces(t *testing.T) {
 	if !reflect.DeepEqual(ns2, out2) {
 		t.Fatalf("bad: \n%#v\n%#v", out2, ns2)
 	}
-}
-
-func TestFSM_UpsertServiceRegistrations(t *testing.T) {
-	ci.Parallel(t)
-	fsm := testFSM(t)
-
-	// Generate our test service registrations.
-	services := mock.ServiceRegistrations()
-
-	// Build and apply our message.
-	req := structs.ServiceRegistrationUpsertRequest{Services: services}
-	buf, err := structs.Encode(structs.ServiceRegistrationUpsertRequestType, req)
-	assert.Nil(t, err)
-	assert.Nil(t, fsm.Apply(makeLog(buf)))
-
-	// Check that both services are found within state.
-	ws := memdb.NewWatchSet()
-	out, err := fsm.State().GetServiceRegistrationByID(ws, services[0].Namespace, services[0].ID)
-	assert.Nil(t, err)
-	assert.NotNil(t, out)
-
-	out, err = fsm.State().GetServiceRegistrationByID(ws, services[1].Namespace, services[1].ID)
-	assert.Nil(t, err)
-	assert.NotNil(t, out)
-}
-
-func TestFSM_DeleteServiceRegistrationsByID(t *testing.T) {
-	ci.Parallel(t)
-	fsm := testFSM(t)
-
-	// Generate our test service registrations.
-	services := mock.ServiceRegistrations()
-
-	// Upsert the services.
-	assert.NoError(t, fsm.State().UpsertServiceRegistrations(structs.MsgTypeTestSetup, uint64(10), services))
-
-	// Build and apply our message.
-	req := structs.ServiceRegistrationDeleteByIDRequest{ID: services[0].ID}
-	buf, err := structs.Encode(structs.ServiceRegistrationDeleteByIDRequestType, req)
-	assert.Nil(t, err)
-	assert.Nil(t, fsm.Apply(makeLog(buf)))
-
-	// Check that the service has been deleted, whilst the other is still
-	// available.
-	ws := memdb.NewWatchSet()
-	out, err := fsm.State().GetServiceRegistrationByID(ws, services[0].Namespace, services[0].ID)
-	assert.Nil(t, err)
-	assert.Nil(t, out)
-
-	out, err = fsm.State().GetServiceRegistrationByID(ws, services[1].Namespace, services[1].ID)
-	assert.Nil(t, err)
-	assert.NotNil(t, out)
-}
-
-func TestFSM_DeleteServiceRegistrationsByNodeID(t *testing.T) {
-	ci.Parallel(t)
-	fsm := testFSM(t)
-
-	// Generate our test service registrations. Set them both to have the same
-	// node ID.
-	services := mock.ServiceRegistrations()
-	services[1].NodeID = services[0].NodeID
-
-	// Upsert the services.
-	assert.NoError(t, fsm.State().UpsertServiceRegistrations(structs.MsgTypeTestSetup, uint64(10), services))
-
-	// Build and apply our message.
-	req := structs.ServiceRegistrationDeleteByNodeIDRequest{NodeID: services[0].NodeID}
-	buf, err := structs.Encode(structs.ServiceRegistrationDeleteByNodeIDRequestType, req)
-	assert.Nil(t, err)
-	assert.Nil(t, fsm.Apply(makeLog(buf)))
-
-	// Check both services have been removed.
-	ws := memdb.NewWatchSet()
-	out, err := fsm.State().GetServiceRegistrationByID(ws, services[0].Namespace, services[0].ID)
-	assert.Nil(t, err)
-	assert.Nil(t, out)
-
-	out, err = fsm.State().GetServiceRegistrationByID(ws, services[1].Namespace, services[1].ID)
-	assert.Nil(t, err)
-	assert.Nil(t, out)
-}
-
-func TestFSM_SnapshotRestore_Variables(t *testing.T) {
-	ci.Parallel(t)
-
-	// Create our initial FSM which will be snapshotted.
-	fsm := testFSM(t)
-	testState := fsm.State()
-
-	// Generate and upsert some variables.
-	msvs := mock.VariablesEncrypted(3, 3)
-	svs := msvs.List()
-
-	for _, sv := range svs {
-		setResp := testState.VarSet(10, &structs.VarApplyStateRequest{
-			Op:  structs.VarOpSet,
-			Var: sv,
-		})
-		require.NoError(t, setResp.Error)
-	}
-
-	// Update the mock variables data with the actual create information
-	iter, err := testState.Variables(memdb.NewWatchSet())
-	require.NoError(t, err)
-
-	for raw := iter.Next(); raw != nil; raw = iter.Next() {
-		sv := raw.(*structs.VariableEncrypted)
-		msvs[sv.Path].CreateIndex = sv.CreateIndex
-		msvs[sv.Path].CreateTime = sv.CreateTime
-		msvs[sv.Path].ModifyIndex = sv.ModifyIndex
-		msvs[sv.Path].ModifyTime = sv.ModifyTime
-	}
-	svs = msvs.List()
-
-	// List the variables from restored state and ensure everything
-	// is as expected.
-
-	// Perform a snapshot restore.
-	restoredFSM := testSnapshotRestore(t, fsm)
-	restoredState := restoredFSM.State()
-
-	// List the variables from restored state and ensure everything
-	// is as expected.
-	iter, err = restoredState.Variables(memdb.NewWatchSet())
-	require.NoError(t, err)
-
-	var restoredSVs []*structs.VariableEncrypted
-
-	for raw := iter.Next(); raw != nil; raw = iter.Next() {
-		restoredSVs = append(restoredSVs, raw.(*structs.VariableEncrypted))
-	}
-	require.ElementsMatch(t, restoredSVs, svs)
 }
 
 func TestFSM_ApplyACLRolesUpsert(t *testing.T) {

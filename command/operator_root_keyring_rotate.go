@@ -31,11 +31,6 @@ General Options:
 
 Keyring Options:
 
-  -full
-    Decrypt all existing variables and re-encrypt with the new key. This command
-    will immediately return and the re-encryption process will run
-    asynchronously on the leader.
-
   -verbose
     Show full information.
 `
@@ -50,7 +45,6 @@ func (c *OperatorRootKeyringRotateCommand) Synopsis() string {
 func (c *OperatorRootKeyringRotateCommand) AutocompleteFlags() complete.Flags {
 	return mergeAutocompleteFlags(c.Meta.AutocompleteFlags(FlagSetClient),
 		complete.Flags{
-			"-full":    complete.PredictNothing,
 			"-verbose": complete.PredictNothing,
 		})
 }
@@ -64,11 +58,10 @@ func (c *OperatorRootKeyringRotateCommand) Name() string {
 }
 
 func (c *OperatorRootKeyringRotateCommand) Run(args []string) int {
-	var rotateFull, verbose bool
+	var verbose bool
 
 	flags := c.Meta.FlagSet("root keyring rotate", FlagSetClient)
 	flags.Usage = func() { c.Ui.Output(c.Help()) }
-	flags.BoolVar(&rotateFull, "full", false, "full key rotation")
 	flags.BoolVar(&verbose, "verbose", false, "")
 
 	if err := flags.Parse(args); err != nil {
@@ -89,7 +82,7 @@ func (c *OperatorRootKeyringRotateCommand) Run(args []string) int {
 	}
 
 	resp, _, err := client.Keyring().Rotate(
-		&api.KeyringRotateOptions{Full: rotateFull}, nil)
+		&api.KeyringRotateOptions{}, nil)
 	if err != nil {
 		c.Ui.Error(fmt.Sprintf("error: %s", err))
 		return 1

@@ -270,11 +270,6 @@ func Commands(metaPtr *Meta, agentUi cli.Ui) map[string]cli.CommandFactory {
 				Meta: meta,
 			}, nil
 		},
-		"alloc checks": func() (cli.Command, error) {
-			return &AllocChecksCommand{
-				Meta: meta,
-			}, nil
-		},
 		"alloc status": func() (cli.Command, error) {
 			return &AllocStatusCommand{
 				Meta: meta,
@@ -816,17 +811,6 @@ func Commands(metaPtr *Meta, agentUi cli.Ui) map[string]cli.CommandFactory {
 			}, nil
 		},
 
-		"plugin": func() (cli.Command, error) {
-			return &PluginCommand{
-				Meta: meta,
-			}, nil
-		},
-		"plugin status": func() (cli.Command, error) {
-			return &PluginStatusCommand{
-				Meta: meta,
-			}, nil
-		},
-
 		"run": func() (cli.Command, error) {
 			return &JobRunCommand{
 				Meta: meta,
@@ -884,26 +868,6 @@ func Commands(metaPtr *Meta, agentUi cli.Ui) map[string]cli.CommandFactory {
 		},
 		"server-members": func() (cli.Command, error) {
 			return &ServerMembersCommand{
-				Meta: meta,
-			}, nil
-		},
-		"service": func() (cli.Command, error) {
-			return &ServiceCommand{
-				Meta: meta,
-			}, nil
-		},
-		"service list": func() (cli.Command, error) {
-			return &ServiceListCommand{
-				Meta: meta,
-			}, nil
-		},
-		"service info": func() (cli.Command, error) {
-			return &ServiceInfoCommand{
-				Meta: meta,
-			}, nil
-		},
-		"service delete": func() (cli.Command, error) {
-			return &ServiceDeleteCommand{
 				Meta: meta,
 			}, nil
 		},
@@ -972,43 +936,8 @@ func Commands(metaPtr *Meta, agentUi cli.Ui) map[string]cli.CommandFactory {
 				Meta: meta,
 			}, nil
 		},
-		"ui": func() (cli.Command, error) {
-			return &UiCommand{
-				Meta: meta,
-			}, nil
-		},
 		"validate": func() (cli.Command, error) {
 			return &JobValidateCommand{
-				Meta: meta,
-			}, nil
-		},
-		"var": func() (cli.Command, error) {
-			return &VarCommand{
-				Meta: meta,
-			}, nil
-		},
-		"var purge": func() (cli.Command, error) {
-			return &VarPurgeCommand{
-				Meta: meta,
-			}, nil
-		},
-		"var init": func() (cli.Command, error) {
-			return &VarInitCommand{
-				Meta: meta,
-			}, nil
-		},
-		"var list": func() (cli.Command, error) {
-			return &VarListCommand{
-				Meta: meta,
-			}, nil
-		},
-		"var put": func() (cli.Command, error) {
-			return &VarPutCommand{
-				Meta: meta,
-			}, nil
-		},
-		"var get": func() (cli.Command, error) {
-			return &VarGetCommand{
 				Meta: meta,
 			}, nil
 		},
@@ -1016,66 +945,6 @@ func Commands(metaPtr *Meta, agentUi cli.Ui) map[string]cli.CommandFactory {
 			return &VersionCommand{
 				Version: version.GetVersion(),
 				Ui:      meta.Ui,
-			}, nil
-		},
-		"volume": func() (cli.Command, error) {
-			return &VolumeCommand{
-				Meta: meta,
-			}, nil
-		},
-		"volume init": func() (cli.Command, error) {
-			return &VolumeInitCommand{
-				Meta: meta,
-			}, nil
-		},
-		"volume status": func() (cli.Command, error) {
-			return &VolumeStatusCommand{
-				Meta: meta,
-			}, nil
-		},
-		"volume register": func() (cli.Command, error) {
-			return &VolumeRegisterCommand{
-				Meta: meta,
-			}, nil
-		},
-		"volume deregister": func() (cli.Command, error) {
-			return &VolumeDeregisterCommand{
-				Meta: meta,
-			}, nil
-		},
-		"volume detach": func() (cli.Command, error) {
-			return &VolumeDetachCommand{
-				Meta: meta,
-			}, nil
-		},
-		"volume create": func() (cli.Command, error) {
-			return &VolumeCreateCommand{
-				Meta: meta,
-			}, nil
-		},
-		"volume delete": func() (cli.Command, error) {
-			return &VolumeDeleteCommand{
-				Meta: meta,
-			}, nil
-		},
-		"volume snapshot": func() (cli.Command, error) {
-			return &VolumeSnapshotCommand{
-				Meta: meta,
-			}, nil
-		},
-		"volume snapshot create": func() (cli.Command, error) {
-			return &VolumeSnapshotCreateCommand{
-				Meta: meta,
-			}, nil
-		},
-		"volume snapshot delete": func() (cli.Command, error) {
-			return &VolumeSnapshotDeleteCommand{
-				Meta: meta,
-			}, nil
-		},
-		"volume snapshot list": func() (cli.Command, error) {
-			return &VolumeSnapshotListCommand{
-				Meta: meta,
 			}, nil
 		},
 	}

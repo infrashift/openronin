@@ -12,14 +12,10 @@ import (
 	arinterfaces "github.com/hashicorp/nomad/client/allocrunner/interfaces"
 	"github.com/hashicorp/nomad/client/consul"
 	"github.com/hashicorp/nomad/client/devicemanager"
-	"github.com/hashicorp/nomad/client/dynamicplugins"
 	"github.com/hashicorp/nomad/client/interfaces"
 	"github.com/hashicorp/nomad/client/lib/cgutil"
-	"github.com/hashicorp/nomad/client/pluginmanager/csimanager"
 	"github.com/hashicorp/nomad/client/pluginmanager/drivermanager"
 	"github.com/hashicorp/nomad/client/serviceregistration"
-	"github.com/hashicorp/nomad/client/serviceregistration/checks/checkstore"
-	"github.com/hashicorp/nomad/client/serviceregistration/wrapper"
 	cstate "github.com/hashicorp/nomad/client/state"
 	"github.com/hashicorp/nomad/client/vaultclient"
 	"github.com/hashicorp/nomad/nomad/structs"
@@ -75,14 +71,6 @@ type AllocRunnerConfig struct {
 	// PrevAllocMigrator allows the migration of a previous allocations alloc dir
 	PrevAllocMigrator PrevAllocMigrator
 
-	// DynamicRegistry contains all locally registered dynamic plugins (e.g csi
-	// plugins).
-	DynamicRegistry dynamicplugins.Registry
-
-	// CSIManager is used to wait for CSI Volumes to be attached, and by the task
-	// runner to manage their mounting
-	CSIManager csimanager.Manager
-
 	// DeviceManager is used to mount devices as well as lookup device
 	// statistics
 	DeviceManager devicemanager.Manager
@@ -101,12 +89,9 @@ type AllocRunnerConfig struct {
 	// hooks to communicate with Nomad Servers.
 	RPCClient RPCer
 
-	// ServiceRegWrapper is the handler wrapper that is used by service hooks
-	// to perform service and check registration and deregistration.
-	ServiceRegWrapper *wrapper.HandlerWrapper
-
-	// CheckStore contains check result information.
-	CheckStore checkstore.Shim
+	// ServiceRegHandler is the Consul service handler. The service hooks use it to
+	// register and deregister services and checks.
+	ServiceRegHandler serviceregistration.Handler
 
 	// Getter is an interface for retrieving artifacts.
 	Getter interfaces.ArtifactGetter

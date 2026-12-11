@@ -32,7 +32,6 @@ func TestDriverManager_Fingerprint_Run(t *testing.T) {
 		PluginConfig:        conf.NomadPluginConfig(),
 		Updater:             testClient.updateNodeFromDriver,
 		EventHandlerFactory: testClient.GetTaskEventHandler,
-		State:               testClient.stateDB,
 	})
 
 	go dm.Run()
@@ -72,7 +71,7 @@ func TestDriverManager_Fingerprint_Periodic(t *testing.T) {
 			},
 		}
 
-		c.PluginLoader = catalog.TestPluginLoaderWithOptions(t, "", map[string]string{}, pluginConfig)
+		c.PluginLoader = catalog.TestPluginLoaderWithOptions(t, map[string]string{}, pluginConfig)
 
 	})
 	defer cleanup()
@@ -84,7 +83,6 @@ func TestDriverManager_Fingerprint_Periodic(t *testing.T) {
 		PluginConfig:        conf.NomadPluginConfig(),
 		Updater:             testClient.updateNodeFromDriver,
 		EventHandlerFactory: testClient.GetTaskEventHandler,
-		State:               testClient.stateDB,
 	})
 
 	go dm.Run()
@@ -146,7 +144,6 @@ func TestDriverManager_NodeAttributes_Run(t *testing.T) {
 		PluginConfig:        conf.NomadPluginConfig(),
 		Updater:             testClient.updateNodeFromDriver,
 		EventHandlerFactory: testClient.GetTaskEventHandler,
-		State:               testClient.stateDB,
 	})
 
 	go dm.Run()

@@ -17,13 +17,18 @@ description: "The phases of the OpenRonin fork and the clean-room features after
 |---|---|
 | 0 | Branch, wiki, toolchain, quality gates |
 | 1 | Low-risk removals: peripheral files, codecgen, non-Linux code, Enterprise stubs |
-| 2 | Feature removals: UI, Java, Docker (Podman replaces it), HCL1 job files, Variables, native service discovery, external plugins, compatibility code |
+| 2 | Feature removals: UI, Java, Docker (Podman replaces it), HCL1 job files, Variables, native service discovery, CSI ([ADR-0022](/decisions/adr-0022-remove-csi--01a260e235f0.md)), external plugins, compatibility code |
 | 2b | CVE fixes. See [CVE register](/security/cve-register--01a25e197df7.md) |
 | 2c | Bug fixes. See [Bug register](/bugs/bug-register--01a25e197e00.md) |
 | 2d | Small Go helpers for `logmon` and `executor`. Step 1: make a prototype and measure it. See [ADR-0015](/decisions/adr-0015-small-go-helpers-for-logmon-and-executor--01a25e5f2b67.md) |
+| 2e | Rootful Podman puts each container in its own user namespace (`userns = "auto"` by default), with ID-mapped mounts for the task files. See [ADR-0024](/decisions/adr-0024-rootful-podman-with-a-user-namespace-for-each-container--01a260e40d7b.md) |
 | 3 | Rename to OpenRonin. Set the version to v0.1.0. See [ADR-0017](/decisions/adr-0017-first-release-is-v0-1-0--01a25e85a325.md) |
-| 4 | Go 1.27 and dependency upgrades |
+| 3b | Release only tar.gz archives for amd64 and arm64, with a checksum file. Delete `.release/`. See [ADR-0025](/decisions/adr-0025-release-only-tar-gz-archives--01a261022583.md) |
+| 4 | Go 1.27 and dependency upgrades. Replace the Vault client module with the OpenBao client module. See [ADR-0026](/decisions/adr-0026-use-the-openbao-client-module--01a261216ab3.md) |
+| 4b | The agent code uses `log/slog` in place of `hclog`. An adapter gives `hclog.Logger` to the dependencies that need it. See [ADR-0027](/decisions/adr-0027-agent-logs-use-log-slog--01a2631732b0.md) |
 | 5 | CUE replaces HCL |
+| 5b | The agent reads its settings only from CUE files. Only `-config`, `-dev`, `-dev-connect`, `-t` and `-validate` stay. See [ADR-0021](/decisions/adr-0021-agent-configuration-comes-only-from-cue-files--01a26080d68b.md) |
+| 5c | Ceph RBD block volumes without CSI, and a reload of static host volumes. See [ADR-0023](/decisions/adr-0023-ceph-rbd-block-volumes--01a260e23605.md) |
 
 ## After phase 5 (clean-room, from public documents only)
 

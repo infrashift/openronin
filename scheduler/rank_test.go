@@ -335,12 +335,6 @@ func TestBinPackIterator_Network_Success(t *testing.T) {
 				Resources: &structs.Resources{
 					CPU:      1024,
 					MemoryMB: 1024,
-					Networks: []*structs.NetworkResource{
-						{
-							Device: "eth0",
-							MBits:  300,
-						},
-					},
 				},
 			},
 		},
@@ -376,9 +370,6 @@ func TestBinPackIterator_Network_Success(t *testing.T) {
 	require.Equal(500, out[0].AllocResources.Networks[0].MBits)
 	require.Equal(500, out[1].AllocResources.Networks[0].MBits)
 
-	// Verify network information at task level
-	require.Equal(300, out[0].TaskResources["web"].Networks[0].MBits)
-	require.Equal(300, out[1].TaskResources["web"].Networks[0].MBits)
 }
 
 // Tests that bin packing iterator fails due to overprovisioning of network
@@ -467,12 +458,6 @@ func TestBinPackIterator_Network_Failure(t *testing.T) {
 				Resources: &structs.Resources{
 					CPU:      1024,
 					MemoryMB: 1024,
-					Networks: []*structs.NetworkResource{
-						{
-							Device: "eth0",
-							MBits:  300,
-						},
-					},
 				},
 			},
 		},
@@ -510,15 +495,6 @@ func TestBinPackIterator_Network_NoCollision_Node(t *testing.T) {
 		{
 			Node: &structs.Node{
 				ID: uuid.Generate(),
-				Resources: &structs.Resources{
-					Networks: []*structs.NetworkResource{
-						{
-							Device: "eth0",
-							CIDR:   "192.168.0.100/32",
-							IP:     "192.158.0.100",
-						},
-					},
-				},
 				NodeResources: &structs.NodeResources{
 					Cpu: structs.NodeCpuResources{
 						CpuShares: 4096,
@@ -565,11 +541,6 @@ func TestBinPackIterator_Network_NoCollision_Node(t *testing.T) {
 				Resources: &structs.Resources{
 					CPU:      1024,
 					MemoryMB: 1024,
-					Networks: []*structs.NetworkResource{
-						{
-							Device: "eth0",
-						},
-					},
 				},
 			},
 		},
@@ -605,15 +576,6 @@ func TestBinPackIterator_Network_NodeError(t *testing.T) {
 		{
 			Node: &structs.Node{
 				ID: uuid.Generate(),
-				Resources: &structs.Resources{
-					Networks: []*structs.NetworkResource{
-						{
-							Device: "eth0",
-							CIDR:   "192.168.0.100/32",
-							IP:     "192.158.0.100",
-						},
-					},
-				},
 				NodeResources: &structs.NodeResources{
 					Cpu: structs.NodeCpuResources{
 						CpuShares: 4096,
@@ -665,11 +627,6 @@ func TestBinPackIterator_Network_NodeError(t *testing.T) {
 				Resources: &structs.Resources{
 					CPU:      1024,
 					MemoryMB: 1024,
-					Networks: []*structs.NetworkResource{
-						{
-							Device: "eth0",
-						},
-					},
 				},
 			},
 		},
@@ -733,14 +690,16 @@ func TestBinPackIterator_Network_PortCollision_Alloc(t *testing.T) {
 					Memory: structs.AllocatedMemoryResources{
 						MemoryMB: 1024,
 					},
-					Networks: []*structs.NetworkResource{
-						{
-							Device:        "eth0",
-							IP:            "192.168.0.100",
-							ReservedPorts: []structs.Port{{Label: "admin", Value: 5000}},
-							MBits:         50,
-							DynamicPorts:  []structs.Port{{Label: "http", Value: 9876}},
-						},
+				},
+			},
+			Shared: structs.AllocatedSharedResources{
+				Networks: []*structs.NetworkResource{
+					{
+						Device:        "eth0",
+						IP:            "192.168.0.100",
+						ReservedPorts: []structs.Port{{Label: "admin", Value: 5000}},
+						MBits:         50,
+						DynamicPorts:  []structs.Port{{Label: "http", Value: 9876}},
 					},
 				},
 			},
@@ -765,14 +724,16 @@ func TestBinPackIterator_Network_PortCollision_Alloc(t *testing.T) {
 					Memory: structs.AllocatedMemoryResources{
 						MemoryMB: 1024,
 					},
-					Networks: []*structs.NetworkResource{
-						{
-							Device:        "eth0",
-							IP:            "192.168.0.100",
-							ReservedPorts: []structs.Port{{Label: "admin", Value: 5000}},
-							MBits:         50,
-							DynamicPorts:  []structs.Port{{Label: "http", Value: 9876}},
-						},
+				},
+			},
+			Shared: structs.AllocatedSharedResources{
+				Networks: []*structs.NetworkResource{
+					{
+						Device:        "eth0",
+						IP:            "192.168.0.100",
+						ReservedPorts: []structs.Port{{Label: "admin", Value: 5000}},
+						MBits:         50,
+						DynamicPorts:  []structs.Port{{Label: "http", Value: 9876}},
 					},
 				},
 			},
@@ -793,11 +754,6 @@ func TestBinPackIterator_Network_PortCollision_Alloc(t *testing.T) {
 				Resources: &structs.Resources{
 					CPU:      1024,
 					MemoryMB: 1024,
-					Networks: []*structs.NetworkResource{
-						{
-							Device: "eth0",
-						},
-					},
 				},
 			},
 		},

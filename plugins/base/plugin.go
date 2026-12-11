@@ -5,13 +5,10 @@ package base
 
 import (
 	"bytes"
-	"context"
 	"reflect"
 
 	"github.com/hashicorp/go-msgpack/codec"
 	plugin "github.com/hashicorp/go-plugin"
-	"github.com/hashicorp/nomad/plugins/base/proto"
-	"google.golang.org/grpc"
 )
 
 const (
@@ -26,7 +23,8 @@ const (
 )
 
 var (
-	// Handshake is a common handshake that is shared by all plugins and Nomad.
+	// Handshake is the go-plugin handshake of the logmon and executor
+	// processes.
 	Handshake = plugin.HandshakeConfig{
 		// ProtocolVersion for the executor protocol.
 		// Version 1: pre 0.9 netrpc based executor
@@ -36,28 +34,6 @@ var (
 		MagicCookieValue: "e4327c2e01eabfd75a8a67adb114fb34a757d57eee7728d857a8cec6e91a7255",
 	}
 )
-
-// PluginBase is wraps a BasePlugin and implements go-plugins GRPCPlugin
-// interface to expose the interface over gRPC.
-type PluginBase struct {
-	plugin.NetRPCUnsupportedPlugin
-	Impl BasePlugin
-}
-
-func (p *PluginBase) GRPCServer(broker *plugin.GRPCBroker, s *grpc.Server) error {
-	proto.RegisterBasePluginServer(s, &basePluginServer{
-		impl:   p.Impl,
-		broker: broker,
-	})
-	return nil
-}
-
-func (p *PluginBase) GRPCClient(ctx context.Context, broker *plugin.GRPCBroker, c *grpc.ClientConn) (interface{}, error) {
-	return &BasePluginClient{
-		Client:  proto.NewBasePluginClient(c),
-		DoneCtx: ctx,
-	}, nil
-}
 
 // MsgpackHandle is a shared handle for encoding/decoding of structs
 var MsgpackHandle = func() *codec.MsgpackHandle {

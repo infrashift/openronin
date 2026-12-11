@@ -10,6 +10,7 @@ import (
 
 	"github.com/hashicorp/hcl"
 	"github.com/hashicorp/hcl/hcl/ast"
+	"github.com/hashicorp/nomad/helper/assert"
 )
 
 const (
@@ -41,11 +42,6 @@ const (
 	NamespaceCapabilityAllocNodeExec        = "alloc-node-exec"
 	NamespaceCapabilityAllocLifecycle       = "alloc-lifecycle"
 	NamespaceCapabilitySentinelOverride     = "sentinel-override"
-	NamespaceCapabilityCSIRegisterPlugin    = "csi-register-plugin"
-	NamespaceCapabilityCSIWriteVolume       = "csi-write-volume"
-	NamespaceCapabilityCSIReadVolume        = "csi-read-volume"
-	NamespaceCapabilityCSIListVolume        = "csi-list-volume"
-	NamespaceCapabilityCSIMountVolume       = "csi-mount-volume"
 	NamespaceCapabilityListScalingPolicies  = "list-scaling-policies"
 	NamespaceCapabilityReadScalingPolicy    = "read-scaling-policy"
 	NamespaceCapabilityReadJobScaling       = "read-job-scaling"
@@ -91,17 +87,6 @@ var (
 	validVolume = regexp.MustCompile("^[a-zA-Z0-9-*]{1,128}$")
 )
 
-const (
-	// The following are the fine-grained capabilities that can be
-	// granted for a variables path. When capabilities are
-	// combined we take the union of all capabilities.
-	VariablesCapabilityList    = "list"
-	VariablesCapabilityRead    = "read"
-	VariablesCapabilityWrite   = "write"
-	VariablesCapabilityDestroy = "destroy"
-	VariablesCapabilityDeny    = "deny"
-)
-
 // Policy represents a parsed HCL or JSON policy.
 type Policy struct {
 	Namespaces  []*NamespacePolicy  `hcl:"namespace,expand"`
@@ -111,7 +96,6 @@ type Policy struct {
 	Node        *NodePolicy         `hcl:"node"`
 	Operator    *OperatorPolicy     `hcl:"operator"`
 	Quota       *QuotaPolicy        `hcl:"quota"`
-	Plugin      *PluginPolicy       `hcl:"plugin"`
 	Raw         string              `hcl:"-"`
 }
 
@@ -124,8 +108,7 @@ func (p *Policy) IsEmpty() bool {
 		p.Agent == nil &&
 		p.Node == nil &&
 		p.Operator == nil &&
-		p.Quota == nil &&
-		p.Plugin == nil
+		p.Quota == nil
 }
 
 // NamespacePolicy is the policy for a specific namespace
@@ -133,22 +116,12 @@ type NamespacePolicy struct {
 	Name         string `hcl:",key"`
 	Policy       string
 	Capabilities []string
-	Variables    *VariablesPolicy `hcl:"variables"`
 }
 
 // NodePoolPolicy is the policfy for a specific node pool.
 type NodePoolPolicy struct {
 	Name         string `hcl:",key"`
 	Policy       string
-	Capabilities []string
-}
-
-type VariablesPolicy struct {
-	Paths []*VariablesPathPolicy `hcl:"path"`
-}
-
-type VariablesPathPolicy struct {
-	PathSpec     string `hcl:",key"`
 	Capabilities []string
 }
 
@@ -175,23 +148,10 @@ type QuotaPolicy struct {
 	Policy string
 }
 
-type PluginPolicy struct {
-	Policy string
-}
-
 // isPolicyValid makes sure the given string matches one of the valid policies.
 func isPolicyValid(policy string) bool {
 	switch policy {
 	case PolicyDeny, PolicyRead, PolicyWrite, PolicyScale:
-		return true
-	default:
-		return false
-	}
-}
-
-func (p *PluginPolicy) isValid() bool {
-	switch p.Policy {
-	case PolicyDeny, PolicyRead, PolicyList:
 		return true
 	default:
 		return false
@@ -205,23 +165,10 @@ func isNamespaceCapabilityValid(cap string) bool {
 		NamespaceCapabilitySubmitJob, NamespaceCapabilityDispatchJob, NamespaceCapabilityReadLogs,
 		NamespaceCapabilityReadFS, NamespaceCapabilityAllocLifecycle,
 		NamespaceCapabilityAllocExec, NamespaceCapabilityAllocNodeExec,
-		NamespaceCapabilityCSIReadVolume, NamespaceCapabilityCSIWriteVolume, NamespaceCapabilityCSIListVolume, NamespaceCapabilityCSIMountVolume, NamespaceCapabilityCSIRegisterPlugin,
 		NamespaceCapabilityListScalingPolicies, NamespaceCapabilityReadScalingPolicy, NamespaceCapabilityReadJobScaling, NamespaceCapabilityScaleJob:
 		return true
 	// Separate the enterprise-only capabilities
 	case NamespaceCapabilitySentinelOverride, NamespaceCapabilitySubmitRecommendation:
-		return true
-	default:
-		return false
-	}
-}
-
-// isPathCapabilityValid ensures the given capability is valid for a
-// variables path policy
-func isPathCapabilityValid(cap string) bool {
-	switch cap {
-	case VariablesCapabilityWrite, VariablesCapabilityRead,
-		VariablesCapabilityList, VariablesCapabilityDestroy, VariablesCapabilityDeny:
 		return true
 	default:
 		return false
@@ -235,8 +182,6 @@ func expandNamespacePolicy(policy string) []string {
 		NamespaceCapabilityListJobs,
 		NamespaceCapabilityParseJob,
 		NamespaceCapabilityReadJob,
-		NamespaceCapabilityCSIListVolume,
-		NamespaceCapabilityCSIReadVolume,
 		NamespaceCapabilityReadJobScaling,
 		NamespaceCapabilityListScalingPolicies,
 		NamespaceCapabilityReadScalingPolicy,
@@ -253,8 +198,6 @@ func expandNamespacePolicy(policy string) []string {
 		NamespaceCapabilityReadFS,
 		NamespaceCapabilityAllocExec,
 		NamespaceCapabilityAllocLifecycle,
-		NamespaceCapabilityCSIMountVolume,
-		NamespaceCapabilityCSIWriteVolume,
 		NamespaceCapabilitySubmitRecommendation,
 	}...)
 
@@ -326,24 +269,6 @@ func expandHostVolumePolicy(policy string) []string {
 	}
 }
 
-func expandVariablesCapabilities(caps []string) []string {
-	var foundRead, foundList bool
-	for _, cap := range caps {
-		switch cap {
-		case VariablesCapabilityDeny:
-			return []string{VariablesCapabilityDeny}
-		case VariablesCapabilityRead:
-			foundRead = true
-		case VariablesCapabilityList:
-			foundList = true
-		}
-	}
-	if foundRead && !foundList {
-		caps = append(caps, PolicyList)
-	}
-	return caps
-}
-
 // Parse is used to parse the specified ACL rules into an
 // intermediary set of policies, before being compiled into
 // the ACL
@@ -385,26 +310,6 @@ func Parse(rules string) (*Policy, error) {
 		if ns.Policy != "" {
 			extraCap := expandNamespacePolicy(ns.Policy)
 			ns.Capabilities = append(ns.Capabilities, extraCap...)
-		}
-
-		if ns.Variables != nil {
-			if len(ns.Variables.Paths) == 0 {
-				return nil, fmt.Errorf("Invalid variable policy: no variable paths in namespace %s", ns.Name)
-			}
-			for _, pathPolicy := range ns.Variables.Paths {
-				if pathPolicy.PathSpec == "" {
-					return nil, fmt.Errorf("Invalid missing variable path in namespace %s", ns.Name)
-				}
-				for _, cap := range pathPolicy.Capabilities {
-					if !isPathCapabilityValid(cap) {
-						return nil, fmt.Errorf(
-							"Invalid variable capability '%s' in namespace %s", cap, ns.Name)
-					}
-				}
-				pathPolicy.Capabilities = expandVariablesCapabilities(pathPolicy.Capabilities)
-
-			}
-
 		}
 
 	}
@@ -464,10 +369,6 @@ func Parse(rules string) (*Policy, error) {
 	if p.Quota != nil && !isPolicyValid(p.Quota.Policy) {
 		return nil, fmt.Errorf("Invalid quota policy: %#v", p.Quota)
 	}
-
-	if p.Plugin != nil && !p.Plugin.isValid() {
-		return nil, fmt.Errorf("Invalid plugin policy: %#v", p.Plugin)
-	}
 	return p, nil
 }
 
@@ -502,6 +403,12 @@ func hclDecode(p *Policy, rules string) (err error) {
 		return errors.New("error parsing: root should be an object")
 	}
 
+	// hcl.Decode ignores unknown keys. Refuse the plugin block of Nomad 1.6.1,
+	// because OpenRonin has no CSI plugins (ADR-0022).
+	if plugins := list.Filter("plugin"); len(plugins.Items) > 0 {
+		return errors.New("the plugin block is not supported: OpenRonin has no CSI plugins")
+	}
+
 	nsList := list.Filter("namespace")
 	for i, nsObj := range nsList.Items {
 		// Fix missing namespace key.
@@ -509,25 +416,10 @@ func hclDecode(p *Policy, rules string) (err error) {
 			p.Namespaces[i].Name = ""
 		}
 
-		// Fix missing variable paths.
-		nsOT, ok := nsObj.Val.(*ast.ObjectType)
-		if !ok {
-			continue
-		}
-		varsList := nsOT.List.Filter("variables")
-		if varsList == nil || len(varsList.Items) == 0 {
-			continue
-		}
-
-		varsObj, ok := varsList.Items[0].Val.(*ast.ObjectType)
-		if !ok {
-			continue
-		}
-		paths := varsObj.List.Filter("path")
-		for j, path := range paths.Items {
-			if len(path.Keys) == 0 {
-				p.Namespaces[i].Variables.Paths[j].PathSpec = ""
-			}
+		// hcl.Decode ignores unknown keys. Refuse the variables block of
+		// Nomad 1.6.1, because OpenRonin has no Variables (ADR-0006).
+		if err := rejectVariablesBlock(nsObj); err != nil {
+			return err
 		}
 	}
 
@@ -547,5 +439,19 @@ func hclDecode(p *Policy, rules string) (err error) {
 		}
 	}
 
+	return nil
+}
+
+// rejectVariablesBlock returns an error when the namespace rule has a
+// variables block.
+func rejectVariablesBlock(nsObj *ast.ObjectItem) error {
+	assert.That(nsObj != nil, "rejectVariablesBlock: the namespace rule is nil")
+	nsOT, ok := nsObj.Val.(*ast.ObjectType)
+	if !ok {
+		return nil
+	}
+	if vars := nsOT.List.Filter("variables"); len(vars.Items) > 0 {
+		return errors.New("the variables block is not supported: OpenRonin has no Variables")
+	}
 	return nil
 }

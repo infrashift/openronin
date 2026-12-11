@@ -123,17 +123,6 @@ func (a *Allocations) Stats(alloc *Allocation, q *QueryOptions) (*AllocResourceU
 	return &resp, err
 }
 
-// Checks gets status information for nomad service checks that exist in the allocation.
-//
-// Note: for cluster topologies where API consumers don't have network access to
-// Nomad clients, set api.ClientConnTimeout to a small value (ex 1ms) to avoid
-// long pauses on this API call.
-func (a *Allocations) Checks(allocID string, q *QueryOptions) (AllocCheckStatuses, error) {
-	var resp AllocCheckStatuses
-	_, err := a.client.query("/v1/client/allocation/"+allocID+"/checks", &resp, q)
-	return resp, err
-}
-
 // GC forces a garbage collection of client state for an allocation.
 //
 // Note: for cluster topologies where API consumers don't have network access to
@@ -185,24 +174,9 @@ func (a *Allocations) RestartAllTasks(alloc *Allocation, q *QueryOptions) error 
 // Note: for cluster topologies where API consumers don't have network access to
 // Nomad clients, set api.ClientConnTimeout to a small value (ex 1ms) to avoid
 // long pauses on this API call.
-//
-// BREAKING: This method will have the following signature in 1.6.0
-// func (a *Allocations) Stop(allocID string, w *WriteOptions) (*AllocStopResponse, error) {
-func (a *Allocations) Stop(alloc *Allocation, q *QueryOptions) (*AllocStopResponse, error) {
-	// COMPAT: Remove in 1.6.0
-	var w *WriteOptions
-	if q != nil {
-		w = &WriteOptions{
-			Region:    q.Region,
-			Namespace: q.Namespace,
-			AuthToken: q.AuthToken,
-			Headers:   q.Headers,
-			ctx:       q.ctx,
-		}
-	}
-
+func (a *Allocations) Stop(allocID string, w *WriteOptions) (*AllocStopResponse, error) {
 	var resp AllocStopResponse
-	wm, err := a.client.put("/v1/allocation/"+alloc.ID+"/stop", nil, &resp, w)
+	wm, err := a.client.put("/v1/allocation/"+allocID+"/stop", nil, &resp, w)
 	if wm != nil {
 		resp.LastIndex = wm.LastIndex
 		resp.RequestTime = wm.RequestTime
@@ -235,14 +209,6 @@ func (a *Allocations) Signal(alloc *Allocation, q *QueryOptions, task, signal st
 	return err
 }
 
-// Services is used to return a list of service registrations associated to the
-// specified allocID.
-func (a *Allocations) Services(allocID string, q *QueryOptions) ([]*ServiceRegistration, *QueryMeta, error) {
-	var resp []*ServiceRegistration
-	qm, err := a.client.query("/v1/allocation/"+allocID+"/services", &resp, q)
-	return resp, qm, err
-}
-
 // Allocation is used for serialization of allocations.
 type Allocation struct {
 	ID                    string
@@ -254,8 +220,6 @@ type Allocation struct {
 	JobID                 string
 	Job                   *Job
 	TaskGroup             string
-	Resources             *Resources
-	TaskResources         map[string]*Resources
 	AllocatedResources    *AllocatedResources
 	Services              map[string]string
 	Metrics               *AllocationMetric
@@ -418,10 +382,9 @@ type AllocatedResources struct {
 }
 
 type AllocatedTaskResources struct {
-	Cpu      AllocatedCpuResources
-	Memory   AllocatedMemoryResources
-	Networks []*NetworkResource
-	Devices  []*AllocatedDeviceResource
+	Cpu     AllocatedCpuResources
+	Memory  AllocatedMemoryResources
+	Devices []*AllocatedDeviceResource
 }
 
 type AllocatedSharedResources struct {
@@ -438,7 +401,8 @@ type PortMapping struct {
 }
 
 type AllocatedCpuResources struct {
-	CpuShares int64
+	CpuShares     int64
+	ReservedCores []uint16
 }
 
 type AllocatedMemoryResources struct {

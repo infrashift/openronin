@@ -25,13 +25,10 @@ import (
 	"github.com/hashicorp/nomad/client/config"
 	"github.com/hashicorp/nomad/client/consul"
 	"github.com/hashicorp/nomad/client/devicemanager"
-	"github.com/hashicorp/nomad/client/dynamicplugins"
 	cinterfaces "github.com/hashicorp/nomad/client/interfaces"
 	"github.com/hashicorp/nomad/client/lib/cgutil"
-	"github.com/hashicorp/nomad/client/pluginmanager/csimanager"
 	"github.com/hashicorp/nomad/client/pluginmanager/drivermanager"
 	"github.com/hashicorp/nomad/client/serviceregistration"
-	"github.com/hashicorp/nomad/client/serviceregistration/wrapper"
 	cstate "github.com/hashicorp/nomad/client/state"
 	cstructs "github.com/hashicorp/nomad/client/structs"
 	"github.com/hashicorp/nomad/client/taskenv"
@@ -179,9 +176,6 @@ type TaskRunner struct {
 	// hookResources captures the resources provided by hooks
 	hookResources *hookResources
 
-	// allocHookResources captures the resources provided by the allocrunner hooks
-	allocHookResources *cstructs.AllocHookResources
-
 	// consulClient is the client used by the consul service hook for
 	// registering services and checks
 	consulServiceClient serviceregistration.Handler
@@ -224,9 +218,6 @@ type TaskRunner struct {
 	// deviceStatsReporter is used to lookup resource usage for alloc devices
 	deviceStatsReporter cinterfaces.DeviceStatsReporter
 
-	// csiManager is used to manage the mounting of CSI volumes into tasks
-	csiManager csimanager.Manager
-
 	// devicemanager is used to mount devices as well as lookup device
 	// statistics
 	devicemanager devicemanager.Manager
@@ -237,9 +228,6 @@ type TaskRunner struct {
 	// driverManager is used to dispense driver plugins and register event
 	// handlers
 	driverManager drivermanager.Manager
-
-	// dynamicRegistry is where dynamic plugins should be registered.
-	dynamicRegistry dynamicplugins.Registry
 
 	// maxEvents is the capacity of the TaskEvents on the TaskState.
 	// Defaults to defaultMaxEvents but overrideable for testing.
@@ -260,9 +248,9 @@ type TaskRunner struct {
 	networkIsolationLock sync.Mutex
 	networkIsolationSpec *drivers.NetworkIsolationSpec
 
-	// serviceRegWrapper is the handler wrapper that is used by service hooks
-	// to perform service and check registration and deregistration.
-	serviceRegWrapper *wrapper.HandlerWrapper
+	// serviceRegHandler is the Consul service handler. The service hooks use it to
+	// register and deregister services and checks.
+	serviceRegHandler serviceregistration.Handler
 
 	// getter is an interface for retrieving artifacts.
 	getter cinterfaces.ArtifactGetter
@@ -285,9 +273,6 @@ type Config struct {
 	// ConsulSI is the client to use for managing Consul SI tokens
 	ConsulSI consul.ServiceIdentityAPI
 
-	// DynamicRegistry is where dynamic plugins should be registered.
-	DynamicRegistry dynamicplugins.Registry
-
 	// Vault is the client to use to derive and renew Vault tokens
 	Vault vaultclient.VaultClient
 
@@ -299,9 +284,6 @@ type Config struct {
 
 	// deviceStatsReporter is used to lookup resource usage for alloc devices
 	DeviceStatsReporter cinterfaces.DeviceStatsReporter
-
-	// CSIManager is used to manage the mounting of CSI volumes into tasks
-	CSIManager csimanager.Manager
 
 	// CpusetCgroupPathGetter is used to lookup the cgroup path if supported by the platform
 	CpusetCgroupPathGetter cgutil.CgroupPathGetter
@@ -328,16 +310,12 @@ type Config struct {
 	// ShutdownDelayCancelFn should only be used in testing.
 	ShutdownDelayCancelFn context.CancelFunc
 
-	// ServiceRegWrapper is the handler wrapper that is used by service hooks
-	// to perform service and check registration and deregistration.
-	ServiceRegWrapper *wrapper.HandlerWrapper
+	// ServiceRegHandler is the Consul service handler. The service hooks use it to
+	// register and deregister services and checks.
+	ServiceRegHandler serviceregistration.Handler
 
 	// Getter is an interface for retrieving artifacts.
 	Getter cinterfaces.ArtifactGetter
-
-	// AllocHookResources is how taskrunner hooks can get state written by
-	// allocrunner hooks
-	AllocHookResources *cstructs.AllocHookResources
 }
 
 func NewTaskRunner(config *Config) (*TaskRunner, error) {
@@ -370,14 +348,12 @@ func NewTaskRunner(config *Config) (*TaskRunner, error) {
 		taskName:               config.Task.Name,
 		taskLeader:             config.Task.Leader,
 		envBuilder:             envBuilder,
-		dynamicRegistry:        config.DynamicRegistry,
 		consulServiceClient:    config.Consul,
 		consulProxiesClient:    config.ConsulProxies,
 		siClient:               config.ConsulSI,
 		vaultClient:            config.Vault,
 		state:                  tstate,
 		localState:             state.NewLocalState(),
-		allocHookResources:     config.AllocHookResources,
 		stateDB:                config.StateDB,
 		stateUpdater:           config.StateUpdater,
 		deviceStatsReporter:    config.DeviceStatsReporter,
@@ -388,7 +364,6 @@ func NewTaskRunner(config *Config) (*TaskRunner, error) {
 		triggerUpdateCh:        make(chan struct{}, triggerUpdateChCap),
 		restartCh:              make(chan struct{}, restartChCap),
 		waitCh:                 make(chan struct{}),
-		csiManager:             config.CSIManager,
 		cpusetCgroupPathGetter: config.CpusetCgroupPathGetter,
 		devicemanager:          config.DeviceManager,
 		driverManager:          config.DriverManager,
@@ -397,7 +372,7 @@ func NewTaskRunner(config *Config) (*TaskRunner, error) {
 		startConditionMetCh:    config.StartConditionMetCh,
 		shutdownDelayCtx:       config.ShutdownDelayCtx,
 		shutdownDelayCancelFn:  config.ShutdownDelayCancelFn,
-		serviceRegWrapper:      config.ServiceRegWrapper,
+		serviceRegHandler:      config.ServiceRegHandler,
 		getter:                 config.Getter,
 	}
 

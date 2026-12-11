@@ -18,9 +18,6 @@ const (
 	Namespaces      Context = "namespaces"
 	Quotas          Context = "quotas"
 	ScalingPolicies Context = "scaling_policy"
-	Plugins         Context = "plugins"
-	Variables       Context = "vars"
-	Volumes         Context = "volumes"
 
 	// Subtypes used in fuzzy matching.
 	Groups   Context = "groups"
@@ -28,7 +25,6 @@ const (
 	Tasks    Context = "tasks"
 	Images   Context = "images"
 	Commands Context = "commands"
-	Classes  Context = "classes"
 
 	// Union context types.
 	All Context = "all"

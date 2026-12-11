@@ -49,22 +49,6 @@ type WorkloadServices struct {
 	DriverNetwork *drivers.DriverNetwork
 }
 
-// RegistrationProvider identifies the service registration provider for the
-// WorkloadServices.
-func (ws *WorkloadServices) RegistrationProvider() string {
-
-	// Protect against an empty array; it would be embarrassing to panic here.
-	if len(ws.Services) == 0 {
-		return ""
-	}
-
-	// Note(jrasell): a Nomad task group can only currently utilise a single
-	// service provider for all services included within it. In the event we
-	// remove this restriction, this will need to change along which a lot of
-	// other logic.
-	return ws.Services[0].Provider
-}
-
 // Copy method for easing tests.
 func (ws *WorkloadServices) Copy() *WorkloadServices {
 	newTS := new(WorkloadServices)

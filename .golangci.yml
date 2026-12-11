@@ -2,9 +2,10 @@
 # SPDX-License-Identifier: MPL-2.0
 
 # OpenRonin strict golangci-lint configuration (golangci-lint v2).
-# The ratchet: issues.new-from-rev reports only the issues on lines that
-# changed after the fork commit. The OKF wiki concept "NASA Power of 10 rule
-# map for Go" records how these linters support each rule.
+# The ratchet: scripts/lint-go.sh passes --new-from-patch with the lines that
+# changed after the fork commit (see tools/ratchet). The OKF wiki concept
+# "NASA Power of 10 rule map for Go" records how these linters support each
+# rule.
 version: "2"
 
 run:
@@ -120,4 +121,3 @@ formatters:
 issues:
   max-issues-per-linter: 0
   max-same-issues: 0
-  new-from-rev: 515895c

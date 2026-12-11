@@ -333,23 +333,24 @@ func TestEncrypter_KeyringReplication(t *testing.T) {
 
 }
 
-func TestEncrypter_EncryptDecrypt(t *testing.T) {
+// TestEncrypter_AddKey_Length checks that a root key of the wrong length
+// gives an error. ed25519.NewKeyFromSeed panics on such a key.
+func TestEncrypter_AddKey_Length(t *testing.T) {
 	ci.Parallel(t)
-	srv, shutdown := TestServer(t, func(c *Config) {
-		c.NumSchedulers = 0 // Prevent automatic dequeue
-	})
-	defer shutdown()
-	testutil.WaitForLeader(t, srv.RPC)
+	e, err := NewEncrypter(&Server{shutdownCtx: context.Background()}, t.TempDir())
+	must.NoError(t, err)
 
-	e := srv.encrypter
+	for _, size := range []int{0, 16, 24, 31, 33, 64} {
+		key := &structs.RootKey{
+			Meta: structs.NewRootKeyMeta(),
+			Key:  make([]byte, size),
+		}
+		must.ErrorContains(t, e.AddKey(key), "invalid key length")
+	}
 
-	cleartext := []byte("the quick brown fox jumps over the lazy dog")
-	ciphertext, keyID, err := e.Encrypt(cleartext)
-	require.NoError(t, err)
-
-	got, err := e.Decrypt(ciphertext, keyID)
-	require.NoError(t, err)
-	require.Equal(t, cleartext, got)
+	key, err := structs.NewRootKey(structs.EncryptionAlgorithmAES256GCM)
+	must.NoError(t, err)
+	must.NoError(t, e.AddKey(key))
 }
 
 func TestEncrypter_SignVerify(t *testing.T) {

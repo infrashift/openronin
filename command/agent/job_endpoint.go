@@ -12,16 +12,11 @@ import (
 	"github.com/golang/snappy"
 	"github.com/hashicorp/nomad/acl"
 	api "github.com/hashicorp/nomad/api"
-	"github.com/hashicorp/nomad/jobspec"
 	"github.com/hashicorp/nomad/jobspec2"
 	"github.com/hashicorp/nomad/nomad/structs"
 	"golang.org/x/exp/maps"
 	"golang.org/x/exp/slices"
 )
-
-// jobNotFoundErr is an error string which can be used as the return string
-// alongside a 404 when a job is not found.
-const jobNotFoundErr = "job not found"
 
 func (s *HTTPServer) JobsRequest(resp http.ResponseWriter, req *http.Request) (interface{}, error) {
 	switch req.Method {
@@ -104,9 +99,6 @@ func (s *HTTPServer) JobSpecificRequest(resp http.ResponseWriter, req *http.Requ
 	case strings.HasSuffix(path, "/scale"):
 		jobID := strings.TrimSuffix(path, "/scale")
 		return s.jobScale(resp, req, jobID)
-	case strings.HasSuffix(path, "/services"):
-		jobID := strings.TrimSuffix(path, "/services")
-		return s.jobServiceRegistrations(resp, req, jobID)
 	case strings.HasSuffix(path, "/submission"):
 		jobID := strings.TrimSuffix(path, "/submission")
 		return s.jobSubmissionCRUD(resp, req, jobID)
@@ -168,6 +160,9 @@ func (s *HTTPServer) jobPlan(resp http.ResponseWriter, req *http.Request,
 	if jobName != "" && *args.Job.ID != jobName {
 		return nil, CodedError(400, "Job ID does not match")
 	}
+	if err := checkTaskNetworks(args.Job); err != nil {
+		return nil, CodedError(400, err.Error())
+	}
 
 	sJob, writeReq := s.apiJobAndRequestToStructs(args.Job, req, args.WriteRequest)
 	planReq := structs.JobPlanRequest{
@@ -197,6 +192,9 @@ func (s *HTTPServer) ValidateJobRequest(resp http.ResponseWriter, req *http.Requ
 	}
 	if validateRequest.Job == nil {
 		return nil, CodedError(400, "Job must be specified")
+	}
+	if err := checkTaskNetworks(validateRequest.Job); err != nil {
+		return nil, CodedError(400, err.Error())
 	}
 
 	job := ApiJobToStructJob(validateRequest.Job)
@@ -449,6 +447,9 @@ func (s *HTTPServer) jobUpdate(resp http.ResponseWriter, req *http.Request, jobI
 		if err := validateEvalPriorityOpt(args.EvalPriority); err != nil {
 			return nil, err
 		}
+	}
+	if err := checkTaskNetworks(args.Job); err != nil {
+		return nil, CodedError(400, err.Error())
 	}
 
 	sJob, writeReq := s.apiJobAndRequestToStructs(args.Job, req, args.WriteRequest)
@@ -769,60 +770,20 @@ func (s *HTTPServer) JobsParseRequest(resp http.ResponseWriter, req *http.Reques
 		return nil, CodedError(400, "Job spec is empty")
 	}
 
-	var jobStruct *api.Job
-	if args.HCLv1 {
-		jobStruct, err = jobspec.Parse(strings.NewReader(args.JobHCL))
-	} else {
-		jobStruct, err = jobspec2.ParseWithConfig(&jobspec2.ParseConfig{
-			Path:       "input.hcl",
-			Body:       []byte(args.JobHCL),
-			AllowFS:    false,
-			VarContent: args.Variables,
-		})
-		if err != nil {
-			return nil, CodedError(400, fmt.Sprintf("Failed to parse job: %v", err))
-		}
-	}
+	jobStruct, err := jobspec2.ParseWithConfig(&jobspec2.ParseConfig{
+		Path:       "input.hcl",
+		Body:       []byte(args.JobHCL),
+		AllowFS:    false,
+		VarContent: args.Variables,
+	})
 	if err != nil {
-		return nil, CodedError(400, err.Error())
+		return nil, CodedError(400, fmt.Sprintf("Failed to parse job: %v", err))
 	}
 
 	if args.Canonicalize {
 		jobStruct.Canonicalize()
 	}
 	return jobStruct, nil
-}
-
-// jobServiceRegistrations returns a list of all service registrations assigned
-// to the job identifier. It is callable via the
-// /v1/job/:jobID/services HTTP API and uses the
-// structs.JobServiceRegistrationsRPCMethod RPC method.
-func (s *HTTPServer) jobServiceRegistrations(resp http.ResponseWriter, req *http.Request, jobID string) (interface{}, error) {
-
-	// The endpoint only supports GET requests.
-	if req.Method != http.MethodGet {
-		return nil, CodedError(http.StatusMethodNotAllowed, ErrInvalidMethod)
-	}
-
-	// Set up the request args and parse this to ensure the query options are
-	// set.
-	args := structs.JobServiceRegistrationsRequest{JobID: jobID}
-	if s.parse(resp, req, &args.Region, &args.QueryOptions) {
-		return nil, nil
-	}
-
-	// Perform the RPC request.
-	var reply structs.JobServiceRegistrationsResponse
-	if err := s.agent.RPC(structs.JobServiceRegistrationsRPCMethod, &args, &reply); err != nil {
-		return nil, err
-	}
-
-	setMeta(resp, &reply.QueryMeta)
-
-	if reply.Services == nil {
-		return nil, CodedError(http.StatusNotFound, jobNotFoundErr)
-	}
-	return reply.Services, nil
 }
 
 func apiJobSubmissionToStructs(submission *api.JobSubmission) *structs.JobSubmission {
@@ -835,6 +796,24 @@ func apiJobSubmissionToStructs(submission *api.JobSubmission) *structs.JobSubmis
 		VariableFlags: submission.VariableFlags,
 		Variables:     submission.Variables,
 	}
+}
+
+// checkTaskNetworks returns an error if a task of the job has a network block
+// in its resources. The server has no task networks. A job sets its networks
+// in the network block of the group.
+func checkTaskNetworks(job *api.Job) error {
+	for _, tg := range job.TaskGroups {
+		if tg == nil {
+			continue
+		}
+		for _, task := range tg.Tasks {
+			if task == nil || task.Resources == nil || len(task.Resources.Networks) == 0 {
+				continue
+			}
+			return fmt.Errorf("task %q has a network block in its resources: move the network block to the group", task.Name)
+		}
+	}
+	return nil
 }
 
 // apiJobAndRequestToStructs parses the query params from the incoming
@@ -1066,30 +1045,20 @@ func ApiTgToStructsTG(job *structs.Job, taskGroup *api.TaskGroup, tg *structs.Ta
 	if len(taskGroup.Volumes) > 0 {
 		tg.Volumes = map[string]*structs.VolumeRequest{}
 		for k, v := range taskGroup.Volumes {
-			if v == nil || (v.Type != structs.VolumeTypeHost && v.Type != structs.VolumeTypeCSI) {
-				// Ignore volumes we don't understand in this iteration currently.
-				// - This is because we don't currently have a way to return errors here.
+			if v == nil {
 				continue
 			}
 
-			vol := &structs.VolumeRequest{
-				Name:           v.Name,
-				Type:           v.Type,
-				ReadOnly:       v.ReadOnly,
-				Source:         v.Source,
-				AttachmentMode: structs.CSIVolumeAttachmentMode(v.AttachmentMode),
-				AccessMode:     structs.CSIVolumeAccessMode(v.AccessMode),
-				PerAlloc:       v.PerAlloc,
+			// Keep each volume, also a volume of an unknown type. Then the
+			// job checks refuse the unknown type. Before, this function
+			// dropped such a volume, and the job ran without it (ADR-0022).
+			tg.Volumes[k] = &structs.VolumeRequest{
+				Name:     v.Name,
+				Type:     v.Type,
+				ReadOnly: v.ReadOnly,
+				Source:   v.Source,
+				PerAlloc: v.PerAlloc,
 			}
-
-			if v.MountOptions != nil {
-				vol.MountOptions = &structs.CSIMountOptions{
-					FSType:     v.MountOptions.FSType,
-					MountFlags: v.MountOptions.MountFlags,
-				}
-			}
-
-			tg.Volumes[k] = vol
 		}
 	}
 
@@ -1148,7 +1117,6 @@ func ApiTaskToStructsTask(job *structs.Job, group *structs.TaskGroup,
 	structsTask.Kind = structs.TaskKind(apiTask.Kind)
 	structsTask.Constraints = ApiConstraintsToStructs(apiTask.Constraints)
 	structsTask.Affinities = ApiAffinitiesToStructs(apiTask.Affinities)
-	structsTask.CSIPluginConfig = ApiCSIPluginConfigToStructsCSIPluginConfig(apiTask.CSIPluginConfig)
 
 	if apiTask.Identity != nil {
 		structsTask.Identity = &structs.WorkloadIdentity{
@@ -1239,7 +1207,6 @@ func ApiTaskToStructsTask(job *structs.Job, group *structs.TaskGroup,
 					LeftDelim:     *template.LeftDelim,
 					RightDelim:    *template.RightDelim,
 					Envvars:       *template.Envvars,
-					VaultGrace:    *template.VaultGrace,
 					Wait:          apiWaitConfigToStructsWaitConfig(template.Wait),
 					ErrMissingKey: *template.ErrMissingKey,
 				})
@@ -1286,20 +1253,6 @@ func apiChangeScriptToStructsChangeScript(changeScript *api.ChangeScript) *struc
 	}
 }
 
-func ApiCSIPluginConfigToStructsCSIPluginConfig(apiConfig *api.TaskCSIPluginConfig) *structs.TaskCSIPluginConfig {
-	if apiConfig == nil {
-		return nil
-	}
-
-	sc := &structs.TaskCSIPluginConfig{}
-	sc.ID = apiConfig.ID
-	sc.Type = structs.CSIPluginType(apiConfig.Type)
-	sc.MountDir = apiConfig.MountDir
-	sc.StagePublishBaseDir = apiConfig.StagePublishBaseDir
-	sc.HealthTimeout = apiConfig.HealthTimeout
-	return sc
-}
-
 func ApiResourcesToStructs(in *api.Resources) *structs.Resources {
 	if in == nil {
 		return nil
@@ -1316,15 +1269,6 @@ func ApiResourcesToStructs(in *api.Resources) *structs.Resources {
 
 	if in.MemoryMaxMB != nil {
 		out.MemoryMaxMB = *in.MemoryMaxMB
-	}
-
-	// COMPAT(0.10): Only being used to issue warnings
-	if in.IOPS != nil {
-		out.IOPS = *in.IOPS
-	}
-
-	if len(in.Networks) != 0 {
-		out.Networks = ApiNetworkResourceToStructs(in.Networks)
 	}
 
 	if len(in.Devices) > 0 {

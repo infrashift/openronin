@@ -32,9 +32,9 @@ func TestFingerprintManager_Run_ResourcesFingerprint(t *testing.T) {
 
 	node := testClient.config.Node
 
-	require.NotEqual(0, node.Resources.CPU)
-	require.NotEqual(0, node.Resources.MemoryMB)
-	require.NotZero(node.Resources.DiskMB)
+	require.NotZero(node.NodeResources.Cpu.CpuShares)
+	require.NotZero(node.NodeResources.Memory.MemoryMB)
+	require.NotZero(node.NodeResources.Disk.DiskMB)
 }
 
 func TestFimgerprintManager_Run_InWhitelist(t *testing.T) {
@@ -104,38 +104,6 @@ func TestFingerprintManager_Run_Combination(t *testing.T) {
 		c.Options = map[string]string{
 			"fingerprint.allowlist": "  arch,cpu,memory,foo,bar	",
 			"fingerprint.denylist":  "  memory,host	",
-		}
-	})
-	defer cleanup()
-
-	fm := NewFingerprintManager(
-		testClient.config.PluginSingletonLoader,
-		testClient.GetConfig,
-		testClient.config.Node,
-		testClient.shutdownCh,
-		testClient.updateNodeFromFingerprint,
-		testClient.logger,
-	)
-
-	err := fm.Run()
-	require.Nil(err)
-
-	node := testClient.config.Node
-
-	require.NotEqual(node.Attributes["cpu.frequency"], "")
-	require.NotEqual(node.Attributes["cpu.arch"], "")
-	require.NotContains(node.Attributes, "memory.totalbytes")
-	require.NotContains(node.Attributes, "os.name")
-}
-
-func TestFingerprintManager_Run_CombinationLegacyNames(t *testing.T) {
-	ci.Parallel(t)
-	require := require.New(t)
-
-	testClient, cleanup := TestClient(t, func(c *config.Config) {
-		c.Options = map[string]string{
-			"fingerprint.whitelist": "  arch,cpu,memory,foo,bar	",
-			"fingerprint.blacklist": "  memory,host	",
 		}
 	})
 	defer cleanup()

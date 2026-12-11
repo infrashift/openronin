@@ -14,12 +14,10 @@ import (
 	"github.com/hashicorp/nomad/ci"
 	"github.com/hashicorp/nomad/helper/uuid"
 	"github.com/hashicorp/nomad/nomad/mock"
-	"github.com/hashicorp/nomad/nomad/state"
 	"github.com/hashicorp/nomad/nomad/structs"
 	"github.com/hashicorp/nomad/testutil"
 	"github.com/shoenig/test/must"
 	"github.com/stretchr/testify/require"
-	"golang.org/x/exp/slices"
 )
 
 const jobIndex = 1000
@@ -94,26 +92,8 @@ func TestSearch_PrefixSearch_ACL(t *testing.T) {
 
 	job := registerMockJob(s, t, jobID, 0)
 
-	variable := mock.VariableEncrypted()
-	resp := store.VarSet(1001, &structs.VarApplyStateRequest{
-		Op:  structs.VarOpSet,
-		Var: variable,
-	})
-	must.NoError(t, resp.Error)
-
-	plugin := mock.CSIPlugin()
-	must.NoError(t, store.UpsertCSIPlugin(1002, plugin))
-
 	node := mock.Node()
 	must.NoError(t, store.UpsertNode(structs.MsgTypeTestSetup, 1003, node))
-
-	disallowedVariable := mock.VariableEncrypted()
-	disallowedVariable.Namespace = "not-allowed"
-	resp = store.VarSet(2001, &structs.VarApplyStateRequest{
-		Op:  structs.VarOpSet,
-		Var: disallowedVariable,
-	})
-	must.NoError(t, resp.Error)
 
 	req := &structs.SearchRequest{
 		Prefix:  "",
@@ -160,11 +140,9 @@ func TestSearch_PrefixSearch_ACL(t *testing.T) {
 
 		must.Eq(t, []string{node.ID}, resp.Matches[structs.Nodes])
 
-		// Jobs, Plugins, and Variables filtered out since token only has access
+		// Jobs filtered out since token only has access
 		// to node:read
 		must.SliceEmpty(t, resp.Matches[structs.Jobs])
-		must.SliceEmpty(t, resp.Matches[structs.Plugins])
-		must.SliceEmpty(t, resp.Matches[structs.Variables])
 
 		must.Eq(t, uint64(1003), resp.Index) // index of node
 	}
@@ -179,11 +157,9 @@ func TestSearch_PrefixSearch_ACL(t *testing.T) {
 
 		must.Eq(t, []string{job.ID}, resp.Matches[structs.Jobs])
 
-		// Nodes, Plugins, and Variables filtered out since token only has
+		// Nodes filtered out since token only has
 		// access to namespace:read-job
 		must.SliceEmpty(t, resp.Matches[structs.Nodes])
-		must.SliceEmpty(t, resp.Matches[structs.Plugins])
-		must.SliceEmpty(t, resp.Matches[structs.Variables])
 
 		// Index of job because all other contexts are filtered out
 		must.Eq(t, uint64(1000), resp.Index)
@@ -200,47 +176,8 @@ func TestSearch_PrefixSearch_ACL(t *testing.T) {
 		must.NoError(t, msgpackrpc.CallWithCodec(codec, "Search.PrefixSearch", req, &resp))
 
 		must.Eq(t, []string{job.ID}, resp.Matches[structs.Jobs])
-		must.SliceEmpty(t, resp.Matches[structs.Plugins])
-		must.SliceEmpty(t, resp.Matches[structs.Variables])
 		must.Eq(t, []string{node.ID}, resp.Matches[structs.Nodes])
 		must.Eq(t, uint64(1003), resp.Index) // index of node
-	}
-
-	// Try with a valid token for node:read and namespace:variable:read
-	{
-		validToken := mock.CreatePolicyAndToken(t, store, 1012, "test-valid4", strings.Join([]string{
-			mock.NamespacePolicyWithVariables(structs.DefaultNamespace, "", []string{},
-				map[string][]string{"*": []string{"list"}}),
-			mock.NodePolicy(acl.PolicyRead),
-		}, "\n"))
-		req.AuthToken = validToken.SecretID
-		var resp structs.SearchResponse
-		must.NoError(t, msgpackrpc.CallWithCodec(codec, "Search.PrefixSearch", req, &resp))
-
-		must.SliceEmpty(t, resp.Matches[structs.Jobs])
-		must.SliceEmpty(t, resp.Matches[structs.Plugins])
-		must.Eq(t, []string{variable.Path}, resp.Matches[structs.Variables])
-		must.Eq(t, []string{node.ID}, resp.Matches[structs.Nodes])
-		must.Eq(t, uint64(2001), resp.Index) // index of variables
-	}
-
-	// Try with a valid token for node:read and namespace:variable:read, wildcard ns
-	{
-		validToken := mock.CreatePolicyAndToken(t, store, 1012, "test-valid4", strings.Join([]string{
-			mock.NamespacePolicyWithVariables(structs.DefaultNamespace, "", []string{},
-				map[string][]string{"*": []string{"list"}}),
-			mock.NodePolicy(acl.PolicyRead),
-		}, "\n"))
-		req.AuthToken = validToken.SecretID
-		req.Namespace = structs.AllNamespacesSentinel
-		var resp structs.SearchResponse
-		must.NoError(t, msgpackrpc.CallWithCodec(codec, "Search.PrefixSearch", req, &resp))
-
-		must.SliceEmpty(t, resp.Matches[structs.Jobs])
-		must.SliceEmpty(t, resp.Matches[structs.Plugins])
-		must.Eq(t, []string{variable.Path}, resp.Matches[structs.Variables])
-		must.Eq(t, []string{node.ID}, resp.Matches[structs.Nodes])
-		must.Eq(t, uint64(2001), resp.Index) // index of variables
 	}
 
 	// Try with a management token
@@ -251,14 +188,9 @@ func TestSearch_PrefixSearch_ACL(t *testing.T) {
 		must.NoError(t, msgpackrpc.CallWithCodec(codec, "Search.PrefixSearch", req, &resp))
 
 		must.Eq(t, []string{job.ID}, resp.Matches[structs.Jobs])
-		must.Eq(t, []string{plugin.ID}, resp.Matches[structs.Plugins])
 
-		expectVars := []string{variable.Path, disallowedVariable.Path}
-		slices.Sort(expectVars)
-		slices.Sort(resp.Matches[structs.Variables])
-		must.Eq(t, expectVars, resp.Matches[structs.Variables])
 		must.Eq(t, []string{node.ID}, resp.Matches[structs.Nodes])
-		must.Eq(t, uint64(2001), resp.Index) // highest index
+		must.Eq(t, uint64(1003), resp.Index) // highest index
 	}
 }
 
@@ -971,74 +903,6 @@ func TestSearch_PrefixSearch_MultiRegion(t *testing.T) {
 	require.Equal(t, uint64(jobIndex), resp.Index)
 }
 
-func TestSearch_PrefixSearch_CSIPlugin(t *testing.T) {
-	ci.Parallel(t)
-
-	s, cleanupS := TestServer(t, func(c *Config) {
-		c.NumSchedulers = 0
-	})
-	defer cleanupS()
-	codec := rpcClient(t, s)
-	testutil.WaitForLeader(t, s.RPC)
-
-	id := uuid.Generate()
-	state.CreateTestCSIPlugin(s.fsm.State(), id)
-
-	prefix := id[:len(id)-2]
-
-	req := &structs.SearchRequest{
-		Prefix:  prefix,
-		Context: structs.Plugins,
-		QueryOptions: structs.QueryOptions{
-			Region: "global",
-		},
-	}
-
-	var resp structs.SearchResponse
-	require.NoError(t, msgpackrpc.CallWithCodec(codec, "Search.PrefixSearch", req, &resp))
-
-	require.Len(t, resp.Matches[structs.Plugins], 1)
-	require.Equal(t, id, resp.Matches[structs.Plugins][0])
-	require.False(t, resp.Truncations[structs.Plugins])
-}
-
-func TestSearch_PrefixSearch_CSIVolume(t *testing.T) {
-	ci.Parallel(t)
-
-	s, cleanupS := TestServer(t, func(c *Config) {
-		c.NumSchedulers = 0
-	})
-	defer cleanupS()
-	codec := rpcClient(t, s)
-	testutil.WaitForLeader(t, s.RPC)
-
-	id := uuid.Generate()
-	err := s.fsm.State().UpsertCSIVolume(1000, []*structs.CSIVolume{{
-		ID:        id,
-		Namespace: structs.DefaultNamespace,
-		PluginID:  "glade",
-	}})
-	require.NoError(t, err)
-
-	prefix := id[:len(id)-2]
-
-	req := &structs.SearchRequest{
-		Prefix:  prefix,
-		Context: structs.Volumes,
-		QueryOptions: structs.QueryOptions{
-			Region:    "global",
-			Namespace: structs.DefaultNamespace,
-		},
-	}
-
-	var resp structs.SearchResponse
-	require.NoError(t, msgpackrpc.CallWithCodec(codec, "Search.PrefixSearch", req, &resp))
-
-	require.Len(t, resp.Matches[structs.Volumes], 1)
-	require.Equal(t, id, resp.Matches[structs.Volumes][0])
-	require.False(t, resp.Truncations[structs.Volumes])
-}
-
 func TestSearch_PrefixSearch_Namespace(t *testing.T) {
 	ci.Parallel(t)
 
@@ -1259,28 +1123,8 @@ func TestSearch_FuzzySearch_ACL(t *testing.T) {
 	job := mock.Job()
 	registerJob(s, t, job)
 
-	variable := mock.VariableEncrypted()
-	variable.Path = "test-path/o"
-	resp := store.VarSet(1001, &structs.VarApplyStateRequest{
-		Op:  structs.VarOpSet,
-		Var: variable,
-	})
-	must.NoError(t, resp.Error)
-
-	plugin := mock.CSIPlugin()
-	plugin.ID = "mock.hashicorp.com"
-	must.NoError(t, store.UpsertCSIPlugin(1002, plugin))
-
 	node := mock.Node()
 	must.NoError(t, store.UpsertNode(structs.MsgTypeTestSetup, 1003, node))
-
-	disallowedVariable := mock.VariableEncrypted()
-	disallowedVariable.Namespace = "not-allowed"
-	resp = store.VarSet(2001, &structs.VarApplyStateRequest{
-		Op:  structs.VarOpSet,
-		Var: disallowedVariable,
-	})
-	must.NoError(t, resp.Error)
 
 	req := &structs.FuzzySearchRequest{
 		Text:         "set-this-in-test",
@@ -1326,11 +1170,9 @@ func TestSearch_FuzzySearch_ACL(t *testing.T) {
 		must.Eq(t, []structs.FuzzyMatch{{ID: node.Name, Scope: []string{node.ID}}},
 			resp.Matches[structs.Nodes])
 
-		// Jobs, Plugins, Variables filtered out since token only has access to
+		// Jobs filtered out since token only has access to
 		// node:read
 		must.SliceEmpty(t, resp.Matches[structs.Jobs])
-		must.SliceEmpty(t, resp.Matches[structs.Plugins])
-		must.SliceEmpty(t, resp.Matches[structs.Variables])
 
 		must.Eq(t, uint64(1003), resp.Index) // index of node
 	}
@@ -1356,38 +1198,11 @@ func TestSearch_FuzzySearch_ACL(t *testing.T) {
 		must.SliceEmpty(t, resp.Matches[structs.Nodes])
 	}
 
-	// Try with a valid token for node:read and namespace:variable:read
-	{
-		validToken := mock.CreatePolicyAndToken(t, store, 1012, "test-valid4", strings.Join([]string{
-			mock.NamespacePolicyWithVariables(structs.DefaultNamespace, "", []string{},
-				map[string][]string{"*": []string{"list"}}),
-			mock.NodePolicy(acl.PolicyRead),
-		}, "\n"))
-		req.Text = "o" // matches Job:my-job, Node:foobar, Plugin, and Variables
-		req.AuthToken = validToken.SecretID
-		var resp structs.FuzzySearchResponse
-		must.NoError(t, msgpackrpc.CallWithCodec(codec, "Search.FuzzySearch", req, &resp))
-
-		must.SliceEmpty(t, resp.Matches[structs.Jobs])
-		must.SliceEmpty(t, resp.Matches[structs.Plugins])
-
-		must.Eq(t, []structs.FuzzyMatch{
-			{ID: node.Name, Scope: []string{node.ID}}},
-			resp.Matches[structs.Nodes])
-
-		must.Eq(t, []structs.FuzzyMatch{{
-			ID:    variable.Path,
-			Scope: []string{structs.DefaultNamespace, variable.Path}}},
-			resp.Matches[structs.Variables])
-
-		must.Eq(t, uint64(2001), resp.Index) // index of variables
-	}
-
 	// Try with a management token
 	{
 		req.AuthToken = root.SecretID
 		var resp structs.FuzzySearchResponse
-		req.Text = "o" // matches Job:my-job, Node:foobar, Plugin, and Variables
+		req.Text = "o" // matches Job:my-job, Node:foobar and Plugin
 		must.NoError(t, msgpackrpc.CallWithCodec(codec, "Search.FuzzySearch", req, &resp))
 
 		must.Eq(t, []structs.FuzzyMatch{
@@ -1398,15 +1213,7 @@ func TestSearch_FuzzySearch_ACL(t *testing.T) {
 			{ID: node.Name, Scope: []string{node.ID}}},
 			resp.Matches[structs.Nodes])
 
-		must.Eq(t, []structs.FuzzyMatch{{ID: plugin.ID}},
-			resp.Matches[structs.Plugins])
-
-		must.Eq(t, []structs.FuzzyMatch{{
-			ID:    variable.Path,
-			Scope: []string{structs.DefaultNamespace, variable.Path}}},
-			resp.Matches[structs.Variables])
-
-		must.Eq(t, uint64(2001), resp.Index) // index of variables
+		must.Eq(t, uint64(1003), resp.Index) // highest index
 	}
 }
 
@@ -1867,69 +1674,6 @@ func TestSearch_FuzzySearch_Deployment(t *testing.T) {
 	require.Equal(t, deployment.ID, resp.Matches[structs.Deployments][0].ID)
 	require.False(t, resp.Truncations[structs.Deployments])
 	require.Equal(t, uint64(2000), resp.Index)
-}
-
-func TestSearch_FuzzySearch_CSIPlugin(t *testing.T) {
-	ci.Parallel(t)
-
-	s, cleanupS := TestServer(t, func(c *Config) {
-		c.NumSchedulers = 0
-	})
-	defer cleanupS()
-	codec := rpcClient(t, s)
-	testutil.WaitForLeader(t, s.RPC)
-
-	state.CreateTestCSIPlugin(s.fsm.State(), "my-plugin")
-
-	req := &structs.FuzzySearchRequest{
-		Text:    "lug",
-		Context: structs.Plugins,
-		QueryOptions: structs.QueryOptions{
-			Region: "global",
-		},
-	}
-
-	var resp structs.FuzzySearchResponse
-	require.NoError(t, msgpackrpc.CallWithCodec(codec, "Search.FuzzySearch", req, &resp))
-
-	require.Len(t, resp.Matches[structs.Plugins], 1)
-	require.Equal(t, "my-plugin", resp.Matches[structs.Plugins][0].ID)
-	require.False(t, resp.Truncations[structs.Plugins])
-}
-
-func TestSearch_FuzzySearch_CSIVolume(t *testing.T) {
-	ci.Parallel(t)
-
-	s, cleanupS := TestServer(t, func(c *Config) {
-		c.NumSchedulers = 0
-	})
-	defer cleanupS()
-	codec := rpcClient(t, s)
-	testutil.WaitForLeader(t, s.RPC)
-
-	id := uuid.Generate()
-	err := s.fsm.State().UpsertCSIVolume(1000, []*structs.CSIVolume{{
-		ID:        id,
-		Namespace: structs.DefaultNamespace,
-		PluginID:  "glade",
-	}})
-	require.NoError(t, err)
-
-	req := &structs.FuzzySearchRequest{
-		Text:    id[0:3], // volumes are prefix searched
-		Context: structs.Volumes,
-		QueryOptions: structs.QueryOptions{
-			Region:    "global",
-			Namespace: structs.DefaultNamespace,
-		},
-	}
-
-	var resp structs.FuzzySearchResponse
-	require.NoError(t, msgpackrpc.CallWithCodec(codec, "Search.FuzzySearch", req, &resp))
-
-	require.Len(t, resp.Matches[structs.Volumes], 1)
-	require.Equal(t, id, resp.Matches[structs.Volumes][0].ID)
-	require.False(t, resp.Truncations[structs.Volumes])
 }
 
 func TestSearch_FuzzySearch_Namespace(t *testing.T) {
@@ -2417,25 +2161,6 @@ func TestSearch_FuzzySearch_MultiNamespace_ACL(t *testing.T) {
 		require.Equal(t, alloc3.Name, resp.Matches[structs.Allocs][2].ID)
 		require.Equal(t, []string{"teamC", alloc3.ID}, resp.Matches[structs.Allocs][2].Scope)
 	})
-
-	// Allow plugin read and wildcard namespace
-	t.Run("with plugin:read", func(t *testing.T) {
-		policy := mock.PluginPolicy("read")
-		mock.CreatePolicy(t, fsmState, inc(), "plugin-read-policy", policy)
-
-		token := mock.CreateToken(t, fsmState, inc(), []string{"plugin-read-policy"})
-
-		// Create CSI plugins
-		state.CreateTestCSIPlugin(s.fsm.State(), "plugin-for-teams")
-		state.CreateTestCSIPlugin(s.fsm.State(), "plugin-for-ops")
-
-		req := request("teams", structs.AllNamespacesSentinel, token.SecretID, structs.Plugins)
-		var resp structs.FuzzySearchResponse
-		require.NoError(t, msgpackrpc.CallWithCodec(codec, "Search.FuzzySearch", req, &resp))
-
-		require.Len(t, resp.Matches[structs.Plugins], 1)
-		require.Empty(t, resp.Matches[structs.Plugins][0].Scope) // no scope
-	})
 }
 
 func TestSearch_FuzzySearch_Job(t *testing.T) {
@@ -2462,7 +2187,7 @@ func TestSearch_FuzzySearch_Job(t *testing.T) {
 			Services: []*structs.Service{{
 				Name: "some-sleepy-task-svc-one",
 			}},
-			Driver: "docker",
+			Driver: "podman",
 			Config: map[string]interface{}{
 				"image": "sleeper:latest",
 			},
@@ -2490,9 +2215,7 @@ func TestSearch_FuzzySearch_Job(t *testing.T) {
 		Tasks: []*structs.Task{{
 			Name:   "prod-java-sleep",
 			Driver: "java",
-			Config: map[string]interface{}{
-				"class": "sleep.class",
-			},
+			Config: map[string]interface{}{},
 		}},
 	}}
 
@@ -2574,13 +2297,6 @@ func TestSearch_FuzzySearch_Job(t *testing.T) {
 			ID:    "sleeper:latest",
 			Scope: []string{"team-sleepy", job.ID, "qa-sleeper-group-one", "qa-sleep-task-one"},
 		}}, m[structs.Images])
-
-		// 1 task with class
-		require.Len(t, m[structs.Classes], 1)
-		require.Equal(t, []structs.FuzzyMatch{{
-			ID:    "sleep.class",
-			Scope: []string{"team-sleepy", job.ID, "sleep-in-java", "prod-java-sleep"},
-		}}, m[structs.Classes])
 	})
 }
 

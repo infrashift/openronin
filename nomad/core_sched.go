@@ -4,8 +4,6 @@
 package nomad
 
 import (
-	"context"
-	"encoding/json"
 	"fmt"
 	"math"
 	"strings"
@@ -13,12 +11,9 @@ import (
 
 	log "github.com/hashicorp/go-hclog"
 	memdb "github.com/hashicorp/go-memdb"
-	version "github.com/hashicorp/go-version"
-	"github.com/hashicorp/nomad/helper/uuid"
 	"github.com/hashicorp/nomad/nomad/state"
 	"github.com/hashicorp/nomad/nomad/structs"
 	"github.com/hashicorp/nomad/scheduler"
-	"golang.org/x/time/rate"
 )
 
 // CoreScheduler is a special "scheduler" that is registered
@@ -52,20 +47,12 @@ func (c *CoreScheduler) Process(eval *structs.Evaluation) error {
 		return c.jobGC(eval)
 	case structs.CoreJobDeploymentGC:
 		return c.deploymentGC(eval)
-	case structs.CoreJobCSIVolumeClaimGC:
-		return c.csiVolumeClaimGC(eval)
-	case structs.CoreJobCSIPluginGC:
-		return c.csiPluginGC(eval)
-	case structs.CoreJobOneTimeTokenGC:
-		return c.expiredOneTimeTokenGC(eval)
 	case structs.CoreJobLocalTokenExpiredGC:
 		return c.expiredACLTokenGC(eval, false)
 	case structs.CoreJobGlobalTokenExpiredGC:
 		return c.expiredACLTokenGC(eval, true)
 	case structs.CoreJobRootKeyRotateOrGC:
 		return c.rootKeyRotateOrGC(eval)
-	case structs.CoreJobVariablesRekey:
-		return c.variablesRekey(eval)
 	case structs.CoreJobForceGC:
 		return c.forceGC(eval)
 	default:
@@ -82,15 +69,6 @@ func (c *CoreScheduler) forceGC(eval *structs.Evaluation) error {
 		return err
 	}
 	if err := c.deploymentGC(eval); err != nil {
-		return err
-	}
-	if err := c.csiPluginGC(eval); err != nil {
-		return err
-	}
-	if err := c.csiVolumeClaimGC(eval); err != nil {
-		return err
-	}
-	if err := c.expiredOneTimeTokenGC(eval); err != nil {
 		return err
 	}
 	if err := c.expiredACLTokenGC(eval, false); err != nil {
@@ -478,25 +456,6 @@ OUTER:
 }
 
 func (c *CoreScheduler) nodeReap(eval *structs.Evaluation, nodeIDs []string) error {
-	// For old clusters, send single deregistration messages COMPAT(0.11)
-	minVersionBatchNodeDeregister := version.Must(version.NewVersion("0.9.4"))
-	if !ServersMeetMinimumVersion(c.srv.Members(), c.srv.Region(), minVersionBatchNodeDeregister, true) {
-		for _, id := range nodeIDs {
-			req := structs.NodeDeregisterRequest{
-				NodeID: id,
-				WriteRequest: structs.WriteRequest{
-					Region:    c.srv.config.Region,
-					AuthToken: eval.LeaderACL,
-				},
-			}
-			var resp structs.NodeUpdateResponse
-			if err := c.srv.RPC("Node.Deregister", &req, &resp); err != nil {
-				c.logger.Error("node reap failed", "node_id", id, "error", err)
-				return err
-			}
-		}
-		return nil
-	}
 
 	// Call to the leader to issue the reap
 	for _, ids := range partitionAll(structs.MaxUUIDsPerWriteRequest, nodeIDs) {
@@ -681,120 +640,6 @@ func allocGCEligible(a *structs.Allocation, job *structs.Job, gcTime time.Time, 
 	return timeDiff > interval.Nanoseconds()
 }
 
-// csiVolumeClaimGC is used to garbage collect CSI volume claims
-func (c *CoreScheduler) csiVolumeClaimGC(eval *structs.Evaluation) error {
-
-	gcClaims := func(ns, volID string) error {
-		req := &structs.CSIVolumeClaimRequest{
-			VolumeID: volID,
-			Claim:    structs.CSIVolumeClaimGC,
-			State:    structs.CSIVolumeClaimStateUnpublishing,
-			WriteRequest: structs.WriteRequest{
-				Namespace: ns,
-				Region:    c.srv.Region(),
-				AuthToken: eval.LeaderACL,
-			},
-		}
-		err := c.srv.RPC("CSIVolume.Claim", req, &structs.CSIVolumeClaimResponse{})
-		return err
-	}
-
-	c.logger.Trace("garbage collecting unclaimed CSI volume claims", "eval.JobID", eval.JobID)
-
-	// Volume ID smuggled in with the eval's own JobID
-	evalVolID := strings.Split(eval.JobID, ":")
-
-	// COMPAT(1.0): 0.11.0 shipped with 3 fields. tighten this check to len == 2
-	if len(evalVolID) > 1 {
-		volID := evalVolID[1]
-		return gcClaims(eval.Namespace, volID)
-	}
-
-	ws := memdb.NewWatchSet()
-
-	iter, err := c.snap.CSIVolumes(ws)
-	if err != nil {
-		return err
-	}
-
-	oldThreshold := c.getThreshold(eval, "CSI volume claim",
-		"csi_volume_claim_gc_threshold", c.srv.config.CSIVolumeClaimGCThreshold)
-
-	for i := iter.Next(); i != nil; i = iter.Next() {
-		vol := i.(*structs.CSIVolume)
-
-		// Ignore new volumes
-		if vol.CreateIndex > oldThreshold {
-			continue
-		}
-
-		// we only call the claim release RPC if the volume has claims
-		// that no longer have valid allocations. otherwise we'd send
-		// out a lot of do-nothing RPCs.
-		vol, err := c.snap.CSIVolumeDenormalize(ws, vol.Copy())
-		if err != nil {
-			return err
-		}
-		if len(vol.PastClaims) > 0 {
-			err = gcClaims(vol.Namespace, vol.ID)
-			if err != nil {
-				return err
-			}
-		}
-
-	}
-	return nil
-
-}
-
-// csiPluginGC is used to garbage collect unused plugins
-func (c *CoreScheduler) csiPluginGC(eval *structs.Evaluation) error {
-
-	ws := memdb.NewWatchSet()
-
-	iter, err := c.snap.CSIPlugins(ws)
-	if err != nil {
-		return err
-	}
-
-	oldThreshold := c.getThreshold(eval, "CSI plugin",
-		"csi_plugin_gc_threshold", c.srv.config.CSIPluginGCThreshold)
-
-	for i := iter.Next(); i != nil; i = iter.Next() {
-		plugin := i.(*structs.CSIPlugin)
-
-		// Ignore new plugins
-		if plugin.CreateIndex > oldThreshold {
-			continue
-		}
-
-		req := &structs.CSIPluginDeleteRequest{ID: plugin.ID,
-			QueryOptions: structs.QueryOptions{
-				Region:    c.srv.Region(),
-				AuthToken: eval.LeaderACL,
-			}}
-		err := c.srv.RPC("CSIPlugin.Delete", req, &structs.CSIPluginDeleteResponse{})
-		if err != nil {
-			if strings.Contains(err.Error(), "plugin in use") {
-				continue
-			}
-			c.logger.Error("failed to GC plugin", "plugin_id", plugin.ID, "error", err)
-			return err
-		}
-	}
-	return nil
-}
-
-func (c *CoreScheduler) expiredOneTimeTokenGC(eval *structs.Evaluation) error {
-	req := &structs.OneTimeTokenExpireRequest{
-		WriteRequest: structs.WriteRequest{
-			Region:    c.srv.Region(),
-			AuthToken: eval.LeaderACL,
-		},
-	}
-	return c.srv.RPC("ACL.ExpireOneTimeTokens", req, &structs.GenericResponse{})
-}
-
 // expiredACLTokenGC handles running the garbage collector for expired ACL
 // tokens. It can be used for both local and global tokens and includes
 // behaviour to account for periodic and user actioned garbage collection
@@ -923,14 +768,11 @@ func (c *CoreScheduler) rootKeyGC(eval *structs.Evaluation) error {
 		return err
 	}
 
-	for {
-		raw := iter.Next()
-		if raw == nil {
-			break
-		}
+	// The keyring holds few keys, and the iterator ends after the last one.
+	for raw := iter.Next(); raw != nil; raw = iter.Next() {
 		keyMeta := raw.(*structs.RootKeyMeta)
-		if keyMeta.Active() || keyMeta.Rekeying() {
-			continue // never GC the active key or one we're rekeying
+		if keyMeta.Active() {
+			continue // never GC the active key
 		}
 		if keyMeta.CreateIndex > oldThreshold {
 			continue // don't GC recent keys
@@ -993,134 +835,6 @@ func (c *CoreScheduler) rootKeyRotate(eval *structs.Evaluation) (bool, error) {
 	}
 
 	return true, nil
-}
-
-// variablesReKey is optionally run after rotating the active
-// root key. It iterates over all the variables for the keys in the
-// re-keying state, decrypts them, and re-encrypts them in batches
-// with the currently active key. This job does not GC the keys, which
-// is handled in the normal periodic GC job.
-func (c *CoreScheduler) variablesRekey(eval *structs.Evaluation) error {
-
-	ws := memdb.NewWatchSet()
-	iter, err := c.snap.RootKeyMetas(ws)
-	if err != nil {
-		return err
-	}
-
-	for {
-		raw := iter.Next()
-		if raw == nil {
-			break
-		}
-		keyMeta := raw.(*structs.RootKeyMeta)
-		if !keyMeta.Rekeying() {
-			continue
-		}
-		varIter, err := c.snap.GetVariablesByKeyID(ws, keyMeta.KeyID)
-		if err != nil {
-			return err
-		}
-		err = c.rotateVariables(varIter, eval)
-		if err != nil {
-			return err
-		}
-
-	}
-
-	return nil
-}
-
-// rotateVariables runs over an iterator of variables and decrypts them, and
-// then sends them back to be re-encrypted with the currently active key,
-// checking for conflicts
-func (c *CoreScheduler) rotateVariables(iter memdb.ResultIterator, eval *structs.Evaluation) error {
-
-	args := &structs.VariablesApplyRequest{
-		Op: structs.VarOpCAS,
-		WriteRequest: structs.WriteRequest{
-			Region:    c.srv.config.Region,
-			AuthToken: eval.LeaderACL,
-		},
-	}
-
-	// We may have to work on a very large number of variables. There's no
-	// BatchApply RPC because it makes for an awkward API around conflict
-	// detection, and even if we did, we'd be blocking this scheduler goroutine
-	// for a very long time using the same snapshot. This would increase the
-	// risk that any given batch hits a conflict because of a concurrent change
-	// and make it more likely that we fail the eval. For large sets, this would
-	// likely mean the eval would run out of retries.
-	//
-	// Instead, we'll rate limit RPC requests and have a timeout. If we still
-	// haven't finished the set by the timeout, emit a new eval.
-	ctx, cancel := context.WithTimeout(context.Background(), c.srv.GetConfig().EvalNackTimeout/2)
-	defer cancel()
-	limiter := rate.NewLimiter(rate.Limit(100), 100)
-
-	for {
-		raw := iter.Next()
-		if raw == nil {
-			break
-		}
-
-		select {
-		case <-ctx.Done():
-			newEval := &structs.Evaluation{
-				ID:          uuid.Generate(),
-				Namespace:   "-",
-				Priority:    structs.CoreJobPriority,
-				Type:        structs.JobTypeCore,
-				TriggeredBy: structs.EvalTriggerScheduled,
-				JobID:       eval.JobID,
-				Status:      structs.EvalStatusPending,
-				LeaderACL:   eval.LeaderACL,
-			}
-			return c.srv.RPC("Eval.Create", &structs.EvalUpdateRequest{
-				Evals:     []*structs.Evaluation{newEval},
-				EvalToken: uuid.Generate(),
-				WriteRequest: structs.WriteRequest{
-					Region:    c.srv.config.Region,
-					AuthToken: eval.LeaderACL,
-				},
-			}, &structs.GenericResponse{})
-
-		default:
-		}
-
-		ev := raw.(*structs.VariableEncrypted)
-		cleartext, err := c.srv.encrypter.Decrypt(ev.Data, ev.KeyID)
-		if err != nil {
-			return err
-		}
-		dv := &structs.VariableDecrypted{
-			VariableMetadata: ev.VariableMetadata,
-		}
-		dv.Items = make(map[string]string)
-		err = json.Unmarshal(cleartext, &dv.Items)
-		if err != nil {
-			return err
-		}
-		args.Var = dv
-		reply := &structs.VariablesApplyResponse{}
-
-		if err := limiter.Wait(ctx); err != nil {
-			return err
-		}
-
-		err = c.srv.RPC("Variables.Apply", args, reply)
-		if err != nil {
-			return err
-		}
-		if reply.IsConflict() {
-			// we've already rotated the key by the time we took this
-			// evaluation's snapshot, so any conflict is going to be on a write
-			// made with the new key, so there's nothing for us to do here
-			continue
-		}
-	}
-
-	return nil
 }
 
 // getThreshold returns the index threshold for determining whether an

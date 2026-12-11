@@ -18,8 +18,6 @@ import (
 	"github.com/hashicorp/nomad/client/config"
 	"github.com/hashicorp/nomad/client/devicemanager"
 	"github.com/hashicorp/nomad/client/pluginmanager/drivermanager"
-	regMock "github.com/hashicorp/nomad/client/serviceregistration/mock"
-	"github.com/hashicorp/nomad/client/serviceregistration/wrapper"
 	"github.com/hashicorp/nomad/client/state"
 	"github.com/hashicorp/nomad/client/vaultclient"
 	"github.com/hashicorp/nomad/command/agent/consul"
@@ -87,7 +85,10 @@ func TestConsul_Integration(t *testing.T) {
 		MBits:         50,
 		ReservedPorts: []structs.Port{{Label: "http", Value: 3}},
 	}
-	alloc.AllocatedResources.Tasks["web"].Networks[0] = netResource
+	alloc.AllocatedResources.Shared.Networks = structs.Networks{netResource}
+	alloc.AllocatedResources.Shared.Ports = structs.AllocatedPorts{
+		{Label: "http", Value: 3, HostIP: "127.0.0.1"},
+	}
 
 	task.Services = []*structs.Service{
 		{
@@ -168,7 +169,7 @@ func TestConsul_Integration(t *testing.T) {
 		DeviceManager:       devicemanager.NoopMockManager(),
 		DriverManager:       drivermanager.TestDriverManager(t),
 		StartConditionMetCh: closedCh,
-		ServiceRegWrapper:   wrapper.NewHandlerWrapper(logger, serviceClient, regMock.NewServiceRegistrationHandler(logger)),
+		ServiceRegHandler:   serviceClient,
 	}
 
 	tr, err := taskrunner.NewTaskRunner(config)

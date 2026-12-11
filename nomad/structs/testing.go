@@ -133,6 +133,18 @@ func MockNvidiaNode() *Node {
 	return n
 }
 
+// The port labels of the group network of MockJob.
+const (
+	mockPortHTTP  = "http"
+	mockPortAdmin = "admin"
+)
+
+// The group network of MockAlloc.
+const (
+	mockNetworkMode = "host"
+	mockAllocIP     = "192.168.0.100"
+)
+
 func MockJob() *Job {
 	job := &Job{
 		Region:      "global",
@@ -170,6 +182,14 @@ func MockJob() *Job {
 					DelayFunction: "constant",
 				},
 				Migrate: DefaultMigrateStrategy(),
+				Networks: []*NetworkResource{
+					{
+						DynamicPorts: []Port{
+							{Label: mockPortHTTP},
+							{Label: mockPortAdmin},
+						},
+					},
+				},
 				Tasks: []*Task{
 					{
 						Name:   "web",
@@ -205,15 +225,6 @@ func MockJob() *Job {
 						Resources: &Resources{
 							CPU:      500,
 							MemoryMB: 256,
-							Networks: []*NetworkResource{
-								{
-									MBits: 50,
-									DynamicPorts: []Port{
-										{Label: "http"},
-										{Label: "admin"},
-									},
-								},
-							},
 						},
 						Meta: map[string]string{
 							"foo": "bar",
@@ -256,19 +267,24 @@ func MockAlloc() *Allocation {
 					Memory: AllocatedMemoryResources{
 						MemoryMB: 256,
 					},
-					Networks: []*NetworkResource{
-						{
-							Device:        "eth0",
-							IP:            "192.168.0.100",
-							ReservedPorts: []Port{{Label: "admin", Value: 5000}},
-							MBits:         50,
-							DynamicPorts:  []Port{{Label: "http", Value: 9876}},
-						},
-					},
 				},
 			},
 			Shared: AllocatedSharedResources{
 				DiskMB: 150,
+				Networks: []*NetworkResource{
+					{
+						Mode:          mockNetworkMode,
+						Device:        "eth0",
+						IP:            mockAllocIP,
+						ReservedPorts: []Port{{Label: mockPortAdmin, Value: 5000}},
+						MBits:         50,
+						DynamicPorts:  []Port{{Label: mockPortHTTP, Value: 9876}},
+					},
+				},
+				Ports: AllocatedPorts{
+					{Label: mockPortAdmin, Value: 5000, HostIP: mockAllocIP},
+					{Label: mockPortHTTP, Value: 9876, HostIP: mockAllocIP},
+				},
 			},
 		},
 		Job:           MockJob(),

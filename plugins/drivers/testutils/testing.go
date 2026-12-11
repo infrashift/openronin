@@ -11,7 +11,6 @@ import (
 	"time"
 
 	hclog "github.com/hashicorp/go-hclog"
-	plugin "github.com/hashicorp/go-plugin"
 	"github.com/hashicorp/nomad/ci"
 	"github.com/hashicorp/nomad/client/allocdir"
 	"github.com/hashicorp/nomad/client/lib/cgutil"
@@ -27,10 +26,9 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+// DriverHarness calls a driver directly, as the agent calls an in-tree driver.
 type DriverHarness struct {
 	drivers.DriverPlugin
-	client *plugin.GRPCClient
-	server *plugin.GRPCServer
 	t      testing.T
 	logger hclog.Logger
 	impl   drivers.DriverPlugin
@@ -40,27 +38,12 @@ type DriverHarness struct {
 func (h *DriverHarness) Impl() drivers.DriverPlugin {
 	return h.impl
 }
+
+// NewDriverHarness returns a harness for the driver d.
 func NewDriverHarness(t testing.T, d drivers.DriverPlugin) *DriverHarness {
-	logger := testlog.HCLogger(t).Named("driver_harness")
-	pd := drivers.NewDriverPlugin(d, logger)
-
-	client, server := plugin.TestPluginGRPCConn(t,
-		map[string]plugin.Plugin{
-			base.PluginTypeDriver: pd,
-			base.PluginTypeBase:   &base.PluginBase{Impl: d},
-			"logmon":              logmon.NewPlugin(logmon.NewLogMon(logger.Named("logmon"))),
-		},
-	)
-
-	raw, err := client.Dispense(base.PluginTypeDriver)
-	require.NoError(t, err, "failed to dispense plugin")
-
-	dClient := raw.(drivers.DriverPlugin)
 	return &DriverHarness{
-		client:       client,
-		server:       server,
-		DriverPlugin: dClient,
-		logger:       logger,
+		DriverPlugin: d,
+		logger:       testlog.HCLogger(t).Named("driver_harness"),
 		t:            t,
 		impl:         d,
 	}
@@ -72,9 +55,9 @@ func NewDriverHarness(t testing.T, d drivers.DriverPlugin) *DriverHarness {
 // Note that we are being lazy and trying to avoid importing cgutil because
 // currently plugins/drivers/testutils is platform agnostic-ish.
 //
-// Some drivers (raw_exec) setup their own cgroup, while others (exec, java, docker)
-// would otherwise depend on the Nomad cpuset manager (and docker daemon) to create
-// one, which isn't available here in testing, and so we create one via the harness.
+// Some drivers, for example raw_exec, make their own cgroup. Other drivers, for
+// example exec and docker, use the cpuset manager or the Docker daemon to make
+// one. The tests do not have these, so the harness makes the cgroup.
 // Plumbing such metadata through to the harness is a mind bender, so we just always
 // create the cgroup, but at least put it under 'testing.slice'.
 //
@@ -89,9 +72,8 @@ func (h *DriverHarness) setupCgroupV2(allocID, task string) {
 	}
 }
 
+// Kill removes the cgroup that the harness made.
 func (h *DriverHarness) Kill() {
-	_ = h.client.Close()
-	h.server.Stop()
 	h.cleanupCgroup()
 }
 
@@ -178,13 +160,11 @@ func (h *DriverHarness) MkAllocDir(t *drivers.TaskConfig, enableLogs bool) func(
 
 		return func() {
 			lm.Stop()
-			h.client.Close()
 			allocDir.Destroy()
 		}
 	}
 
 	return func() {
-		h.client.Close()
 		allocDir.Destroy()
 		h.cleanupCgroup()
 	}

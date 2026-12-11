@@ -161,53 +161,6 @@ func partitionMountsByVolume(xs []*structs.VolumeMount) map[string][]*structs.Vo
 	return result
 }
 
-func (h *volumeHook) prepareCSIVolumes(req *interfaces.TaskPrestartRequest, volumes map[string]*structs.VolumeRequest) ([]*drivers.MountConfig, error) {
-	if len(volumes) == 0 {
-		return nil, nil
-	}
-
-	var mounts []*drivers.MountConfig
-
-	mountRequests := partitionMountsByVolume(req.Task.VolumeMounts)
-	csiMountPoints := h.runner.allocHookResources.GetCSIMounts()
-	for alias, request := range volumes {
-		mountsForAlias, ok := mountRequests[alias]
-		if !ok {
-			// This task doesn't use the volume
-			continue
-		}
-
-		csiMountPoint, ok := csiMountPoints[alias]
-		if !ok {
-			return nil, fmt.Errorf("No CSI Mount Point found for volume: %s", alias)
-		}
-
-		for _, m := range mountsForAlias {
-			mcfg := &drivers.MountConfig{
-				HostPath:        csiMountPoint.Source,
-				TaskPath:        m.Destination,
-				Readonly:        request.ReadOnly || m.ReadOnly,
-				PropagationMode: m.PropagationMode,
-			}
-			mounts = append(mounts, mcfg)
-		}
-	}
-
-	if len(mounts) > 0 {
-		caps, err := h.runner.DriverCapabilities()
-		if err != nil {
-			return nil, fmt.Errorf("could not validate task driver capabilities: %v", err)
-		}
-		if caps.MountConfigs == drivers.MountConfigSupportNone {
-			return nil, fmt.Errorf(
-				"task driver %q for %q does not support CSI",
-				h.runner.task.Driver, h.runner.task.Name)
-		}
-	}
-
-	return mounts, nil
-}
-
 func (h *volumeHook) Prestart(ctx context.Context, req *interfaces.TaskPrestartRequest, resp *interfaces.TaskPrestartResponse) error {
 	h.taskEnv = req.TaskEnv
 	interpolateVolumeMounts(req.Task.VolumeMounts, h.taskEnv)
@@ -219,20 +172,12 @@ func (h *volumeHook) Prestart(ctx context.Context, req *interfaces.TaskPrestartR
 		return err
 	}
 
-	csiVolumeMounts, err := h.prepareCSIVolumes(req, volumes[structs.VolumeTypeCSI])
-	if err != nil {
-		return err
-	}
-
 	// Because this hook is also ran on restores, we only add mounts that do not
 	// already exist. Although this loop is somewhat expensive, there are only
 	// a small number of mounts that exist within most individual tasks. We may
 	// want to revisit this using a `hookdata` param to be "mount only once"
 	mounts := h.runner.hookResources.getMounts()
 	for _, m := range hostVolumeMounts {
-		mounts = ensureMountpointInserted(mounts, m)
-	}
-	for _, m := range csiVolumeMounts {
 		mounts = ensureMountpointInserted(mounts, m)
 	}
 	h.runner.hookResources.setMounts(mounts)
@@ -246,4 +191,17 @@ func interpolateVolumeMounts(mounts []*structs.VolumeMount, taskEnv *taskenv.Tas
 		mount.Destination = taskEnv.ReplaceEnv(mount.Destination)
 		mount.PropagationMode = taskEnv.ReplaceEnv(mount.PropagationMode)
 	}
+}
+
+// ensureMountpointInserted adds the mount to the list when the list does not
+// have an equal mount.
+func ensureMountpointInserted(mounts []*drivers.MountConfig, mount *drivers.MountConfig) []*drivers.MountConfig {
+	for _, mnt := range mounts {
+		if mnt.IsEqual(mount) {
+			return mounts
+		}
+	}
+
+	mounts = append(mounts, mount)
+	return mounts
 }

@@ -36,10 +36,7 @@ func allContexts() []structs.Context {
 		structs.NodePools,
 		structs.Evals,
 		structs.Deployments,
-		structs.Plugins,
-		structs.Volumes,
 		structs.ScalingPolicies,
-		structs.Variables,
 		structs.Namespaces,
 	}
 }
@@ -80,16 +77,10 @@ func (s *Search) getPrefixMatches(iter memdb.ResultIterator, prefix string) ([]s
 			id = t.Name
 		case *structs.Deployment:
 			id = t.ID
-		case *structs.CSIPlugin:
-			id = t.ID
-		case *structs.CSIVolume:
-			id = t.ID
 		case *structs.ScalingPolicy:
 			id = t.ID
 		case *structs.Namespace:
 			id = t.Name
-		case *structs.VariableEncrypted:
-			id = t.Path
 		default:
 			s.logger.Error("unexpected type for resources context", "type", fmt.Sprintf("%T", t))
 			continue
@@ -225,13 +216,6 @@ func (s *Search) fuzzyMatchSingle(raw interface{}, text string) (structs.Context
 		name = t.Name
 		scope = []string{t.Namespace, t.ID}
 		ctx = structs.Allocs
-	case *structs.CSIPlugin:
-		name = t.ID
-		ctx = structs.Plugins
-	case *structs.VariableEncrypted:
-		name = t.Path
-		scope = []string{t.Namespace, t.Path}
-		ctx = structs.Variables
 	}
 
 	if idx := fuzzyIndex(name, text); idx >= 0 {
@@ -291,9 +275,9 @@ func (*Search) fuzzyMatchesJob(j *structs.Job, text string) map[structs.Context]
 				}
 			}
 
-			// job|group|task|config.{image,command,class}
+			// job|group|task|config.{image,command}
 			switch task.Driver {
-			case "docker":
+			case "podman":
 				image := getConfigParam(task.Config, "image")
 				if idx := fuzzyIndex(image, text); idx >= 0 {
 					sm[structs.Images] = append(sm[structs.Images], score(image, ns, idx, job, group.Name, task.Name))
@@ -302,11 +286,6 @@ func (*Search) fuzzyMatchesJob(j *structs.Job, text string) map[structs.Context]
 				command := getConfigParam(task.Config, "command")
 				if idx := fuzzyIndex(command, text); idx >= 0 {
 					sm[structs.Commands] = append(sm[structs.Commands], score(command, ns, idx, job, group.Name, task.Name))
-				}
-			case "java":
-				class := getConfigParam(task.Config, "class")
-				if idx := fuzzyIndex(class, text); idx >= 0 {
-					sm[structs.Classes] = append(sm[structs.Classes], score(class, ns, idx, job, group.Name, task.Name))
 				}
 			}
 		}
@@ -394,23 +373,10 @@ func getResourceIter(context structs.Context, aclObj *acl.ACL, namespace, prefix
 		return memdb.NewFilterIterator(iter, nodePoolCapFilter(aclObj)), nil
 	case structs.Deployments:
 		return store.DeploymentsByIDPrefix(ws, namespace, prefix, state.SortDefault)
-	case structs.Plugins:
-		return store.CSIPluginsByIDPrefix(ws, prefix)
 	case structs.ScalingPolicies:
 		return store.ScalingPoliciesByIDPrefix(ws, namespace, prefix)
-	case structs.Volumes:
-		return store.CSIVolumesByIDPrefix(ws, namespace, prefix)
 	case structs.Namespaces:
 		iter, err := store.NamespacesByNamePrefix(ws, prefix)
-		if err != nil {
-			return nil, err
-		}
-		if aclObj == nil {
-			return iter, nil
-		}
-		return memdb.NewFilterIterator(iter, nsCapFilter(aclObj)), nil
-	case structs.Variables:
-		iter, err := store.GetVariablesByPrefix(ws, prefix)
 		if err != nil {
 			return nil, err
 		}
@@ -446,13 +412,6 @@ func getFuzzyResourceIterator(context structs.Context, aclObj *acl.ACL, namespac
 		}
 		return store.AllocsByNamespace(ws, namespace)
 
-	case structs.Variables:
-		if wildcard(namespace) {
-			iter, err := store.Variables(ws)
-			return nsCapIterFilter(iter, err, aclObj)
-		}
-		return store.GetVariablesByNamespace(ws, namespace)
-
 	case structs.Nodes:
 		if wildcard(namespace) {
 			iter, err := store.Nodes(ws)
@@ -470,13 +429,6 @@ func getFuzzyResourceIterator(context structs.Context, aclObj *acl.ACL, namespac
 			return iter, nil
 		}
 		return memdb.NewFilterIterator(iter, nodePoolCapFilter(aclObj)), nil
-
-	case structs.Plugins:
-		if wildcard(namespace) {
-			iter, err := store.CSIPlugins(ws)
-			return nsCapIterFilter(iter, err, aclObj)
-		}
-		return store.CSIPlugins(ws)
 
 	case structs.Namespaces:
 		iter, err := store.Namespaces(ws)
@@ -511,17 +463,11 @@ func nsCapFilter(aclObj *acl.ACL) memdb.FilterFunc {
 		case *structs.Allocation:
 			return !aclObj.AllowNsOp(t.Namespace, acl.NamespaceCapabilityReadJob)
 
-		case *structs.VariableEncrypted:
-			return !aclObj.AllowVariableSearch(t.Namespace)
-
 		case *structs.Namespace:
 			return !aclObj.AllowNamespace(t.Name)
 
 		case *structs.Node:
 			return !aclObj.AllowNodeRead()
-
-		case *structs.CSIPlugin:
-			return !aclObj.AllowPluginRead()
 
 		default:
 			return false
@@ -683,15 +629,6 @@ func sufficientSearchPerms(aclObj *acl.ACL, namespace string, context structs.Co
 	case structs.Allocs, structs.Deployments, structs.Evals, structs.Jobs,
 		structs.ScalingPolicies:
 		return aclObj.AllowNsOp(namespace, acl.NamespaceCapabilityReadJob)
-	case structs.Volumes:
-		return acl.NamespaceValidator(acl.NamespaceCapabilityCSIListVolume,
-			acl.NamespaceCapabilityCSIReadVolume,
-			acl.NamespaceCapabilityListJobs,
-			acl.NamespaceCapabilityReadJob)(aclObj, namespace)
-	case structs.Variables:
-		return aclObj.AllowVariableSearch(namespace)
-	case structs.Plugins:
-		return aclObj.AllowPluginList()
 	case structs.Quotas:
 		return aclObj.AllowQuotaRead()
 	}
@@ -709,7 +646,7 @@ func sufficientSearchPerms(aclObj *acl.ACL, namespace string, context structs.Co
 //
 // These types are available for fuzzy searching:
 //
-//	Nodes, Node Pools, Namespaces, Jobs, Allocs, Plugins, Variables
+//	Nodes, Node Pools, Namespaces, Jobs, Allocs, Plugins
 //
 // Jobs are a special case that expand into multiple types, and whose return
 // values include Scope which is a descending list of IDs of parent objects,
@@ -717,7 +654,7 @@ func sufficientSearchPerms(aclObj *acl.ACL, namespace string, context structs.Co
 //
 // The Jobs type expands into these sub types:
 //
-//	Jobs, Groups, Services, Tasks, Images, Commands, Classes
+//	Jobs, Groups, Services, Tasks, Images, Commands
 //
 // The results are in descending order starting with strongest match, per Context type.
 func (s *Search) FuzzySearch(args *structs.FuzzySearchRequest, reply *structs.FuzzySearchResponse) error {
@@ -778,7 +715,7 @@ func (s *Search) FuzzySearch(args *structs.FuzzySearchRequest, reply *structs.Fu
 			for _, ctx := range prefixContexts {
 				switch ctx {
 				// only apply on the types that use UUID prefix searching
-				case structs.Evals, structs.Deployments, structs.ScalingPolicies, structs.Volumes, structs.Quotas:
+				case structs.Evals, structs.Deployments, structs.ScalingPolicies, structs.Quotas:
 					iter, err := getResourceIter(ctx, aclObj, namespace, roundUUIDDownIfOdd(args.Prefix, args.Context), ws, state)
 					if err != nil {
 						if !s.silenceError(err) {
@@ -794,7 +731,7 @@ func (s *Search) FuzzySearch(args *structs.FuzzySearchRequest, reply *structs.Fu
 			for _, ctx := range fuzzyContexts {
 				switch ctx {
 				// skip the types that use UUID prefix searching
-				case structs.Evals, structs.Deployments, structs.ScalingPolicies, structs.Volumes, structs.Quotas:
+				case structs.Evals, structs.Deployments, structs.ScalingPolicies, structs.Quotas:
 					continue
 				default:
 					iter, err := getFuzzyResourceIterator(ctx, aclObj, namespace, ws, state)
@@ -894,11 +831,6 @@ func filteredSearchContexts(aclObj *acl.ACL, namespace string, context structs.C
 		return desired
 	}
 	jobRead := aclObj.AllowNsOp(namespace, acl.NamespaceCapabilityReadJob)
-	allowVolume := acl.NamespaceValidator(acl.NamespaceCapabilityCSIListVolume,
-		acl.NamespaceCapabilityCSIReadVolume,
-		acl.NamespaceCapabilityListJobs,
-		acl.NamespaceCapabilityReadJob)
-	volRead := allowVolume(aclObj, namespace)
 	policyRead := aclObj.AllowNsOp(namespace, acl.NamespaceCapabilityListScalingPolicies)
 
 	// Filter contexts down to those the ACL grants access to
@@ -917,24 +849,12 @@ func filteredSearchContexts(aclObj *acl.ACL, namespace string, context structs.C
 			if aclObj.AllowNamespace(namespace) {
 				available = append(available, c)
 			}
-		case structs.Variables:
-			if aclObj.AllowVariableSearch(namespace) {
-				available = append(available, c)
-			}
 		case structs.Nodes:
 			if aclObj.AllowNodeRead() {
 				available = append(available, c)
 			}
 		case structs.NodePools:
 			if aclObj.AllowNodePoolSearch() {
-				available = append(available, c)
-			}
-		case structs.Volumes:
-			if volRead {
-				available = append(available, c)
-			}
-		case structs.Plugins:
-			if aclObj.AllowPluginList() {
 				available = append(available, c)
 			}
 		default:
@@ -958,11 +878,5 @@ func filteredFuzzySearchContexts(aclObj *acl.ACL, namespace string, context stru
 
 // contextToIndex returns the index name to lookup in the state store.
 func contextToIndex(ctx structs.Context) string {
-	switch ctx {
-	// Handle cases where context name and state store table name do not match
-	case structs.Variables:
-		return state.TableVariables
-	default:
-		return string(ctx)
-	}
+	return string(ctx)
 }

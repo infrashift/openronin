@@ -12,7 +12,6 @@ import (
 	"github.com/hashicorp/nomad/client/allocrunner/interfaces"
 	tinterfaces "github.com/hashicorp/nomad/client/allocrunner/taskrunner/interfaces"
 	"github.com/hashicorp/nomad/client/serviceregistration"
-	"github.com/hashicorp/nomad/client/serviceregistration/wrapper"
 	"github.com/hashicorp/nomad/client/taskenv"
 	"github.com/hashicorp/nomad/nomad/structs"
 	"github.com/hashicorp/nomad/plugins/drivers"
@@ -36,9 +35,9 @@ type serviceHookConfig struct {
 	// registrations will be made.
 	providerNamespace string
 
-	// serviceRegWrapper is the handler wrapper that is used to perform service
-	// and check registration and deregistration.
-	serviceRegWrapper *wrapper.HandlerWrapper
+	// serviceRegHandler is the Consul service handler. The hook uses it to register
+	// and deregister services and checks.
+	serviceRegHandler serviceregistration.Handler
 
 	// Restarter is a subset of the TaskLifecycle interface
 	restarter serviceregistration.WorkloadRestarter
@@ -60,7 +59,6 @@ type serviceHook struct {
 	driverNet  *drivers.DriverNetwork
 	canary     bool
 	services   []*structs.Service
-	networks   structs.Networks
 	ports      structs.AllocatedPorts
 	taskEnv    *taskenv.TaskEnv
 
@@ -68,9 +66,9 @@ type serviceHook struct {
 	// registrations will be made. This field may be updated.
 	providerNamespace string
 
-	// serviceRegWrapper is the handler wrapper that is used to perform service
-	// and check registration and deregistration.
-	serviceRegWrapper *wrapper.HandlerWrapper
+	// serviceRegHandler is the Consul service handler. The hook uses it to register
+	// and deregister services and checks.
+	serviceRegHandler serviceregistration.Handler
 
 	// initialRegistrations tracks if Poststart has completed, initializing
 	// fields required in other lifecycle funcs
@@ -93,14 +91,10 @@ func newServiceHook(c serviceHookConfig) *serviceHook {
 		taskName:          c.task.Name,
 		namespace:         c.alloc.Namespace,
 		providerNamespace: c.providerNamespace,
-		serviceRegWrapper: c.serviceRegWrapper,
+		serviceRegHandler: c.serviceRegHandler,
 		services:          c.task.Services,
 		restarter:         c.restarter,
 		ports:             c.alloc.AllocatedResources.Shared.Ports,
-	}
-
-	if res := c.alloc.AllocatedResources.Tasks[c.task.Name]; res != nil {
-		h.networks = res.Networks
 	}
 
 	if c.alloc.DeploymentStatus != nil && c.alloc.DeploymentStatus.Canary {
@@ -129,7 +123,7 @@ func (h *serviceHook) Poststart(ctx context.Context, req *interfaces.TaskPoststa
 	// Create task services struct with request's driver metadata
 	workloadServices := h.getWorkloadServices()
 
-	return h.serviceRegWrapper.RegisterWorkload(workloadServices)
+	return h.serviceRegHandler.RegisterWorkload(workloadServices)
 }
 
 func (h *serviceHook) Update(ctx context.Context, req *interfaces.TaskUpdateRequest, _ *interfaces.TaskUpdateResponse) error {
@@ -152,7 +146,7 @@ func (h *serviceHook) Update(ctx context.Context, req *interfaces.TaskUpdateRequ
 	// Create new task services struct with those new values
 	newWorkloadServices := h.getWorkloadServices()
 
-	return h.serviceRegWrapper.UpdateWorkload(oldWorkloadServices, newWorkloadServices)
+	return h.serviceRegHandler.UpdateWorkload(oldWorkloadServices, newWorkloadServices)
 }
 
 func (h *serviceHook) updateHookFields(req *interfaces.TaskUpdateRequest) error {
@@ -160,11 +154,6 @@ func (h *serviceHook) updateHookFields(req *interfaces.TaskUpdateRequest) error 
 	canary := false
 	if req.Alloc.DeploymentStatus != nil {
 		canary = req.Alloc.DeploymentStatus.Canary
-	}
-
-	var networks structs.Networks
-	if res := req.Alloc.AllocatedResources.Tasks[h.taskName]; res != nil {
-		networks = res.Networks
 	}
 
 	task := req.Alloc.LookupTask(h.taskName)
@@ -175,7 +164,6 @@ func (h *serviceHook) updateHookFields(req *interfaces.TaskUpdateRequest) error 
 	// Update service hook fields
 	h.taskEnv = req.TaskEnv
 	h.services = task.Services
-	h.networks = networks
 	h.canary = canary
 	h.ports = req.Alloc.AllocatedResources.Shared.Ports
 
@@ -207,7 +195,7 @@ func (h *serviceHook) Exited(context.Context, *interfaces.TaskExitedRequest, *in
 func (h *serviceHook) deregister() {
 	if len(h.services) > 0 && !h.deregistered {
 		workloadServices := h.getWorkloadServices()
-		h.serviceRegWrapper.RemoveWorkload(workloadServices)
+		h.serviceRegHandler.RemoveWorkload(workloadServices)
 	}
 	h.initialRegistration = false
 	h.deregistered = true
@@ -240,7 +228,6 @@ func (h *serviceHook) getWorkloadServices() *serviceregistration.WorkloadService
 		Services:          interpolatedServices,
 		DriverExec:        h.driverExec,
 		DriverNetwork:     h.driverNet,
-		Networks:          h.networks,
 		Canary:            h.canary,
 		Ports:             h.ports,
 	}

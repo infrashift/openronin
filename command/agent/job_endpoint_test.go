@@ -4,7 +4,8 @@
 package agent
 
 import (
-	"fmt"
+	"context"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"reflect"
@@ -2230,114 +2231,6 @@ func TestJobs_NamespaceForJob(t *testing.T) {
 	}
 }
 
-func TestHTTPServer_jobServiceRegistrations(t *testing.T) {
-	ci.Parallel(t)
-
-	testCases := []struct {
-		testFn func(srv *TestAgent)
-		name   string
-	}{
-		{
-			testFn: func(s *TestAgent) {
-
-				// Grab the state, so we can manipulate it and test against it.
-				testState := s.Agent.server.State()
-
-				// Generate a job and upsert this.
-				job := mock.Job()
-				require.NoError(t, testState.UpsertJob(structs.MsgTypeTestSetup, 10, nil, job))
-
-				// Generate a service registration, assigned the jobID to the
-				// mocked jobID, and upsert this.
-				serviceReg := mock.ServiceRegistrations()[0]
-				serviceReg.JobID = job.ID
-				require.NoError(t, testState.UpsertServiceRegistrations(
-					structs.MsgTypeTestSetup, 20, []*structs.ServiceRegistration{serviceReg}))
-
-				// Build the HTTP request.
-				path := fmt.Sprintf("/v1/job/%s/services", job.ID)
-				req, err := http.NewRequest(http.MethodGet, path, nil)
-				require.NoError(t, err)
-				respW := httptest.NewRecorder()
-
-				// Send the HTTP request.
-				obj, err := s.Server.JobSpecificRequest(respW, req)
-				require.NoError(t, err)
-
-				// Check the response.
-				require.Equal(t, "20", respW.Header().Get("X-Nomad-Index"))
-				require.ElementsMatch(t, []*structs.ServiceRegistration{serviceReg},
-					obj.([]*structs.ServiceRegistration))
-			},
-			name: "job has registrations",
-		},
-		{
-			testFn: func(s *TestAgent) {
-
-				// Grab the state, so we can manipulate it and test against it.
-				testState := s.Agent.server.State()
-
-				// Generate a job and upsert this.
-				job := mock.Job()
-				require.NoError(t, testState.UpsertJob(structs.MsgTypeTestSetup, 10, nil, job))
-
-				// Build the HTTP request.
-				path := fmt.Sprintf("/v1/job/%s/services", job.ID)
-				req, err := http.NewRequest(http.MethodGet, path, nil)
-				require.NoError(t, err)
-				respW := httptest.NewRecorder()
-
-				// Send the HTTP request.
-				obj, err := s.Server.JobSpecificRequest(respW, req)
-				require.NoError(t, err)
-
-				// Check the response.
-				require.Equal(t, "1", respW.Header().Get("X-Nomad-Index"))
-				require.ElementsMatch(t, []*structs.ServiceRegistration{}, obj.([]*structs.ServiceRegistration))
-			},
-			name: "job without registrations",
-		},
-		{
-			testFn: func(s *TestAgent) {
-
-				// Build the HTTP request.
-				req, err := http.NewRequest(http.MethodGet, "/v1/job/example/services", nil)
-				require.NoError(t, err)
-				respW := httptest.NewRecorder()
-
-				// Send the HTTP request.
-				obj, err := s.Server.JobSpecificRequest(respW, req)
-				require.Error(t, err)
-				require.Contains(t, err.Error(), "job not found")
-				require.Nil(t, obj)
-			},
-			name: "job not found",
-		},
-		{
-			testFn: func(s *TestAgent) {
-
-				// Build the HTTP request.
-				req, err := http.NewRequest(http.MethodHead, "/v1/job/example/services", nil)
-				require.NoError(t, err)
-				respW := httptest.NewRecorder()
-
-				// Send the HTTP request.
-				obj, err := s.Server.JobSpecificRequest(respW, req)
-				require.Error(t, err)
-				require.Contains(t, err.Error(), "Invalid method")
-				require.Nil(t, obj)
-			},
-			name: "incorrect method",
-		},
-	}
-
-	for _, tc := range testCases {
-		t.Run(tc.name, func(t *testing.T) {
-			httpTest(t, nil, tc.testFn)
-		})
-	}
-}
-
 func TestJobs_ApiJobToStructsJob(t *testing.T) {
 	ci.Parallel(t)
 
@@ -2623,25 +2516,6 @@ func TestJobs_ApiJobToStructsJob(t *testing.T) {
 						Resources: &api.Resources{
 							CPU:      pointer.Of(100),
 							MemoryMB: pointer.Of(10),
-							Networks: []*api.NetworkResource{
-								{
-									IP:       "10.10.11.1",
-									MBits:    pointer.Of(10),
-									Hostname: "foobar",
-									ReservedPorts: []api.Port{
-										{
-											Label: "http",
-											Value: 80,
-										},
-									},
-									DynamicPorts: []api.Port{
-										{
-											Label: "ssh",
-											Value: 2000,
-										},
-									},
-								},
-							},
 							Devices: []*api.RequestedDevice{
 								{
 									Name:  "nvidia/gpu",
@@ -3029,25 +2903,6 @@ func TestJobs_ApiJobToStructsJob(t *testing.T) {
 						Resources: &structs.Resources{
 							CPU:      100,
 							MemoryMB: 10,
-							Networks: []*structs.NetworkResource{
-								{
-									IP:       "10.10.11.1",
-									MBits:    10,
-									Hostname: "foobar",
-									ReservedPorts: []structs.Port{
-										{
-											Label: "http",
-											Value: 80,
-										},
-									},
-									DynamicPorts: []structs.Port{
-										{
-											Label: "ssh",
-											Value: 2000,
-										},
-									},
-								},
-							},
 							Devices: []*structs.RequestedDevice{
 								{
 									Name:  "nvidia/gpu",
@@ -3214,24 +3069,6 @@ func TestJobs_ApiJobToStructsJob(t *testing.T) {
 						Resources: &api.Resources{
 							CPU:      pointer.Of(100),
 							MemoryMB: pointer.Of(10),
-							Networks: []*api.NetworkResource{
-								{
-									IP:    "10.10.11.1",
-									MBits: pointer.Of(10),
-									ReservedPorts: []api.Port{
-										{
-											Label: "http",
-											Value: 80,
-										},
-									},
-									DynamicPorts: []api.Port{
-										{
-											Label: "ssh",
-											Value: 2000,
-										},
-									},
-								},
-							},
 						},
 						Meta: map[string]string{
 							"lol": "code",
@@ -3335,24 +3172,6 @@ func TestJobs_ApiJobToStructsJob(t *testing.T) {
 						Resources: &structs.Resources{
 							CPU:      100,
 							MemoryMB: 10,
-							Networks: []*structs.NetworkResource{
-								{
-									IP:    "10.10.11.1",
-									MBits: 10,
-									ReservedPorts: []structs.Port{
-										{
-											Label: "http",
-											Value: 80,
-										},
-									},
-									DynamicPorts: []structs.Port{
-										{
-											Label: "ssh",
-											Value: 2000,
-										},
-									},
-								},
-							},
 						},
 						RestartPolicy: &structs.RestartPolicy{
 							Interval: 1 * time.Second,
@@ -3548,25 +3367,10 @@ func TestConversion_apiLogConfigToStructs(t *testing.T) {
 		MaxFileSizeMB: pointer.Of(8),
 	}))
 
-	// COMPAT(1.6.0): verify backwards compatibility fixes
-	// Note: we're intentionally ignoring the Enabled: false case
-	must.Eq(t, &structs.LogConfig{Disabled: false},
-		apiLogConfigToStructs(&api.LogConfig{
-			Enabled: pointer.Of(false),
-		}))
-	must.Eq(t, &structs.LogConfig{Disabled: false},
-		apiLogConfigToStructs(&api.LogConfig{
-			Enabled: pointer.Of(true),
-		}))
 	must.Eq(t, &structs.LogConfig{Disabled: false},
 		apiLogConfigToStructs(&api.LogConfig{}))
 	must.Eq(t, &structs.LogConfig{Disabled: false},
 		apiLogConfigToStructs(&api.LogConfig{
-			Disabled: pointer.Of(false),
-		}))
-	must.Eq(t, &structs.LogConfig{Disabled: false},
-		apiLogConfigToStructs(&api.LogConfig{
-			Enabled:  pointer.Of(false),
 			Disabled: pointer.Of(false),
 		}))
 
@@ -3952,5 +3756,38 @@ func TestConversion_ApiConsulConnectToStructs(t *testing.T) {
 		}, ApiConsulConnectToStructs(&api.ConsulConnect{
 			Native: true,
 		}))
+	})
+}
+
+// TestHTTP_Jobs_TaskNetworkRefused asserts that the register, plan and job
+// check endpoints refuse a job with a network block in task resources.
+func TestHTTP_Jobs_TaskNetworkRefused(t *testing.T) {
+	ci.Parallel(t)
+	httpTest(t, nil, func(s *TestAgent) {
+		job := MockJob()
+		job.TaskGroups[0].Tasks[0].Resources.Networks = []*api.NetworkResource{{
+			DynamicPorts: []api.Port{{Label: "http"}},
+		}}
+
+		requests := []struct {
+			path string
+			body interface{}
+			call func(http.ResponseWriter, *http.Request) (interface{}, error)
+		}{
+			{"/v1/jobs", api.JobRegisterRequest{Job: job}, s.Server.JobsRequest},
+			{"/v1/job/" + *job.ID + "/plan", api.JobPlanRequest{Job: job}, s.Server.JobSpecificRequest},
+			{"/v1/validate/job", api.JobValidateRequest{Job: job}, s.Server.ValidateJobRequest},
+		}
+		for _, r := range requests {
+			req, err := http.NewRequestWithContext(context.Background(), http.MethodPut, r.path, encodeReq(r.body))
+			must.NoError(t, err)
+
+			_, err = r.call(httptest.NewRecorder(), req)
+			must.ErrorContains(t, err, "move the network block to the group", must.Sprint(r.path))
+
+			var codedErr HTTPCodedError
+			must.True(t, errors.As(err, &codedErr), must.Sprint(r.path))
+			must.Eq(t, http.StatusBadRequest, codedErr.Code(), must.Sprint(r.path))
+		}
 	})
 }

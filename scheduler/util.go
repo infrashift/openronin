@@ -285,9 +285,6 @@ func tasksUpdated(jobA, jobB *structs.Job, taskGroup string) comparison {
 		if !slices.EqualFunc(at.Templates, bt.Templates, func(a, b *structs.Template) bool { return a.Equal(b) }) {
 			return difference("task templates", at.Templates, bt.Templates)
 		}
-		if !at.CSIPluginConfig.Equal(bt.CSIPluginConfig) {
-			return difference("task csi config", at.CSIPluginConfig, bt.CSIPluginConfig)
-		}
 		if !slices.EqualFunc(at.VolumeMounts, bt.VolumeMounts, func(a, b *structs.VolumeMount) bool { return a.Equal(b) }) {
 			return difference("task volume mount", at.VolumeMounts, bt.VolumeMounts)
 		}
@@ -297,11 +294,6 @@ func tasksUpdated(jobA, jobB *structs.Job, taskGroup string) comparison {
 		metaB := jobB.CombinedTaskMeta(taskGroup, bt.Name)
 		if !maps.Equal(metaA, metaB) {
 			return difference("task meta", metaA, metaB)
-		}
-
-		// Inspect the network to see if the dynamic ports are different
-		if c := networkUpdated(at.Resources.Networks, bt.Resources.Networks); c.modified {
-			return c
 		}
 
 		if c := nonNetworkResourcesUpdated(at.Resources, bt.Resources); c.modified {
@@ -456,10 +448,6 @@ func networkUpdated(netA, netB []*structs.NetworkResource) comparison {
 
 		if an.Mode != bn.Mode {
 			return difference("network mode", an.Mode, bn.Mode)
-		}
-
-		if an.MBits != bn.MBits {
-			return difference("network mbits", an.MBits, bn.MBits)
 		}
 
 		if an.Hostname != bn.Hostname {
@@ -665,24 +653,15 @@ func inplaceUpdate(ctx Context, eval *structs.Evaluation, job *structs.Job,
 			continue
 		}
 
-		// Restore the network and device offers from the existing allocation.
-		// We do not allow network resources (reserved/dynamic ports)
-		// to be updated. This is guarded in taskUpdated, so we can
-		// safely restore those here.
+		// Restore the device offers from the old allocation. The update
+		// check does not allow a change of the devices.
 		for task, resources := range option.TaskResources {
-			var networks structs.Networks
 			var devices []*structs.AllocatedDeviceResource
 			if update.Alloc.AllocatedResources != nil {
 				if tr, ok := update.Alloc.AllocatedResources.Tasks[task]; ok {
-					networks = tr.Networks
 					devices = tr.Devices
 				}
-			} else if tr, ok := update.Alloc.TaskResources[task]; ok {
-				networks = tr.Networks
 			}
-
-			// Add the networks and devices back
-			resources.Networks = networks
 			resources.Devices = devices
 		}
 
@@ -692,8 +671,7 @@ func inplaceUpdate(ctx Context, eval *structs.Evaluation, job *structs.Job,
 
 		// Update the allocation
 		newAlloc.EvalID = eval.ID
-		newAlloc.Job = nil       // Use the Job in the Plan
-		newAlloc.Resources = nil // Computed in Plan Apply
+		newAlloc.Job = nil // Use the Job in the Plan
 		newAlloc.AllocatedResources = &structs.AllocatedResources{
 			Tasks:          option.TaskResources,
 			TaskLifecycles: option.TaskLifecycles,
@@ -911,24 +889,15 @@ func genericAllocUpdateFn(ctx Context, stack Stack, evalID string) allocUpdateTy
 			return false, true, nil
 		}
 
-		// Restore the network and device offers from the existing allocation.
-		// We do not allow network resources (reserved/dynamic ports)
-		// to be updated. This is guarded in taskUpdated, so we can
-		// safely restore those here.
+		// Restore the device offers from the old allocation. The update
+		// check does not allow a change of the devices.
 		for task, resources := range option.TaskResources {
-			var networks structs.Networks
 			var devices []*structs.AllocatedDeviceResource
 			if existing.AllocatedResources != nil {
 				if tr, ok := existing.AllocatedResources.Tasks[task]; ok {
-					networks = tr.Networks
 					devices = tr.Devices
 				}
-			} else if tr, ok := existing.TaskResources[task]; ok {
-				networks = tr.Networks
 			}
-
-			// Add the networks back
-			resources.Networks = networks
 			resources.Devices = devices
 		}
 
@@ -938,8 +907,7 @@ func genericAllocUpdateFn(ctx Context, stack Stack, evalID string) allocUpdateTy
 
 		// Update the allocation
 		newAlloc.EvalID = evalID
-		newAlloc.Job = nil       // Use the Job in the Plan
-		newAlloc.Resources = nil // Computed in Plan Apply
+		newAlloc.Job = nil // Use the Job in the Plan
 		newAlloc.AllocatedResources = &structs.AllocatedResources{
 			Tasks:          option.TaskResources,
 			TaskLifecycles: option.TaskLifecycles,

@@ -28,6 +28,9 @@ OpenRonin uses the infrashift toolchain: zmake, semscope, lexiscope, whac, okfw 
 - The gates apply to the files that changed after commit `515895c`, and to the packages in `.lint-clean`. This is the ratchet.
 
 - The `test` and `test-quick` tasks build `bin/nomad` first. `scripts/test.sh` puts `bin/` and the pinned Consul and Vault test servers first on `PATH`.
+- `verify` runs `missing`, which fails when a package with tests is in no group of `ci/test-core.json`. Before Phase 2, `verify` did not run it, and the `jobspec2` tests ran in no gate.
+- The `api` module has its own `go.mod`, so no package group can hold it. The `test-api` task (`scripts/test-api.sh`) runs its tests, and `verify` runs `test-api`. Before Phase 2, no gate ran the `api` tests.
+- The `tools` module also has its own `go.mod`. The `test-tools` task runs its tests, and `verify` runs `test-tools`. Before, no gate ran the `tools` tests, so a ratchet test that failed stayed in the tree.
 - gotestsum runs the tests. It runs a failed test again, up to 2 times, as Nomad 1.6.1 CI did. The file `bin/reports/test-reruns-<group>.txt` lists each test that passed only on a rerun. Add each one to the [bug register](/bugs/bug-register--01a25e197e00.md).
 - The `secrets` gate uses the ratchet on the work tree. It scans all of the git history after commit `515895c`.
 

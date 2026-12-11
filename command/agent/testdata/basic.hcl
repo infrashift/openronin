@@ -10,7 +10,6 @@ name = "my-web"
 
 data_dir = "/tmp/nomad"
 
-plugin_dir = "/tmp/nomad-plugins"
 
 log_level = "ERR"
 
@@ -117,18 +116,11 @@ server {
   job_gc_threshold              = "12h"
   eval_gc_threshold             = "12h"
   deployment_gc_threshold       = "12h"
-  csi_volume_claim_gc_interval  = "3m"
-  csi_volume_claim_gc_threshold = "12h"
-  csi_plugin_gc_threshold       = "12h"
   acl_token_gc_threshold        = "12h"
   heartbeat_grace               = "30s"
   min_heartbeat_ttl             = "33s"
   max_heartbeats_per_second     = 11.0
   failover_heartbeat_ttl        = "330s"
-  retry_join                    = ["1.1.1.1", "2.2.2.2"]
-  start_join                    = ["1.1.1.1", "2.2.2.2"]
-  retry_max                     = 3
-  retry_interval                = "15s"
   rejoin_after_leave            = true
   non_voting_server             = true
   redundancy_zone               = "foo"

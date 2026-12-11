@@ -56,7 +56,6 @@ type RootKeyState string
 const (
 	RootKeyStateInactive RootKeyState = "inactive"
 	RootKeyStateActive                = "active"
-	RootKeyStateRekeying              = "rekeying"
 
 	// RootKeyStateDeprecated is, itself, deprecated and is no longer in
 	// use. For backwards compatibility, any existing keys with this state will
@@ -94,16 +93,6 @@ func (rkm *RootKeyMeta) Active() bool {
 
 func (rkm *RootKeyMeta) SetActive() {
 	rkm.State = RootKeyStateActive
-}
-
-// Rekeying indicates that variables encrypted with this key should be
-// rekeyed
-func (rkm *RootKeyMeta) Rekeying() bool {
-	return rkm.State == RootKeyStateRekeying
-}
-
-func (rkm *RootKeyMeta) SetRekeying() {
-	rkm.State = RootKeyStateRekeying
 }
 
 func (rkm *RootKeyMeta) SetInactive() {
@@ -147,8 +136,7 @@ func (rkm *RootKeyMeta) Validate() error {
 		return fmt.Errorf("root key algorithm is required")
 	}
 	switch rkm.State {
-	case RootKeyStateInactive, RootKeyStateActive,
-		RootKeyStateRekeying, RootKeyStateDeprecated:
+	case RootKeyStateInactive, RootKeyStateActive, RootKeyStateDeprecated:
 	default:
 		return fmt.Errorf("root key state %q is invalid", rkm.State)
 	}
@@ -175,7 +163,6 @@ const (
 // KeyringRotateRootKeyRequest is the argument to the Keyring.Rotate RPC
 type KeyringRotateRootKeyRequest struct {
 	Algorithm EncryptionAlgorithm
-	Full      bool
 	WriteRequest
 }
 
@@ -202,7 +189,6 @@ type KeyringListRootKeyMetaResponse struct {
 // (see below)
 type KeyringUpdateRootKeyRequest struct {
 	RootKey *RootKey
-	Rekey   bool
 	WriteRequest
 }
 
@@ -227,7 +213,6 @@ type KeyringGetRootKeyResponse struct {
 // metadata to the FSM without including the key material
 type KeyringUpdateRootKeyMetaRequest struct {
 	RootKeyMeta *RootKeyMeta
-	Rekey       bool
 	WriteRequest
 }
 

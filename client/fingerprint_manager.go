@@ -60,13 +60,6 @@ func (fm *FingerprintManager) setNode(node *structs.Node) {
 	fm.node = node
 }
 
-// getNode returns the current client node
-func (fm *FingerprintManager) getNode() *structs.Node {
-	fm.nodeLock.Lock()
-	defer fm.nodeLock.Unlock()
-	return fm.node
-}
-
 // Run starts the process of fingerprinting the node. It does an initial pass,
 // identifying allowlisted and denylisted fingerprints/drivers. Then, for
 // those which require periotic checking, it starts a periodic process for
@@ -75,10 +68,10 @@ func (fm *FingerprintManager) Run() error {
 	// First, set up all fingerprints
 	cfg := fm.getConfig()
 	// COMPAT(1.0) using inclusive language, whitelist is kept for backward compatibility.
-	allowlistFingerprints := cfg.ReadStringListToMap("fingerprint.allowlist", "fingerprint.whitelist")
+	allowlistFingerprints := cfg.ReadStringListToMap("fingerprint.allowlist")
 	allowlistFingerprintsEnabled := len(allowlistFingerprints) > 0
 	// COMPAT(1.0) using inclusive language, blacklist is kept for backward compatibility.
-	denylistFingerprints := cfg.ReadStringListToMap("fingerprint.denylist", "fingerprint.blacklist")
+	denylistFingerprints := cfg.ReadStringListToMap("fingerprint.denylist")
 
 	fm.logger.Debug("built-in fingerprints", "fingerprinters", fingerprint.BuiltinFingerprints())
 

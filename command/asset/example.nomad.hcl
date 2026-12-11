@@ -157,35 +157,24 @@ job "example" {
       }
     }
 
-    # The "service" block instructs Nomad to register this task as a service
-    # in the service discovery engine, which is currently Nomad or Consul. This
-    # will make the service discoverable after Nomad has placed it on a host and
-    # port.
+    # The "service" block registers this task as a service in the Consul
+    # catalog. Consul is the only service provider (ADR-0007). The job can
+    # only go on a node that has Consul, so this example does not use the
+    # block. Remove the "#" characters to register the service. The "check"
+    # block makes a Consul health check for the service.
     #
-    # For more information and examples on the "service" block, please see
-    # the online documentation at:
+    # service {
+    #   name = "redis-cache"
+    #   tags = ["global", "cache"]
+    #   port = "db"
     #
-    #     https://www.nomadproject.io/docs/job-specification/service
-    #
-    service {
-      name     = "redis-cache"
-      tags     = ["global", "cache"]
-      port     = "db"
-      provider = "nomad"
-
-      # The "check" block instructs Nomad to create a Consul health check for
-      # this service. A sample check is provided here for your convenience;
-      # uncomment it to enable it. The "check" block is documented in the
-      # "service" block documentation.
-
-      # check {
-      #   name     = "alive"
-      #   type     = "tcp"
-      #   interval = "10s"
-      #   timeout  = "2s"
-      # }
-
-    }
+    #   check {
+    #     name     = "alive"
+    #     type     = "tcp"
+    #     interval = "10s"
+    #     timeout  = "2s"
+    #   }
+    # }
 
     # The "restart" block configures a group's behavior on task failure. If
     # left unspecified, a default restart policy is used based on the job type.
@@ -286,7 +275,7 @@ job "example" {
     #   }
     #  }
 
-    # The "task" block creates an individual unit of work, such as a Docker
+    # The "task" block creates an individual unit of work, such as a Podman
     # container, web application, or batch processing.
     #
     # For more information and examples on the "task" block, please see
@@ -297,19 +286,19 @@ job "example" {
     task "redis" {
       # The "driver" parameter specifies the task driver that should be used to
       # run the task.
-      driver = "docker"
+      driver = "podman"
 
       # The "config" block specifies the driver configuration, which is passed
       # directly to the driver to start the task. The details of configurations
       # are specific to each driver, so please see specific driver
       # documentation for more information.
       config {
-        image = "redis:7"
+        image = "docker.io/library/redis:7"
         ports = ["db"]
 
         # The "auth_soft_fail" configuration instructs Nomad to try public
         # repositories if the task fails to authenticate when pulling images
-        # and the Docker driver has an "auth" configuration block.
+        # and the Podman driver has an "auth" configuration block.
         auth_soft_fail = true
       }
 

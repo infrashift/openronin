@@ -67,24 +67,6 @@ type AllocResourceUsage struct {
 	Timestamp     int64
 }
 
-// AllocCheckStatus contains the current status of a nomad service discovery check.
-type AllocCheckStatus struct {
-	ID         string
-	Check      string
-	Group      string
-	Mode       string
-	Output     string
-	Service    string
-	Task       string
-	Status     string
-	StatusCode int
-	Timestamp  int64
-}
-
-// AllocCheckStatuses holds the set of nomad service discovery checks within
-// the allocation (including group and task level service checks).
-type AllocCheckStatuses map[string]AllocCheckStatus
-
 // RestartPolicy defines how the Nomad client restarts
 // tasks in a taskgroup when they fail
 type RestartPolicy struct {
@@ -396,17 +378,18 @@ func (m *MigrateStrategy) Copy() *MigrateStrategy {
 	return nm
 }
 
+// VolumeTypeHost is the type of a host volume. Host volumes are the only type
+// of volume (ADR-0022).
+const VolumeTypeHost = "host"
+
 // VolumeRequest is a representation of a storage volume that a TaskGroup wishes to use.
 type VolumeRequest struct {
-	Name           string           `hcl:"name,label"`
-	Type           string           `hcl:"type,optional"`
-	Source         string           `hcl:"source,optional"`
-	ReadOnly       bool             `hcl:"read_only,optional"`
-	AccessMode     string           `hcl:"access_mode,optional"`
-	AttachmentMode string           `hcl:"attachment_mode,optional"`
-	MountOptions   *CSIMountOptions `hcl:"mount_options,block"`
-	PerAlloc       bool             `hcl:"per_alloc,optional"`
-	ExtraKeysHCL   []string         `hcl1:",unusedKeys,optional" json:"-"`
+	Name         string   `hcl:"name,label"`
+	Type         string   `hcl:"type,optional"`
+	Source       string   `hcl:"source,optional"`
+	ReadOnly     bool     `hcl:"read_only,optional"`
+	PerAlloc     bool     `hcl:"per_alloc,optional"`
+	ExtraKeysHCL []string `hcl1:",unusedKeys,optional" json:"-"`
 }
 
 const (
@@ -567,9 +550,6 @@ func (g *TaskGroup) Canonicalize(job *Job) {
 	for _, a := range g.Affinities {
 		a.Canonicalize()
 	}
-	for _, n := range g.Networks {
-		n.Canonicalize()
-	}
 	for _, s := range g.Services {
 		s.Canonicalize(nil, g, job)
 	}
@@ -642,10 +622,6 @@ type LogConfig struct {
 	MaxFiles      *int `mapstructure:"max_files" hcl:"max_files,optional"`
 	MaxFileSizeMB *int `mapstructure:"max_file_size" hcl:"max_file_size,optional"`
 
-	// COMPAT(1.6.0): Enabled had to be swapped for Disabled to fix a backwards
-	// compatibility bug when restoring pre-1.5.4 jobs. Remove in 1.6.0
-	Enabled *bool `mapstructure:"enabled" hcl:"enabled,optional"`
-
 	Disabled *bool `mapstructure:"disabled" hcl:"disabled,optional"`
 }
 
@@ -711,7 +687,6 @@ type Task struct {
 	Templates       []*Template            `hcl:"template,block"`
 	DispatchPayload *DispatchPayloadConfig `hcl:"dispatch_payload,block"`
 	VolumeMounts    []*VolumeMount         `hcl:"volume_mount,block"`
-	CSIPluginConfig *TaskCSIPluginConfig   `mapstructure:"csi_plugin" json:",omitempty" hcl:"csi_plugin,block"`
 	Leader          bool                   `hcl:"leader,optional"`
 	ShutdownDelay   time.Duration          `mapstructure:"shutdown_delay" hcl:"shutdown_delay,optional"`
 	KillSignal      string                 `mapstructure:"kill_signal" hcl:"kill_signal,optional"`
@@ -754,9 +729,6 @@ func (t *Task) Canonicalize(tg *TaskGroup, job *Job) {
 	}
 	if t.Lifecycle.Empty() {
 		t.Lifecycle = nil
-	}
-	if t.CSIPluginConfig != nil {
-		t.CSIPluginConfig.Canonicalize()
 	}
 	if t.RestartPolicy == nil {
 		t.RestartPolicy = tg.RestartPolicy
@@ -860,7 +832,6 @@ type Template struct {
 	LeftDelim     *string        `mapstructure:"left_delimiter" hcl:"left_delimiter,optional"`
 	RightDelim    *string        `mapstructure:"right_delimiter" hcl:"right_delimiter,optional"`
 	Envvars       *bool          `mapstructure:"env" hcl:"env,optional"`
-	VaultGrace    *time.Duration `mapstructure:"vault_grace" hcl:"vault_grace,optional"`
 	Wait          *WaitConfig    `mapstructure:"wait" hcl:"wait,block"`
 	ErrMissingKey *bool          `mapstructure:"error_on_missing_key" hcl:"error_on_missing_key,optional"`
 }
@@ -908,10 +879,6 @@ func (tmpl *Template) Canonicalize() {
 	}
 	if tmpl.ErrMissingKey == nil {
 		tmpl.ErrMissingKey = pointerOf(false)
-	}
-	//COMPAT(0.12) VaultGrace is deprecated and unused as of Vault 0.5
-	if tmpl.VaultGrace == nil {
-		tmpl.VaultGrace = pointerOf(time.Duration(0))
 	}
 }
 
@@ -1074,66 +1041,6 @@ type TaskEvent struct {
 	TaskSignalReason string
 	TaskSignal       string
 	GenericSource    string
-}
-
-// CSIPluginType is an enum string that encapsulates the valid options for a
-// CSIPlugin block's Type. These modes will allow the plugin to be used in
-// different ways by the client.
-type CSIPluginType string
-
-const (
-	// CSIPluginTypeNode indicates that Nomad should only use the plugin for
-	// performing Node RPCs against the provided plugin.
-	CSIPluginTypeNode CSIPluginType = "node"
-
-	// CSIPluginTypeController indicates that Nomad should only use the plugin for
-	// performing Controller RPCs against the provided plugin.
-	CSIPluginTypeController CSIPluginType = "controller"
-
-	// CSIPluginTypeMonolith indicates that Nomad can use the provided plugin for
-	// both controller and node rpcs.
-	CSIPluginTypeMonolith CSIPluginType = "monolith"
-)
-
-// TaskCSIPluginConfig contains the data that is required to setup a task as a
-// CSI plugin. This will be used by the csi_plugin_supervisor_hook to configure
-// mounts for the plugin and initiate the connection to the plugin catalog.
-type TaskCSIPluginConfig struct {
-	// ID is the identifier of the plugin.
-	// Ideally this should be the FQDN of the plugin.
-	ID string `mapstructure:"id" hcl:"id,optional"`
-
-	// CSIPluginType instructs Nomad on how to handle processing a plugin
-	Type CSIPluginType `mapstructure:"type" hcl:"type,optional"`
-
-	// MountDir is the directory (within its container) in which the plugin creates a
-	// socket (called CSISocketName) for communication with Nomad. Default is /csi.
-	MountDir string `mapstructure:"mount_dir" hcl:"mount_dir,optional"`
-
-	// StagePublishBaseDir is the base directory (within its container) in which the plugin
-	// mounts volumes being staged and bind mounts volumes being published.
-	// e.g. staging_target_path = {StagePublishBaseDir}/staging/{volume-id}/{usage-mode}
-	// e.g. target_path = {StagePublishBaseDir}/per-alloc/{alloc-id}/{volume-id}/{usage-mode}
-	// Default is /local/csi.
-	StagePublishBaseDir string `mapstructure:"stage_publish_base_dir" hcl:"stage_publish_base_dir,optional"`
-
-	// HealthTimeout is the time after which the CSI plugin tasks will be killed
-	// if the CSI Plugin is not healthy.
-	HealthTimeout time.Duration `mapstructure:"health_timeout" hcl:"health_timeout,optional"`
-}
-
-func (t *TaskCSIPluginConfig) Canonicalize() {
-	if t.MountDir == "" {
-		t.MountDir = "/csi"
-	}
-
-	if t.StagePublishBaseDir == "" {
-		t.StagePublishBaseDir = filepath.Join("/local", "csi")
-	}
-
-	if t.HealthTimeout == 0 {
-		t.HealthTimeout = 30 * time.Second
-	}
 }
 
 // WorkloadIdentity is the jobspec block which determines if and how a workload

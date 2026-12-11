@@ -15,7 +15,6 @@ import (
 	"github.com/hashicorp/nomad/nomad/structs"
 	psstructs "github.com/hashicorp/nomad/plugins/shared/structs"
 	"github.com/shoenig/test/must"
-	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
 
@@ -259,267 +258,6 @@ func TestHostVolumeChecker_ReadOnly(t *testing.T) {
 	}
 }
 
-func TestCSIVolumeChecker(t *testing.T) {
-	ci.Parallel(t)
-	state, ctx := testContext(t)
-	nodes := []*structs.Node{
-		mock.Node(),
-		mock.Node(),
-		mock.Node(),
-		mock.Node(),
-		mock.Node(),
-		mock.Node(),
-		mock.Node(),
-	}
-
-	// Register running plugins on some nodes
-	nodes[0].CSIControllerPlugins = map[string]*structs.CSIInfo{
-		"foo": {
-			PluginID:       "foo",
-			Healthy:        true,
-			ControllerInfo: &structs.CSIControllerInfo{},
-		},
-	}
-	nodes[0].CSINodePlugins = map[string]*structs.CSIInfo{
-		"foo": {
-			PluginID: "foo",
-			Healthy:  true,
-			NodeInfo: &structs.CSINodeInfo{
-				MaxVolumes: 1,
-				AccessibleTopology: &structs.CSITopology{
-					Segments: map[string]string{"rack": "R1"},
-				},
-			},
-		},
-	}
-	nodes[1].CSINodePlugins = map[string]*structs.CSIInfo{
-		"foo": {
-			PluginID: "foo",
-			Healthy:  false,
-			NodeInfo: &structs.CSINodeInfo{
-				MaxVolumes: 1,
-				AccessibleTopology: &structs.CSITopology{
-					Segments: map[string]string{"rack": "R1"},
-				},
-			},
-		},
-	}
-	nodes[2].CSINodePlugins = map[string]*structs.CSIInfo{
-		"bar": {
-			PluginID: "bar",
-			Healthy:  true,
-			NodeInfo: &structs.CSINodeInfo{
-				MaxVolumes: 1,
-				AccessibleTopology: &structs.CSITopology{
-					Segments: map[string]string{"rack": "R1"},
-				},
-			},
-		},
-	}
-	nodes[4].CSINodePlugins = map[string]*structs.CSIInfo{
-		"foo": {
-			PluginID: "foo",
-			Healthy:  true,
-			NodeInfo: &structs.CSINodeInfo{
-				MaxVolumes: 1,
-				AccessibleTopology: &structs.CSITopology{
-					Segments: map[string]string{"rack": "R1"},
-				},
-			},
-		},
-	}
-	nodes[5].CSINodePlugins = map[string]*structs.CSIInfo{
-		"foo": {
-			PluginID: "foo",
-			Healthy:  true,
-			NodeInfo: &structs.CSINodeInfo{
-				MaxVolumes: 1,
-				AccessibleTopology: &structs.CSITopology{
-					Segments: map[string]string{"rack": "R4"},
-				},
-			},
-		},
-	}
-	nodes[6].CSINodePlugins = map[string]*structs.CSIInfo{
-		"foo": {
-			PluginID: "foo",
-			Healthy:  true,
-			NodeInfo: &structs.CSINodeInfo{
-				MaxVolumes: 1,
-			},
-		},
-	}
-
-	// Create the plugins in the state store
-	index := uint64(999)
-	for _, node := range nodes {
-		err := state.UpsertNode(structs.MsgTypeTestSetup, index, node)
-		require.NoError(t, err)
-		index++
-	}
-
-	// Create the volume in the state store
-	vid := "volume-id"
-	vol := structs.NewCSIVolume(vid, index)
-	vol.PluginID = "foo"
-	vol.Namespace = structs.DefaultNamespace
-	vol.AccessMode = structs.CSIVolumeAccessModeMultiNodeMultiWriter
-	vol.AttachmentMode = structs.CSIVolumeAttachmentModeFilesystem
-	vol.Topologies = []*structs.CSITopology{
-		{Segments: map[string]string{"rack": "R1"}},
-		{Segments: map[string]string{"rack": "R2"}},
-	}
-	err := state.UpsertCSIVolume(index, []*structs.CSIVolume{vol})
-	require.NoError(t, err)
-	index++
-
-	// Create some other volumes in use on nodes[3] to trip MaxVolumes
-	vid2 := uuid.Generate()
-	vol2 := structs.NewCSIVolume(vid2, index)
-	vol2.PluginID = "foo"
-	vol2.Namespace = structs.DefaultNamespace
-	vol2.AccessMode = structs.CSIVolumeAccessModeMultiNodeSingleWriter
-	vol2.AttachmentMode = structs.CSIVolumeAttachmentModeFilesystem
-	err = state.UpsertCSIVolume(index, []*structs.CSIVolume{vol2})
-	require.NoError(t, err)
-	index++
-
-	vid3 := "volume-id[0]"
-	vol3 := vol.Copy()
-	vol3.ID = vid3
-	err = state.UpsertCSIVolume(index, []*structs.CSIVolume{vol3})
-	require.NoError(t, err)
-	index++
-
-	alloc := mock.Alloc()
-	alloc.NodeID = nodes[4].ID
-	alloc.Job.TaskGroups[0].Volumes = map[string]*structs.VolumeRequest{
-		vid2: {
-			Name:   vid2,
-			Type:   "csi",
-			Source: vid2,
-		},
-	}
-	err = state.UpsertJob(structs.MsgTypeTestSetup, index, nil, alloc.Job)
-	require.NoError(t, err)
-	index++
-	summary := mock.JobSummary(alloc.JobID)
-	require.NoError(t, state.UpsertJobSummary(index, summary))
-	index++
-	err = state.UpsertAllocs(structs.MsgTypeTestSetup, index, []*structs.Allocation{alloc})
-	require.NoError(t, err)
-	index++
-
-	// Create volume requests
-	noVolumes := map[string]*structs.VolumeRequest{}
-
-	volumes := map[string]*structs.VolumeRequest{
-		"shared": {
-			Type:   "csi",
-			Name:   "baz",
-			Source: "volume-id",
-		},
-		"unique": {
-			Type:     "csi",
-			Name:     "baz",
-			Source:   "volume-id[0]",
-			PerAlloc: true,
-		},
-		"nonsense": {
-			Type:   "host",
-			Name:   "nonsense",
-			Source: "my-host-volume",
-		},
-	}
-
-	checker := NewCSIVolumeChecker(ctx)
-	checker.SetNamespace(structs.DefaultNamespace)
-
-	cases := []struct {
-		Name             string
-		Node             *structs.Node
-		RequestedVolumes map[string]*structs.VolumeRequest
-		Result           bool
-	}{
-		{
-			Name:             "ok",
-			Node:             nodes[0],
-			RequestedVolumes: volumes,
-			Result:           true,
-		},
-		{
-			Name:             "unhealthy node",
-			Node:             nodes[1],
-			RequestedVolumes: volumes,
-			Result:           false,
-		},
-		{
-			Name:             "wrong id",
-			Node:             nodes[2],
-			RequestedVolumes: volumes,
-			Result:           false,
-		},
-		{
-			Name:             "no volumes requested or available",
-			Node:             nodes[3],
-			RequestedVolumes: noVolumes,
-			Result:           true,
-		},
-		{
-			Name:             "no volumes requested, some available",
-			Node:             nodes[0],
-			RequestedVolumes: noVolumes,
-			Result:           true,
-		},
-		{
-			Name:             "volumes requested, none available",
-			Node:             nodes[3],
-			RequestedVolumes: volumes,
-			Result:           false,
-		},
-		{
-			Name:             "volumes requested, max volumes exceeded",
-			Node:             nodes[4],
-			RequestedVolumes: volumes,
-			Result:           false,
-		},
-		{
-			Name:             "no matching topology",
-			Node:             nodes[5],
-			RequestedVolumes: volumes,
-			Result:           false,
-		},
-		{
-			Name:             "nil topology",
-			Node:             nodes[6],
-			RequestedVolumes: volumes,
-			Result:           false,
-		},
-	}
-
-	for _, c := range cases {
-		checker.SetVolumes(alloc.Name, c.RequestedVolumes)
-		assert.Equal(t, c.Result, checker.Feasible(c.Node), c.Name)
-	}
-
-	// add a missing volume
-	volumes["missing"] = &structs.VolumeRequest{
-		Type:   "csi",
-		Name:   "bar",
-		Source: "does-not-exist",
-	}
-
-	checker = NewCSIVolumeChecker(ctx)
-	checker.SetNamespace(structs.DefaultNamespace)
-
-	for _, node := range nodes {
-		checker.SetVolumes(alloc.Name, volumes)
-		act := checker.Feasible(node)
-		require.False(t, act, "request with missing volume should never be feasible")
-	}
-
-}
-
 func TestNetworkChecker(t *testing.T) {
 	ci.Parallel(t)
 
@@ -666,36 +404,22 @@ func TestNetworkChecker(t *testing.T) {
 	}
 }
 
-func TestNetworkChecker_bridge_upgrade_path(t *testing.T) {
+// TestNetworkChecker_bridge_missing checks that a node with no bridge network
+// cannot take a group that asks for one, whatever its version.
+func TestNetworkChecker_bridge_missing(t *testing.T) {
 	ci.Parallel(t)
 
 	_, ctx := testContext(t)
 
-	t.Run("older client", func(t *testing.T) {
-		// Create a client that is still on v0.11, which does not have the bridge
-		// network finger-printer (and thus no bridge network resource)
-		oldClient := mock.Node()
-		oldClient.Attributes["nomad.version"] = "0.11.0"
+	for _, v := range []string{"0.1.0", "0.11.0", "1.6.1"} {
+		node := mock.Node()
+		node.Attributes["nomad.version"] = v
 
 		checker := NewNetworkChecker(ctx)
 		checker.SetNetwork(&structs.NetworkResource{Mode: "bridge"})
 
-		ok := checker.Feasible(oldClient)
-		require.True(t, ok)
-	})
-
-	t.Run("updated client", func(t *testing.T) {
-		// Create a client that is updated to 0.12, but did not detect a bridge
-		// network resource.
-		oldClient := mock.Node()
-		oldClient.Attributes["nomad.version"] = "0.12.0"
-
-		checker := NewNetworkChecker(ctx)
-		checker.SetNetwork(&structs.NetworkResource{Mode: "bridge"})
-
-		ok := checker.Feasible(oldClient)
-		require.False(t, ok)
-	})
+		require.False(t, checker.Feasible(node), v)
+	}
 }
 
 func TestDriverChecker_DriverInfo(t *testing.T) {
@@ -749,55 +473,22 @@ func TestDriverChecker_DriverInfo(t *testing.T) {
 		}
 	}
 }
-func TestDriverChecker_Compatibility(t *testing.T) {
+
+// TestDriverChecker_AttributeOnly checks that a driver attribute without
+// driver information does not make a node feasible. Nomad 1.6.1 accepted the
+// attribute for clients older than Nomad 0.8.
+func TestDriverChecker_AttributeOnly(t *testing.T) {
 	ci.Parallel(t)
 
 	_, ctx := testContext(t)
-	nodes := []*structs.Node{
-		mock.Node(),
-		mock.Node(),
-		mock.Node(),
-		mock.Node(),
-	}
-	for _, n := range nodes {
-		// force compatibility mode
-		n.Drivers = nil
-	}
-	nodes[0].Attributes["driver.foo"] = "1"
-	nodes[1].Attributes["driver.foo"] = "0"
-	nodes[2].Attributes["driver.foo"] = "true"
-	nodes[3].Attributes["driver.foo"] = "False"
+	checker := NewDriverChecker(ctx, map[string]struct{}{"foo": {}})
 
-	drivers := map[string]struct{}{
-		"exec": {},
-		"foo":  {},
-	}
-	checker := NewDriverChecker(ctx, drivers)
-	cases := []struct {
-		Node   *structs.Node
-		Result bool
-	}{
-		{
-			Node:   nodes[0],
-			Result: true,
-		},
-		{
-			Node:   nodes[1],
-			Result: false,
-		},
-		{
-			Node:   nodes[2],
-			Result: true,
-		},
-		{
-			Node:   nodes[3],
-			Result: false,
-		},
-	}
-
-	for i, c := range cases {
-		if act := checker.Feasible(c.Node); act != c.Result {
-			t.Fatalf("case(%d) failed: got %v; want %v", i, act, c.Result)
+	for _, v := range []string{"1", "true"} {
+		node := mock.Node()
+		node.Drivers = nil
+		node.Attributes["driver.foo"] = v
+		if checker.Feasible(node) {
+			t.Fatalf("node with only the attribute %q is feasible", v)
 		}
 	}
 }
@@ -2491,7 +2182,7 @@ func TestFeasibilityWrapper_JobIneligible(t *testing.T) {
 	nodes := []*structs.Node{mock.Node()}
 	static := NewStaticIterator(ctx, nodes)
 	mocked := newMockFeasibilityChecker(false)
-	wrapper := NewFeasibilityWrapper(ctx, static, []FeasibilityChecker{mocked}, nil, nil)
+	wrapper := NewFeasibilityWrapper(ctx, static, []FeasibilityChecker{mocked}, nil)
 
 	// Set the job to ineligible
 	ctx.Eligibility().SetJobEligibility(false, nodes[0].ComputedClass)
@@ -2511,7 +2202,7 @@ func TestFeasibilityWrapper_JobEscapes(t *testing.T) {
 	nodes := []*structs.Node{mock.Node()}
 	static := NewStaticIterator(ctx, nodes)
 	mocked := newMockFeasibilityChecker(false)
-	wrapper := NewFeasibilityWrapper(ctx, static, []FeasibilityChecker{mocked}, nil, nil)
+	wrapper := NewFeasibilityWrapper(ctx, static, []FeasibilityChecker{mocked}, nil)
 
 	// Set the job to escaped
 	cc := nodes[0].ComputedClass
@@ -2539,7 +2230,7 @@ func TestFeasibilityWrapper_JobAndTg_Eligible(t *testing.T) {
 	static := NewStaticIterator(ctx, nodes)
 	jobMock := newMockFeasibilityChecker(true)
 	tgMock := newMockFeasibilityChecker(false)
-	wrapper := NewFeasibilityWrapper(ctx, static, []FeasibilityChecker{jobMock}, []FeasibilityChecker{tgMock}, nil)
+	wrapper := NewFeasibilityWrapper(ctx, static, []FeasibilityChecker{jobMock}, []FeasibilityChecker{tgMock})
 
 	// Set the job to escaped
 	cc := nodes[0].ComputedClass
@@ -2563,7 +2254,7 @@ func TestFeasibilityWrapper_JobEligible_TgIneligible(t *testing.T) {
 	static := NewStaticIterator(ctx, nodes)
 	jobMock := newMockFeasibilityChecker(true)
 	tgMock := newMockFeasibilityChecker(false)
-	wrapper := NewFeasibilityWrapper(ctx, static, []FeasibilityChecker{jobMock}, []FeasibilityChecker{tgMock}, nil)
+	wrapper := NewFeasibilityWrapper(ctx, static, []FeasibilityChecker{jobMock}, []FeasibilityChecker{tgMock})
 
 	// Set the job to escaped
 	cc := nodes[0].ComputedClass
@@ -2587,7 +2278,7 @@ func TestFeasibilityWrapper_JobEligible_TgEscaped(t *testing.T) {
 	static := NewStaticIterator(ctx, nodes)
 	jobMock := newMockFeasibilityChecker(true)
 	tgMock := newMockFeasibilityChecker(true)
-	wrapper := NewFeasibilityWrapper(ctx, static, []FeasibilityChecker{jobMock}, []FeasibilityChecker{tgMock}, nil)
+	wrapper := NewFeasibilityWrapper(ctx, static, []FeasibilityChecker{jobMock}, []FeasibilityChecker{tgMock})
 
 	// Set the job to escaped
 	cc := nodes[0].ComputedClass

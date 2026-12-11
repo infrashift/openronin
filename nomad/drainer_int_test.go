@@ -523,15 +523,20 @@ func TestDrainer_AllTypes_NoDeadline(t *testing.T) {
 	allocs, err := store.AllocsByJob(nil, job.Namespace, bjob.ID, false)
 	must.NoError(t, err)
 
+	// Send the update through the RPC of the client. After a direct write to
+	// the state store, the drainer often did not complete the drain.
 	var updates []*structs.Allocation
 	for _, alloc := range allocs {
 		new := alloc.Copy()
 		new.ClientStatus = structs.AllocClientStatusComplete
 		updates = append(updates, new)
 	}
-	index, _ := store.LatestIndex()
-	index++
-	must.NoError(t, store.UpdateAllocsFromClient(structs.MsgTypeTestSetup, index, updates))
+	updateReq := &structs.AllocUpdateRequest{
+		Alloc:        updates,
+		WriteRequest: structs.WriteRequest{Region: "global"},
+	}
+	var updateResp structs.GenericResponse
+	must.NoError(t, msgpackrpc.CallWithCodec(codec, "Node.UpdateAlloc", updateReq, &updateResp))
 
 	// Wait for the service allocations to be replaced
 	waitForPlacedAllocs(t, store, n2.ID, 3)

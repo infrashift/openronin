@@ -371,10 +371,6 @@ func (c *Coordinator) hasPoststart() bool {
 		len(c.tasksByLifecycle[lifecycleStagePoststartSidecar]) > 0
 }
 
-func (c *Coordinator) hasPoststop() bool {
-	return len(c.tasksByLifecycle[lifecycleStagePoststop]) > 0
-}
-
 // block is used to block the execution of tasks in the given lifecycle stage.
 func (c *Coordinator) block(lifecycle lifecycleStage) {
 	gate := c.gates[lifecycle]

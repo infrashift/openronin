@@ -12,6 +12,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"sort"
 	"strings"
 	"time"
 
@@ -21,6 +22,7 @@ import (
 	"github.com/hashicorp/nomad/drivers/shared/executor"
 	"github.com/hashicorp/nomad/helper/pluginutils/hclutils"
 	"github.com/hashicorp/nomad/helper/pluginutils/loader"
+	"github.com/hashicorp/nomad/nomad/structs"
 	"github.com/hashicorp/nomad/plugins/base"
 	"github.com/hashicorp/nomad/plugins/drivers"
 	"github.com/hashicorp/nomad/plugins/shared/hclspec"
@@ -496,35 +498,19 @@ func (d *Driver) StartTask(cfg *drivers.TaskConfig) (*drivers.TaskHandle, *drive
 	// This will allow a VM with embedded configuration to boot successfully.
 	args = append(args, driverConfig.Args...)
 
-	// Check the Resources required Networks to add port mappings. If no resources
-	// are required, we assume the VM is a purely compute job and does not require
-	// the outside world to be able to reach it. VMs ran without port mappings can
-	// still reach out to the world, but without port mappings it is effectively
-	// firewalled
-	protocols := []string{"udp", "tcp"}
-	if len(cfg.Resources.NomadResources.Networks) > 0 {
-		// Loop through the port map and construct the hostfwd string, to map
-		// reserved ports to the ports listenting in the VM
-		// Ex: hostfwd=tcp::22000-:22,hostfwd=tcp::80-:8080
-		taskPorts := cfg.Resources.NomadResources.Networks[0].PortLabels()
-		for label, guest := range driverConfig.PortMap {
-			host, ok := taskPorts[label]
-			if !ok {
-				return nil, nil, fmt.Errorf("Unknown port label %q", label)
-			}
-
-			for _, p := range protocols {
-				netdevArgs = append(netdevArgs, fmt.Sprintf("hostfwd=%s::%d-:%d", p, host, guest))
-			}
-		}
-
-		if len(netdevArgs) != 0 {
-			args = append(args,
-				"-netdev",
-				fmt.Sprintf("user,id=user.0,%s", strings.Join(netdevArgs, ",")),
-				"-device", "virtio-net,netdev=user.0",
-			)
-		}
+	// Forward the ports of the port map. A VM without port forwards can
+	// connect to other hosts, but other hosts cannot connect to it.
+	forwards, err := portForwards(cfg.Resources.Ports, driverConfig.PortMap)
+	if err != nil {
+		return nil, nil, err
+	}
+	if len(forwards) != 0 {
+		netdevArgs = append(netdevArgs, forwards...)
+		args = append(args,
+			"-netdev",
+			fmt.Sprintf("user,id=user.0,%s", strings.Join(netdevArgs, ",")),
+			"-device", "virtio-net,netdev=user.0",
+		)
 	}
 
 	// If using KVM, add optimization args
@@ -766,4 +752,34 @@ func sendQemuShutdown(logger hclog.Logger, monitorPath string, userPid int) erro
 		logger.Warn("failed to send shutdown message", "shutdown message", qemuGracefulShutdownMsg, "monitorPath", monitorPath, "userPid", userPid, "error", err)
 	}
 	return err
+}
+
+// portForwards returns the QEMU hostfwd options for the port map. Each key of
+// the port map is the label of a group port. Each value is the port in the
+// VM. The options are in the order of the labels, for TCP and UDP.
+func portForwards(ports *structs.AllocatedPorts, portMap map[string]int) ([]string, error) {
+	if len(portMap) == 0 {
+		return nil, nil
+	}
+	if ports == nil {
+		return nil, errors.New("port_map needs the ports of a network block of the group")
+	}
+
+	labels := make([]string, 0, len(portMap))
+	for label := range portMap {
+		labels = append(labels, label)
+	}
+	sort.Strings(labels)
+
+	forwards := make([]string, 0, 2*len(labels))
+	for _, label := range labels {
+		mapping, ok := ports.Get(label)
+		if !ok {
+			return nil, fmt.Errorf("unknown port label %q in port_map", label)
+		}
+		for _, proto := range []string{"udp", "tcp"} {
+			forwards = append(forwards, fmt.Sprintf("hostfwd=%s::%d-:%d", proto, mapping.Value, portMap[label]))
+		}
+	}
+	return forwards, nil
 }

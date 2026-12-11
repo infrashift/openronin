@@ -63,23 +63,3 @@ func TestAllocation_MsgpackKeepsSignedIdentities(t *testing.T) {
 	must.Eq(t, map[string]string{"web": secretIdentity}, got.SignedIdentities)
 	must.Eq(t, "key-1", got.SigningKeyID)
 }
-
-// TestCSIVolume_JSONHidesClaims makes sure that the JSON handles obey the
-// `json:"-"` tag on the claim maps. The api package does not have these
-// fields.
-func TestCSIVolume_JSONHidesClaims(t *testing.T) {
-	ci.Parallel(t)
-
-	vol := NewCSIVolume("vol-1", 0)
-	vol.ReadClaims["alloc-1"] = &CSIVolumeClaim{AllocationID: "alloc-1"}
-
-	var buf bytes.Buffer
-	must.NoError(t, codec.NewEncoder(&buf, JsonHandleWithExtensions).Encode(vol))
-	must.StrNotContains(t, buf.String(), "ReadClaims")
-
-	var mp bytes.Buffer
-	must.NoError(t, codec.NewEncoder(&mp, MsgpackHandle).Encode(vol))
-	var got CSIVolume
-	must.NoError(t, Decode(mp.Bytes(), &got))
-	must.MapContainsKey(t, got.ReadClaims, "alloc-1")
-}

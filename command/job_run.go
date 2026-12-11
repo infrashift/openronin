@@ -65,10 +65,8 @@ Alias: nomad run
   $VAULT_TOKEN environment variable and finally the value in the job file.
 
   When ACLs are enabled, this command requires a token with the 'submit-job'
-  capability for the job's namespace. Jobs that mount CSI volumes require a
-  token with the 'csi-mount-volume' capability for the volume's
-  namespace. Jobs that mount host volumes require a token with the
-  'host_volume' capability for that volume.
+  capability for the job's namespace. Jobs that mount host volumes require a
+  token with the 'host_volume' capability for that volume.
 
 General Options:
 
@@ -98,13 +96,10 @@ Run Options:
     from "nomad job inspect" or "nomad run -output", the value of the field is
     used as the job.
 
-  -hcl1
-    Parses the job file as HCLv1. Takes precedence over "-hcl2-strict".
-
   -hcl2-strict
     Whether an error should be produced from the HCL2 parser where a variable
     has been supplied which is not defined within the root variables. Defaults
-    to true, but ignored if "-hcl1" is also defined.
+    to true.
 
   -output
     Output the JSON that would be submitted to the HTTP API without submitting
@@ -167,7 +162,6 @@ func (c *JobRunCommand) AutocompleteFlags() complete.Flags {
 			"-policy-override": complete.PredictNothing,
 			"-preserve-counts": complete.PredictNothing,
 			"-json":            complete.PredictNothing,
-			"-hcl1":            complete.PredictNothing,
 			"-hcl2-strict":     complete.PredictNothing,
 			"-var":             complete.PredictAnything,
 			"-var-file":        complete.PredictFiles("*.var"),
@@ -198,7 +192,6 @@ func (c *JobRunCommand) Run(args []string) int {
 	flagSet.BoolVar(&override, "policy-override", false, "")
 	flagSet.BoolVar(&preserveCounts, "preserve-counts", false, "")
 	flagSet.BoolVar(&c.JobGetter.JSON, "json", false, "")
-	flagSet.BoolVar(&c.JobGetter.HCL1, "hcl1", false, "")
 	flagSet.BoolVar(&c.JobGetter.Strict, "hcl2-strict", true, "")
 	flagSet.StringVar(&checkIndexStr, "check-index", "", "")
 	flagSet.StringVar(&consulToken, "consul-token", "", "")
@@ -225,10 +218,6 @@ func (c *JobRunCommand) Run(args []string) int {
 		c.Ui.Error("This command takes one argument: <path>")
 		c.Ui.Error(commandErrorText(c))
 		return 1
-	}
-
-	if c.JobGetter.HCL1 {
-		c.JobGetter.Strict = false
 	}
 
 	if err := c.JobGetter.Validate(); err != nil {

@@ -257,31 +257,6 @@ func TestInterpolate_interpolateConnect(t *testing.T) {
 				CPU:      1,
 				MemoryMB: 2,
 				DiskMB:   3,
-				IOPS:     4,
-				Networks: structs.Networks{{
-					Mode:   "${mode1}",
-					Device: "${device1}",
-					CIDR:   "${cidr1}",
-					IP:     "${ip1}",
-					MBits:  1,
-					DNS: &structs.DNSConfig{
-						Servers:  []string{"${server1}"},
-						Searches: []string{"${search1}"},
-						Options:  []string{"${option1}"},
-					},
-					ReservedPorts: []structs.Port{{
-						Label:       "${port3}",
-						Value:       9000,
-						To:          9000,
-						HostNetwork: "${network1}",
-					}},
-					DynamicPorts: []structs.Port{{
-						Label:       "${port4}",
-						Value:       9001,
-						To:          9001,
-						HostNetwork: "${network2}",
-					}},
-				}},
 				Devices: structs.ResourceDevices{{
 					Name: "${resource1}",
 				}},
@@ -367,31 +342,6 @@ func TestInterpolate_interpolateConnect(t *testing.T) {
 				CPU:      1,
 				MemoryMB: 2,
 				DiskMB:   3,
-				IOPS:     4,
-				Networks: structs.Networks{{
-					Mode:   "_mode1",
-					Device: "_device1",
-					CIDR:   "10.0.0.0/64",
-					IP:     "1.1.1.1",
-					MBits:  1,
-					DNS: &structs.DNSConfig{
-						Servers:  []string{"10.0.0.1"},
-						Searches: []string{"10.0.0.2"},
-						Options:  []string{"10.0.0.3"},
-					},
-					ReservedPorts: []structs.Port{{
-						Label:       "_port3",
-						Value:       9000,
-						To:          9000,
-						HostNetwork: "_network1",
-					}},
-					DynamicPorts: []structs.Port{{
-						Label:       "_port4",
-						Value:       9001,
-						To:          9001,
-						HostNetwork: "_network2",
-					}},
-				}},
 				Devices: structs.ResourceDevices{{
 					Name: "_resource1",
 				}},

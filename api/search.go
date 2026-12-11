@@ -90,7 +90,7 @@ type FuzzySearchResponse struct {
 type FuzzySearchRequest struct {
 	// Text is what names are fuzzy-matched to. E.g. if the given text were
 	// "py", potential matches might be "python", "mypy", etc. of jobs, nodes,
-	// allocs, groups, services, commands, images, classes.
+	// allocs, groups, services, commands, images.
 	Text string
 
 	// Context is the type that can be matched against. A Context of "all" indicates

@@ -18,7 +18,6 @@ import (
 	"github.com/hashicorp/nomad/helper/uuid"
 	"github.com/hashicorp/nomad/nomad/mock"
 	"github.com/hashicorp/nomad/nomad/structs"
-	"github.com/hashicorp/nomad/plugins/drivers"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -37,13 +36,6 @@ const (
 	envOneVal = "127.0.0.1"
 	envTwoKey = "NOMAD_PORT_WEB"
 	envTwoVal = ":80"
-)
-
-var (
-	// portMap for use in tests as its set after Builder creation
-	portMap = map[string]int{
-		"https": 443,
-	}
 )
 
 func testEnvBuilder() *Builder {
@@ -170,71 +162,45 @@ func TestEnvironment_AsList(t *testing.T) {
 			MemoryMB:    256,
 			MemoryMaxMB: 512,
 		},
-		Networks: []*structs.NetworkResource{{
-			Device:        "eth0",
-			IP:            "127.0.0.1",
-			ReservedPorts: []structs.Port{{Label: "https", Value: 8080}},
-			MBits:         50,
-			DynamicPorts:  []structs.Port{{Label: "http", Value: 80}},
-		}},
 	}
-
-	a.AllocatedResources.Tasks["ssh"] = &structs.AllocatedTaskResources{
-		Networks: []*structs.NetworkResource{
-			{
-				Device: "eth0",
-				IP:     "192.168.0.100",
-				MBits:  50,
-				ReservedPorts: []structs.Port{
-					{Label: "ssh", Value: 22},
-					{Label: "other", Value: 1234},
-				},
-			},
-		},
-	}
-	a.AllocatedResources.Tasks["mail"] = &structs.AllocatedTaskResources{
-		Networks: []*structs.NetworkResource{
-			{
-				Device: "eth0",
-				IP:     "fd12:3456:789a:1::1",
-				MBits:  50,
-				ReservedPorts: []structs.Port{
-					{Label: "ipv6", Value: 2222},
-				},
-			},
-		},
+	a.AllocatedResources.Shared.Ports = structs.AllocatedPorts{
+		{Label: "http", Value: 80, HostIP: "127.0.0.1"},
+		{Label: "https", Value: 8080, To: 443, HostIP: "127.0.0.1"},
+		{Label: "ipv6", Value: 2222, HostIP: "fd12:3456:789a:1::1"},
 	}
 	a.Namespace = "not-default"
 	task := a.Job.TaskGroups[0].Tasks[0]
 	task.Env = map[string]string{
 		"taskEnvKey": "taskEnvVal",
 	}
-	env := NewBuilder(n, a, task, "global").SetDriverNetwork(
-		&drivers.DriverNetwork{PortMap: map[string]int{"https": 443}},
-	)
+	env := NewBuilder(n, a, task, "global")
 
 	act := env.Build().List()
 	exp := []string{
 		"taskEnvKey=taskEnvVal",
 		"NOMAD_ADDR_http=127.0.0.1:80",
+		"NOMAD_HOST_ADDR_http=127.0.0.1:80",
 		"NOMAD_PORT_http=80",
+		"NOMAD_ALLOC_PORT_http=80",
 		"NOMAD_IP_http=127.0.0.1",
-		"NOMAD_ADDR_https=127.0.0.1:8080",
-		"NOMAD_PORT_https=443",
-		"NOMAD_IP_https=127.0.0.1",
+		"NOMAD_HOST_IP_http=127.0.0.1",
 		"NOMAD_HOST_PORT_http=80",
+		"NOMAD_ADDR_https=127.0.0.1:8080",
+		"NOMAD_HOST_ADDR_https=127.0.0.1:8080",
+		"NOMAD_PORT_https=443",
+		"NOMAD_ALLOC_PORT_https=443",
+		"NOMAD_IP_https=127.0.0.1",
+		"NOMAD_HOST_IP_https=127.0.0.1",
 		"NOMAD_HOST_PORT_https=8080",
+		"NOMAD_ADDR_ipv6=[fd12:3456:789a:1::1]:2222",
+		"NOMAD_HOST_ADDR_ipv6=[fd12:3456:789a:1::1]:2222",
+		"NOMAD_PORT_ipv6=2222",
+		"NOMAD_ALLOC_PORT_ipv6=2222",
+		"NOMAD_IP_ipv6=fd12:3456:789a:1::1",
+		"NOMAD_HOST_IP_ipv6=fd12:3456:789a:1::1",
+		"NOMAD_HOST_PORT_ipv6=2222",
 		"NOMAD_TASK_NAME=web",
 		"NOMAD_GROUP_NAME=web",
-		"NOMAD_ADDR_ssh_other=192.168.0.100:1234",
-		"NOMAD_ADDR_ssh_ssh=192.168.0.100:22",
-		"NOMAD_IP_ssh_other=192.168.0.100",
-		"NOMAD_IP_ssh_ssh=192.168.0.100",
-		"NOMAD_PORT_ssh_other=1234",
-		"NOMAD_PORT_ssh_ssh=22",
-		"NOMAD_ADDR_mail_ipv6=[fd12:3456:789a:1::1]:2222",
-		"NOMAD_IP_mail_ipv6=fd12:3456:789a:1::1",
-		"NOMAD_PORT_mail_ipv6=2222",
 		"NOMAD_CPU_LIMIT=500",
 		"NOMAD_CPU_CORES=0,5-7",
 		"NOMAD_DC=dc1",
@@ -276,51 +242,13 @@ func TestEnvironment_AllValues(t *testing.T) {
 	n.CgroupParent = "abc.slice"
 	a := mock.ConnectAlloc()
 	a.Job.ParentID = fmt.Sprintf("mock-parent-service-%s", uuid.Generate())
-	a.AllocatedResources.Tasks["web"].Networks[0] = &structs.NetworkResource{
-		Device:        "eth0",
-		IP:            "127.0.0.1",
-		ReservedPorts: []structs.Port{{Label: "https", Value: 8080}},
-		MBits:         50,
-		DynamicPorts:  []structs.Port{{Label: "http", Value: 80}},
-	}
 	a.AllocatedResources.Tasks["web"].Cpu.ReservedCores = []uint16{0, 5, 6, 7}
-	a.AllocatedResources.Tasks["ssh"] = &structs.AllocatedTaskResources{
-		Networks: []*structs.NetworkResource{
-			{
-				Device: "eth0",
-				IP:     "192.168.0.100",
-				MBits:  50,
-				ReservedPorts: []structs.Port{
-					{Label: "ssh", Value: 22},
-					{Label: "other", Value: 1234},
-				},
-			},
-		},
-	}
 
+	// The group ports: one with a To value, and one with only a host port.
 	a.AllocatedResources.Shared.Ports = structs.AllocatedPorts{
-		{
-			Label:  "admin",
-			Value:  32000,
-			To:     9000,
-			HostIP: "127.0.0.1",
-		},
+		{Label: "http", Value: 80, HostIP: "127.0.0.1"},
+		{Label: "admin", Value: 32000, To: 9000, HostIP: "127.0.0.1"},
 	}
-
-	sharedNet := a.AllocatedResources.Shared.Networks[0]
-
-	// Add group network port with only a host port.
-	sharedNet.DynamicPorts = append(sharedNet.DynamicPorts, structs.Port{
-		Label: "hostonly",
-		Value: 9998,
-	})
-
-	// Add group network reserved port with a To value.
-	sharedNet.ReservedPorts = append(sharedNet.ReservedPorts, structs.Port{
-		Label: "static",
-		Value: 9997,
-		To:    97,
-	})
 
 	task := a.Job.TaskGroups[0].Tasks[0]
 	task.Env = map[string]string{
@@ -335,9 +263,7 @@ func TestEnvironment_AllValues(t *testing.T) {
 		"taskMetaKey-${NOMAD_TASK_NAME}": "taskMetaVal-${node.unique.id}",
 		"foo":                            "bar",
 	}
-	env := NewBuilder(n, a, task, "global").SetDriverNetwork(
-		&drivers.DriverNetwork{PortMap: map[string]int{"https": 443}},
-	)
+	env := NewBuilder(n, a, task, "global")
 
 	// Add a host environment variable which matches a task variable. It means
 	// we can test to ensure the allocation ID variable from the task overrides
@@ -384,60 +310,44 @@ func TestEnvironment_AllValues(t *testing.T) {
 		"node.attr.nomad.version":      "0.5.0",
 
 		// Env
-		"taskEnvKey":                                "taskEnvVal",
-		"NOMAD_ADDR_http":                           "127.0.0.1:80",
-		"NOMAD_PORT_http":                           "80",
-		"NOMAD_IP_http":                             "127.0.0.1",
-		"NOMAD_ADDR_https":                          "127.0.0.1:8080",
-		"NOMAD_PORT_https":                          "443",
-		"NOMAD_IP_https":                            "127.0.0.1",
-		"NOMAD_HOST_PORT_http":                      "80",
-		"NOMAD_HOST_PORT_https":                     "8080",
-		"NOMAD_TASK_NAME":                           "web",
-		"NOMAD_GROUP_NAME":                          "web",
-		"NOMAD_ADDR_ssh_other":                      "192.168.0.100:1234",
-		"NOMAD_ADDR_ssh_ssh":                        "192.168.0.100:22",
-		"NOMAD_IP_ssh_other":                        "192.168.0.100",
-		"NOMAD_IP_ssh_ssh":                          "192.168.0.100",
-		"NOMAD_PORT_ssh_other":                      "1234",
-		"NOMAD_PORT_ssh_ssh":                        "22",
-		"NOMAD_CPU_LIMIT":                           "500",
-		"NOMAD_CPU_CORES":                           "0,5-7",
-		"NOMAD_DC":                                  "dc1",
-		"NOMAD_PARENT_CGROUP":                       "abc.slice",
-		"NOMAD_NAMESPACE":                           "default",
-		"NOMAD_REGION":                              "global",
-		"NOMAD_MEMORY_LIMIT":                        "256",
-		"NOMAD_META_ELB_CHECK_INTERVAL":             "30s",
-		"NOMAD_META_ELB_CHECK_MIN":                  "3",
-		"NOMAD_META_ELB_CHECK_TYPE":                 "http",
-		"NOMAD_META_FOO":                            "bar",
-		"NOMAD_META_OWNER":                          "armon",
-		"NOMAD_META_elb_check_interval":             "30s",
-		"NOMAD_META_elb_check_min":                  "3",
-		"NOMAD_META_elb_check_type":                 "http",
-		"NOMAD_META_foo":                            "bar",
-		"NOMAD_META_owner":                          "armon",
-		"NOMAD_META_taskMetaKey_web":                "taskMetaVal-" + n.ID,
-		"NOMAD_JOB_ID":                              a.Job.ID,
-		"NOMAD_JOB_NAME":                            "my-job",
-		"NOMAD_JOB_PARENT_ID":                       a.Job.ParentID,
-		"NOMAD_ALLOC_ID":                            a.ID,
-		"NOMAD_SHORT_ALLOC_ID":                      a.ID[:8],
-		"NOMAD_ALLOC_INDEX":                         "0",
-		"NOMAD_PORT_connect_proxy_testconnect":      "9999",
-		"NOMAD_HOST_PORT_connect_proxy_testconnect": "9999",
-		"NOMAD_PORT_hostonly":                       "9998",
-		"NOMAD_HOST_PORT_hostonly":                  "9998",
-		"NOMAD_PORT_static":                         "97",
-		"NOMAD_HOST_PORT_static":                    "9997",
-		"NOMAD_ADDR_admin":                          "127.0.0.1:32000",
-		"NOMAD_HOST_ADDR_admin":                     "127.0.0.1:32000",
-		"NOMAD_IP_admin":                            "127.0.0.1",
-		"NOMAD_HOST_IP_admin":                       "127.0.0.1",
-		"NOMAD_PORT_admin":                          "9000",
-		"NOMAD_ALLOC_PORT_admin":                    "9000",
-		"NOMAD_HOST_PORT_admin":                     "32000",
+		"taskEnvKey":                    "taskEnvVal",
+		"NOMAD_ADDR_http":               "127.0.0.1:80",
+		"NOMAD_PORT_http":               "80",
+		"NOMAD_IP_http":                 "127.0.0.1",
+		"NOMAD_HOST_PORT_http":          "80",
+		"NOMAD_TASK_NAME":               "web",
+		"NOMAD_GROUP_NAME":              "web",
+		"NOMAD_CPU_LIMIT":               "500",
+		"NOMAD_CPU_CORES":               "0,5-7",
+		"NOMAD_DC":                      "dc1",
+		"NOMAD_PARENT_CGROUP":           "abc.slice",
+		"NOMAD_NAMESPACE":               "default",
+		"NOMAD_REGION":                  "global",
+		"NOMAD_MEMORY_LIMIT":            "256",
+		"NOMAD_META_ELB_CHECK_INTERVAL": "30s",
+		"NOMAD_META_ELB_CHECK_MIN":      "3",
+		"NOMAD_META_ELB_CHECK_TYPE":     "http",
+		"NOMAD_META_FOO":                "bar",
+		"NOMAD_META_OWNER":              "armon",
+		"NOMAD_META_elb_check_interval": "30s",
+		"NOMAD_META_elb_check_min":      "3",
+		"NOMAD_META_elb_check_type":     "http",
+		"NOMAD_META_foo":                "bar",
+		"NOMAD_META_owner":              "armon",
+		"NOMAD_META_taskMetaKey_web":    "taskMetaVal-" + n.ID,
+		"NOMAD_JOB_ID":                  a.Job.ID,
+		"NOMAD_JOB_NAME":                "my-job",
+		"NOMAD_JOB_PARENT_ID":           a.Job.ParentID,
+		"NOMAD_ALLOC_ID":                a.ID,
+		"NOMAD_SHORT_ALLOC_ID":          a.ID[:8],
+		"NOMAD_ALLOC_INDEX":             "0",
+		"NOMAD_ADDR_admin":              "127.0.0.1:32000",
+		"NOMAD_HOST_ADDR_admin":         "127.0.0.1:32000",
+		"NOMAD_IP_admin":                "127.0.0.1",
+		"NOMAD_HOST_IP_admin":           "127.0.0.1",
+		"NOMAD_PORT_admin":              "9000",
+		"NOMAD_ALLOC_PORT_admin":        "9000",
+		"NOMAD_HOST_PORT_admin":         "32000",
 
 		// Env vars from the host.
 		"LC_CTYPE": "C.UTF-8",
@@ -543,8 +453,7 @@ func TestEnvironment_Envvars(t *testing.T) {
 	a := mock.Alloc()
 	task := a.Job.TaskGroups[0].Tasks[0]
 	task.Env = envMap
-	net := &drivers.DriverNetwork{PortMap: portMap}
-	act := NewBuilder(n, a, task, "global").SetDriverNetwork(net).Build().All()
+	act := NewBuilder(n, a, task, "global").Build().All()
 	for k, v := range envMap {
 		actV, ok := act[k]
 		if !ok {

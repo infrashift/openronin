@@ -9,7 +9,6 @@ import (
 	log "github.com/hashicorp/go-hclog"
 
 	memdb "github.com/hashicorp/go-memdb"
-	"github.com/hashicorp/go-version"
 	"github.com/hashicorp/nomad/nomad/state"
 	"github.com/hashicorp/nomad/nomad/structs"
 )
@@ -112,12 +111,6 @@ type State interface {
 	// SchedulerConfig returns config options for the scheduler
 	SchedulerConfig() (uint64, *structs.SchedulerConfiguration, error)
 
-	// CSIVolumeByID fetch CSI volumes, containing controller jobs
-	CSIVolumeByID(memdb.WatchSet, string, string) (*structs.CSIVolume, error)
-
-	// CSIVolumeByID fetch CSI volumes, containing controller jobs
-	CSIVolumesByNodeID(memdb.WatchSet, string, string) (memdb.ResultIterator, error)
-
 	// LatestIndex returns the greatest index value for all indexes.
 	LatestIndex() (uint64, error)
 }
@@ -142,10 +135,4 @@ type Planner interface {
 	// evaluation must exist in a blocked state prior to this being called such
 	// that on leader changes, the evaluation will be reblocked properly.
 	ReblockEval(*structs.Evaluation) error
-
-	// ServersMeetMinimumVersion returns whether the Nomad servers in the
-	// worker's region are at least on the given Nomad version. The
-	// checkFailedServers parameter specifies whether version for the failed
-	// servers should be verified.
-	ServersMeetMinimumVersion(minVersion *version.Version, checkFailedServers bool) bool
 }

@@ -35,26 +35,6 @@ type PreemptionResource interface {
 	Distance() float64
 }
 
-// NetworkPreemptionResource implements PreemptionResource for network assignments
-// It only looks at MBits needed
-type NetworkPreemptionResource struct {
-	availableResources *structs.NetworkResource
-	resourceNeeded     *structs.NetworkResource
-}
-
-func (n *NetworkPreemptionResource) MeetsRequirements() bool {
-	mbitsAvailable := n.availableResources.MBits
-	mbitsNeeded := n.resourceNeeded.MBits
-	if mbitsAvailable == 0 || mbitsNeeded == 0 {
-		return false
-	}
-	return mbitsAvailable >= mbitsNeeded
-}
-
-func (n *NetworkPreemptionResource) Distance() float64 {
-	return networkResourceDistance(n.availableResources, n.resourceNeeded)
-}
-
 // BasePreemptionResource implements PreemptionResource for CPU/Memory/Disk
 type BasePreemptionResource struct {
 	availableResources *structs.ComparableResources
@@ -72,17 +52,6 @@ func (b *BasePreemptionResource) Distance() float64 {
 
 // PreemptionResourceFactory returns a new PreemptionResource
 type PreemptionResourceFactory func(availableResources *structs.ComparableResources, resourceAsk *structs.ComparableResources) PreemptionResource
-
-// GetNetworkPreemptionResourceFactory returns a preemption resource factory for network assignments
-func GetNetworkPreemptionResourceFactory() PreemptionResourceFactory {
-	return func(availableResources *structs.ComparableResources, resourceNeeded *structs.ComparableResources) PreemptionResource {
-		available := availableResources.Flattened.Networks[0]
-		return &NetworkPreemptionResource{
-			availableResources: available,
-			resourceNeeded:     resourceNeeded.Flattened.Networks[0],
-		}
-	}
-}
 
 // GetBasePreemptionResourceFactory returns a preemption resource factory for CPU/Memory/Disk
 func GetBasePreemptionResourceFactory() PreemptionResourceFactory {
@@ -267,193 +236,80 @@ func (p *Preemptor) PreemptForTaskGroup(resourceAsk *structs.AllocatedResources)
 
 }
 
-// PreemptForNetwork tries to find allocations to preempt to meet network resources.
-// This is called once per task when assigning a network to the task. While finding allocations
-// to preempt, this only considers allocations that share the same network device
-func (p *Preemptor) PreemptForNetwork(networkResourceAsk *structs.NetworkResource, netIdx *structs.NetworkIndex) []*structs.Allocation {
-
-	// Early return if there are no current allocs
+// PreemptForNetwork returns the allocations to preempt so that the reserved
+// ports of the network ask become free. It looks at one network device at a
+// time. It does not use a device on which an allocation that it cannot preempt
+// holds a needed port. It returns nil when it finds no allocation to preempt.
+func (p *Preemptor) PreemptForNetwork(networkResourceAsk *structs.NetworkResource) []*structs.Allocation {
 	if len(p.currentAllocs) == 0 {
 		return nil
 	}
+	deviceToAllocs, heldPorts := p.networkAllocsByDevice()
+	for device, currentAllocs := range deviceToAllocs {
+		allocsToPreempt, ok := p.portHolders(currentAllocs, networkResourceAsk.ReservedPorts, heldPorts[device])
+		if ok {
+			return allocsToPreempt
+		}
+	}
+	return nil
+}
 
-	deviceToAllocs := make(map[string][]*structs.Allocation)
-	MbitsNeeded := networkResourceAsk.MBits
-	reservedPortsNeeded := networkResourceAsk.ReservedPorts
-
-	// Build map of reserved ports needed for fast access
-	reservedPorts := make(map[int]struct{})
-	for _, port := range reservedPortsNeeded {
-		reservedPorts[port.Value] = struct{}{}
+// portHolders returns the allocations of one device that hold the needed
+// reserved ports. It returns false when an allocation that the preemptor
+// cannot preempt holds a needed port (heldPorts).
+func (p *Preemptor) portHolders(allocs []*structs.Allocation, needed []structs.Port, heldPorts map[int]struct{}) ([]*structs.Allocation, bool) {
+	usedPortToAlloc := make(map[int]*structs.Allocation)
+	for _, alloc := range allocs {
+		for _, n := range p.allocDetails[alloc.ID].resources.Flattened.Networks {
+			for _, port := range n.ReservedPorts {
+				usedPortToAlloc[port.Value] = alloc
+			}
+		}
 	}
 
-	// filteredReservedPorts tracks reserved ports that are
-	// currently used by higher priority allocations that can't
-	// be preempted
-	filteredReservedPorts := make(map[string]map[int]struct{})
+	var holders []*structs.Allocation
+	for _, port := range needed {
+		if alloc, ok := usedPortToAlloc[port.Value]; ok {
+			holders = append(holders, alloc)
+			continue
+		}
+		if _, ok := heldPorts[port.Value]; ok {
+			return nil, false
+		}
+	}
+	return holders, true
+}
 
-	// Create a map from each device to allocs
-	// We can only preempt within allocations that
-	// are using the same device
+// networkAllocsByDevice groups the preemptible allocations that have a network
+// by the device of their first network. It also returns, for each device, the
+// reserved ports of the allocations that have too high a priority to preempt.
+func (p *Preemptor) networkAllocsByDevice() (deviceToAllocs map[string][]*structs.Allocation, heldPorts map[string]map[int]struct{}) {
+	deviceToAllocs = make(map[string][]*structs.Allocation)
+	heldPorts = make(map[string]map[int]struct{})
 	for _, alloc := range p.currentAllocs {
 		if alloc.Job == nil {
 			continue
 		}
-
-		allocResources := p.allocDetails[alloc.ID].resources
-		networks := allocResources.Flattened.Networks
+		networks := p.allocDetails[alloc.ID].resources.Flattened.Networks
 		if len(networks) == 0 {
 			continue
 		}
-
-		// We only check first network - TODO: why?!?!
 		net := networks[0]
 
-		// Filter out alloc that's ineligible due to priority
 		if p.jobPriority-alloc.Job.Priority < 10 {
-			// Populate any reserved ports used by
-			// this allocation that cannot be preempted
+			portMap, ok := heldPorts[net.Device]
+			if !ok {
+				portMap = make(map[int]struct{})
+				heldPorts[net.Device] = portMap
+			}
 			for _, port := range net.ReservedPorts {
-				portMap, ok := filteredReservedPorts[net.Device]
-				if !ok {
-					portMap = make(map[int]struct{})
-					filteredReservedPorts[net.Device] = portMap
-				}
 				portMap[port.Value] = struct{}{}
 			}
 			continue
 		}
-
-		// Only include if the alloc has a network device
-		device := networks[0].Device
-		allocsForDevice := deviceToAllocs[device]
-		allocsForDevice = append(allocsForDevice, alloc)
-		deviceToAllocs[device] = allocsForDevice
+		deviceToAllocs[net.Device] = append(deviceToAllocs[net.Device], alloc)
 	}
-
-	// If no existing allocations use network resources, return early
-	if len(deviceToAllocs) == 0 {
-		return nil
-	}
-
-	var allocsToPreempt []*structs.Allocation
-	met := false
-	freeBandwidth := 0
-	preemptedDevice := ""
-
-OUTER:
-	for device, currentAllocs := range deviceToAllocs {
-		preemptedDevice = device
-		totalBandwidth := netIdx.AvailBandwidth[device]
-
-		// If the device doesn't have enough total available bandwidth, skip
-		if totalBandwidth < MbitsNeeded {
-			continue
-		}
-
-		// Track how much existing free bandwidth we have before preemption
-		freeBandwidth = totalBandwidth - netIdx.UsedBandwidth[device]
-
-		preemptedBandwidth := 0
-
-		// Reset allocsToPreempt since we don't want to preempt across devices for the same task
-		allocsToPreempt = nil
-
-		// usedPortToAlloc tracks used ports by allocs in this device
-		usedPortToAlloc := make(map[int]*structs.Allocation)
-
-		// First try to satisfy needed reserved ports
-		if len(reservedPortsNeeded) > 0 {
-
-			// Populate usedPort map
-			for _, alloc := range currentAllocs {
-				allocResources := p.allocDetails[alloc.ID].resources
-				for _, n := range allocResources.Flattened.Networks {
-					reservedPorts := n.ReservedPorts
-					for _, p := range reservedPorts {
-						usedPortToAlloc[p.Value] = alloc
-					}
-				}
-			}
-			// Look for allocs that are using reserved ports needed
-			for _, port := range reservedPortsNeeded {
-				alloc, ok := usedPortToAlloc[port.Value]
-				if ok {
-					allocResources := p.allocDetails[alloc.ID].resources
-					preemptedBandwidth += allocResources.Flattened.Networks[0].MBits
-					allocsToPreempt = append(allocsToPreempt, alloc)
-				} else {
-					// Check if a higher priority allocation is using this port
-					// It cant be preempted so we skip to the next device
-					_, ok := filteredReservedPorts[device][port.Value]
-					if ok {
-						continue OUTER
-					}
-				}
-			}
-
-			// Remove allocs that were preempted to satisfy reserved ports
-			currentAllocs = structs.RemoveAllocs(currentAllocs, allocsToPreempt)
-		}
-
-		// If bandwidth requirements have been met, stop
-		if preemptedBandwidth+freeBandwidth >= MbitsNeeded {
-			met = true
-			break OUTER
-		}
-
-		// Split by priority
-		allocsByPriority := filterAndGroupPreemptibleAllocs(p.jobPriority, currentAllocs)
-
-		for _, allocsGrp := range allocsByPriority {
-			allocs := allocsGrp.allocs
-
-			// Sort by distance function
-			sort.Slice(allocs, func(i, j int) bool {
-				return p.distanceComparatorForNetwork(allocs, networkResourceAsk, i, j)
-			})
-
-			// Iterate over allocs until end of if requirements have been met
-			for _, alloc := range allocs {
-				allocResources := p.allocDetails[alloc.ID].resources
-				preemptedBandwidth += allocResources.Flattened.Networks[0].MBits
-				allocsToPreempt = append(allocsToPreempt, alloc)
-				if preemptedBandwidth+freeBandwidth >= MbitsNeeded {
-					met = true
-					break OUTER
-				}
-			}
-
-		}
-
-	}
-
-	// Early return if we could not meet resource needs after examining allocs
-	if !met {
-		return nil
-	}
-
-	// Build a resource object with just the network Mbits filled in
-	nodeRemainingResources := &structs.ComparableResources{
-		Flattened: structs.AllocatedTaskResources{
-			Networks: []*structs.NetworkResource{
-				{
-					Device: preemptedDevice,
-					MBits:  freeBandwidth,
-				},
-			},
-		},
-	}
-
-	// Do a final pass to eliminate any superset allocations
-	preemptionResourceFactory := GetNetworkPreemptionResourceFactory()
-	resourcesNeeded := &structs.ComparableResources{
-		Flattened: structs.AllocatedTaskResources{
-			Networks: []*structs.NetworkResource{networkResourceAsk},
-		},
-	}
-	filteredBestAllocs := p.filterSuperset(allocsToPreempt, nodeRemainingResources, resourcesNeeded, preemptionResourceFactory)
-	return filteredBestAllocs
+	return deviceToAllocs, heldPorts
 }
 
 // deviceGroupAllocs represents a group of allocs that share a device
@@ -626,17 +482,6 @@ func basicResourceDistance(resourceAsk *structs.ComparableResources, resourceUse
 	return originDist
 }
 
-// networkResourceDistance returns a distance based only on network megabits
-func networkResourceDistance(resourceUsed *structs.NetworkResource, resourceNeeded *structs.NetworkResource) float64 {
-	networkCoord := math.MaxFloat64
-	if resourceUsed != nil && resourceNeeded != nil {
-		networkCoord = float64(resourceNeeded.MBits-resourceUsed.MBits) / float64(resourceNeeded.MBits)
-	}
-
-	originDist := math.Abs(networkCoord)
-	return originDist
-}
-
 // scoreForTaskGroup is used to calculate a score (lower is better) based on the distance between
 // the needed resource and requirements. A penalty is added when the choice already has some existing
 // allocations in the plan that are being preempted.
@@ -646,19 +491,6 @@ func scoreForTaskGroup(resourceAsk *structs.ComparableResources, resourceUsed *s
 		maxParallelScorePenalty = float64((numPreemptedAllocs+1)-maxParallel) * maxParallelPenalty
 	}
 	return basicResourceDistance(resourceAsk, resourceUsed) + maxParallelScorePenalty
-}
-
-// scoreForNetwork is similar to scoreForTaskGroup
-// but only uses network Mbits to calculate a preemption score
-func scoreForNetwork(resourceUsed *structs.NetworkResource, resourceNeeded *structs.NetworkResource, maxParallel int, numPreemptedAllocs int) float64 {
-	if resourceUsed == nil || resourceNeeded == nil {
-		return math.MaxFloat64
-	}
-	maxParallelScorePenalty := 0.0
-	if maxParallel > 0 && numPreemptedAllocs >= maxParallel {
-		maxParallelScorePenalty = float64((numPreemptedAllocs+1)-maxParallel) * maxParallelPenalty
-	}
-	return networkResourceDistance(resourceUsed, resourceNeeded) + maxParallelScorePenalty
 }
 
 // filterAndGroupPreemptibleAllocs groups allocations by priority after filtering allocs
@@ -733,47 +565,4 @@ func (p *Preemptor) filterSuperset(bestAllocs []*structs.Allocation,
 		}
 	}
 	return filteredBestAllocs
-}
-
-// distanceComparatorForNetwork is used as the sorting function when finding allocations to preempt. It uses
-// both a coordinate distance function based on Mbits needed, and a penalty if the allocation under consideration
-// belongs to a job that already has more preempted allocations
-func (p *Preemptor) distanceComparatorForNetwork(allocs []*structs.Allocation, networkResourceAsk *structs.NetworkResource, i int, j int) bool {
-	firstAlloc := allocs[i]
-	currentPreemptionCount1 := p.getNumPreemptions(firstAlloc)
-
-	// Look up configured maxParallel value for these allocation's task groups
-	var maxParallel1, maxParallel2 int
-	tg1 := allocs[i].Job.LookupTaskGroup(firstAlloc.TaskGroup)
-	if tg1 != nil && tg1.Migrate != nil {
-		maxParallel1 = tg1.Migrate.MaxParallel
-	}
-
-	// Dereference network usage on first alloc if its there
-	firstAllocResources := p.allocDetails[firstAlloc.ID].resources
-	firstAllocNetworks := firstAllocResources.Flattened.Networks
-	var firstAllocNetResourceUsed *structs.NetworkResource
-	if len(firstAllocNetworks) > 0 {
-		firstAllocNetResourceUsed = firstAllocNetworks[0]
-	}
-
-	distance1 := scoreForNetwork(firstAllocNetResourceUsed, networkResourceAsk, maxParallel1, currentPreemptionCount1)
-
-	secondAlloc := allocs[j]
-	currentPreemptionCount2 := p.getNumPreemptions(secondAlloc)
-	tg2 := secondAlloc.Job.LookupTaskGroup(secondAlloc.TaskGroup)
-	if tg2 != nil && tg2.Migrate != nil {
-		maxParallel2 = tg2.Migrate.MaxParallel
-	}
-
-	// Dereference network usage on second alloc if its there
-	secondAllocResources := p.allocDetails[secondAlloc.ID].resources
-	secondAllocNetworks := secondAllocResources.Flattened.Networks
-	var secondAllocNetResourceUsed *structs.NetworkResource
-	if len(secondAllocNetworks) > 0 {
-		secondAllocNetResourceUsed = secondAllocNetworks[0]
-	}
-
-	distance2 := scoreForNetwork(secondAllocNetResourceUsed, networkResourceAsk, maxParallel2, currentPreemptionCount2)
-	return distance1 < distance2
 }

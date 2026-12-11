@@ -4,10 +4,11 @@
 package testutils
 
 import (
+	"os"
 	"strings"
 	"testing"
 
-	"github.com/docker/docker/libnetwork/resolvconf"
+	"github.com/hashicorp/nomad/drivers/shared/resolvconf"
 	"github.com/hashicorp/nomad/plugins/drivers"
 	"github.com/shoenig/test/must"
 )
@@ -32,29 +33,30 @@ func TestTaskDNSConfig(t *testing.T, driver *DriverHarness, taskID string, dns *
 			false, "")
 		must.Zero(t, r.exitCode)
 
-		resolvConf := []byte(strings.TrimSpace(r.stdout))
+		task := resolvconf.Parse([]byte(strings.TrimSpace(r.stdout)))
 
 		if dns != nil {
 			if len(dns.Servers) > 0 {
-				must.SliceContainsAll(t, dns.Servers, resolvconf.GetNameservers(resolvConf, resolvconf.IP))
+				must.SliceContainsAll(t, dns.Servers, task.Servers)
 			}
 			if len(dns.Searches) > 0 {
-				must.SliceContainsAll(t, dns.Searches, resolvconf.GetSearchDomains(resolvConf))
+				must.SliceContainsAll(t, dns.Searches, task.Searches)
 			}
 			if len(dns.Options) > 0 {
-				must.SliceContainsAll(t, dns.Options, resolvconf.GetOptions(resolvConf))
+				must.SliceContainsAll(t, dns.Options, task.Options)
 			}
 		} else {
 			systemPath := "/etc/resolv.conf"
 			if !usesHostNetwork {
-				systemPath = resolvconf.Path()
+				systemPath = resolvconf.SystemPath()
 			}
 
-			system, specificErr := resolvconf.GetSpecific(systemPath)
-			must.NoError(t, specificErr)
-			must.SliceContainsAll(t, resolvconf.GetNameservers(system.Content, resolvconf.IP), resolvconf.GetNameservers(resolvConf, resolvconf.IP))
-			must.SliceContainsAll(t, resolvconf.GetSearchDomains(system.Content), resolvconf.GetSearchDomains(resolvConf))
-			must.SliceContainsAll(t, resolvconf.GetOptions(system.Content), resolvconf.GetOptions(resolvConf))
+			content, readErr := os.ReadFile(systemPath)
+			must.NoError(t, readErr)
+			system := resolvconf.Parse(content)
+			must.SliceContainsAll(t, system.Servers, task.Servers)
+			must.SliceContainsAll(t, system.Searches, task.Searches)
+			must.SliceContainsAll(t, system.Options, task.Options)
 		}
 	})
 }

@@ -71,6 +71,18 @@ func NewTestWorker(shutdownCtx context.Context, srv *Server) *Worker {
 	return w
 }
 
+// waitForEvalBroker waits until the leader enables the eval broker. The
+// broker drops an evaluation that a test enqueues before this, and the worker
+// then waits for it for ever.
+func waitForEvalBroker(t *testing.T, s *Server) {
+	t.Helper()
+	testutil.WaitForResult(func() (bool, error) {
+		return s.evalBroker.Enabled(), nil
+	}, func(err error) {
+		t.Fatalf("the eval broker is not enabled: %v", err)
+	})
+}
+
 func TestWorker_dequeueEvaluation(t *testing.T) {
 	ci.Parallel(t)
 
@@ -80,6 +92,7 @@ func TestWorker_dequeueEvaluation(t *testing.T) {
 	})
 	defer cleanupS1()
 	testutil.WaitForLeader(t, s1.RPC)
+	waitForEvalBroker(t, s1)
 
 	// Create the evaluation
 	eval1 := mock.Eval()
@@ -118,6 +131,7 @@ func TestWorker_dequeueEvaluation_SerialJobs(t *testing.T) {
 	})
 	defer cleanupS1()
 	testutil.WaitForLeader(t, s1.RPC)
+	waitForEvalBroker(t, s1)
 
 	// Create the evaluation
 	eval1 := mock.Eval()
@@ -173,6 +187,7 @@ func TestWorker_dequeueEvaluation_paused(t *testing.T) {
 	})
 	defer cleanupS1()
 	testutil.WaitForLeader(t, s1.RPC)
+	waitForEvalBroker(t, s1)
 
 	// Create the evaluation
 	eval1 := mock.Eval()
@@ -222,6 +237,7 @@ func TestWorker_dequeueEvaluation_shutdown(t *testing.T) {
 	})
 	defer cleanupS1()
 	testutil.WaitForLeader(t, s1.RPC)
+	waitForEvalBroker(t, s1)
 
 	// Create a worker
 	poolArgs := getSchedulerWorkerPoolArgsFromConfigLocked(s1.config).Copy()
@@ -253,6 +269,7 @@ func TestWorker_Shutdown(t *testing.T) {
 	})
 	defer cleanupS1()
 	testutil.WaitForLeader(t, s1.RPC)
+	waitForEvalBroker(t, s1)
 
 	poolArgs := getSchedulerWorkerPoolArgsFromConfigLocked(s1.config).Copy()
 	w := newWorker(s1.shutdownCtx, s1, poolArgs)
@@ -277,6 +294,7 @@ func TestWorker_Shutdown_paused(t *testing.T) {
 	})
 	defer cleanupS1()
 	testutil.WaitForLeader(t, s1.RPC)
+	waitForEvalBroker(t, s1)
 
 	poolArgs := getSchedulerWorkerPoolArgsFromConfigLocked(s1.config).Copy()
 	w, _ := NewWorker(s1.shutdownCtx, s1, poolArgs)
@@ -304,6 +322,7 @@ func TestWorker_sendAck(t *testing.T) {
 	})
 	defer cleanupS1()
 	testutil.WaitForLeader(t, s1.RPC)
+	waitForEvalBroker(t, s1)
 
 	// Create the evaluation
 	eval1 := mock.Eval()
@@ -353,6 +372,7 @@ func TestWorker_runBackoff(t *testing.T) {
 	})
 	defer cleanupSrv()
 	testutil.WaitForLeader(t, srv.RPC)
+	waitForEvalBroker(t, srv)
 
 	eval1 := mock.Eval()
 	eval1.ModifyIndex = 1000
@@ -401,6 +421,7 @@ func TestWorker_waitForIndex(t *testing.T) {
 	})
 	defer cleanupS1()
 	testutil.WaitForLeader(t, s1.RPC)
+	waitForEvalBroker(t, s1)
 
 	// Get the current index
 	index := s1.raft.AppliedIndex()
@@ -463,6 +484,7 @@ func TestWorker_SubmitPlan(t *testing.T) {
 	})
 	defer cleanupS1()
 	testutil.WaitForLeader(t, s1.RPC)
+	waitForEvalBroker(t, s1)
 
 	// Register node
 	node := mock.Node()
@@ -533,6 +555,7 @@ func TestWorker_SubmitPlanNormalizedAllocations(t *testing.T) {
 	})
 	defer cleanupS1()
 	testutil.WaitForLeader(t, s1.RPC)
+	waitForEvalBroker(t, s1)
 
 	// Register node
 	node := mock.Node()
@@ -585,6 +608,7 @@ func TestWorker_SubmitPlan_MissingNodeRefresh(t *testing.T) {
 	})
 	defer cleanupS1()
 	testutil.WaitForLeader(t, s1.RPC)
+	waitForEvalBroker(t, s1)
 
 	// Register node
 	node := mock.Node()
@@ -659,6 +683,7 @@ func TestWorker_UpdateEval(t *testing.T) {
 	})
 	defer cleanupS1()
 	testutil.WaitForLeader(t, s1.RPC)
+	waitForEvalBroker(t, s1)
 
 	// Register node
 	node := mock.Node()
@@ -710,6 +735,7 @@ func TestWorker_CreateEval(t *testing.T) {
 	})
 	defer cleanupS1()
 	testutil.WaitForLeader(t, s1.RPC)
+	waitForEvalBroker(t, s1)
 
 	// Register node
 	node := mock.Node()
@@ -762,6 +788,7 @@ func TestWorker_ReblockEval(t *testing.T) {
 	})
 	defer cleanupS1()
 	testutil.WaitForLeader(t, s1.RPC)
+	waitForEvalBroker(t, s1)
 
 	// Create the blocked eval
 	eval1 := mock.Eval()
@@ -855,6 +882,7 @@ func TestWorker_Info(t *testing.T) {
 	})
 	defer cleanupS1()
 	testutil.WaitForLeader(t, s1.RPC)
+	waitForEvalBroker(t, s1)
 
 	poolArgs := getSchedulerWorkerPoolArgsFromConfigLocked(s1.config).Copy()
 

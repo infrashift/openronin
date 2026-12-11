@@ -192,25 +192,6 @@ type Config struct {
 	// for GC. This gives users some time to view terminal deployments.
 	DeploymentGCThreshold time.Duration
 
-	// CSIPluginGCInterval is how often we dispatch a job to GC unused plugins.
-	CSIPluginGCInterval time.Duration
-
-	// CSIPluginGCThreshold is how "old" a plugin must be to be eligible
-	// for GC. This gives users some time to debug plugins.
-	CSIPluginGCThreshold time.Duration
-
-	// CSIVolumeClaimGCInterval is how often we dispatch a job to GC
-	// volume claims.
-	CSIVolumeClaimGCInterval time.Duration
-
-	// CSIVolumeClaimGCThreshold is how "old" a volume must be to be
-	// eligible for GC. This gives users some time to debug volumes.
-	CSIVolumeClaimGCThreshold time.Duration
-
-	// OneTimeTokenGCInterval is how often we dispatch a job to GC
-	// one-time tokens.
-	OneTimeTokenGCInterval time.Duration
-
 	// ACLTokenExpirationGCInterval is how often we dispatch a job to GC
 	// expired ACL tokens.
 	ACLTokenExpirationGCInterval time.Duration
@@ -230,10 +211,6 @@ type Config struct {
 	// RootKeyRotationThreshold is how "old" an active key can be
 	// before it's rotated
 	RootKeyRotationThreshold time.Duration
-
-	// VariablesRekeyInterval is how often we dispatch a job to
-	// rekey any variables associated with a key in the Rekeying state
-	VariablesRekeyInterval time.Duration
 
 	// EvalNackTimeout controls how long we allow a sub-scheduler to
 	// work on an evaluation before we consider it failed and Nack it.
@@ -470,17 +447,11 @@ func DefaultConfig() *Config {
 		NodeGCThreshold:                  24 * time.Hour,
 		DeploymentGCInterval:             5 * time.Minute,
 		DeploymentGCThreshold:            1 * time.Hour,
-		CSIPluginGCInterval:              5 * time.Minute,
-		CSIPluginGCThreshold:             1 * time.Hour,
-		CSIVolumeClaimGCInterval:         5 * time.Minute,
-		CSIVolumeClaimGCThreshold:        5 * time.Minute,
-		OneTimeTokenGCInterval:           10 * time.Minute,
 		ACLTokenExpirationGCInterval:     5 * time.Minute,
 		ACLTokenExpirationGCThreshold:    1 * time.Hour,
 		RootKeyGCInterval:                10 * time.Minute,
 		RootKeyGCThreshold:               1 * time.Hour,
 		RootKeyRotationThreshold:         720 * time.Hour, // 30 days
-		VariablesRekeyInterval:           10 * time.Minute,
 		EvalNackTimeout:                  60 * time.Second,
 		EvalDeliveryLimit:                3,
 		EvalNackInitialReenqueueDelay:    1 * time.Second,

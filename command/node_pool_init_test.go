@@ -117,3 +117,9 @@ func TestNodePoolInitCommand_Run(t *testing.T) {
 		must.Eq(t, asset.NodePoolSpecJSON, content)
 	})
 }
+
+// reset clears the output and the error output of ui.
+func reset(ui *cli.MockUi) {
+	ui.OutputWriter.Reset()
+	ui.ErrorWriter.Reset()
+}

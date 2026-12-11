@@ -33,8 +33,6 @@ _testmain.go
 /bin/
 /pkg/
 .vagrant
-website/build/
-website/npm-debug.log
 *.old
 *.attr
 
@@ -44,17 +42,8 @@ exit-code
 # Don't commit uncompressed state test files
 client/state/testdata/*.db
 
-ui/.sass-cache
-ui/static/base.css
-
-ui/static/application.min.js
-ui/dist/
-
 *.swp
 *.iml
-
-website/.bundle
-website/vendor
 
 # Go work files
 go.work
@@ -75,36 +64,12 @@ GNUMakefile.local
 *.iml
 .vscode
 
-# UI rules
-
 # compiled output
-/ui/dist
-/ui/tmp
 
 # dependencies
-/ui/node_modules
-/ui/bower_components
 
 # misc
-/ui/.sass-cache
-/ui/.eslintcache
-/ui/.storybook/preview-head.html
-/ui/connect.lock
-/ui/coverage/*
-/ui/libpeerconnection.log
-/ui/npm-debug.log*
-/ui/testem.log
-/ui/.env*
-/ui/.pnp*
 .ignore
-
-# ember-try
-/ui/.node_modules.ember-try/
-/ui/bower.json.ember-try
-/ui/package.json.ember-try
-
-# generated routes file
-command/agent/bindata_assetfs.go
 
 # debug bundles
 nomad-debug-*

@@ -12,15 +12,12 @@ import (
 
 	"github.com/hashicorp/nomad/ci"
 	trstate "github.com/hashicorp/nomad/client/allocrunner/taskrunner/state"
-	dmstate "github.com/hashicorp/nomad/client/devicemanager/state"
-	"github.com/hashicorp/nomad/client/dynamicplugins"
-	driverstate "github.com/hashicorp/nomad/client/pluginmanager/drivermanager/state"
 	"github.com/hashicorp/nomad/helper/testlog"
 	"github.com/hashicorp/nomad/nomad/mock"
 	"github.com/hashicorp/nomad/nomad/structs"
 	"github.com/kr/pretty"
-	"github.com/shoenig/test/must"
 	"github.com/stretchr/testify/require"
+	"go.etcd.io/bbolt"
 )
 
 // assert each implementation satisfies StateDB interface
@@ -309,160 +306,33 @@ func TestStateDB_TaskState(t *testing.T) {
 	})
 }
 
-// TestStateDB_DeviceManager asserts the behavior of device manager state related StateDB
-// methods.
-func TestStateDB_DeviceManager(t *testing.T) {
+// TestStateDB_CheckVersion asserts that a new database has the version of
+// this agent.
+func TestStateDB_CheckVersion(t *testing.T) {
 	ci.Parallel(t)
 
 	testDB(t, func(t *testing.T, db StateDB) {
-		require := require.New(t)
-
-		// Getting nonexistent state should return nils
-		ps, err := db.GetDevicePluginState()
-		require.NoError(err)
-		require.Nil(ps)
-
-		// Putting PluginState should work
-		state := &dmstate.PluginState{}
-		require.NoError(db.PutDevicePluginState(state))
-
-		// Getting should return the available state
-		ps, err = db.GetDevicePluginState()
-		require.NoError(err)
-		require.NotNil(ps)
-		require.Equal(state, ps)
+		require.NoError(t, db.CheckVersion())
 	})
 }
 
-// TestStateDB_DriverManager asserts the behavior of device manager state related StateDB
-// methods.
-func TestStateDB_DriverManager(t *testing.T) {
+// TestBoltStateDB_CheckVersion_Old asserts that the agent refuses a database
+// with an older layout version or with no version.
+func TestBoltStateDB_CheckVersion_Old(t *testing.T) {
 	ci.Parallel(t)
 
-	testDB(t, func(t *testing.T, db StateDB) {
-		require := require.New(t)
+	for _, version := range [][]byte{{'2'}, nil} {
+		db := setupBoltStateDB(t)
+		err := db.DB().BoltDB().Update(func(tx *bbolt.Tx) error {
+			bkt := tx.Bucket(metaBucketName)
+			if version == nil {
+				return bkt.Delete(metaVersionKey)
+			}
+			return bkt.Put(metaVersionKey, version)
+		})
+		require.NoError(t, err)
 
-		// Getting nonexistent state should return nils
-		ps, err := db.GetDriverPluginState()
-		require.NoError(err)
-		require.Nil(ps)
-
-		// Putting PluginState should work
-		state := &driverstate.PluginState{}
-		require.NoError(db.PutDriverPluginState(state))
-
-		// Getting should return the available state
-		ps, err = db.GetDriverPluginState()
-		require.NoError(err)
-		require.NotNil(ps)
-		require.Equal(state, ps)
-	})
-}
-
-// TestStateDB_DynamicRegistry asserts the behavior of dynamic registry state related StateDB
-// methods.
-func TestStateDB_DynamicRegistry(t *testing.T) {
-	ci.Parallel(t)
-
-	testDB(t, func(t *testing.T, db StateDB) {
-		require := require.New(t)
-
-		// Getting nonexistent state should return nils
-		ps, err := db.GetDynamicPluginRegistryState()
-		require.NoError(err)
-		require.Nil(ps)
-
-		// Putting PluginState should work
-		state := &dynamicplugins.RegistryState{}
-		require.NoError(db.PutDynamicPluginRegistryState(state))
-
-		// Getting should return the available state
-		ps, err = db.GetDynamicPluginRegistryState()
-		require.NoError(err)
-		require.NotNil(ps)
-		require.Equal(state, ps)
-	})
-}
-
-func TestStateDB_CheckResult_keyForCheck(t *testing.T) {
-	ci.Parallel(t)
-
-	allocID := "alloc1"
-	checkID := structs.CheckID("id1")
-	result := keyForCheck(allocID, checkID)
-	exp := allocID + "_" + string(checkID)
-	must.Eq(t, exp, string(result))
-}
-
-func TestStateDB_CheckResult(t *testing.T) {
-	ci.Parallel(t)
-
-	qr := func(id string) *structs.CheckQueryResult {
-		return &structs.CheckQueryResult{
-			ID:        structs.CheckID(id),
-			Mode:      "healthiness",
-			Status:    "passing",
-			Output:    "nomad: tcp ok",
-			Timestamp: 1,
-			Group:     "group",
-			Task:      "task",
-			Service:   "service",
-			Check:     "check",
-		}
+		err = db.CheckVersion()
+		require.ErrorContains(t, err, "remove the client state directory")
 	}
-
-	testDB(t, func(t *testing.T, db StateDB) {
-		t.Run("put and get", func(t *testing.T) {
-			err := db.PutCheckResult("alloc1", qr("abc123"))
-			must.NoError(t, err)
-			results, err := db.GetCheckResults()
-			must.NoError(t, err)
-			must.MapContainsKeys(t, results, []string{"alloc1"})
-			must.MapContainsKeys(t, results["alloc1"], []structs.CheckID{"abc123"})
-		})
-	})
-
-	testDB(t, func(t *testing.T, db StateDB) {
-		t.Run("delete", func(t *testing.T) {
-			must.NoError(t, db.PutCheckResult("alloc1", qr("id1")))
-			must.NoError(t, db.PutCheckResult("alloc1", qr("id2")))
-			must.NoError(t, db.PutCheckResult("alloc1", qr("id3")))
-			must.NoError(t, db.PutCheckResult("alloc1", qr("id4")))
-			must.NoError(t, db.PutCheckResult("alloc2", qr("id5")))
-			err := db.DeleteCheckResults("alloc1", []structs.CheckID{"id2", "id3"})
-			must.NoError(t, err)
-			results, err := db.GetCheckResults()
-			must.NoError(t, err)
-			must.MapContainsKeys(t, results, []string{"alloc1", "alloc2"})
-			must.MapContainsKeys(t, results["alloc1"], []structs.CheckID{"id1", "id4"})
-			must.MapContainsKeys(t, results["alloc2"], []structs.CheckID{"id5"})
-		})
-	})
-
-	testDB(t, func(t *testing.T, db StateDB) {
-		t.Run("purge", func(t *testing.T) {
-			must.NoError(t, db.PutCheckResult("alloc1", qr("id1")))
-			must.NoError(t, db.PutCheckResult("alloc1", qr("id2")))
-			must.NoError(t, db.PutCheckResult("alloc1", qr("id3")))
-			must.NoError(t, db.PutCheckResult("alloc1", qr("id4")))
-			must.NoError(t, db.PutCheckResult("alloc2", qr("id5")))
-			err := db.PurgeCheckResults("alloc1")
-			must.NoError(t, err)
-			results, err := db.GetCheckResults()
-			must.NoError(t, err)
-			must.MapContainsKeys(t, results, []string{"alloc2"})
-			must.MapContainsKeys(t, results["alloc2"], []structs.CheckID{"id5"})
-		})
-	})
-
-}
-
-// TestStateDB_Upgrade asserts calling Upgrade on new databases always
-// succeeds.
-func TestStateDB_Upgrade(t *testing.T) {
-	ci.Parallel(t)
-
-	testDB(t, func(t *testing.T, db StateDB) {
-		require.NoError(t, db.Upgrade())
-	})
 }

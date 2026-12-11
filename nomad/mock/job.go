@@ -338,11 +338,6 @@ func BatchJob() *structs.Job {
 						Resources: &structs.Resources{
 							CPU:      100,
 							MemoryMB: 100,
-							Networks: []*structs.NetworkResource{
-								{
-									MBits: 50,
-								},
-							},
 						},
 						Meta: map[string]string{
 							"foo": "bar",
@@ -390,6 +385,12 @@ func SystemJob() *structs.Job {
 					Mode:     structs.RestartPolicyModeDelay,
 				},
 				EphemeralDisk: structs.DefaultEphemeralDisk(),
+				Networks: []*structs.NetworkResource{
+					{
+						Mode:         "host",
+						DynamicPorts: []structs.Port{{Label: "http"}},
+					},
+				},
 				Tasks: []*structs.Task{
 					{
 						Name:   "web",
@@ -401,12 +402,6 @@ func SystemJob() *structs.Job {
 						Resources: &structs.Resources{
 							CPU:      500,
 							MemoryMB: 256,
-							Networks: []*structs.NetworkResource{
-								{
-									MBits:        50,
-									DynamicPorts: []structs.Port{{Label: "http"}},
-								},
-							},
 						},
 						LogConfig: structs.DefaultLogConfig(),
 					},
@@ -479,6 +474,15 @@ func MaxParallelJob() *structs.Job {
 				},
 				Migrate: structs.DefaultMigrateStrategy(),
 				Update:  &update,
+				Networks: []*structs.NetworkResource{
+					{
+						Mode: "host",
+						DynamicPorts: []structs.Port{
+							{Label: "http"},
+							{Label: "admin"},
+						},
+					},
+				},
 				Tasks: []*structs.Task{
 					{
 						Name:   "web",
@@ -514,15 +518,6 @@ func MaxParallelJob() *structs.Job {
 						Resources: &structs.Resources{
 							CPU:      500,
 							MemoryMB: 256,
-							Networks: []*structs.NetworkResource{
-								{
-									MBits: 50,
-									DynamicPorts: []structs.Port{
-										{Label: "http"},
-										{Label: "admin"},
-									},
-								},
-							},
 						},
 						Meta: map[string]string{
 							"foo": "bar",

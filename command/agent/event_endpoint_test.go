@@ -288,11 +288,13 @@ func TestHTTP_Alloc_Port_Response(t *testing.T) {
 					if err != nil {
 						return false, err
 					}
-					if len(eventAlloc.AllocatedResources.Tasks["web"].Networks) == 0 {
-						return false, nil
+					// The scheduler also places an allocation of the job.
+					// Look only at the allocation of this test.
+					if eventAlloc.ID != alloc.ID || len(eventAlloc.AllocatedResources.Shared.Networks) == 0 {
+						continue
 					}
-					networkResource = eventAlloc.AllocatedResources.Tasks["web"].Networks[0]
-					if networkResource.ReservedPorts[0].Value == 5000 {
+					networkResource = eventAlloc.AllocatedResources.Shared.Networks[0]
+					if len(networkResource.ReservedPorts) != 0 && networkResource.ReservedPorts[0].Value == 5000 {
 						return true, nil
 					}
 				}

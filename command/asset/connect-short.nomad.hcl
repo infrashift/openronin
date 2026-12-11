@@ -15,10 +15,10 @@ job "countdash" {
     }
 
     task "web" {
-      driver = "docker"
+      driver = "podman"
 
       config {
-        image          = "hashicorpdev/counter-api:v3"
+        image          = "docker.io/hashicorpdev/counter-api:v3"
         auth_soft_fail = true
       }
     }
@@ -51,14 +51,14 @@ job "countdash" {
     }
 
     task "dashboard" {
-      driver = "docker"
+      driver = "podman"
 
       env {
         COUNTING_SERVICE_URL = "http://${NOMAD_UPSTREAM_ADDR_count_api}"
       }
 
       config {
-        image          = "hashicorpdev/counter-dashboard:v3"
+        image          = "docker.io/hashicorpdev/counter-dashboard:v3"
         auth_soft_fail = true
       }
     }

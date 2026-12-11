@@ -16,21 +16,7 @@ import (
 	"github.com/hashicorp/nomad/nomad/state"
 	"github.com/hashicorp/nomad/nomad/structs"
 	"github.com/hashicorp/serf/serf"
-	"golang.org/x/exp/slices"
 )
-
-const (
-	// Deprecated: Through Nomad v1.2 these values were configurable but
-	// functionally unused. We still need to advertise them in Serf for
-	// compatibility with v1.2 and earlier.
-	deprecatedAPIMajorVersion    = 1
-	deprecatedAPIMajorVersionStr = "1"
-)
-
-// MinVersionPlanNormalization is the minimum version to support the
-// normalization of Plan in SubmitPlan, and the denormalization raft log entry committed
-// in ApplyPlanResultsRequest
-var MinVersionPlanNormalization = version.Must(version.NewVersion("0.9.2"))
 
 // ensurePath is used to make sure a path exists
 func ensurePath(path string, dir bool) error {
@@ -55,10 +41,6 @@ type serverParts struct {
 	RPCAddr     net.Addr
 	Status      serf.MemberStatus
 	NonVoter    bool
-
-	// Deprecated: Functionally unused but needs to always be set by 1 for
-	// compatibility with v1.2.x and earlier.
-	MajorVersion int
 }
 
 func (s *serverParts) String() string {
@@ -129,46 +111,24 @@ func isNomadServer(m serf.Member) (bool, *serverParts) {
 	addr := &net.TCPAddr{IP: m.Addr, Port: port}
 	rpcAddr := &net.TCPAddr{IP: rpcIP, Port: port}
 	parts := &serverParts{
-		Name:         m.Name,
-		ID:           id,
-		Region:       region,
-		Datacenter:   datacenter,
-		Port:         port,
-		Bootstrap:    bootstrap,
-		Expect:       expect,
-		Addr:         addr,
-		RPCAddr:      rpcAddr,
-		Build:        *buildVersion,
-		RaftVersion:  raftVsn,
-		Status:       m.Status,
-		NonVoter:     nonVoter,
-		MajorVersion: deprecatedAPIMajorVersion,
+		Name:        m.Name,
+		ID:          id,
+		Region:      region,
+		Datacenter:  datacenter,
+		Port:        port,
+		Bootstrap:   bootstrap,
+		Expect:      expect,
+		Addr:        addr,
+		RPCAddr:     rpcAddr,
+		Build:       *buildVersion,
+		RaftVersion: raftVsn,
+		Status:      m.Status,
+		NonVoter:    nonVoter,
 	}
 	return true, parts
 }
 
 const AllRegions = ""
-
-// ServersMeetMinimumVersion returns whether the Nomad servers are at least on the
-// given Nomad version. The checkFailedServers parameter specifies whether version
-// for the failed servers should be verified.
-func ServersMeetMinimumVersion(members []serf.Member, region string, minVersion *version.Version, checkFailedServers bool) bool {
-	for _, member := range members {
-		valid, parts := isNomadServer(member)
-		if valid &&
-			(parts.Region == region || region == AllRegions) &&
-			(parts.Status == serf.StatusAlive || (checkFailedServers && parts.Status == serf.StatusFailed)) {
-			// Check if the versions match - version.LessThan will return true for
-			// 0.8.0-rc1 < 0.8.0, so we want to ignore the metadata
-			versionsMatch := slices.Equal(minVersion.Segments(), parts.Build.Segments())
-			if parts.Build.LessThan(minVersion) && !versionsMatch {
-				return false
-			}
-		}
-	}
-
-	return true
-}
 
 // shuffleStrings randomly shuffles the list of strings
 func shuffleStrings(list []string) {
@@ -230,32 +190,7 @@ func getNodeForRpc(snap *state.StateSnapshot, nodeID string) (*structs.Node, err
 		return nil, fmt.Errorf("%w %s", structs.ErrUnknownNode, nodeID)
 	}
 
-	if err := nodeSupportsRpc(node); err != nil {
-		return nil, err
-	}
-
 	return node, nil
-}
-
-var minNodeVersionSupportingRPC = version.Must(version.NewVersion("0.8.0-rc1"))
-
-// nodeSupportsRpc returns a non-nil error if a Node does not support RPC.
-func nodeSupportsRpc(node *structs.Node) error {
-	rawNodeVer, ok := node.Attributes["nomad.version"]
-	if !ok {
-		return structs.ErrUnknownNomadVersion
-	}
-
-	nodeVer, err := version.NewVersion(rawNodeVer)
-	if err != nil {
-		return structs.ErrUnknownNomadVersion
-	}
-
-	if nodeVer.LessThan(minNodeVersionSupportingRPC) {
-		return structs.ErrNodeLacksRpc
-	}
-
-	return nil
 }
 
 // AllocGetter is an interface for retrieving allocations by ID. It is

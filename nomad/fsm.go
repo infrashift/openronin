@@ -53,20 +53,23 @@ const (
 	ClusterMetadataSnapshot              SnapshotType = 14
 	ServiceIdentityTokenAccessorSnapshot SnapshotType = 15
 	ScalingPolicySnapshot                SnapshotType = 16
-	CSIPluginSnapshot                    SnapshotType = 17
-	CSIVolumeSnapshot                    SnapshotType = 18
-	ScalingEventsSnapshot                SnapshotType = 19
-	EventSinkSnapshot                    SnapshotType = 20
-	ServiceRegistrationSnapshot          SnapshotType = 21
-	VariablesSnapshot                    SnapshotType = 22
-	VariablesQuotaSnapshot               SnapshotType = 23
-	RootKeyMetaSnapshot                  SnapshotType = 24
-	ACLRoleSnapshot                      SnapshotType = 25
-	ACLAuthMethodSnapshot                SnapshotType = 26
-	ACLBindingRuleSnapshot               SnapshotType = 27
-	NodePoolSnapshot                     SnapshotType = 28
+	// Numbers 17 and 18 were the CSI types. Do not use them again.
 
-	// Namespace appliers were moved from enterprise and therefore start at 64
+	ScalingEventsSnapshot SnapshotType = 19
+	// Number 20 was the event sink type of the Nomad 1.0 beta. Do not use it
+	// again.
+
+	// Number 21 was the native service discovery type and numbers 22 and 23
+	// were the Variables types. Do not use them again.
+
+	RootKeyMetaSnapshot    SnapshotType = 24
+	ACLRoleSnapshot        SnapshotType = 25
+	ACLAuthMethodSnapshot  SnapshotType = 26
+	ACLBindingRuleSnapshot SnapshotType = 27
+	NodePoolSnapshot       SnapshotType = 28
+
+	// NamespaceSnapshot starts at 64, because HashiCorp moved the namespace
+	// types from Nomad Enterprise.
 	NamespaceSnapshot SnapshotType = 64
 )
 
@@ -266,42 +269,12 @@ func (n *nomadFSM) Apply(log *raft.Log) interface{} {
 		return n.applyUpsertSIAccessor(buf[1:], log.Index)
 	case structs.ServiceIdentityAccessorDeregisterRequestType:
 		return n.applyDeregisterSIAccessor(buf[1:], log.Index)
-	case structs.CSIVolumeRegisterRequestType:
-		return n.applyCSIVolumeRegister(buf[1:], log.Index)
-	case structs.CSIVolumeDeregisterRequestType:
-		return n.applyCSIVolumeDeregister(buf[1:], log.Index)
-	case structs.CSIVolumeClaimRequestType:
-		return n.applyCSIVolumeClaim(buf[1:], log.Index)
 	case structs.ScalingEventRegisterRequestType:
 		return n.applyUpsertScalingEvent(buf[1:], log.Index)
-	case structs.CSIVolumeClaimBatchRequestType:
-		return n.applyCSIVolumeBatchClaim(buf[1:], log.Index)
-	case structs.CSIPluginDeleteRequestType:
-		return n.applyCSIPluginDelete(buf[1:], log.Index)
 	case structs.NamespaceUpsertRequestType:
 		return n.applyNamespaceUpsert(buf[1:], log.Index)
 	case structs.NamespaceDeleteRequestType:
 		return n.applyNamespaceDelete(buf[1:], log.Index)
-	// COMPAT(1.0): These messages were added and removed during the 1.0-beta
-	// series and should not be immediately reused for other purposes
-	case structs.EventSinkUpsertRequestType,
-		structs.EventSinkDeleteRequestType,
-		structs.BatchEventSinkUpdateProgressType:
-		return nil
-	case structs.OneTimeTokenUpsertRequestType:
-		return n.applyOneTimeTokenUpsert(msgType, buf[1:], log.Index)
-	case structs.OneTimeTokenDeleteRequestType:
-		return n.applyOneTimeTokenDelete(msgType, buf[1:], log.Index)
-	case structs.OneTimeTokenExpireRequestType:
-		return n.applyOneTimeTokenExpire(msgType, buf[1:], log.Index)
-	case structs.ServiceRegistrationUpsertRequestType:
-		return n.applyUpsertServiceRegistrations(msgType, buf[1:], log.Index)
-	case structs.ServiceRegistrationDeleteByIDRequestType:
-		return n.applyDeleteServiceRegistrationByID(msgType, buf[1:], log.Index)
-	case structs.ServiceRegistrationDeleteByNodeIDRequestType:
-		return n.applyDeleteServiceRegistrationByNodeID(msgType, buf[1:], log.Index)
-	case structs.VarApplyStateRequestType:
-		return n.applyVariableOperation(msgType, buf[1:], log.Index)
 	case structs.RootKeyMetaUpsertRequestType:
 		return n.applyRootKeyMetaUpsert(msgType, buf[1:], log.Index)
 	case structs.RootKeyMetaDeleteRequestType:
@@ -638,8 +611,8 @@ func (n *nomadFSM) applyUpsertJob(msgType structs.MessageType, buf []byte, index
 		}
 	}
 
-	// COMPAT: Prior to Nomad 0.12.x evaluations were submitted in a separate Raft log,
-	// so this may be nil during server upgrades.
+	// The request has no evaluation when the job does not need one, for
+	// example a periodic or parameterized job.
 	if req.Eval != nil {
 		req.Eval.JobModifyIndex = index
 
@@ -670,9 +643,9 @@ func (n *nomadFSM) applyDeregisterJob(msgType structs.MessageType, buf []byte, i
 		return nil
 	})
 
-	// COMPAT: Prior to Nomad 0.12.x evaluations were submitted in a separate Raft log,
-	// so this may be nil during server upgrades.
-	// always attempt upsert eval even if job deregister fail
+	// The request has no evaluation when the job does not need one, for
+	// example a periodic or parameterized job. Write the evaluation also
+	// when the server cannot remove the job.
 	if req.Eval != nil {
 		req.Eval.JobModifyIndex = index
 		if err := n.upsertEvals(msgType, index, []*structs.Evaluation{req.Eval}); err != nil {
@@ -1202,51 +1175,6 @@ func (n *nomadFSM) applyACLTokenBootstrap(msgType structs.MessageType, buf []byt
 	return nil
 }
 
-// applyOneTimeTokenUpsert is used to upsert a one-time token
-func (n *nomadFSM) applyOneTimeTokenUpsert(msgType structs.MessageType, buf []byte, index uint64) interface{} {
-	defer metrics.MeasureSince([]string{"nomad", "fsm", "apply_one_time_token_upsert"}, time.Now())
-	var req structs.OneTimeToken
-	if err := structs.Decode(buf, &req); err != nil {
-		panic(fmt.Errorf("failed to decode request: %v", err))
-	}
-
-	if err := n.state.UpsertOneTimeToken(msgType, index, &req); err != nil {
-		n.logger.Error("UpsertOneTimeToken failed", "error", err)
-		return err
-	}
-	return nil
-}
-
-// applyOneTimeTokenDelete is used to delete a set of one-time tokens
-func (n *nomadFSM) applyOneTimeTokenDelete(msgType structs.MessageType, buf []byte, index uint64) interface{} {
-	defer metrics.MeasureSince([]string{"nomad", "fsm", "apply_one_time_token_delete"}, time.Now())
-	var req structs.OneTimeTokenDeleteRequest
-	if err := structs.Decode(buf, &req); err != nil {
-		panic(fmt.Errorf("failed to decode request: %v", err))
-	}
-
-	if err := n.state.DeleteOneTimeTokens(msgType, index, req.AccessorIDs); err != nil {
-		n.logger.Error("DeleteOneTimeTokens failed", "error", err)
-		return err
-	}
-	return nil
-}
-
-// applyOneTimeTokenExpire is used to delete a set of one-time tokens
-func (n *nomadFSM) applyOneTimeTokenExpire(msgType structs.MessageType, buf []byte, index uint64) interface{} {
-	defer metrics.MeasureSince([]string{"nomad", "fsm", "apply_one_time_token_expire"}, time.Now())
-	var req structs.OneTimeTokenExpireRequest
-	if err := structs.Decode(buf, &req); err != nil {
-		panic(fmt.Errorf("failed to decode request: %v", err))
-	}
-
-	if err := n.state.ExpireOneTimeTokens(msgType, index, req.Timestamp); err != nil {
-		n.logger.Error("ExpireOneTimeTokens failed", "error", err)
-		return err
-	}
-	return nil
-}
-
 func (n *nomadFSM) applyAutopilotUpdate(buf []byte, index uint64) interface{} {
 	var req structs.AutopilotSetConfigRequest
 	if err := structs.Decode(buf, &req); err != nil {
@@ -1281,86 +1209,6 @@ func (n *nomadFSM) applySchedulerConfigUpdate(buf []byte, index uint64) interfac
 		return applied
 	}
 	return n.state.SchedulerSetConfig(index, &req.Config)
-}
-
-func (n *nomadFSM) applyCSIVolumeRegister(buf []byte, index uint64) interface{} {
-	var req structs.CSIVolumeRegisterRequest
-	if err := structs.Decode(buf, &req); err != nil {
-		panic(fmt.Errorf("failed to decode request: %v", err))
-	}
-	defer metrics.MeasureSince([]string{"nomad", "fsm", "apply_csi_volume_register"}, time.Now())
-
-	if err := n.state.UpsertCSIVolume(index, req.Volumes); err != nil {
-		n.logger.Error("CSIVolumeRegister failed", "error", err)
-		return err
-	}
-
-	return nil
-}
-
-func (n *nomadFSM) applyCSIVolumeDeregister(buf []byte, index uint64) interface{} {
-	var req structs.CSIVolumeDeregisterRequest
-	if err := structs.Decode(buf, &req); err != nil {
-		panic(fmt.Errorf("failed to decode request: %v", err))
-	}
-	defer metrics.MeasureSince([]string{"nomad", "fsm", "apply_csi_volume_deregister"}, time.Now())
-
-	if err := n.state.CSIVolumeDeregister(index, req.RequestNamespace(), req.VolumeIDs, req.Force); err != nil {
-		n.logger.Error("CSIVolumeDeregister failed", "error", err)
-		return err
-	}
-
-	return nil
-}
-
-func (n *nomadFSM) applyCSIVolumeBatchClaim(buf []byte, index uint64) interface{} {
-	var batch *structs.CSIVolumeClaimBatchRequest
-	if err := structs.Decode(buf, &batch); err != nil {
-		panic(fmt.Errorf("failed to decode request: %v", err))
-	}
-	defer metrics.MeasureSince([]string{"nomad", "fsm", "apply_csi_volume_batch_claim"}, time.Now())
-
-	for _, req := range batch.Claims {
-		err := n.state.CSIVolumeClaim(index, req.RequestNamespace(),
-			req.VolumeID, req.ToClaim())
-		if err != nil {
-			n.logger.Error("CSIVolumeClaim for batch failed", "error", err)
-			return err // note: fails the remaining batch
-		}
-	}
-	return nil
-}
-
-func (n *nomadFSM) applyCSIVolumeClaim(buf []byte, index uint64) interface{} {
-	var req structs.CSIVolumeClaimRequest
-	if err := structs.Decode(buf, &req); err != nil {
-		panic(fmt.Errorf("failed to decode request: %v", err))
-	}
-	defer metrics.MeasureSince([]string{"nomad", "fsm", "apply_csi_volume_claim"}, time.Now())
-
-	if err := n.state.CSIVolumeClaim(index, req.RequestNamespace(), req.VolumeID, req.ToClaim()); err != nil {
-		n.logger.Error("CSIVolumeClaim failed", "error", err)
-		return err
-	}
-	return nil
-}
-
-func (n *nomadFSM) applyCSIPluginDelete(buf []byte, index uint64) interface{} {
-	var req structs.CSIPluginDeleteRequest
-	if err := structs.Decode(buf, &req); err != nil {
-		panic(fmt.Errorf("failed to decode request: %v", err))
-	}
-	defer metrics.MeasureSince([]string{"nomad", "fsm", "apply_csi_plugin_delete"}, time.Now())
-
-	if err := n.state.DeleteCSIPlugin(index, req.ID); err != nil {
-		// "plugin in use" is an error for the state store but not for typical
-		// callers, so reduce log noise by not logging that case here
-		if err.Error() != "plugin in use" {
-			n.logger.Error("DeleteCSIPlugin failed", "error", err)
-		}
-		return err
-	}
-	return nil
 }
 
 // applyNamespaceUpsert is used to upsert a set of namespaces
@@ -1498,7 +1346,7 @@ func (n *nomadFSM) restoreImpl(old io.ReadCloser, filter *FSMFilter) error {
 				return err
 			}
 			if filter.Include(node) {
-				node.Canonicalize() // Handle upgrade paths
+				node.Canonicalize() // Set the default node pool and eligibility
 				if err := restore.NodeRestore(node); err != nil {
 					return err
 				}
@@ -1539,7 +1387,7 @@ func (n *nomadFSM) restoreImpl(old io.ReadCloser, filter *FSMFilter) error {
 				return err
 			}
 			if filter.Include(alloc) {
-				alloc.Canonicalize() // Handle upgrade path
+				alloc.Canonicalize()
 				if err := restore.AllocRestore(alloc); err != nil {
 					return err
 				}
@@ -1686,70 +1534,12 @@ func (n *nomadFSM) restoreImpl(old io.ReadCloser, filter *FSMFilter) error {
 				}
 			}
 
-		case CSIPluginSnapshot:
-			plugin := new(structs.CSIPlugin)
-			if err := dec.Decode(plugin); err != nil {
-				return err
-			}
-			if filter.Include(plugin) {
-				if err := restore.CSIPluginRestore(plugin); err != nil {
-					return err
-				}
-			}
-
-		case CSIVolumeSnapshot:
-			volume := new(structs.CSIVolume)
-			if err := dec.Decode(volume); err != nil {
-				return err
-			}
-			if filter.Include(volume) {
-				if err := restore.CSIVolumeRestore(volume); err != nil {
-					return err
-				}
-			}
-
 		case NamespaceSnapshot:
 			namespace := new(structs.Namespace)
 			if err := dec.Decode(namespace); err != nil {
 				return err
 			}
 			if err := restore.NamespaceRestore(namespace); err != nil {
-				return err
-			}
-
-		// COMPAT(1.0): Allow 1.0-beta clusterers to gracefully handle
-		case EventSinkSnapshot:
-			return nil
-
-		case ServiceRegistrationSnapshot:
-			serviceRegistration := new(structs.ServiceRegistration)
-			if err := dec.Decode(serviceRegistration); err != nil {
-				return err
-			}
-			if filter.Include(serviceRegistration) {
-				// Perform the restoration.
-				if err := restore.ServiceRegistrationRestore(serviceRegistration); err != nil {
-					return err
-				}
-			}
-
-		case VariablesSnapshot:
-			variable := new(structs.VariableEncrypted)
-			if err := dec.Decode(variable); err != nil {
-				return err
-			}
-
-			if err := restore.VariablesRestore(variable); err != nil {
-				return err
-			}
-
-		case VariablesQuotaSnapshot:
-			quota := new(structs.VariablesQuota)
-			if err := dec.Decode(quota); err != nil {
-				return err
-			}
-
-			if err := restore.VariablesQuotaRestore(quota); err != nil {
 				return err
 			}
 
@@ -1821,12 +1611,6 @@ func (n *nomadFSM) restoreImpl(old io.ReadCloser, filter *FSMFilter) error {
 		return err
 	}
 
-	// COMPAT Remove in 0.10
-	// Clean up active deployments that do not have a job
-	if err := n.failLeakedDeployments(newState); err != nil {
-		return err
-	}
-
 	// External code might be calling State(), so we need to synchronize
 	// here to make sure we swap in the new state store atomically.
 	n.stateLock.Lock()
@@ -1838,59 +1622,6 @@ func (n *nomadFSM) restoreImpl(old io.ReadCloser, filter *FSMFilter) error {
 	// because we don't operate on it any more, we just throw it away, so
 	// blocking queries won't see any changes and need to be woken up.
 	stateOld.Abandon()
-
-	return nil
-}
-
-// failLeakedDeployments is used to fail deployments that do not have a job.
-// This state is a broken invariant that should not occur since 0.8.X.
-func (n *nomadFSM) failLeakedDeployments(store *state.StateStore) error {
-	// Scan for deployments that are referencing a job that no longer exists.
-	// This could happen if multiple deployments were created for a given job
-	// and thus the older deployment leaks and then the job is removed.
-	iter, err := store.Deployments(nil, state.SortDefault)
-	if err != nil {
-		return fmt.Errorf("failed to query deployments: %v", err)
-	}
-
-	dindex, err := store.Index("deployment")
-	if err != nil {
-		return fmt.Errorf("couldn't fetch index of deployments table: %v", err)
-	}
-
-	for {
-		raw := iter.Next()
-		if raw == nil {
-			break
-		}
-
-		d := raw.(*structs.Deployment)
-
-		// We are only looking for active deployments where the job no longer
-		// exists
-		if !d.Active() {
-			continue
-		}
-
-		// Find the job
-		job, err := store.JobByID(nil, d.Namespace, d.JobID)
-		if err != nil {
-			return fmt.Errorf("failed to lookup job %s from deployment %q: %v", d.JobID, d.ID, err)
-		}
-
-		// Job exists.
-		if job != nil {
-			continue
-		}
-
-		// Update the deployment to be terminal
-		failed := d.Copy()
-		failed.Status = structs.DeploymentStatusCancelled
-		failed.StatusDescription = structs.DeploymentStatusDescriptionStoppedJob
-		if err := store.UpsertDeployment(dindex, failed); err != nil {
-			return fmt.Errorf("failed to mark leaked deployment %q as failed: %v", failed.ID, err)
-		}
-	}
 
 	return nil
 }
@@ -2017,51 +1748,6 @@ func (n *nomadFSM) applyUpsertScalingEvent(buf []byte, index uint64) interface{}
 	return nil
 }
 
-func (n *nomadFSM) applyUpsertServiceRegistrations(msgType structs.MessageType, buf []byte, index uint64) interface{} {
-	defer metrics.MeasureSince([]string{"nomad", "fsm", "apply_service_registration_upsert"}, time.Now())
-	var req structs.ServiceRegistrationUpsertRequest
-	if err := structs.Decode(buf, &req); err != nil {
-		panic(fmt.Errorf("failed to decode request: %v", err))
-	}
-
-	if err := n.state.UpsertServiceRegistrations(msgType, index, req.Services); err != nil {
-		n.logger.Error("UpsertServiceRegistrations failed", "error", err)
-		return err
-	}
-
-	return nil
-}
-
-func (n *nomadFSM) applyDeleteServiceRegistrationByID(msgType structs.MessageType, buf []byte, index uint64) interface{} {
-	defer metrics.MeasureSince([]string{"nomad", "fsm", "apply_service_registration_delete_id"}, time.Now())
-	var req structs.ServiceRegistrationDeleteByIDRequest
-	if err := structs.Decode(buf, &req); err != nil {
-		panic(fmt.Errorf("failed to decode request: %v", err))
-	}
-
-	if err := n.state.DeleteServiceRegistrationByID(msgType, index, req.RequestNamespace(), req.ID); err != nil {
-		n.logger.Error("DeleteServiceRegistrationByID failed", "error", err)
-		return err
-	}
-
-	return nil
-}
-
-func (n *nomadFSM) applyDeleteServiceRegistrationByNodeID(msgType structs.MessageType, buf []byte, index uint64) interface{} {
-	defer metrics.MeasureSince([]string{"nomad", "fsm", "apply_service_registration_delete_node_id"}, time.Now())
-	var req structs.ServiceRegistrationDeleteByNodeIDRequest
-	if err := structs.Decode(buf, &req); err != nil {
-		panic(fmt.Errorf("failed to decode request: %v", err))
-	}
-
-	if err := n.state.DeleteServiceRegistrationByNodeID(msgType, index, req.NodeID); err != nil {
-		n.logger.Error("DeleteServiceRegistrationByNodeID failed", "error", err)
-		return err
-	}
-
-	return nil
-}
-
 func (n *nomadFSM) applyACLRolesUpsert(msgType structs.MessageType, buf []byte, index uint64) interface{} {
 	defer metrics.MeasureSince([]string{"nomad", "fsm", "apply_acl_role_upsert"}, time.Now())
 	var req structs.ACLRolesUpsertRequest
@@ -2178,29 +1864,6 @@ func (f *FSMFilter) Include(item interface{}) bool {
 	return true
 }
 
-func (n *nomadFSM) applyVariableOperation(msgType structs.MessageType, buf []byte, index uint64) interface{} {
-	var req structs.VarApplyStateRequest
-	if err := structs.Decode(buf, &req); err != nil {
-		panic(fmt.Errorf("failed to decode request: %v", err))
-	}
-	defer metrics.MeasureSinceWithLabels([]string{"nomad", "fsm", "apply_sv_operation"}, time.Now(),
-		[]metrics.Label{{Name: "op", Value: string(req.Op)}})
-	switch req.Op {
-	case structs.VarOpSet:
-		return n.state.VarSet(index, &req)
-	case structs.VarOpDelete:
-		return n.state.VarDelete(index, &req)
-	case structs.VarOpDeleteCAS:
-		return n.state.VarDeleteCAS(index, &req)
-	case structs.VarOpCAS:
-		return n.state.VarSetCAS(index, &req)
-	default:
-		err := fmt.Errorf("Invalid variable operation '%s'", req.Op)
-		n.logger.Warn("Invalid variable operation", "operation", req.Op)
-		return err
-	}
-}
-
 func (n *nomadFSM) applyRootKeyMetaUpsert(msgType structs.MessageType, buf []byte, index uint64) interface{} {
 	defer metrics.MeasureSince([]string{"nomad", "fsm", "apply_root_key_meta_upsert"}, time.Now())
 
@@ -2209,7 +1872,7 @@ func (n *nomadFSM) applyRootKeyMetaUpsert(msgType structs.MessageType, buf []byt
 		panic(fmt.Errorf("failed to decode request: %v", err))
 	}
 
-	if err := n.state.UpsertRootKeyMeta(index, req.RootKeyMeta, req.Rekey); err != nil {
+	if err := n.state.UpsertRootKeyMeta(index, req.RootKeyMeta); err != nil {
 		n.logger.Error("UpsertRootKeyMeta failed", "error", err)
 		return err
 	}
@@ -2309,14 +1972,6 @@ func (s *nomadSnapshot) Persist(sink raft.SnapshotSink) error {
 		sink.Cancel()
 		return err
 	}
-	if err := s.persistCSIPlugins(sink, encoder); err != nil {
-		sink.Cancel()
-		return err
-	}
-	if err := s.persistCSIVolumes(sink, encoder); err != nil {
-		sink.Cancel()
-		return err
-	}
 	if err := s.persistACLPolicies(sink, encoder); err != nil {
 		sink.Cancel()
 		return err
@@ -2334,18 +1989,6 @@ func (s *nomadSnapshot) Persist(sink raft.SnapshotSink) error {
 		return err
 	}
 	if err := s.persistClusterMetadata(sink, encoder); err != nil {
-		sink.Cancel()
-		return err
-	}
-	if err := s.persistServiceRegistrations(sink, encoder); err != nil {
-		sink.Cancel()
-		return err
-	}
-	if err := s.persistVariables(sink, encoder); err != nil {
-		sink.Cancel()
-		return err
-	}
-	if err := s.persistVariablesQuotas(sink, encoder); err != nil {
 		sink.Cancel()
 		return err
 	}
@@ -2853,137 +2496,6 @@ func (s *nomadSnapshot) persistScalingEvents(sink raft.SnapshotSink, encoder *co
 		// Write out a scaling events snapshot
 		sink.Write([]byte{byte(ScalingEventsSnapshot)})
 		if err := encoder.Encode(events); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-func (s *nomadSnapshot) persistCSIPlugins(sink raft.SnapshotSink,
-	encoder *codec.Encoder) error {
-
-	// Get all the CSI plugins
-	ws := memdb.NewWatchSet()
-	plugins, err := s.snap.CSIPlugins(ws)
-	if err != nil {
-		return err
-	}
-
-	for {
-		// Get the next item
-		raw := plugins.Next()
-		if raw == nil {
-			break
-		}
-
-		// Prepare the request struct
-		plugin := raw.(*structs.CSIPlugin)
-
-		// Write out a plugin snapshot
-		sink.Write([]byte{byte(CSIPluginSnapshot)})
-		if err := encoder.Encode(plugin); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-func (s *nomadSnapshot) persistCSIVolumes(sink raft.SnapshotSink,
-	encoder *codec.Encoder) error {
-
-	// Get all the CSI volumes
-	ws := memdb.NewWatchSet()
-	volumes, err := s.snap.CSIVolumes(ws)
-	if err != nil {
-		return err
-	}
-
-	for {
-		// Get the next item
-		raw := volumes.Next()
-		if raw == nil {
-			break
-		}
-
-		// Prepare the request struct
-		volume := raw.(*structs.CSIVolume)
-
-		// Write out a volume snapshot
-		sink.Write([]byte{byte(CSIVolumeSnapshot)})
-		if err := encoder.Encode(volume); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-func (s *nomadSnapshot) persistServiceRegistrations(sink raft.SnapshotSink,
-	encoder *codec.Encoder) error {
-
-	// Get all the service registrations.
-	ws := memdb.NewWatchSet()
-	serviceRegs, err := s.snap.GetServiceRegistrations(ws)
-	if err != nil {
-		return err
-	}
-
-	for {
-		// Get the next item.
-		for raw := serviceRegs.Next(); raw != nil; raw = serviceRegs.Next() {
-
-			// Prepare the request struct.
-			reg := raw.(*structs.ServiceRegistration)
-
-			// Write out a service registration snapshot.
-			sink.Write([]byte{byte(ServiceRegistrationSnapshot)})
-			if err := encoder.Encode(reg); err != nil {
-				return err
-			}
-		}
-		return nil
-	}
-}
-
-func (s *nomadSnapshot) persistVariables(sink raft.SnapshotSink,
-	encoder *codec.Encoder) error {
-
-	ws := memdb.NewWatchSet()
-	variables, err := s.snap.Variables(ws)
-	if err != nil {
-		return err
-	}
-
-	for {
-		raw := variables.Next()
-		if raw == nil {
-			break
-		}
-		variable := raw.(*structs.VariableEncrypted)
-		sink.Write([]byte{byte(VariablesSnapshot)})
-		if err := encoder.Encode(variable); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-func (s *nomadSnapshot) persistVariablesQuotas(sink raft.SnapshotSink,
-	encoder *codec.Encoder) error {
-
-	ws := memdb.NewWatchSet()
-	quotas, err := s.snap.VariablesQuotas(ws)
-	if err != nil {
-		return err
-	}
-
-	for {
-		raw := quotas.Next()
-		if raw == nil {
-			break
-		}
-		dirEntry := raw.(*structs.VariablesQuota)
-		sink.Write([]byte{byte(VariablesQuotaSnapshot)})
-		if err := encoder.Encode(dirEntry); err != nil {
 			return err
 		}
 	}

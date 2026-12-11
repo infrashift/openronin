@@ -4,7 +4,6 @@
 package base
 
 import (
-	"github.com/hashicorp/nomad/plugins/base/proto"
 	"github.com/hashicorp/nomad/plugins/shared/hclspec"
 )
 
@@ -65,37 +64,4 @@ type ClientDriverConfig struct {
 	// ClientMinPort is the lower range of the ports that the client uses for
 	// communicating with plugin subsystems over loopback
 	ClientMinPort uint
-}
-
-func (c *AgentConfig) toProto() *proto.NomadConfig {
-	if c == nil {
-		return nil
-	}
-
-	cfg := &proto.NomadConfig{}
-	if c.Driver != nil {
-
-		cfg.Driver = &proto.NomadDriverConfig{
-			ClientMaxPort: uint32(c.Driver.ClientMaxPort),
-			ClientMinPort: uint32(c.Driver.ClientMinPort),
-		}
-	}
-
-	return cfg
-}
-
-func nomadConfigFromProto(pb *proto.NomadConfig) *AgentConfig {
-	if pb == nil {
-		return nil
-	}
-
-	cfg := &AgentConfig{}
-	if pb.Driver != nil {
-		cfg.Driver = &ClientDriverConfig{
-			ClientMaxPort: uint(pb.Driver.ClientMaxPort),
-			ClientMinPort: uint(pb.Driver.ClientMinPort),
-		}
-	}
-
-	return cfg
 }

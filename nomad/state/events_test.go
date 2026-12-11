@@ -507,8 +507,8 @@ func TestEventsFromChanges_ApplyPlanResultsRequestType(t *testing.T) {
 	msgType := structs.ApplyPlanResultsRequestType
 	req := &structs.ApplyPlanResultsRequest{
 		AllocUpdateRequest: structs.AllocUpdateRequest{
-			Alloc: []*structs.Allocation{alloc, alloc2},
-			Job:   job,
+			AllocsUpdated: []*structs.Allocation{alloc, alloc2},
+			Job:           job,
 		},
 		Deployment: d,
 		EvalID:     eval.ID,
@@ -1009,53 +1009,6 @@ func TestNodeDrainEventFromChanges(t *testing.T) {
 
 	require.Equal(t, structs.NodeSchedulingIneligible, nodeEvent.Node.SchedulingEligibility)
 	require.Equal(t, strat, nodeEvent.Node.DrainStrategy)
-}
-
-func Test_eventsFromChanges_ServiceRegistration(t *testing.T) {
-	ci.Parallel(t)
-	testState := TestStateStoreCfg(t, TestStateStorePublisher(t))
-	defer testState.StopEventBroker()
-
-	// Generate test service registration.
-	service := mock.ServiceRegistrations()[0]
-
-	// Upsert a service registration.
-	writeTxn := testState.db.WriteTxn(10)
-	updated, err := testState.upsertServiceRegistrationTxn(10, writeTxn, service)
-	require.True(t, updated)
-	require.NoError(t, err)
-	writeTxn.Txn.Commit()
-
-	// Pull the events from the stream.
-	registerChange := Changes{Changes: writeTxn.Changes(), Index: 10, MsgType: structs.ServiceRegistrationUpsertRequestType}
-	receivedChange := eventsFromChanges(writeTxn, registerChange)
-
-	// Check the event, and it's payload are what we are expecting.
-	require.Len(t, receivedChange.Events, 1)
-	require.Equal(t, structs.TopicService, receivedChange.Events[0].Topic)
-	require.Equal(t, structs.TypeServiceRegistration, receivedChange.Events[0].Type)
-	require.Equal(t, uint64(10), receivedChange.Events[0].Index)
-
-	eventPayload := receivedChange.Events[0].Payload.(*structs.ServiceRegistrationStreamEvent)
-	require.Equal(t, service, eventPayload.Service)
-
-	// Delete the previously upserted service registration.
-	deleteTxn := testState.db.WriteTxn(20)
-	require.NoError(t, testState.deleteServiceRegistrationByIDTxn(uint64(20), deleteTxn, service.Namespace, service.ID))
-	writeTxn.Txn.Commit()
-
-	// Pull the events from the stream.
-	deregisterChange := Changes{Changes: deleteTxn.Changes(), Index: 20, MsgType: structs.ServiceRegistrationDeleteByIDRequestType}
-	receivedDeleteChange := eventsFromChanges(deleteTxn, deregisterChange)
-
-	// Check the event, and it's payload are what we are expecting.
-	require.Len(t, receivedDeleteChange.Events, 1)
-	require.Equal(t, structs.TopicService, receivedDeleteChange.Events[0].Topic)
-	require.Equal(t, structs.TypeServiceDeregistration, receivedDeleteChange.Events[0].Type)
-	require.Equal(t, uint64(20), receivedDeleteChange.Events[0].Index)
-
-	eventPayload = receivedChange.Events[0].Payload.(*structs.ServiceRegistrationStreamEvent)
-	require.Equal(t, service, eventPayload.Service)
 }
 
 func Test_eventsFromChanges_ACLRole(t *testing.T) {

@@ -292,11 +292,11 @@ job "countdash" {
         # required and a dynamic port will be registered for remote services
         # to connect to Envoy with the name `connect-proxy-<service>`.
         #
-        # By default, Envoy will be run via its official upstream Docker image.
+        # By default, Envoy runs from its official upstream container image.
         sidecar_service {}
       }
     }
-    # The "task" block creates an individual unit of work, such as a Docker
+    # The "task" block creates an individual unit of work, such as a Podman
     # container, web application, or batch processing.
     #
     # For more information and examples on the "task" block, please see
@@ -307,18 +307,18 @@ job "countdash" {
     task "web" {
       # The "driver" parameter specifies the task driver that should be used to
       # run the task.
-      driver = "docker"
+      driver = "podman"
 
       # The "config" block specifies the driver configuration, which is passed
       # directly to the driver to start the task. The details of configurations
       # are specific to each driver, so please see specific driver
       # documentation for more information.
       config {
-        image = "hashicorpdev/counter-api:v3"
+        image = "docker.io/hashicorpdev/counter-api:v3"
 
         # The "auth_soft_fail" configuration instructs Nomad to try public
         # repositories if the task fails to authenticate when pulling images
-        # and the Docker driver has an "auth" configuration block.
+        # and the Podman driver has an "auth" configuration block.
         auth_soft_fail = true
       }
 
@@ -384,7 +384,7 @@ job "countdash" {
     # any task group for each service with a sidecar_service block it contains.
     # A group network will be required and a dynamic port will be registered for
     # remote services to connect to Envoy with the name `connect-proxy-<service>`.
-    # By default, Envoy will be run via its official upstream Docker image.
+    # By default, Envoy runs from its official upstream container image.
     #
     # There are two ways to modify the default behavior:
     #   * Tasks can define a `sidecar_task` block in the `connect` block
@@ -394,7 +394,7 @@ job "countdash" {
     #
     # task "connect-<service>" {
     #   kind   = "connect-proxy:<service>"
-    #   driver = "docker"
+    #   driver = "podman"
 
     #   config {
     #     image = "${meta.connect.sidecar_image}"
@@ -461,7 +461,7 @@ job "countdash" {
     }
 
     task "dashboard" {
-      driver = "docker"
+      driver = "podman"
 
       # The application can take advantage of automatically created
       # environment variables to find the address of its upstream
@@ -471,7 +471,7 @@ job "countdash" {
       }
 
       config {
-        image          = "hashicorpdev/counter-dashboard:v3"
+        image          = "docker.io/hashicorpdev/counter-dashboard:v3"
         auth_soft_fail = true
       }
     }

@@ -207,12 +207,6 @@ func (c *AllocStatusCommand) Run(args []string) int {
 			c.Ui.Output("")
 			c.Ui.Output(formatAllocNetworkInfo(alloc))
 		}
-
-		// add allocation nomad service discovery checks
-		if checkOutput := formatAllocNomadServiceChecks(alloc.ID, client); checkOutput != "" {
-			c.Ui.Output("")
-			c.Ui.Output(checkOutput)
-		}
 	}
 
 	if short {
@@ -368,27 +362,6 @@ func formatAllocNetworkInfo(alloc *api.Allocation) string {
 	return fmt.Sprintf("Allocation Addresses%s:\n%s", mode, formatList(addrs))
 }
 
-func formatAllocNomadServiceChecks(allocID string, client *api.Client) string {
-	statuses, err := client.Allocations().Checks(allocID, nil)
-	if err != nil {
-		return ""
-	} else if len(statuses) == 0 {
-		return ""
-	}
-	results := []string{"Service|Task|Name|Mode|Status"}
-	for _, status := range statuses {
-		task := "(group)"
-		if status.Task != "" {
-			task = status.Task
-		}
-		// check | group | mode | status
-		s := fmt.Sprintf("%s|%s|%s|%s|%s", status.Service, task, status.Check, status.Mode, status.Status)
-		results = append(results, s)
-	}
-	sort.Strings(results[1:])
-	return fmt.Sprintf("Nomad Service Checks:\n%s", formatList(results))
-}
-
 // futureEvalTimePretty returns when the eval is eligible to reschedule
 // relative to current time, based on the WaitUntil field
 func futureEvalTimePretty(evalID string, client *api.Client) string {
@@ -420,7 +393,7 @@ func (c *AllocStatusCommand) outputTaskDetails(alloc *api.Allocation, stats *api
 		c.Ui.Output(c.Colorize().Color(fmt.Sprintf("\n[bold]Task %q%v is %q[reset]", task, lcIndicator, state.State)))
 		c.outputTaskResources(alloc, task, stats, displayStats)
 		c.Ui.Output("")
-		c.outputTaskVolumes(alloc, task, verbose)
+		c.outputTaskVolumes(alloc, task)
 		c.outputTaskStatus(state)
 	}
 }
@@ -576,44 +549,39 @@ func buildDisplayMessage(event *api.TaskEvent) string {
 	return desc
 }
 
+// megabytesToBytes returns mb megabytes as bytes. A negative value becomes 0.
+func megabytesToBytes(mb int64) uint64 {
+	if mb < 0 {
+		return 0
+	}
+	return uint64(mb) * bytesPerMegabyte
+}
+
 // outputTaskResources prints the task resources for the passed task and if
 // displayStats is set, verbose resource usage statistics
 func (c *AllocStatusCommand) outputTaskResources(alloc *api.Allocation, task string, stats *api.AllocResourceUsage, displayStats bool) {
-	resource, ok := alloc.TaskResources[task]
-	if !ok {
+	if alloc.AllocatedResources == nil {
+		return
+	}
+	resource, ok := alloc.AllocatedResources.Tasks[task]
+	if !ok || resource == nil {
 		return
 	}
 
 	c.Ui.Output("Task Resources:")
-	var addr []string
-	for _, nw := range resource.Networks {
-		ports := append(nw.DynamicPorts, nw.ReservedPorts...) //nolint:gocritic
-		for _, port := range ports {
-			addr = append(addr, fmt.Sprintf("%v: %v:%v\n", port.Label, nw.IP, port.Value))
-		}
-	}
-
 	var resourcesOutput []string
 	cpuHeader := "CPU"
-	if resource.Cores != nil && *resource.Cores > 0 {
-		cpuHeader = fmt.Sprintf("CPU (%v cores)", *resource.Cores)
+	if cores := len(resource.Cpu.ReservedCores); cores > 0 {
+		cpuHeader = fmt.Sprintf("CPU (%v cores)", cores)
 	}
-	resourcesOutput = append(resourcesOutput, fmt.Sprintf("%s|Memory|Disk|Addresses", cpuHeader))
-	firstAddr := ""
-	secondAddr := ""
-	if len(addr) > 0 {
-		firstAddr = addr[0]
-	}
-	if len(addr) > 1 {
-		secondAddr = addr[1]
-	}
+	resourcesOutput = append(resourcesOutput, fmt.Sprintf("%s|Memory|Disk", cpuHeader))
 
 	// Display the rolled up stats. If possible prefer the live statistics
-	cpuUsage := strconv.Itoa(*resource.CPU)
-	memUsage := humanize.IBytes(uint64(*resource.MemoryMB * bytesPerMegabyte))
+	cpuUsage := strconv.FormatInt(resource.Cpu.CpuShares, 10)
+	memUsage := humanize.IBytes(megabytesToBytes(resource.Memory.MemoryMB))
 	memMax := ""
-	if max := resource.MemoryMaxMB; max != nil && *max != 0 && *max != *resource.MemoryMB {
-		memMax = "Max: " + humanize.IBytes(uint64(*resource.MemoryMaxMB*bytesPerMegabyte))
+	if maxMB := resource.Memory.MemoryMaxMB; maxMB != 0 && maxMB != resource.Memory.MemoryMB {
+		memMax = "Max: " + humanize.IBytes(megabytesToBytes(maxMB))
 	}
 	var deviceStats []*api.DeviceGroupStats
 
@@ -634,16 +602,12 @@ func (c *AllocStatusCommand) outputTaskResources(alloc *api.Allocation, task str
 			deviceStats = ru.ResourceUsage.DeviceStats
 		}
 	}
-	resourcesOutput = append(resourcesOutput, fmt.Sprintf("%v MHz|%v|%v|%v",
+	resourcesOutput = append(resourcesOutput, fmt.Sprintf("%v MHz|%v|%v",
 		cpuUsage,
 		memUsage,
-		humanize.IBytes(uint64(*alloc.Resources.DiskMB*bytesPerMegabyte)),
-		firstAddr))
-	if memMax != "" || secondAddr != "" {
-		resourcesOutput = append(resourcesOutput, fmt.Sprintf("|%v||%v", memMax, secondAddr))
-	}
-	for i := 2; i < len(addr); i++ {
-		resourcesOutput = append(resourcesOutput, fmt.Sprintf("|||%v", addr[i]))
+		humanize.IBytes(megabytesToBytes(alloc.AllocatedResources.Shared.DiskMB))))
+	if memMax != "" {
+		resourcesOutput = append(resourcesOutput, fmt.Sprintf("|%v|", memMax))
 	}
 	c.Ui.Output(formatListWithSpaces(resourcesOutput))
 
@@ -813,7 +777,7 @@ func lifecycleDisplayName(l *api.TaskLifecycle) string {
 	return l.Hook + sidecar
 }
 
-func (c *AllocStatusCommand) outputTaskVolumes(alloc *api.Allocation, taskName string, verbose bool) {
+func (c *AllocStatusCommand) outputTaskVolumes(alloc *api.Allocation, taskName string) {
 	var task *api.Task
 	var tg *api.TaskGroup
 FOUND:
@@ -831,67 +795,17 @@ FOUND:
 	if len(task.VolumeMounts) == 0 {
 		return
 	}
-	client, err := c.Meta.Client()
-	if err != nil {
-		c.Ui.Error(fmt.Sprintf("Error initializing client: %s", err))
-		return
-	}
-
-	var hostVolumesOutput []string
-	var csiVolumesOutput []string
-	hostVolumesOutput = append(hostVolumesOutput, "ID|Read Only")
-	if verbose {
-		csiVolumesOutput = append(csiVolumesOutput,
-			"Name|ID|Plugin|Provider|Schedulable|Read Only|Mount Options")
-	} else {
-		csiVolumesOutput = append(csiVolumesOutput, "ID|Read Only")
-	}
-
+	hostVolumesOutput := []string{"ID|Read Only"}
 	for _, volMount := range task.VolumeMounts {
 		volReq := tg.Volumes[*volMount.Volume]
-		switch volReq.Type {
-		case api.CSIVolumeTypeHost:
+		if volReq.Type == api.VolumeTypeHost {
 			hostVolumesOutput = append(hostVolumesOutput,
 				fmt.Sprintf("%s|%v", volReq.Name, *volMount.ReadOnly))
-		case api.CSIVolumeTypeCSI:
-			if verbose {
-				source := volReq.Source
-				if volReq.PerAlloc {
-					source = source + api.AllocSuffix(alloc.Name)
-				}
-
-				// there's an extra API call per volume here so we toggle it
-				// off with the -verbose flag
-				vol, _, err := client.CSIVolumes().Info(source, nil)
-				if err != nil {
-					c.Ui.Error(fmt.Sprintf("Error retrieving volume info for %q: %s",
-						volReq.Name, err))
-					continue
-				}
-				csiVolumesOutput = append(csiVolumesOutput,
-					fmt.Sprintf("%s|%s|%s|%s|%v|%v|%s",
-						volReq.Name,
-						vol.ID,
-						vol.PluginID,
-						vol.Provider,
-						vol.Schedulable,
-						volReq.ReadOnly,
-						csiVolMountOption(vol.MountOptions, volReq.MountOptions),
-					))
-			} else {
-				csiVolumesOutput = append(csiVolumesOutput,
-					fmt.Sprintf("%s|%v", volReq.Name, volReq.ReadOnly))
-			}
 		}
 	}
 	if len(hostVolumesOutput) > 1 {
 		c.Ui.Output("Host Volumes:")
 		c.Ui.Output(formatList(hostVolumesOutput))
-		c.Ui.Output("") // line padding to next block
-	}
-	if len(csiVolumesOutput) > 1 {
-		c.Ui.Output("CSI Volumes:")
-		c.Ui.Output(formatList(csiVolumesOutput))
 		c.Ui.Output("") // line padding to next block
 	}
 }

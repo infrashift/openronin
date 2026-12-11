@@ -216,150 +216,190 @@ func (a allocSet) fromKeys(keys ...[]string) allocSet {
 	return from
 }
 
-// filterByTainted takes a set of tainted nodes and filters the allocation set
-// into the following groups:
-// 1. Those that exist on untainted nodes
-// 2. Those exist on nodes that are draining
-// 3. Those that exist on lost nodes or have expired
-// 4. Those that are on nodes that are disconnected, but have not had their ClientState set to unknown
-// 5. Those that are on a node that has reconnected.
-// 6. Those that are in a state that results in a noop.
-func (a allocSet) filterByTainted(taintedNodes map[string]*structs.Node, serverSupportsDisconnectedClients bool, now time.Time) (untainted, migrate, lost, disconnecting, reconnecting, ignore allocSet) {
-	untainted = make(map[string]*structs.Allocation)
-	migrate = make(map[string]*structs.Allocation)
-	lost = make(map[string]*structs.Allocation)
-	disconnecting = make(map[string]*structs.Allocation)
-	reconnecting = make(map[string]*structs.Allocation)
-	ignore = make(map[string]*structs.Allocation)
+// taintedSets holds the groups of allocations that filterByTainted makes.
+type taintedSets struct {
+	// The allocations on nodes that are not tainted.
+	untainted allocSet
+	// The allocations on nodes that drain.
+	migrate allocSet
+	// The allocations on lost nodes, and the expired allocations.
+	lost allocSet
+	// The allocations on disconnected nodes that do not have the client
+	// status unknown yet.
+	disconnecting allocSet
+	// The allocations on nodes that connected again.
+	reconnecting allocSet
+	// The allocations that need no change.
+	ignore allocSet
+}
 
+// taintGroup is the group of taintedSets that an allocation goes into.
+type taintGroup int
+
+const (
+	taintUntainted taintGroup = iota
+	taintMigrate
+	taintLost
+	taintDisconnecting
+	taintReconnecting
+	taintIgnore
+)
+
+// filterByTainted puts each allocation of the set into one group of
+// taintedSets. The tainted nodes and the time decide the group.
+func (a allocSet) filterByTainted(taintedNodes map[string]*structs.Node, now time.Time) taintedSets {
+	sets := taintedSets{
+		untainted:     make(allocSet),
+		migrate:       make(allocSet),
+		lost:          make(allocSet),
+		disconnecting: make(allocSet),
+		reconnecting:  make(allocSet),
+		ignore:        make(allocSet),
+	}
 	for _, alloc := range a {
-		// make sure we don't apply any reconnect logic to task groups
-		// without max_client_disconnect
-		supportsDisconnectedClients := alloc.SupportsDisconnectedClients(serverSupportsDisconnectedClients)
-
-		reconnect := false
-		expired := false
-
-		// Only compute reconnect for unknown, running, and failed since they
-		// need to go through the reconnect logic.
-		if supportsDisconnectedClients &&
-			(alloc.ClientStatus == structs.AllocClientStatusUnknown ||
-				alloc.ClientStatus == structs.AllocClientStatusRunning ||
-				alloc.ClientStatus == structs.AllocClientStatusFailed) {
-			reconnect = alloc.NeedsToReconnect()
-			if reconnect {
-				expired = alloc.Expired(now)
-			}
+		switch taintGroupOf(alloc, taintedNodes, now) {
+		case taintMigrate:
+			sets.migrate[alloc.ID] = alloc
+		case taintLost:
+			sets.lost[alloc.ID] = alloc
+		case taintDisconnecting:
+			sets.disconnecting[alloc.ID] = alloc
+		case taintReconnecting:
+			sets.reconnecting[alloc.ID] = alloc
+		case taintIgnore:
+			sets.ignore[alloc.ID] = alloc
+		case taintUntainted:
+			sets.untainted[alloc.ID] = alloc
 		}
+	}
+	return sets
+}
 
-		// Failed allocs that need to be reconnected must be added to
-		// reconnecting so that they can be handled as a failed reconnect.
-		if supportsDisconnectedClients &&
-			reconnect &&
-			alloc.DesiredStatus == structs.AllocDesiredStatusRun &&
-			alloc.ClientStatus == structs.AllocClientStatusFailed {
-			reconnecting[alloc.ID] = alloc
-			continue
-		}
+// taintGroupOf returns the group of one allocation. The checks run in a
+// fixed order, and the first check that matches gives the group.
+func taintGroupOf(alloc *structs.Allocation, taintedNodes map[string]*structs.Node, now time.Time) taintGroup {
+	// Only a task group with max_client_disconnect uses the reconnect logic.
+	supports := alloc.SupportsDisconnectedClients()
+	reconnect, expired := reconnectState(alloc, supports, now)
 
-		taintedNode, nodeIsTainted := taintedNodes[alloc.NodeID]
-		if taintedNode != nil {
-			// Group disconnecting/reconnecting
-			switch taintedNode.Status {
-			case structs.NodeStatusDisconnected:
-				if supportsDisconnectedClients {
-					// Filter running allocs on a node that is disconnected to be marked as unknown.
-					if alloc.ClientStatus == structs.AllocClientStatusRunning {
-						disconnecting[alloc.ID] = alloc
-						continue
-					}
-					// Filter pending allocs on a node that is disconnected to be marked as lost.
-					if alloc.ClientStatus == structs.AllocClientStatusPending {
-						lost[alloc.ID] = alloc
-						continue
-					}
-				} else {
-					lost[alloc.ID] = alloc
-					continue
-				}
-			case structs.NodeStatusReady:
-				// Filter reconnecting allocs on a node that is now connected.
-				if reconnect {
-					if expired {
-						lost[alloc.ID] = alloc
-						continue
-					}
-					reconnecting[alloc.ID] = alloc
-					continue
-				}
-			default:
-			}
-		}
-
-		// Terminal allocs, if not reconnect, are always untainted as they
-		// should never be migrated.
-		if alloc.TerminalStatus() && !reconnect {
-			untainted[alloc.ID] = alloc
-			continue
-		}
-
-		// Non-terminal allocs that should migrate should always migrate
-		if alloc.DesiredTransition.ShouldMigrate() {
-			migrate[alloc.ID] = alloc
-			continue
-		}
-
-		// Expired unknown allocs are lost
-		if supportsDisconnectedClients && alloc.Expired(now) {
-			lost[alloc.ID] = alloc
-			continue
-		}
-
-		// Ignore unknown allocs that we want to reconnect eventually.
-		if supportsDisconnectedClients &&
-			alloc.ClientStatus == structs.AllocClientStatusUnknown &&
-			alloc.DesiredStatus == structs.AllocDesiredStatusRun {
-			ignore[alloc.ID] = alloc
-			continue
-		}
-
-		// Ignore failed allocs that need to be reconnected and that have been
-		// marked to stop by the server.
-		if supportsDisconnectedClients &&
-			reconnect &&
-			alloc.ClientStatus == structs.AllocClientStatusFailed &&
-			alloc.DesiredStatus == structs.AllocDesiredStatusStop {
-			ignore[alloc.ID] = alloc
-			continue
-		}
-
-		if !nodeIsTainted {
-			// Filter allocs on a node that is now re-connected to be resumed.
-			if reconnect {
-				if expired {
-					lost[alloc.ID] = alloc
-					continue
-				}
-				reconnecting[alloc.ID] = alloc
-				continue
-			}
-
-			// Otherwise, Node is untainted so alloc is untainted
-			untainted[alloc.ID] = alloc
-			continue
-		}
-
-		// Allocs on GC'd (nil) or lost nodes are Lost
-		if taintedNode == nil || taintedNode.TerminalStatus() {
-			lost[alloc.ID] = alloc
-			continue
-		}
-
-		// All other allocs are untainted
-		untainted[alloc.ID] = alloc
+	// A failed allocation that must reconnect goes into the reconnect group,
+	// so that the reconciler handles it as a failed reconnect.
+	if reconnect &&
+		alloc.DesiredStatus == structs.AllocDesiredStatusRun &&
+		alloc.ClientStatus == structs.AllocClientStatusFailed {
+		return taintReconnecting
 	}
 
-	return
+	taintedNode, nodeIsTainted := taintedNodes[alloc.NodeID]
+	if group, ok := groupOnTaintedNode(alloc, taintedNode, supports, reconnect, expired); ok {
+		return group
+	}
+	if group, ok := groupByAllocState(alloc, supports, reconnect, now); ok {
+		return group
+	}
+
+	if !nodeIsTainted {
+		// The node is not tainted. An allocation on a node that connected
+		// again continues, if it is not expired.
+		if reconnect {
+			return reconnectGroup(expired)
+		}
+		return taintUntainted
+	}
+
+	// An allocation on a lost node, or on a node that the garbage collector
+	// removed (nil), goes into the lost group.
+	if taintedNode == nil || taintedNode.TerminalStatus() {
+		return taintLost
+	}
+	return taintUntainted
+}
+
+// reconnectState returns whether the allocation must reconnect and whether
+// its max_client_disconnect time is over. Only an allocation with the client
+// status unknown, run or fail uses the reconnect logic.
+func reconnectState(alloc *structs.Allocation, supports bool, now time.Time) (reconnect, expired bool) {
+	if !supports {
+		return false, false
+	}
+	switch alloc.ClientStatus {
+	case structs.AllocClientStatusUnknown,
+		structs.AllocClientStatusRunning,
+		structs.AllocClientStatusFailed:
+	default:
+		return false, false
+	}
+	reconnect = alloc.NeedsToReconnect()
+	if reconnect {
+		expired = alloc.Expired(now)
+	}
+	return reconnect, expired
+}
+
+// reconnectGroup returns the group of an allocation that must reconnect.
+func reconnectGroup(expired bool) taintGroup {
+	if expired {
+		return taintLost
+	}
+	return taintReconnecting
+}
+
+// groupOnTaintedNode returns the group of an allocation on a disconnected or
+// a reconnected node. It returns false when the node status gives no group.
+func groupOnTaintedNode(alloc *structs.Allocation, node *structs.Node, supports, reconnect, expired bool) (taintGroup, bool) {
+	if node == nil {
+		return taintUntainted, false
+	}
+	switch node.Status {
+	case structs.NodeStatusDisconnected:
+		if !supports {
+			return taintLost, true
+		}
+		switch alloc.ClientStatus {
+		case structs.AllocClientStatusRunning:
+			// The reconciler marks the allocation as unknown.
+			return taintDisconnecting, true
+		case structs.AllocClientStatusPending:
+			return taintLost, true
+		}
+	case structs.NodeStatusReady:
+		if reconnect {
+			return reconnectGroup(expired), true
+		}
+	}
+	return taintUntainted, false
+}
+
+// groupByAllocState returns the group that the status of the allocation
+// gives. It returns false when the status gives no group.
+func groupByAllocState(alloc *structs.Allocation, supports, reconnect bool, now time.Time) (taintGroup, bool) {
+	// A terminal allocation that does not reconnect goes into the untainted
+	// group. It never migrates.
+	if alloc.TerminalStatus() && !reconnect {
+		return taintUntainted, true
+	}
+	if alloc.DesiredTransition.ShouldMigrate() {
+		return taintMigrate, true
+	}
+	if !supports {
+		return taintUntainted, false
+	}
+	if alloc.Expired(now) {
+		return taintLost, true
+	}
+	// Ignore an unknown allocation that reconnects later.
+	if alloc.ClientStatus == structs.AllocClientStatusUnknown &&
+		alloc.DesiredStatus == structs.AllocDesiredStatusRun {
+		return taintIgnore, true
+	}
+	// Ignore a failed allocation that must reconnect and that the server
+	// stops.
+	if reconnect &&
+		alloc.ClientStatus == structs.AllocClientStatusFailed &&
+		alloc.DesiredStatus == structs.AllocDesiredStatusStop {
+		return taintIgnore, true
+	}
+	return taintUntainted, false
 }
 
 // filterByRescheduleable filters the allocation set to return the set of allocations that are either

@@ -35,7 +35,7 @@ OpenRonin starts from Nomad 1.6.1. The binary reports its version in `version/ve
 The code compares the version of a server or a node with Nomad version numbers. If the version changes to 0.1.0 before these comparisons go, OpenRonin turns off features or does not place jobs. Remove or change each comparison before the version changes:
 
 - `ServersMeetMinimumVersion` and the minimum versions in `nomad/leader.go` (0.8.0 to 1.6.0), `nomad/util.go`, `nomad/eval_endpoint.go` and `nomad/core_sched.go`. Phase 2 removes them.
-- The constraint `${attr.nomad.version} >= 1.4.0` that `nomad/job_endpoint_hooks.go` adds to groups with Nomad service checks. Phase 2 removes it with native service discovery.
+- The constraint `${attr.nomad.version} >= 1.4.0` that `nomad/job_endpoint_hooks.go` added to groups with Nomad service checks. Phase 2 removed it with native service discovery.
 - The version check in `scheduler/generic_sched.go` (1.3.0) and the semver check in `scheduler/feasible.go`.
 - The version checks of Consul (`client/fingerprint/consul.go`, `command/agent/consul/version_checker.go`) compare Consul versions. They do not change.
 

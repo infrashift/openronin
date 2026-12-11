@@ -1273,6 +1273,12 @@ func (c *ServiceClient) RegisterWorkload(workload *serviceregistration.WorkloadS
 //
 // DriverNetwork must not change between invocations for the same allocation.
 func (c *ServiceClient) UpdateWorkload(old, newWorkload *serviceregistration.WorkloadServices) error {
+	// Do nothing when there are no old and no new services. Before ADR-0007,
+	// the provider wrapper did this check.
+	if len(old.Services) == 0 && len(newWorkload.Services) == 0 {
+		return nil
+	}
+
 	ops := new(operations)
 	regs := new(serviceregistration.ServiceRegistrations)
 	regs.Services = make(map[string]*serviceregistration.ServiceRegistration, len(newWorkload.Services))

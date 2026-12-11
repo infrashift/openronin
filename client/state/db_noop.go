@@ -6,10 +6,6 @@ package state
 import (
 	arstate "github.com/hashicorp/nomad/client/allocrunner/state"
 	"github.com/hashicorp/nomad/client/allocrunner/taskrunner/state"
-	dmstate "github.com/hashicorp/nomad/client/devicemanager/state"
-	"github.com/hashicorp/nomad/client/dynamicplugins"
-	driverstate "github.com/hashicorp/nomad/client/pluginmanager/drivermanager/state"
-	"github.com/hashicorp/nomad/client/serviceregistration/checks"
 	cstructs "github.com/hashicorp/nomad/client/structs"
 	"github.com/hashicorp/nomad/nomad/structs"
 )
@@ -21,7 +17,8 @@ func (n NoopDB) Name() string {
 	return "noopdb"
 }
 
-func (n NoopDB) Upgrade() error {
+// CheckVersion returns nil. The database has no layout version.
+func (n NoopDB) CheckVersion() error {
 	return nil
 }
 
@@ -55,12 +52,6 @@ func (n NoopDB) PutAcknowledgedState(allocID string, state *arstate.State, opts 
 
 func (n NoopDB) GetAcknowledgedState(allocID string) (*arstate.State, error) { return nil, nil }
 
-func (n NoopDB) PutAllocVolumes(allocID string, state *arstate.AllocVolumes, opts ...WriteOption) error {
-	return nil
-}
-
-func (n NoopDB) GetAllocVolumes(allocID string) (*arstate.AllocVolumes, error) { return nil, nil }
-
 func (n NoopDB) GetTaskRunnerState(allocID string, taskName string) (*state.LocalState, *structs.TaskState, error) {
 	return nil, nil, nil
 }
@@ -78,46 +69,6 @@ func (n NoopDB) DeleteTaskBucket(allocID, taskName string) error {
 }
 
 func (n NoopDB) DeleteAllocationBucket(allocID string, opts ...WriteOption) error {
-	return nil
-}
-
-func (n NoopDB) PutDevicePluginState(ps *dmstate.PluginState) error {
-	return nil
-}
-
-func (n NoopDB) GetDevicePluginState() (*dmstate.PluginState, error) {
-	return nil, nil
-}
-
-func (n NoopDB) PutDriverPluginState(ps *driverstate.PluginState) error {
-	return nil
-}
-
-func (n NoopDB) GetDriverPluginState() (*driverstate.PluginState, error) {
-	return nil, nil
-}
-
-func (n NoopDB) PutDynamicPluginRegistryState(ps *dynamicplugins.RegistryState) error {
-	return nil
-}
-
-func (n NoopDB) GetDynamicPluginRegistryState() (*dynamicplugins.RegistryState, error) {
-	return nil, nil
-}
-
-func (n NoopDB) PutCheckResult(allocID string, qr *structs.CheckQueryResult) error {
-	return nil
-}
-
-func (n NoopDB) GetCheckResults() (checks.ClientResults, error) {
-	return nil, nil
-}
-
-func (n NoopDB) DeleteCheckResults(allocID string, checkIDs []structs.CheckID) error {
-	return nil
-}
-
-func (n NoopDB) PurgeCheckResults(allocID string) error {
 	return nil
 }
 

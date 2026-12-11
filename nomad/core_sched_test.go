@@ -29,7 +29,7 @@ func TestCoreScheduler_EvalGC(t *testing.T) {
 	defer cleanupS1()
 	testutil.WaitForLeader(t, s1.RPC)
 
-	// COMPAT Remove in 0.6: Reset the FSM time table since we reconcile which sets index 0
+	// Reset the FSM time table: the reconcile of the leader sets index 0
 	s1.fsm.timetable.table = make([]TimeTableEntry, 1, 10)
 
 	// Insert "dead" eval
@@ -122,7 +122,7 @@ func TestCoreScheduler_EvalGC_ReschedulingAllocs(t *testing.T) {
 	defer cleanupS1()
 	testutil.WaitForLeader(t, s1.RPC)
 
-	// COMPAT Remove in 0.6: Reset the FSM time table since we reconcile which sets index 0
+	// Reset the FSM time table: the reconcile of the leader sets index 0
 	s1.fsm.timetable.table = make([]TimeTableEntry, 1, 10)
 
 	// Insert "dead" eval
@@ -226,7 +226,7 @@ func TestCoreScheduler_EvalGC_StoppedJob_Reschedulable(t *testing.T) {
 	defer cleanupS1()
 	testutil.WaitForLeader(t, s1.RPC)
 
-	// COMPAT Remove in 0.6: Reset the FSM time table since we reconcile which sets index 0
+	// Reset the FSM time table: the reconcile of the leader sets index 0
 	s1.fsm.timetable.table = make([]TimeTableEntry, 1, 10)
 
 	// Insert "dead" eval
@@ -306,7 +306,7 @@ func TestCoreScheduler_EvalGC_Batch(t *testing.T) {
 	defer cleanupS1()
 	testutil.WaitForLeader(t, s1.RPC)
 
-	// COMPAT Remove in 0.6: Reset the FSM time table since we reconcile which sets index 0
+	// Reset the FSM time table: the reconcile of the leader sets index 0
 	s1.fsm.timetable.table = make([]TimeTableEntry, 2, 10)
 
 	var jobModifyIdx uint64 = 1000
@@ -620,7 +620,7 @@ func TestCoreScheduler_EvalGC_Partial(t *testing.T) {
 	defer cleanupS1()
 	testutil.WaitForLeader(t, s1.RPC)
 
-	// COMPAT Remove in 0.6: Reset the FSM time table since we reconcile which sets index 0
+	// Reset the FSM time table: the reconcile of the leader sets index 0
 	s1.fsm.timetable.table = make([]TimeTableEntry, 1, 10)
 
 	// Insert "dead" eval
@@ -744,7 +744,7 @@ func TestCoreScheduler_EvalGC_Force(t *testing.T) {
 			defer cleanup()
 			testutil.WaitForLeader(t, server.RPC)
 
-			// COMPAT Remove in 0.6: Reset the FSM time table since we reconcile which sets index 0
+			// Reset the FSM time table: the reconcile of the leader sets index 0
 			server.fsm.timetable.table = make([]TimeTableEntry, 1, 10)
 
 			// Insert "dead" eval
@@ -827,7 +827,7 @@ func TestCoreScheduler_NodeGC(t *testing.T) {
 			defer cleanup()
 			testutil.WaitForLeader(t, server.RPC)
 
-			// COMPAT Remove in 0.6: Reset the FSM time table since we reconcile which sets index 0
+			// Reset the FSM time table: the reconcile of the leader sets index 0
 			server.fsm.timetable.table = make([]TimeTableEntry, 1, 10)
 
 			// Insert "dead" node
@@ -877,7 +877,7 @@ func TestCoreScheduler_NodeGC_TerminalAllocs(t *testing.T) {
 	defer cleanupS1()
 	testutil.WaitForLeader(t, s1.RPC)
 
-	// COMPAT Remove in 0.6: Reset the FSM time table since we reconcile which sets index 0
+	// Reset the FSM time table: the reconcile of the leader sets index 0
 	s1.fsm.timetable.table = make([]TimeTableEntry, 1, 10)
 
 	// Insert "dead" node
@@ -933,7 +933,7 @@ func TestCoreScheduler_NodeGC_RunningAllocs(t *testing.T) {
 	defer cleanupS1()
 	testutil.WaitForLeader(t, s1.RPC)
 
-	// COMPAT Remove in 0.6: Reset the FSM time table since we reconcile which sets index 0
+	// Reset the FSM time table: the reconcile of the leader sets index 0
 	s1.fsm.timetable.table = make([]TimeTableEntry, 1, 10)
 
 	// Insert "dead" node
@@ -991,7 +991,7 @@ func TestCoreScheduler_NodeGC_Force(t *testing.T) {
 	defer cleanupS1()
 	testutil.WaitForLeader(t, s1.RPC)
 
-	// COMPAT Remove in 0.6: Reset the FSM time table since we reconcile which sets index 0
+	// Reset the FSM time table: the reconcile of the leader sets index 0
 	s1.fsm.timetable.table = make([]TimeTableEntry, 1, 10)
 
 	// Insert "dead" node
@@ -1035,7 +1035,7 @@ func TestCoreScheduler_JobGC_OutstandingEvals(t *testing.T) {
 	defer cleanupS1()
 	testutil.WaitForLeader(t, s1.RPC)
 
-	// COMPAT Remove in 0.6: Reset the FSM time table since we reconcile which sets index 0
+	// Reset the FSM time table: the reconcile of the leader sets index 0
 	s1.fsm.timetable.table = make([]TimeTableEntry, 1, 10)
 
 	// Insert job.
@@ -1159,7 +1159,7 @@ func TestCoreScheduler_JobGC_OutstandingAllocs(t *testing.T) {
 	defer cleanupS1()
 	testutil.WaitForLeader(t, s1.RPC)
 
-	// COMPAT Remove in 0.6: Reset the FSM time table since we reconcile which sets index 0
+	// Reset the FSM time table: the reconcile of the leader sets index 0
 	s1.fsm.timetable.table = make([]TimeTableEntry, 1, 10)
 
 	// Insert job.
@@ -1305,7 +1305,7 @@ func TestCoreScheduler_JobGC_OneShot(t *testing.T) {
 	defer cleanupS1()
 	testutil.WaitForLeader(t, s1.RPC)
 
-	// COMPAT Remove in 0.6: Reset the FSM time table since we reconcile which sets index 0
+	// Reset the FSM time table: the reconcile of the leader sets index 0
 	s1.fsm.timetable.table = make([]TimeTableEntry, 1, 10)
 
 	// Insert job.
@@ -1418,7 +1418,7 @@ func TestCoreScheduler_JobGC_Stopped(t *testing.T) {
 	defer cleanupS1()
 	testutil.WaitForLeader(t, s1.RPC)
 
-	// COMPAT Remove in 0.6: Reset the FSM time table since we reconcile which sets index 0
+	// Reset the FSM time table: the reconcile of the leader sets index 0
 	s1.fsm.timetable.table = make([]TimeTableEntry, 1, 10)
 
 	// Insert job.
@@ -1526,7 +1526,7 @@ func TestCoreScheduler_JobGC_Force(t *testing.T) {
 			defer cleanup()
 			testutil.WaitForLeader(t, server.RPC)
 
-			// COMPAT Remove in 0.6: Reset the FSM time table since we reconcile which sets index 0
+			// Reset the FSM time table: the reconcile of the leader sets index 0
 			server.fsm.timetable.table = make([]TimeTableEntry, 1, 10)
 
 			// Insert job.
@@ -1591,7 +1591,7 @@ func TestCoreScheduler_JobGC_Parameterized(t *testing.T) {
 	defer cleanupS1()
 	testutil.WaitForLeader(t, s1.RPC)
 
-	// COMPAT Remove in 0.6: Reset the FSM time table since we reconcile which sets index 0
+	// Reset the FSM time table: the reconcile of the leader sets index 0
 	s1.fsm.timetable.table = make([]TimeTableEntry, 1, 10)
 
 	// Insert a parameterized job.
@@ -1671,7 +1671,7 @@ func TestCoreScheduler_JobGC_Periodic(t *testing.T) {
 	defer cleanupS1()
 	testutil.WaitForLeader(t, s1.RPC)
 
-	// COMPAT Remove in 0.6: Reset the FSM time table since we reconcile which sets index 0
+	// Reset the FSM time table: the reconcile of the leader sets index 0
 	s1.fsm.timetable.table = make([]TimeTableEntry, 1, 10)
 
 	// Insert a parameterized job.
@@ -1746,7 +1746,7 @@ func TestCoreScheduler_DeploymentGC(t *testing.T) {
 	testutil.WaitForLeader(t, s1.RPC)
 	assert := assert.New(t)
 
-	// COMPAT Remove in 0.6: Reset the FSM time table since we reconcile which sets index 0
+	// Reset the FSM time table: the reconcile of the leader sets index 0
 	s1.fsm.timetable.table = make([]TimeTableEntry, 1, 10)
 
 	// Insert an active, terminal, and terminal with allocations deployment
@@ -1804,7 +1804,7 @@ func TestCoreScheduler_DeploymentGC_Force(t *testing.T) {
 			testutil.WaitForLeader(t, server.RPC)
 			assert := assert.New(t)
 
-			// COMPAT Remove in 0.6: Reset the FSM time table since we reconcile which sets index 0
+			// Reset the FSM time table: the reconcile of the leader sets index 0
 			server.fsm.timetable.table = make([]TimeTableEntry, 1, 10)
 
 			// Insert terminal and active deployment
@@ -1842,7 +1842,7 @@ func TestCoreScheduler_PartitionEvalReap(t *testing.T) {
 	defer cleanupS1()
 	testutil.WaitForLeader(t, s1.RPC)
 
-	// COMPAT Remove in 0.6: Reset the FSM time table since we reconcile which sets index 0
+	// Reset the FSM time table: the reconcile of the leader sets index 0
 	s1.fsm.timetable.table = make([]TimeTableEntry, 1, 10)
 
 	// Create a core scheduler
@@ -1884,7 +1884,7 @@ func TestCoreScheduler_PartitionDeploymentReap(t *testing.T) {
 	defer cleanupS1()
 	testutil.WaitForLeader(t, s1.RPC)
 
-	// COMPAT Remove in 0.6: Reset the FSM time table since we reconcile which sets index 0
+	// Reset the FSM time table: the reconcile of the leader sets index 0
 	s1.fsm.timetable.table = make([]TimeTableEntry, 1, 10)
 
 	// Create a core scheduler
@@ -2186,268 +2186,6 @@ func TestAllocation_GCEligible(t *testing.T) {
 	require.True(t, allocGCEligible(alloc, nil, time.Now(), 1000))
 }
 
-func TestCoreScheduler_CSIPluginGC(t *testing.T) {
-	ci.Parallel(t)
-
-	srv, cleanupSRV := TestServer(t, nil)
-	defer cleanupSRV()
-	testutil.WaitForLeader(t, srv.RPC)
-
-	srv.fsm.timetable.table = make([]TimeTableEntry, 1, 10)
-
-	deleteNodes := state.CreateTestCSIPlugin(srv.fsm.State(), "foo")
-	defer deleteNodes()
-	store := srv.fsm.State()
-
-	// Update the time tables to make this work
-	tt := srv.fsm.TimeTable()
-	index := uint64(2000)
-	tt.Witness(index, time.Now().UTC().Add(-1*srv.config.CSIPluginGCThreshold))
-
-	// Create a core scheduler
-	snap, err := store.Snapshot()
-	require.NoError(t, err)
-	core := NewCoreScheduler(srv, snap)
-
-	// Attempt the GC
-	index++
-	gc := srv.coreJobEval(structs.CoreJobCSIPluginGC, index)
-	require.NoError(t, core.Process(gc))
-
-	// Should not be gone (plugin in use)
-	ws := memdb.NewWatchSet()
-	plug, err := store.CSIPluginByID(ws, "foo")
-	require.NotNil(t, plug)
-	require.NoError(t, err)
-
-	// Empty the plugin
-	plug = plug.Copy()
-	plug.Controllers = map[string]*structs.CSIInfo{}
-	plug.Nodes = map[string]*structs.CSIInfo{}
-
-	index++
-	err = store.UpsertCSIPlugin(index, plug)
-	require.NoError(t, err)
-
-	// Retry
-	index++
-	gc = srv.coreJobEval(structs.CoreJobCSIPluginGC, index)
-	require.NoError(t, core.Process(gc))
-
-	// Should be gone
-	plug, err = store.CSIPluginByID(ws, "foo")
-	require.Nil(t, plug)
-	require.NoError(t, err)
-}
-
-func TestCoreScheduler_CSIVolumeClaimGC(t *testing.T) {
-	srv, shutdown := TestServer(t, func(c *Config) {
-		c.NumSchedulers = 0 // Prevent automatic dequeue
-	})
-
-	defer shutdown()
-	testutil.WaitForLeader(t, srv.RPC)
-	codec := rpcClient(t, srv)
-
-	index := uint64(1)
-	volID := uuid.Generate()
-	ns := structs.DefaultNamespace
-	pluginID := "foo"
-
-	store := srv.fsm.State()
-	ws := memdb.NewWatchSet()
-
-	index, _ = store.LatestIndex()
-
-	// Create client node and plugin
-	node := mock.Node()
-	node.Attributes["nomad.version"] = "0.11.0" // needs client RPCs
-	node.CSINodePlugins = map[string]*structs.CSIInfo{
-		pluginID: {
-			PluginID: pluginID,
-			Healthy:  true,
-			NodeInfo: &structs.CSINodeInfo{},
-		},
-	}
-	index++
-	err := store.UpsertNode(structs.MsgTypeTestSetup, index, node)
-	require.NoError(t, err)
-
-	// *Important*: for volume writes in this test we must use RPCs
-	// rather than StateStore methods directly, or the blocking query
-	// in volumewatcher won't get the final update for GC because it's
-	// watching on a different store at that point
-
-	// Register a volume
-	vols := []*structs.CSIVolume{{
-		ID:         volID,
-		Namespace:  ns,
-		PluginID:   pluginID,
-		Topologies: []*structs.CSITopology{},
-		RequestedCapabilities: []*structs.CSIVolumeCapability{{
-			AccessMode:     structs.CSIVolumeAccessModeMultiNodeSingleWriter,
-			AttachmentMode: structs.CSIVolumeAttachmentModeFilesystem,
-		}},
-	}}
-	volReq := &structs.CSIVolumeRegisterRequest{Volumes: vols}
-	volReq.Namespace = ns
-	volReq.Region = srv.config.Region
-
-	err = msgpackrpc.CallWithCodec(codec, "CSIVolume.Register",
-		volReq, &structs.CSIVolumeRegisterResponse{})
-	require.NoError(t, err)
-
-	// Create a job with two allocs that claim the volume.
-	// We use two allocs here, one of which is not running, so
-	// that we can assert the volumewatcher has made one
-	// complete pass (and removed the 2nd alloc) before we
-	// run the GC
-	eval := mock.Eval()
-	eval.Status = structs.EvalStatusFailed
-	index++
-	store.UpsertJobSummary(index, mock.JobSummary(eval.JobID))
-	index++
-	err = store.UpsertEvals(structs.MsgTypeTestSetup, index, []*structs.Evaluation{eval})
-	require.Nil(t, err)
-
-	job := mock.Job()
-	job.ID = eval.JobID
-	job.Status = structs.JobStatusRunning
-	index++
-	err = store.UpsertJob(structs.MsgTypeTestSetup, index, nil, job)
-	require.NoError(t, err)
-
-	alloc1, alloc2 := mock.Alloc(), mock.Alloc()
-	alloc1.NodeID = node.ID
-	alloc1.ClientStatus = structs.AllocClientStatusRunning
-	alloc1.Job = job
-	alloc1.JobID = job.ID
-	alloc1.EvalID = eval.ID
-
-	alloc2.NodeID = node.ID
-	alloc2.ClientStatus = structs.AllocClientStatusComplete
-	alloc2.DesiredStatus = structs.AllocDesiredStatusStop
-	alloc2.Job = job
-	alloc2.JobID = job.ID
-	alloc2.EvalID = eval.ID
-
-	summary := mock.JobSummary(alloc1.JobID)
-	index++
-	require.NoError(t, store.UpsertJobSummary(index, summary))
-	summary = mock.JobSummary(alloc2.JobID)
-	index++
-	require.NoError(t, store.UpsertJobSummary(index, summary))
-	index++
-	require.NoError(t, store.UpsertAllocs(structs.MsgTypeTestSetup, index, []*structs.Allocation{alloc1, alloc2}))
-
-	req := &structs.CSIVolumeClaimRequest{
-		VolumeID:       volID,
-		AllocationID:   alloc1.ID,
-		NodeID:         uuid.Generate(), // doesn't exist so we don't get errors trying to unmount volumes from it
-		Claim:          structs.CSIVolumeClaimWrite,
-		AccessMode:     structs.CSIVolumeAccessModeMultiNodeMultiWriter,
-		AttachmentMode: structs.CSIVolumeAttachmentModeFilesystem,
-		State:          structs.CSIVolumeClaimStateTaken,
-		WriteRequest: structs.WriteRequest{
-			Namespace: ns,
-			Region:    srv.config.Region,
-		},
-	}
-	err = msgpackrpc.CallWithCodec(codec, "CSIVolume.Claim",
-		req, &structs.CSIVolumeClaimResponse{})
-	require.NoError(t, err, "write claim should succeed")
-
-	req.AllocationID = alloc2.ID
-	req.State = structs.CSIVolumeClaimStateUnpublishing
-
-	err = msgpackrpc.CallWithCodec(codec, "CSIVolume.Claim",
-		req, &structs.CSIVolumeClaimResponse{})
-	require.NoError(t, err, "unpublishing claim should succeed")
-
-	require.Eventually(t, func() bool {
-		vol, err := store.CSIVolumeByID(ws, ns, volID)
-		require.NoError(t, err)
-		return len(vol.WriteClaims) == 1 &&
-			len(vol.WriteAllocs) == 1 &&
-			len(vol.PastClaims) == 0
-	}, time.Second*1, 100*time.Millisecond,
-		"volumewatcher should have released unpublishing claim without GC")
-
-	// At this point we can guarantee that volumewatcher is waiting
-	// for new work. Delete allocation and job so that the next pass
-	// thru volumewatcher has more work to do
-	index, _ = store.LatestIndex()
-	index++
-	err = store.DeleteJob(index, ns, job.ID)
-	require.NoError(t, err)
-	index, _ = store.LatestIndex()
-	index++
-	err = store.DeleteEval(index, []string{eval.ID}, []string{alloc1.ID}, false)
-	require.NoError(t, err)
-
-	// Create a core scheduler and attempt the volume claim GC
-	snap, err := store.Snapshot()
-	require.NoError(t, err)
-
-	core := NewCoreScheduler(srv, snap)
-
-	index, _ = snap.LatestIndex()
-	index++
-	gc := srv.coreJobEval(structs.CoreJobForceGC, index)
-	c := core.(*CoreScheduler)
-	require.NoError(t, c.csiVolumeClaimGC(gc))
-
-	// the only remaining claim is for a deleted alloc with no path to
-	// the non-existent node, so volumewatcher will release the
-	// remaining claim
-	require.Eventually(t, func() bool {
-		vol, _ := store.CSIVolumeByID(ws, ns, volID)
-		return len(vol.WriteClaims) == 0 &&
-			len(vol.WriteAllocs) == 0 &&
-			len(vol.PastClaims) == 0
-	}, time.Second*2, 10*time.Millisecond, "claims were not released")
-
-}
-
-func TestCoreScheduler_CSIBadState_ClaimGC(t *testing.T) {
-	ci.Parallel(t)
-
-	srv, shutdown := TestServer(t, func(c *Config) {
-		c.NumSchedulers = 0 // Prevent automatic dequeue
-	})
-
-	defer shutdown()
-	testutil.WaitForLeader(t, srv.RPC)
-
-	err := state.TestBadCSIState(t, srv.State())
-	require.NoError(t, err)
-
-	snap, err := srv.State().Snapshot()
-	require.NoError(t, err)
-	core := NewCoreScheduler(srv, snap)
-
-	index, _ := srv.State().LatestIndex()
-	index++
-	gc := srv.coreJobEval(structs.CoreJobForceGC, index)
-	c := core.(*CoreScheduler)
-	require.NoError(t, c.csiVolumeClaimGC(gc))
-
-	require.Eventually(t, func() bool {
-		vol, _ := srv.State().CSIVolumeByID(nil,
-			structs.DefaultNamespace, "csi-volume-nfs0")
-		if len(vol.PastClaims) != 2 {
-			return false
-		}
-		for _, claim := range vol.PastClaims {
-			if claim.State != structs.CSIVolumeClaimStateUnpublishing {
-				return false
-			}
-		}
-		return true
-	}, time.Second*5, 10*time.Millisecond, "invalid claims should be marked for GC")
-
-}
-
 // TestCoreScheduler_RootKeyGC exercises root key GC
 func TestCoreScheduler_RootKeyGC(t *testing.T) {
 	ci.Parallel(t)
@@ -2468,26 +2206,12 @@ func TestCoreScheduler_RootKeyGC(t *testing.T) {
 	// insert an "old" inactive key
 	key1 := structs.NewRootKeyMeta()
 	key1.SetInactive()
-	require.NoError(t, store.UpsertRootKeyMeta(600, key1, false))
-
-	// insert an "old" and inactive key with a variable that's using it
-	key2 := structs.NewRootKeyMeta()
-	key2.SetInactive()
-	require.NoError(t, store.UpsertRootKeyMeta(700, key2, false))
-
-	variable := mock.VariableEncrypted()
-	variable.KeyID = key2.KeyID
-
-	setResp := store.VarSet(601, &structs.VarApplyStateRequest{
-		Op:  structs.VarOpSet,
-		Var: variable,
-	})
-	require.NoError(t, setResp.Error)
+	require.NoError(t, store.UpsertRootKeyMeta(600, key1))
 
 	// insert an "old" key that's inactive but being used by an alloc
 	key3 := structs.NewRootKeyMeta()
 	key3.SetInactive()
-	require.NoError(t, store.UpsertRootKeyMeta(800, key3, false))
+	require.NoError(t, store.UpsertRootKeyMeta(800, key3))
 
 	// insert the allocation using key3
 	alloc := mock.Alloc()
@@ -2499,7 +2223,7 @@ func TestCoreScheduler_RootKeyGC(t *testing.T) {
 	// insert an "old" key that's inactive but being used by an alloc
 	key4 := structs.NewRootKeyMeta()
 	key4.SetInactive()
-	require.NoError(t, store.UpsertRootKeyMeta(900, key4, false))
+	require.NoError(t, store.UpsertRootKeyMeta(900, key4))
 
 	// insert the dead allocation using key4
 	alloc2 := mock.Alloc()
@@ -2516,7 +2240,7 @@ func TestCoreScheduler_RootKeyGC(t *testing.T) {
 	// insert a "new" but inactive key
 	key5 := structs.NewRootKeyMeta()
 	key5.SetInactive()
-	require.NoError(t, store.UpsertRootKeyMeta(1500, key5, false))
+	require.NoError(t, store.UpsertRootKeyMeta(1500, key5))
 
 	// run the core job
 	snap, err := store.Snapshot()
@@ -2535,10 +2259,6 @@ func TestCoreScheduler_RootKeyGC(t *testing.T) {
 	require.NoError(t, err)
 	require.Nil(t, key, "old and unused inactive key should have been GCd")
 
-	key, err = store.RootKeyMetaByID(ws, key2.KeyID)
-	require.NoError(t, err)
-	require.NotNil(t, key, "old key should not have been GCd if still in use")
-
 	key, err = store.RootKeyMetaByID(ws, key3.KeyID)
 	require.NoError(t, err)
 	require.NotNil(t, key, "old key used to sign a live alloc should not have been GCd")
@@ -2550,71 +2270,6 @@ func TestCoreScheduler_RootKeyGC(t *testing.T) {
 	key, err = store.RootKeyMetaByID(ws, key5.KeyID)
 	require.NoError(t, err)
 	require.NotNil(t, key, "new key should not have been GCd")
-
-}
-
-// TestCoreScheduler_VariablesRekey exercises variables rekeying
-func TestCoreScheduler_VariablesRekey(t *testing.T) {
-	ci.Parallel(t)
-
-	srv, cleanup := TestServer(t, nil)
-	defer cleanup()
-	testutil.WaitForLeader(t, srv.RPC)
-
-	store := srv.fsm.State()
-	key0, err := store.GetActiveRootKeyMeta(nil)
-	require.NotNil(t, key0, "expected keyring to be bootstapped")
-	require.NoError(t, err)
-
-	for i := 0; i < 3; i++ {
-		req := &structs.VariablesApplyRequest{
-			Op:           structs.VarOpSet,
-			Var:          mock.Variable(),
-			WriteRequest: structs.WriteRequest{Region: srv.config.Region},
-		}
-		resp := &structs.VariablesApplyResponse{}
-		require.NoError(t, srv.RPC("Variables.Apply", req, resp))
-	}
-
-	rotateReq := &structs.KeyringRotateRootKeyRequest{
-		WriteRequest: structs.WriteRequest{
-			Region: srv.config.Region,
-		},
-	}
-	var rotateResp structs.KeyringRotateRootKeyResponse
-	require.NoError(t, srv.RPC("Keyring.Rotate", rotateReq, &rotateResp))
-
-	for i := 0; i < 3; i++ {
-		req := &structs.VariablesApplyRequest{
-			Op:           structs.VarOpSet,
-			Var:          mock.Variable(),
-			WriteRequest: structs.WriteRequest{Region: srv.config.Region},
-		}
-		resp := &structs.VariablesApplyResponse{}
-		require.NoError(t, srv.RPC("Variables.Apply", req, resp))
-	}
-
-	rotateReq.Full = true
-	require.NoError(t, srv.RPC("Keyring.Rotate", rotateReq, &rotateResp))
-	newKeyID := rotateResp.Key.KeyID
-
-	require.Eventually(t, func() bool {
-		ws := memdb.NewWatchSet()
-		iter, err := store.Variables(ws)
-		require.NoError(t, err)
-		for {
-			raw := iter.Next()
-			if raw == nil {
-				break
-			}
-			variable := raw.(*structs.VariableEncrypted)
-			if variable.KeyID != newKeyID {
-				return false
-			}
-		}
-		return true
-	}, time.Second*5, 100*time.Millisecond,
-		"variable rekey should be complete")
 
 }
 
@@ -2639,7 +2294,7 @@ func TestCoreScheduler_FailLoop(t *testing.T) {
 
 	// Enqueue a core job eval that can never succeed because it was enqueued
 	// by another leader that's now gone
-	expected := srv.coreJobEval(structs.CoreJobCSIPluginGC, 100)
+	expected := srv.coreJobEval(structs.CoreJobDeploymentGC, 100)
 	expected.LeaderACL = "nonsense"
 	srv.evalBroker.Enqueue(expected)
 

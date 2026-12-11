@@ -46,10 +46,6 @@ func TestTopic_String(t *testing.T) {
 			expectedOutput: "NodePool",
 		},
 		{
-			inputTopic:     TopicService,
-			expectedOutput: "Service",
-		},
-		{
 			inputTopic:     TopicAll,
 			expectedOutput: "*",
 		},
@@ -317,18 +313,6 @@ func TestEventStream_PayloadValueHelpers(t *testing.T) {
 					Name:        "prod",
 					Description: "prod pool",
 				}, n)
-			},
-		},
-		{
-			desc:  "service",
-			input: []byte(`{"Topic": "Service", "Payload": {"Service":{"ID":"some-service-id","Namespace":"some-service-namespace-id","Datacenter":"us-east-1a"}}}`),
-			expectFn: func(t *testing.T, event Event) {
-				must.Eq(t, TopicService, event.Topic)
-				a, err := event.Service()
-				must.NoError(t, err)
-				must.Eq(t, "us-east-1a", a.Datacenter)
-				must.Eq(t, "some-service-id", a.ID)
-				must.Eq(t, "some-service-namespace-id", a.Namespace)
 			},
 		},
 	}

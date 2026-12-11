@@ -161,7 +161,7 @@ func TestCollectChangesFromSubdirectory(t *testing.T) {
 	}
 	t.Chdir(sub)
 
-	got, err := collectChanges("HEAD")
+	got, err := collectChanges("HEAD", nil)
 	if err != nil {
 		t.Fatal(err)
 	}

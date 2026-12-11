@@ -101,32 +101,23 @@ const (
 	ClusterMetadataRequestType                   MessageType = 32
 	ServiceIdentityAccessorRegisterRequestType   MessageType = 33
 	ServiceIdentityAccessorDeregisterRequestType MessageType = 34
-	CSIVolumeRegisterRequestType                 MessageType = 35
-	CSIVolumeDeregisterRequestType               MessageType = 36
-	CSIVolumeClaimRequestType                    MessageType = 37
-	ScalingEventRegisterRequestType              MessageType = 38
-	CSIVolumeClaimBatchRequestType               MessageType = 39
-	CSIPluginDeleteRequestType                   MessageType = 40
-	EventSinkUpsertRequestType                   MessageType = 41
-	EventSinkDeleteRequestType                   MessageType = 42
-	BatchEventSinkUpdateProgressType             MessageType = 43
-	OneTimeTokenUpsertRequestType                MessageType = 44
-	OneTimeTokenDeleteRequestType                MessageType = 45
-	OneTimeTokenExpireRequestType                MessageType = 46
-	ServiceRegistrationUpsertRequestType         MessageType = 47
-	ServiceRegistrationDeleteByIDRequestType     MessageType = 48
-	ServiceRegistrationDeleteByNodeIDRequestType MessageType = 49
-	VarApplyStateRequestType                     MessageType = 50
-	RootKeyMetaUpsertRequestType                 MessageType = 51
-	RootKeyMetaDeleteRequestType                 MessageType = 52
-	ACLRolesUpsertRequestType                    MessageType = 53
-	ACLRolesDeleteByIDRequestType                MessageType = 54
-	ACLAuthMethodsUpsertRequestType              MessageType = 55
-	ACLAuthMethodsDeleteRequestType              MessageType = 56
-	ACLBindingRulesUpsertRequestType             MessageType = 57
-	ACLBindingRulesDeleteRequestType             MessageType = 58
-	NodePoolUpsertRequestType                    MessageType = 59
-	NodePoolDeleteRequestType                    MessageType = 60
+	// Numbers 35 to 37, 39 and 40 were the CSI types. Do not use them again.
+	ScalingEventRegisterRequestType MessageType = 38
+	// Numbers 41 to 43 were the event sink types of the Nomad 1.0 beta. Do
+	// not use them again.
+	// Numbers 44 to 46 were the one-time token types. Do not use them again.
+	// Numbers 47 to 49 were the native service discovery types and number 50
+	// was the Variables type. Do not use them again.
+	RootKeyMetaUpsertRequestType     MessageType = 51
+	RootKeyMetaDeleteRequestType     MessageType = 52
+	ACLRolesUpsertRequestType        MessageType = 53
+	ACLRolesDeleteByIDRequestType    MessageType = 54
+	ACLAuthMethodsUpsertRequestType  MessageType = 55
+	ACLAuthMethodsDeleteRequestType  MessageType = 56
+	ACLBindingRulesUpsertRequestType MessageType = 57
+	ACLBindingRulesDeleteRequestType MessageType = 58
+	NodePoolUpsertRequestType        MessageType = 59
+	NodePoolDeleteRequestType        MessageType = 60
 
 	// Namespace types were moved from enterprise and therefore start at 64
 	NamespaceUpsertRequestType MessageType = 64
@@ -1077,12 +1068,6 @@ type ApplyPlanResultsRequest struct {
 	// the evaluation itself being updated.
 	EvalID string
 
-	// COMPAT 0.11
-	// NodePreemptions is a slice of allocations from other lower priority jobs
-	// that are preempted. Preempted allocations are marked as evicted.
-	// Deprecated: Replaced with AllocsPreempted which contains only the diff
-	NodePreemptions []*Allocation
-
 	// AllocsPreempted is a slice of allocation diffs from other lower priority jobs
 	// that are preempted. Preempted allocations are marked as evicted.
 	AllocsPreempted []*AllocationDiff
@@ -1104,10 +1089,8 @@ type ApplyPlanResultsRequest struct {
 // to cause evictions or to assign new allocations. Both can be done
 // within a single transaction
 type AllocUpdateRequest struct {
-	// COMPAT 0.11
-	// Alloc is the list of new allocations to assign
-	// Deprecated: Replaced with two separate slices, one containing stopped allocations
-	// and another containing updated allocations
+	// Alloc is the list of allocations that a client updates. The plan
+	// applier does not use it: it sends AllocsStopped and AllocsUpdated.
 	Alloc []*Allocation
 
 	// Allocations to stop. Contains only the diff, not the entire allocation
@@ -2058,19 +2041,6 @@ type Node struct {
 	// reserved from scheduling.
 	ReservedResources *NodeReservedResources
 
-	// Resources is the available resources on the client.
-	// For example 'cpu=2' 'memory=2048'
-	// COMPAT(0.10): Remove after 0.10
-	Resources *Resources
-
-	// Reserved is the set of resources that are reserved,
-	// and should be subtracted from the total resources for
-	// the purposes of scheduling. This may be provide certain
-	// high-watermark tolerances or because of external schedulers
-	// consuming resources.
-	// COMPAT(0.10): Remove after 0.10
-	Reserved *Resources
-
 	// Links are used to 'link' this client to external
 	// systems. For example 'consul=foo.dc1' 'aws=i-83212'
 	// 'ami=ami-123'
@@ -2115,11 +2085,6 @@ type Node struct {
 
 	// Drivers is a map of driver names to current driver information
 	Drivers map[string]*DriverInfo
-
-	// CSIControllerPlugins is a map of plugin names to current CSI Plugin info
-	CSIControllerPlugins map[string]*CSIInfo
-	// CSINodePlugins is a map of plugin names to current CSI Plugin info
-	CSINodePlugins map[string]*CSIInfo
 
 	// HostVolumes is a map of host volume names to their configuration
 	HostVolumes map[string]*ClientHostVolumeConfig
@@ -2187,30 +2152,6 @@ func (n *Node) Canonicalize() {
 	} else if n.SchedulingEligibility == "" {
 		n.SchedulingEligibility = NodeSchedulingEligible
 	}
-
-	// COMPAT remove in 1.0
-	// In v0.12.0 we introduced a separate node specific network resource struct
-	// so we need to covert any pre 0.12 clients to the correct struct
-	if n.NodeResources != nil && n.NodeResources.NodeNetworks == nil {
-		if n.NodeResources.Networks != nil {
-			for _, nr := range n.NodeResources.Networks {
-				nnr := &NodeNetworkResource{
-					Mode:   nr.Mode,
-					Speed:  nr.MBits,
-					Device: nr.Device,
-				}
-				if nr.IP != "" {
-					nnr.Addresses = []NodeNetworkAddress{
-						{
-							Alias:   "default",
-							Address: nr.IP,
-						},
-					}
-				}
-				n.NodeResources.NodeNetworks = append(n.NodeResources.NodeNetworks, nnr)
-			}
-		}
-	}
 }
 
 func (n *Node) Copy() *Node {
@@ -2221,15 +2162,11 @@ func (n *Node) Copy() *Node {
 	nn.Attributes = maps.Clone(nn.Attributes)
 	nn.NodeResources = nn.NodeResources.Copy()
 	nn.ReservedResources = nn.ReservedResources.Copy()
-	nn.Resources = nn.Resources.Copy()
-	nn.Reserved = nn.Reserved.Copy()
 	nn.Links = maps.Clone(nn.Links)
 	nn.Meta = maps.Clone(nn.Meta)
 	nn.DrainStrategy = nn.DrainStrategy.Copy()
 	nn.Events = helper.CopySlice(n.Events)
 	nn.Drivers = helper.DeepCopyMap(n.Drivers)
-	nn.CSIControllerPlugins = helper.DeepCopyMap(nn.CSIControllerPlugins)
-	nn.CSINodePlugins = helper.DeepCopyMap(nn.CSINodePlugins)
 	nn.HostVolumes = helper.DeepCopyMap(n.HostVolumes)
 	nn.HostNetworks = helper.DeepCopyMap(n.HostNetworks)
 	nn.LastDrain = nn.LastDrain.Copy()
@@ -2258,64 +2195,23 @@ func (n *Node) TerminalStatus() bool {
 	}
 }
 
-// ComparableReservedResources returns the reserved resouces on the node
-// handling upgrade paths. Reserved networks must be handled separately. After
-// 0.11 calls to this should be replaced with:
-// node.ReservedResources.Comparable()
-//
-// COMPAT(0.11): Remove in 0.11
+// ComparableReservedResources returns the reserved resources of the node, or
+// nil if the node reserves no resources. The result does not include the
+// reserved networks.
 func (n *Node) ComparableReservedResources() *ComparableResources {
-	// See if we can no-op
-	if n.Reserved == nil && n.ReservedResources == nil {
+	if n.ReservedResources == nil {
 		return nil
 	}
-
-	// Node already has 0.9+ behavior
-	if n.ReservedResources != nil {
-		return n.ReservedResources.Comparable()
-	}
-
-	// Upgrade path
-	return &ComparableResources{
-		Flattened: AllocatedTaskResources{
-			Cpu: AllocatedCpuResources{
-				CpuShares: int64(n.Reserved.CPU),
-			},
-			Memory: AllocatedMemoryResources{
-				MemoryMB: int64(n.Reserved.MemoryMB),
-			},
-		},
-		Shared: AllocatedSharedResources{
-			DiskMB: int64(n.Reserved.DiskMB),
-		},
-	}
+	return n.ReservedResources.Comparable()
 }
 
-// ComparableResources returns the resouces on the node
-// handling upgrade paths. Networking must be handled separately. After 0.11
-// calls to this should be replaced with: node.NodeResources.Comparable()
-//
-// // COMPAT(0.11): Remove in 0.11
+// ComparableResources returns the resources of the node. The result does not
+// include the networks. A node without node resources has no resources.
 func (n *Node) ComparableResources() *ComparableResources {
-	// Node already has 0.9+ behavior
-	if n.NodeResources != nil {
-		return n.NodeResources.Comparable()
+	if n.NodeResources == nil {
+		return &ComparableResources{}
 	}
-
-	// Upgrade path
-	return &ComparableResources{
-		Flattened: AllocatedTaskResources{
-			Cpu: AllocatedCpuResources{
-				CpuShares: int64(n.Resources.CPU),
-			},
-			Memory: AllocatedMemoryResources{
-				MemoryMB: int64(n.Resources.MemoryMB),
-			},
-		},
-		Shared: AllocatedSharedResources{
-			DiskMB: int64(n.Resources.DiskMB),
-		},
-	}
+	return n.NodeResources.Comparable()
 }
 
 func (n *Node) IsInAnyDC(datacenters []string) bool {
@@ -2422,8 +2318,6 @@ type Resources struct {
 	MemoryMB    int
 	MemoryMaxMB int
 	DiskMB      int
-	IOPS        int // COMPAT(0.10): Only being used to issue warnings
-	Networks    Networks
 	Devices     ResourceDevices
 }
 
@@ -2490,8 +2384,7 @@ func (r *Resources) Validate() error {
 	return mErr.ErrorOrNil()
 }
 
-// Merge merges this resource with another resource.
-// COMPAT(0.10): Remove in 0.10
+// Merge copies to r each field of other that does not have its zero value.
 func (r *Resources) Merge(other *Resources) {
 	if other.CPU != 0 {
 		r.CPU = other.CPU
@@ -2508,17 +2401,12 @@ func (r *Resources) Merge(other *Resources) {
 	if other.DiskMB != 0 {
 		r.DiskMB = other.DiskMB
 	}
-	if len(other.Networks) != 0 {
-		r.Networks = other.Networks
-	}
 	if len(other.Devices) != 0 {
 		r.Devices = other.Devices
 	}
 }
 
-// Equal Resources.
-//
-// COMPAT(0.10): Remove in 0.10
+// Equal returns true if r and o ask for the same task resources.
 func (r *Resources) Equal(o *Resources) bool {
 	if r == o {
 		return true
@@ -2531,19 +2419,13 @@ func (r *Resources) Equal(o *Resources) bool {
 		r.MemoryMB == o.MemoryMB &&
 		r.MemoryMaxMB == o.MemoryMaxMB &&
 		r.DiskMB == o.DiskMB &&
-		r.IOPS == o.IOPS &&
-		r.Networks.Equal(&o.Networks) &&
 		r.Devices.Equal(&o.Devices)
 }
 
-// ResourceDevices are part of Resources.
-//
-// COMPAT(0.10): Remove in 0.10.
+// ResourceDevices are the devices that a task asks for in its resources.
 type ResourceDevices []*RequestedDevice
 
-// Equal ResourceDevices as set keyed by Name.
-//
-// COMPAT(0.10): Remove in 0.10
+// Equal compares the devices as a set with the device name as the key.
 func (d *ResourceDevices) Equal(o *ResourceDevices) bool {
 	if d == o {
 		return true
@@ -2567,28 +2449,19 @@ func (d *ResourceDevices) Equal(o *ResourceDevices) bool {
 	return true
 }
 
-// Canonicalize the Resources struct.
-//
-// COMPAT(0.10): Remove in 0.10
+// Canonicalize sets an empty device list to nil, so that the scheduler sees
+// no change between an empty and a nil list.
 func (r *Resources) Canonicalize() {
 	// Ensure that an empty and nil slices are treated the same to avoid scheduling
 	// problems since we use reflect DeepEquals.
-	if len(r.Networks) == 0 {
-		r.Networks = nil
-	}
 	if len(r.Devices) == 0 {
 		r.Devices = nil
-	}
-
-	for _, n := range r.Networks {
-		n.Canonicalize()
 	}
 }
 
 // MeetsMinResources returns an error if the resources specified are less than
 // the minimum allowed.
-// This is based on the minimums defined in the Resources type
-// COMPAT(0.10): Remove in 0.10
+// MinResources gives the minimums.
 func (r *Resources) MeetsMinResources() error {
 	var mErr multierror.Error
 	minResources := MinResources()
@@ -2609,9 +2482,6 @@ func (r *Resources) Copy() *Resources {
 	newR := new(Resources)
 	*newR = *r
 
-	// Copy the network objects
-	newR.Networks = r.Networks.Copy()
-
 	// Copy the devices
 	if r.Devices != nil {
 		n := len(r.Devices)
@@ -2624,43 +2494,7 @@ func (r *Resources) Copy() *Resources {
 	return newR
 }
 
-// NetIndex finds the matching net index using device name
-// COMPAT(0.10): Remove in 0.10
-func (r *Resources) NetIndex(n *NetworkResource) int {
-	return r.Networks.NetIndex(n)
-}
-
-// Add adds the resources of the delta to this, potentially
-// returning an error if not possible.
-// COMPAT(0.10): Remove in 0.10
-func (r *Resources) Add(delta *Resources) {
-	if delta == nil {
-		return
-	}
-
-	r.CPU += delta.CPU
-	r.MemoryMB += delta.MemoryMB
-	if delta.MemoryMaxMB > 0 {
-		r.MemoryMaxMB += delta.MemoryMaxMB
-	} else {
-		r.MemoryMaxMB += delta.MemoryMB
-	}
-	r.DiskMB += delta.DiskMB
-
-	for _, n := range delta.Networks {
-		// Find the matching interface by IP or CIDR
-		idx := r.NetIndex(n)
-		if idx == -1 {
-			r.Networks = append(r.Networks, n.Copy())
-		} else {
-			r.Networks[idx].Add(n)
-		}
-	}
-}
-
 // GoString returns the string representation of the Resources struct.
-//
-// COMPAT(0.10): Remove in 0.10
 func (r *Resources) GoString() string {
 	return fmt.Sprintf("*%#v", *r)
 }
@@ -3160,7 +2994,9 @@ func (n *NodeResources) Comparable() *ComparableResources {
 			Memory: AllocatedMemoryResources{
 				MemoryMB: n.Memory.MemoryMB,
 			},
-			Networks: n.Networks,
+			// Copy the networks: the caller can add to the result, and the
+			// node can be an object of the state store.
+			Networks: n.Networks.Copy(),
 		},
 		Shared: AllocatedSharedResources{
 			DiskMB: n.Disk.DiskMB,
@@ -3815,38 +3651,6 @@ func (a *AllocatedResources) Comparable() *ComparableResources {
 	return c
 }
 
-// OldTaskResources returns the pre-0.9.0 map of task resources
-func (a *AllocatedResources) OldTaskResources() map[string]*Resources {
-	m := make(map[string]*Resources, len(a.Tasks))
-	for name, res := range a.Tasks {
-		m[name] = &Resources{
-			CPU:         int(res.Cpu.CpuShares),
-			MemoryMB:    int(res.Memory.MemoryMB),
-			MemoryMaxMB: int(res.Memory.MemoryMaxMB),
-			Networks:    res.Networks,
-		}
-	}
-
-	return m
-}
-
-func (a *AllocatedResources) Canonicalize() {
-	a.Shared.Canonicalize()
-
-	for _, r := range a.Tasks {
-		for _, nw := range r.Networks {
-			for _, port := range append(nw.DynamicPorts, nw.ReservedPorts...) {
-				a.Shared.Ports = append(a.Shared.Ports, AllocatedPortMapping{
-					Label:  port.Label,
-					Value:  port.Value,
-					To:     port.To,
-					HostIP: nw.IP,
-				})
-			}
-		}
-	}
-}
-
 // AllocatedTaskResources are the set of resources allocated to a task.
 type AllocatedTaskResources struct {
 	Cpu      AllocatedCpuResources
@@ -3918,16 +3722,6 @@ func (a *AllocatedTaskResources) Max(other *AllocatedTaskResources) {
 
 	a.Cpu.Max(&other.Cpu)
 	a.Memory.Max(&other.Memory)
-
-	for _, n := range other.Networks {
-		// Find the matching interface by IP or CIDR
-		idx := a.NetIndex(n)
-		if idx == -1 {
-			a.Networks = append(a.Networks, n.Copy())
-		} else {
-			a.Networks[idx].Add(n)
-		}
-	}
 
 	for _, d := range other.Devices {
 		// Find the matching device
@@ -4011,23 +3805,6 @@ func (a *AllocatedSharedResources) Subtract(delta *AllocatedSharedResources) {
 	}
 	a.Networks = nets
 	a.DiskMB -= delta.DiskMB
-}
-
-func (a *AllocatedSharedResources) Canonicalize() {
-	if len(a.Networks) > 0 {
-		if len(a.Networks[0].DynamicPorts)+len(a.Networks[0].ReservedPorts) > 0 && len(a.Ports) == 0 {
-			for _, ports := range [][]Port{a.Networks[0].DynamicPorts, a.Networks[0].ReservedPorts} {
-				for _, p := range ports {
-					a.Ports = append(a.Ports, AllocatedPortMapping{
-						Label:  p.Label,
-						Value:  p.Value,
-						To:     p.To,
-						HostIP: a.Networks[0].IP,
-					})
-				}
-			}
-		}
-	}
 }
 
 // AllocatedCpuResources captures the allocated CPU resources.
@@ -4206,9 +3983,10 @@ func (c *ComparableResources) Copy() *ComparableResources {
 	if c == nil {
 		return nil
 	}
-	newR := new(ComparableResources)
-	*newR = *c
-	return newR
+	return &ComparableResources{
+		Flattened: *c.Flattened.Copy(),
+		Shared:    c.Shared.Copy(),
+	}
 }
 
 // Superset checks if one set of resources is a superset of another. This
@@ -4284,7 +4062,7 @@ type JobSubmission struct {
 	// Source contains the original job definition (may be hc1, hcl2, or json)
 	Source string
 
-	// Format indicates whether the original job was hcl1, hcl2, or json.
+	// Format indicates whether the original job was hcl2 or json.
 	Format string
 
 	// VariableFlags contain the CLI "-var" flag arguments as submitted with the
@@ -4861,18 +4639,6 @@ func (j *Job) IsPeriodicActive() bool {
 // IsParameterized returns whether a job is parameterized job.
 func (j *Job) IsParameterized() bool {
 	return j.ParameterizedJob != nil && !j.Dispatched
-}
-
-// IsPlugin returns whether a job is implements a plugin (currently just CSI)
-func (j *Job) IsPlugin() bool {
-	for _, tg := range j.TaskGroups {
-		for _, task := range tg.Tasks {
-			if task.CSIPluginConfig != nil {
-				return true
-			}
-		}
-	}
-	return false
 }
 
 // Vault returns the set of Vault blocks per task group, per task
@@ -6589,14 +6355,6 @@ func (tg *TaskGroup) Canonicalize(job *Job) {
 	}
 }
 
-// NomadServices returns a list of all group and task - level services in tg that
-// are making use of the nomad service provider.
-func (tg *TaskGroup) NomadServices() []*Service {
-	return tg.filterServices(func(s *Service) bool {
-		return s.Provider == ServiceProviderNomad
-	})
-}
-
 func (tg *TaskGroup) ConsulServices() []*Service {
 	return tg.filterServices(func(s *Service) bool {
 		return s.Provider == ServiceProviderConsul || s.Provider == ""
@@ -6759,7 +6517,7 @@ func (tg *TaskGroup) Validate(j *Job) error {
 		canaries = tg.Update.Canary
 	}
 	for name, volReq := range tg.Volumes {
-		if err := volReq.Validate(j.Type, tg.Count, canaries); err != nil {
+		if err := volReq.Validate(j.Type, canaries); err != nil {
 			mErr.Errors = append(mErr.Errors, fmt.Errorf(
 				"Task group volume validation for %s failed: %v", name, err))
 		}
@@ -6807,6 +6565,10 @@ func (tg *TaskGroup) validateNetworks() error {
 	staticPortsIndex := make(map[string]map[int]string)
 
 	for _, net := range tg.Networks {
+		// The scheduler does not track bandwidth.
+		if net.MBits != 0 {
+			mErr.Errors = append(mErr.Errors, errors.New("mbits is not supported: remove mbits from the network block"))
+		}
 		for _, port := range append(net.ReservedPorts, net.DynamicPorts...) {
 			if other, ok := portLabels[port.Label]; ok {
 				mErr.Errors = append(mErr.Errors, fmt.Errorf("Port label %s already in use by %s", port.Label, other))
@@ -6856,41 +6618,6 @@ func (tg *TaskGroup) validateNetworks() error {
 		}
 	}
 
-	// Check for duplicate tasks or port labels, and no duplicated static ports
-	for _, task := range tg.Tasks {
-		if task.Resources == nil {
-			continue
-		}
-
-		for _, net := range task.Resources.Networks {
-			for _, port := range append(net.ReservedPorts, net.DynamicPorts...) {
-				if other, ok := portLabels[port.Label]; ok {
-					mErr.Errors = append(mErr.Errors, fmt.Errorf("Port label %s already in use by %s", port.Label, other))
-				}
-
-				if port.Value != 0 {
-					hostNetwork := port.HostNetwork
-					if hostNetwork == "" {
-						hostNetwork = "default"
-					}
-					staticPorts, ok := staticPortsIndex[hostNetwork]
-					if !ok {
-						staticPorts = make(map[int]string)
-					}
-					if other, ok := staticPorts[port.Value]; ok {
-						err := fmt.Errorf("Static port %d already reserved by %s", port.Value, other)
-						mErr.Errors = append(mErr.Errors, err)
-					} else if port.Value > math.MaxUint16 {
-						err := fmt.Errorf("Port %s (%d) cannot be greater than %d", port.Label, port.Value, math.MaxUint16)
-						mErr.Errors = append(mErr.Errors, err)
-					} else {
-						staticPorts[port.Value] = fmt.Sprintf("%s:%s", task.Name, port.Label)
-						staticPortsIndex[hostNetwork] = staticPorts
-					}
-				}
-			}
-		}
-	}
 	return mErr.ErrorOrNil()
 }
 
@@ -6914,10 +6641,6 @@ func (tg *TaskGroup) validateServices() error {
 
 	// Accumulate IDs that are duplicates
 	idDuplicateSet := set.New[unique](0)
-
-	// Accumulate the providers used for this task group. Currently, Nomad only
-	// allows the use of a single service provider within a task group.
-	providerSet := set.New[string](1)
 
 	// Create a map of known tasks and their services so we can compare
 	// vs the group-level services and checks
@@ -6952,9 +6675,6 @@ func (tg *TaskGroup) validateServices() error {
 				// accumulate duplicates for a single error later on
 				idDuplicateSet.Insert(id)
 			}
-
-			// Track that we have seen this service provider
-			providerSet.Insert(service.Provider)
 		}
 	}
 
@@ -6966,9 +6686,6 @@ func (tg *TaskGroup) validateServices() error {
 			// accumulate duplicates for a single error later on
 			idDuplicateSet.Insert(id)
 		}
-
-		// Track that we have seen this service provider
-		providerSet.Insert(service.Provider)
 
 		if err := service.Validate(); err != nil {
 			outer := fmt.Errorf("Service[%d] %s validation failed: %s", i, service.Name, err)
@@ -7012,14 +6729,6 @@ func (tg *TaskGroup) validateServices() error {
 				),
 			),
 		)
-	}
-
-	// The initial feature release of native service discovery only allows for
-	// a single service provider to be used across all services in a task
-	// group.
-	if providerSet.Size() > 1 {
-		mErr.Errors = append(mErr.Errors,
-			errors.New("Multiple service providers used: task group services must use the same provider"))
 	}
 
 	return mErr.ErrorOrNil()
@@ -7090,11 +6799,6 @@ func (tg *TaskGroup) Warnings(j *Job) error {
 				fmt.Errorf("Update max parallel count is greater than task group count (%d > %d). "+
 					"A destructive change would result in the simultaneous replacement of all allocations.", u.MaxParallel, tg.Count))
 		}
-	}
-
-	// Check for mbits network field
-	if len(tg.Networks) > 0 && tg.Networks[0].MBits > 0 {
-		mErr.Errors = append(mErr.Errors, fmt.Errorf("mbits has been deprecated as of Nomad 0.12.0. Please remove mbits from the network block"))
 	}
 
 	for _, t := range tg.Tasks {
@@ -7365,9 +7069,6 @@ type Task struct {
 	// is for Consul Connect
 	Kind TaskKind
 
-	// CSIPluginConfig is used to configure the plugin supervisor for the task.
-	CSIPluginConfig *TaskCSIPluginConfig
-
 	// Identity controls if and how the workload identity is exposed to
 	// tasks similar to the Vault block.
 	Identity *WorkloadIdentity
@@ -7423,7 +7124,6 @@ func (t *Task) Copy() *Task {
 	nt.Constraints = CopySliceConstraints(nt.Constraints)
 	nt.Affinities = CopySliceAffinities(nt.Affinities)
 	nt.VolumeMounts = CopySliceVolumeMount(nt.VolumeMounts)
-	nt.CSIPluginConfig = nt.CSIPluginConfig.Copy()
 
 	nt.Vault = nt.Vault.Copy()
 	nt.Resources = nt.Resources.Copy()
@@ -7665,19 +7365,6 @@ func (t *Task) Validate(jobType string, tg *TaskGroup) error {
 		}
 	}
 
-	// Validate CSI Plugin Config
-	if t.CSIPluginConfig != nil {
-		if t.CSIPluginConfig.ID == "" {
-			mErr.Errors = append(mErr.Errors, fmt.Errorf("CSIPluginConfig must have a non-empty PluginID"))
-		}
-
-		if !CSIPluginTypeIsValid(t.CSIPluginConfig.Type) {
-			mErr.Errors = append(mErr.Errors, fmt.Errorf("CSIPluginConfig PluginType must be one of 'node', 'controller', or 'monolith', got: \"%s\"", t.CSIPluginConfig.Type))
-		}
-
-		// TODO: Investigate validation of the PluginMountDir. Not much we can do apart from check IsAbs until after we understand its execution environment though :(
-	}
-
 	return mErr.ErrorOrNil()
 }
 
@@ -7792,18 +7479,6 @@ func validateServices(t *Task, tgNetworks Networks) error {
 		}
 	}
 
-	// COMPAT(0.13)
-	// Append the set of task port labels. (Note that network resources on the
-	// task resources are deprecated, but we must let them continue working; a
-	// warning will be emitted on job submission).
-	if t.Resources != nil {
-		for _, network := range t.Resources.Networks {
-			for portLabel := range network.PortLabels() {
-				portLabels[portLabel] = struct{}{}
-			}
-		}
-	}
-
 	// Iterate over a sorted list of keys to make error listings stable
 	keys := make([]string, 0, len(servicePorts))
 	for p := range servicePorts {
@@ -7835,22 +7510,6 @@ func validateServices(t *Task, tgNetworks Networks) error {
 
 func (t *Task) Warnings() error {
 	var mErr multierror.Error
-
-	// Validate the resources
-	if t.Resources != nil && t.Resources.IOPS != 0 {
-		mErr.Errors = append(mErr.Errors, fmt.Errorf("IOPS has been deprecated as of Nomad 0.9.0. Please remove IOPS from resource block."))
-	}
-
-	if t.Resources != nil && len(t.Resources.Networks) != 0 {
-		mErr.Errors = append(mErr.Errors, fmt.Errorf("task network resources have been deprecated as of Nomad 0.12.0. Please configure networking via group network block."))
-	}
-
-	for idx, tmpl := range t.Templates {
-		if err := tmpl.Warnings(); err != nil {
-			err = multierror.Prefix(err, fmt.Sprintf("Template[%d]", idx))
-			mErr.Errors = append(mErr.Errors, err)
-		}
-	}
 
 	return mErr.ErrorOrNil()
 }
@@ -8056,12 +7715,6 @@ type Template struct {
 	// escaping issues #s within lines will not be treated as comments.
 	Envvars bool
 
-	// VaultGrace is the grace duration between lease renewal and reacquiring a
-	// secret. If the lease of a secret is less than the grace, a new secret is
-	// acquired.
-	// COMPAT(0.12) VaultGrace has been ignored by Vault since Vault v0.5.
-	VaultGrace time.Duration
-
 	// WaitConfig is used to override the global WaitConfig on a per-template basis
 	Wait *WaitConfig
 
@@ -8109,8 +7762,6 @@ func (t *Template) Equal(o *Template) bool {
 	case t.RightDelim != o.RightDelim:
 		return false
 	case t.Envvars != o.Envvars:
-		return false
-	case t.VaultGrace != o.VaultGrace:
 		return false
 	case !t.Wait.Equal(o.Wait):
 		return false
@@ -8196,17 +7847,6 @@ func (t *Template) Validate() error {
 
 	if err = t.Wait.Validate(); err != nil {
 		_ = multierror.Append(&mErr, err)
-	}
-
-	return mErr.ErrorOrNil()
-}
-
-func (t *Template) Warnings() error {
-	var mErr multierror.Error
-
-	// Deprecation notice for vault_grace
-	if t.VaultGrace != 0 {
-		mErr.Errors = append(mErr.Errors, fmt.Errorf("VaultGrace has been deprecated as of Nomad 0.11 and ignored since Vault 0.5. Please remove VaultGrace / vault_grace from template block."))
 	}
 
 	return mErr.ErrorOrNil()
@@ -10226,25 +9866,6 @@ type Allocation struct {
 	// TaskGroup is the name of the task group that should be run
 	TaskGroup string
 
-	// COMPAT(0.11): Remove in 0.11
-	// Resources is the total set of resources allocated as part
-	// of this allocation of the task group. Dynamic ports will be set by
-	// the scheduler.
-	Resources *Resources
-
-	// SharedResources are the resources that are shared by all the tasks in an
-	// allocation
-	// Deprecated: use AllocatedResources.Shared instead.
-	// Keep field to allow us to handle upgrade paths from old versions
-	SharedResources *Resources
-
-	// TaskResources is the set of resources allocated to each
-	// task. These should sum to the total Resources. Dynamic ports will be
-	// set by the scheduler.
-	// Deprecated: use AllocatedResources.Tasks instead.
-	// Keep field to allow us to handle upgrade paths from old versions
-	TaskResources map[string]*Resources
-
 	// AllocatedResources is the total resources allocated for the task group.
 	AllocatedResources *AllocatedResources
 
@@ -10390,33 +10011,8 @@ func (a *Allocation) CopySkipJob() *Allocation {
 	return a.copyImpl(false)
 }
 
-// Canonicalize Allocation to ensure fields are initialized to the expectations
-// of this version of Nomad. Should be called when restoring persisted
-// Allocations or receiving Allocations from Nomad agents potentially on an
-// older version of Nomad.
+// Canonicalize sets the defaults of the job of the allocation.
 func (a *Allocation) Canonicalize() {
-	if a.AllocatedResources == nil && a.TaskResources != nil {
-		ar := AllocatedResources{}
-
-		tasks := make(map[string]*AllocatedTaskResources, len(a.TaskResources))
-		for name, tr := range a.TaskResources {
-			atr := AllocatedTaskResources{}
-			atr.Cpu.CpuShares = int64(tr.CPU)
-			atr.Memory.MemoryMB = int64(tr.MemoryMB)
-			atr.Networks = tr.Networks.Copy()
-
-			tasks[name] = &atr
-		}
-		ar.Tasks = tasks
-
-		if a.SharedResources != nil {
-			ar.Shared.DiskMB = int64(a.SharedResources.DiskMB)
-			ar.Shared.Networks = a.SharedResources.Networks.Copy()
-		}
-
-		a.AllocatedResources = &ar
-	}
-
 	a.Job.Canonicalize()
 }
 
@@ -10432,16 +10028,6 @@ func (a *Allocation) copyImpl(job bool) *Allocation {
 	}
 
 	na.AllocatedResources = na.AllocatedResources.Copy()
-	na.Resources = na.Resources.Copy()
-	na.SharedResources = na.SharedResources.Copy()
-
-	if a.TaskResources != nil {
-		tr := make(map[string]*Resources, len(na.TaskResources))
-		for task, resource := range na.TaskResources {
-			tr[task] = resource.Copy()
-		}
-		na.TaskResources = tr
-	}
 
 	na.Metrics = na.Metrics.Copy()
 	na.DeploymentStatus = na.DeploymentStatus.Copy()
@@ -10648,14 +10234,10 @@ func (a *Allocation) DisconnectTimeout(now time.Time) time.Time {
 	return now.Add(*timeout)
 }
 
-// SupportsDisconnectedClients determines whether both the server and the task group
-// are configured to allow the allocation to reconnect after network connectivity
-// has been lost and then restored.
-func (a *Allocation) SupportsDisconnectedClients(serverSupportsDisconnectedClients bool) bool {
-	if !serverSupportsDisconnectedClients {
-		return false
-	}
-
+// SupportsDisconnectedClients returns true if the task group of the
+// allocation sets max_client_disconnect. Then the allocation can reconnect
+// after its client loses and gets back its network connection.
+func (a *Allocation) SupportsDisconnectedClients() bool {
 	if a.Job != nil {
 		tg := a.Job.LookupTaskGroup(a.TaskGroup)
 		if tg != nil {
@@ -10795,40 +10377,13 @@ func (a *Allocation) SetEventDisplayMessages() {
 // handling upgrade paths. After 0.11 calls to this should be replaced with:
 // alloc.AllocatedResources.Comparable()
 //
-// COMPAT(0.11): Remove in 0.11
+// ComparableResources returns the resources of the allocation. An allocation
+// without allocated resources uses no resources.
 func (a *Allocation) ComparableResources() *ComparableResources {
-	// Alloc already has 0.9+ behavior
-	if a.AllocatedResources != nil {
-		return a.AllocatedResources.Comparable()
+	if a.AllocatedResources == nil {
+		return &ComparableResources{}
 	}
-
-	var resources *Resources
-	if a.Resources != nil {
-		resources = a.Resources
-	} else if a.TaskResources != nil {
-		resources = new(Resources)
-		resources.Add(a.SharedResources)
-		for _, taskResource := range a.TaskResources {
-			resources.Add(taskResource)
-		}
-	}
-
-	// Upgrade path
-	return &ComparableResources{
-		Flattened: AllocatedTaskResources{
-			Cpu: AllocatedCpuResources{
-				CpuShares: int64(resources.CPU),
-			},
-			Memory: AllocatedMemoryResources{
-				MemoryMB:    int64(resources.MemoryMB),
-				MemoryMaxMB: int64(resources.MemoryMaxMB),
-			},
-			Networks: resources.Networks,
-		},
-		Shared: AllocatedSharedResources{
-			DiskMB: int64(resources.DiskMB),
-		},
-	}
+	return a.AllocatedResources.Comparable()
 }
 
 // LookupTask by name from the Allocation. Returns nil if the Job is not set, the
@@ -11517,20 +11072,6 @@ const (
 	// check if they are terminal. If so, we delete these out of the system.
 	CoreJobDeploymentGC = "deployment-gc"
 
-	// CoreJobCSIVolumeClaimGC is use for the garbage collection of CSI
-	// volume claims. We periodically scan volumes to see if no allocs are
-	// claiming them. If so, we unclaim the volume.
-	CoreJobCSIVolumeClaimGC = "csi-volume-claim-gc"
-
-	// CoreJobCSIPluginGC is use for the garbage collection of CSI plugins.
-	// We periodically scan plugins to see if they have no associated volumes
-	// or allocs running them. If so, we delete the plugin.
-	CoreJobCSIPluginGC = "csi-plugin-gc"
-
-	// CoreJobOneTimeTokenGC is use for the garbage collection of one-time
-	// tokens. We periodically scan for expired tokens and delete them.
-	CoreJobOneTimeTokenGC = "one-time-token-gc"
-
 	// CoreJobLocalTokenExpiredGC is used for the garbage collection of
 	// expired local ACL tokens. We periodically scan for expired tokens and
 	// delete them.
@@ -11544,11 +11085,6 @@ const (
 	// CoreJobRootKeyRotateGC is used for periodic key rotation and
 	// garbage collection of unused encryption keys.
 	CoreJobRootKeyRotateOrGC = "root-key-rotate-gc"
-
-	// CoreJobVariablesRekey is used to fully rotate the encryption keys for
-	// variables by decrypting all variables and re-encrypting them with the
-	// active key
-	CoreJobVariablesRekey = "variables-rekey"
 
 	// CoreJobForceGC is used to force garbage collection of all GCable objects.
 	CoreJobForceGC = "force-gc"
@@ -12086,9 +11622,6 @@ func (p *Plan) AppendStoppedAlloc(alloc *Allocation, desiredDesc, clientStatus, 
 	// Normalize the job
 	newAlloc.Job = nil
 
-	// Strip the resources as it can be rebuilt.
-	newAlloc.Resources = nil
-
 	newAlloc.DesiredStatus = AllocDesiredStatusStop
 	newAlloc.DesiredDescription = desiredDesc
 
@@ -12120,15 +11653,9 @@ func (p *Plan) AppendPreemptedAlloc(alloc *Allocation, preemptingAllocID string)
 	desiredDesc := fmt.Sprintf("Preempted by alloc ID %v", preemptingAllocID)
 	newAlloc.DesiredDescription = desiredDesc
 
-	// TaskResources are needed by the plan applier to check if allocations fit
-	// after removing preempted allocations
-	if alloc.AllocatedResources != nil {
-		newAlloc.AllocatedResources = alloc.AllocatedResources
-	} else {
-		// COMPAT Remove in version 0.11
-		newAlloc.TaskResources = alloc.TaskResources
-		newAlloc.SharedResources = alloc.SharedResources
-	}
+	// The plan applier needs the resources to check if the allocations fit
+	// after it removes the preempted allocations.
+	newAlloc.AllocatedResources = alloc.AllocatedResources
 
 	// Append this alloc to slice for this node
 	node := alloc.NodeID
@@ -12138,9 +11665,6 @@ func (p *Plan) AppendPreemptedAlloc(alloc *Allocation, preemptingAllocID string)
 
 // AppendUnknownAlloc marks an allocation as unknown.
 func (p *Plan) AppendUnknownAlloc(alloc *Allocation) {
-	// Strip the resources as they can be rebuilt.
-	alloc.Resources = nil
-
 	existing := p.NodeAllocation[alloc.NodeID]
 	p.NodeAllocation[alloc.NodeID] = append(existing, alloc)
 }
@@ -12808,53 +12332,6 @@ type ACLTokenUpsertRequest struct {
 type ACLTokenUpsertResponse struct {
 	Tokens []*ACLToken
 	WriteMeta
-}
-
-// OneTimeToken is used to log into the web UI using a token provided by the
-// command line.
-type OneTimeToken struct {
-	OneTimeSecretID string
-	AccessorID      string
-	ExpiresAt       time.Time
-	CreateIndex     uint64
-	ModifyIndex     uint64
-}
-
-// OneTimeTokenUpsertRequest is the request for a UpsertOneTimeToken RPC
-type OneTimeTokenUpsertRequest struct {
-	WriteRequest
-}
-
-// OneTimeTokenUpsertResponse is the response to a UpsertOneTimeToken RPC.
-type OneTimeTokenUpsertResponse struct {
-	OneTimeToken *OneTimeToken
-	WriteMeta
-}
-
-// OneTimeTokenExchangeRequest is a request to swap the one-time token with
-// the backing ACL token
-type OneTimeTokenExchangeRequest struct {
-	OneTimeSecretID string
-	WriteRequest
-}
-
-// OneTimeTokenExchangeResponse is the response to swapping the one-time token
-// with the backing ACL token
-type OneTimeTokenExchangeResponse struct {
-	Token *ACLToken
-	WriteMeta
-}
-
-// OneTimeTokenDeleteRequest is a request to delete a group of one-time tokens
-type OneTimeTokenDeleteRequest struct {
-	AccessorIDs []string
-	WriteRequest
-}
-
-// OneTimeTokenExpireRequest is a request to delete all expired one-time tokens
-type OneTimeTokenExpireRequest struct {
-	Timestamp time.Time
-	WriteRequest
 }
 
 // RpcError is used for serializing errors with a potential error code

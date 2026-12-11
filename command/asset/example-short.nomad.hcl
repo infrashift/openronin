@@ -8,10 +8,10 @@ job "example" {
     }
 
     task "redis" {
-      driver = "docker"
+      driver = "podman"
 
       config {
-        image          = "redis:7"
+        image          = "docker.io/library/redis:7"
         ports          = ["db"]
         auth_soft_fail = true
       }

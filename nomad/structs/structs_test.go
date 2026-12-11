@@ -351,7 +351,6 @@ func TestJob_Validate(t *testing.T) {
 			requireErrors(t, err, tc.expErr...)
 		})
 	}
-
 }
 
 func TestJob_ValidateScaling(t *testing.T) {
@@ -485,26 +484,6 @@ func TestJob_Warnings(t *testing.T) {
 						Update: &UpdateStrategy{
 							AutoPromote: false,
 							Canary:      0,
-						},
-					},
-				},
-			},
-		},
-		{
-			Name:     "Template.VaultGrace Deprecated",
-			Expected: []string{"VaultGrace has been deprecated as of Nomad 0.11 and ignored since Vault 0.5. Please remove VaultGrace / vault_grace from template block."},
-			Job: &Job{
-				Type: JobTypeService,
-				TaskGroups: []*TaskGroup{
-					{
-						Tasks: []*Task{
-							{
-								Templates: []*Template{
-									{
-										VaultGrace: 1,
-									},
-								},
-							},
 						},
 					},
 				},
@@ -852,7 +831,6 @@ func TestJob_SystemJob_Validate(t *testing.T) {
 	err = j.Validate()
 	require.NotNil(t, err)
 	require.Contains(t, err.Error(), "System jobs may not have a spread block")
-
 }
 
 func TestJob_Vault(t *testing.T) {
@@ -1293,61 +1271,6 @@ func TestTaskGroup_Validate(t *testing.T) {
 			jobType: JobTypeService,
 		},
 		{
-			name: "two tasks using same port",
-			tg: &TaskGroup{
-				Tasks: []*Task{
-					{
-						Name: "task-a",
-						Resources: &Resources{
-							Networks: []*NetworkResource{
-								{
-									ReservedPorts: []Port{{Label: "foo", Value: 123}},
-								},
-							},
-						},
-					},
-					{
-						Name: "task-b",
-						Resources: &Resources{
-							Networks: []*NetworkResource{
-								{
-									ReservedPorts: []Port{{Label: "foo", Value: 123}},
-								},
-							},
-						},
-					},
-				},
-			},
-			expErr: []string{
-				"Static port 123 already reserved by task-a:foo",
-			},
-			jobType: JobTypeService,
-		},
-		{
-			name: "one task using same port twice",
-			tg: &TaskGroup{
-				Tasks: []*Task{
-					{
-						Name: "task-a",
-						Resources: &Resources{
-							Networks: []*NetworkResource{
-								{
-									ReservedPorts: []Port{
-										{Label: "foo", Value: 123},
-										{Label: "bar", Value: 123},
-									},
-								},
-							},
-						},
-					},
-				},
-			},
-			expErr: []string{
-				"Static port 123 already reserved by task-a:foo",
-			},
-			jobType: JobTypeService,
-		},
-		{
 			name: "multiple leaders defined and one empty task",
 			tg: &TaskGroup{
 				Name:  "web",
@@ -1416,31 +1339,6 @@ func TestTaskGroup_Validate(t *testing.T) {
 			jobType: JobTypeSystem,
 		},
 		{
-			name: "duplicated por label",
-			tg: &TaskGroup{
-				Networks: []*NetworkResource{
-					{
-						DynamicPorts: []Port{{"http", 0, 80, ""}},
-					},
-				},
-				Tasks: []*Task{
-					{
-						Resources: &Resources{
-							Networks: []*NetworkResource{
-								{
-									DynamicPorts: []Port{{"http", 0, 80, ""}},
-								},
-							},
-						},
-					},
-				},
-			},
-			expErr: []string{
-				"Port label http already in use",
-			},
-			jobType: JobTypeService,
-		},
-		{
 			name: "invalid volume type",
 			tg: &TaskGroup{
 				Volumes: map[string]*VolumeRequest{
@@ -1457,12 +1355,12 @@ func TestTaskGroup_Validate(t *testing.T) {
 				},
 			},
 			expErr: []string{
-				"volume has unrecognized type nothost",
+				`volume type must be "host"; not "nothost"`,
 			},
 			jobType: JobTypeService,
 		},
 		{
-			name: "invalid volume with wrong CSI and canary specs",
+			name: "invalid host volume with canary specs",
 			tg: &TaskGroup{
 				Name: "group-a",
 				Update: &UpdateStrategy{
@@ -1470,7 +1368,7 @@ func TestTaskGroup_Validate(t *testing.T) {
 				},
 				Volumes: map[string]*VolumeRequest{
 					"foo": {
-						Type:     "csi",
+						Type:     "host",
 						PerAlloc: true,
 					},
 				},
@@ -1484,8 +1382,6 @@ func TestTaskGroup_Validate(t *testing.T) {
 			expErr: []string{
 				`volume has an empty source`,
 				`volume cannot be per_alloc when canaries are in use`,
-				`CSI volumes must have an attachment mode`,
-				`CSI volumes must have an access mode`,
 			},
 			jobType: JobTypeService,
 		},
@@ -1554,27 +1450,6 @@ func TestTaskGroup_Validate(t *testing.T) {
 			jobType: JobTypeService,
 		},
 		{
-			name: "services inside group using different providers",
-			tg: &TaskGroup{
-				Name: "group-a",
-				Services: []*Service{
-					{
-						Name:     "service-a",
-						Provider: "nomad",
-					},
-					{
-						Name:     "service-b",
-						Provider: "consul",
-					},
-				},
-				Tasks: []*Task{{Name: "task-a"}},
-			},
-			expErr: []string{
-				"Multiple service providers used: task group services must use the same provider",
-			},
-			jobType: JobTypeService,
-		},
-		{
 			name: "conflicting progress deadline and kill timeout",
 			tg: &TaskGroup{
 				Name:  "web",
@@ -1626,33 +1501,6 @@ func TestTaskGroup_Validate(t *testing.T) {
 			},
 			jobType: JobTypeService,
 		},
-		{
-			name: "service and task using different provider",
-			tg: &TaskGroup{
-				Name: "group-a",
-				Services: []*Service{
-					{
-						Name:     "service-a",
-						Provider: "nomad",
-					},
-				},
-				Tasks: []*Task{
-					{
-						Name: "task-a",
-						Services: []*Service{
-							{
-								Name:     "service-b",
-								Provider: "consul",
-							},
-						},
-					},
-				},
-			},
-			expErr: []string{
-				"Multiple service providers used: task group services must use the same provider",
-			},
-			jobType: JobTypeService,
-		},
 	}
 
 	for _, tc := range tests {
@@ -1677,6 +1525,15 @@ func TestTaskGroupNetwork_Validate(t *testing.T) {
 		TG          *TaskGroup
 		ErrContains string
 	}{
+		{
+			TG: &TaskGroup{
+				Name: "group-mbits-refused",
+				Networks: Networks{
+					&NetworkResource{MBits: 100},
+				},
+			},
+			ErrContains: "mbits is not supported",
+		},
 		{
 			TG: &TaskGroup{
 				Name: "group-static-value-ok",
@@ -1824,72 +1681,6 @@ func TestTaskGroupNetwork_Validate(t *testing.T) {
 		},
 		{
 			TG: &TaskGroup{
-				Name: "mixing-group-task-ports",
-				Networks: Networks{
-					&NetworkResource{
-						ReservedPorts: []Port{
-							{
-								Label: "group_http",
-								Value: 80,
-							},
-						},
-					},
-				},
-				Tasks: []*Task{
-					{
-						Name: "task1",
-						Resources: &Resources{
-							Networks: Networks{
-								&NetworkResource{
-									ReservedPorts: []Port{
-										{
-											Label: "task_http",
-											Value: 80,
-										},
-									},
-								},
-							},
-						},
-					},
-				},
-			},
-			ErrContains: "already reserved by",
-		},
-		{
-			TG: &TaskGroup{
-				Name: "mixing-group-task-ports-with-host_network",
-				Networks: Networks{
-					&NetworkResource{
-						ReservedPorts: []Port{
-							{
-								Label:       "group_http",
-								Value:       80,
-								HostNetwork: "net1",
-							},
-						},
-					},
-				},
-				Tasks: []*Task{
-					{
-						Name: "task1",
-						Resources: &Resources{
-							Networks: Networks{
-								&NetworkResource{
-									ReservedPorts: []Port{
-										{
-											Label: "task_http",
-											Value: 80,
-										},
-									},
-								},
-							},
-						},
-					},
-				},
-			},
-		},
-		{
-			TG: &TaskGroup{
 				Tasks: []*Task{
 					{Driver: "docker"},
 				},
@@ -2004,37 +1795,6 @@ func TestTask_Validate_Resources(t *testing.T) {
 				CPU:         1000,
 				MemoryMB:    1000,
 				MemoryMaxMB: 2000,
-				IOPS:        1000,
-				Networks: []*NetworkResource{
-					{
-						Mode:   "host",
-						Device: "localhost",
-						CIDR:   "127.0.0.0/8",
-						IP:     "127.0.0.1",
-						MBits:  1000,
-						DNS: &DNSConfig{
-							Servers:  []string{"localhost"},
-							Searches: []string{"localdomain"},
-							Options:  []string{"ndots:5"},
-						},
-						ReservedPorts: []Port{
-							{
-								Label:       "reserved",
-								Value:       1234,
-								To:          1234,
-								HostNetwork: "loopback",
-							},
-						},
-						DynamicPorts: []Port{
-							{
-								Label:       "dynamic",
-								Value:       5678,
-								To:          5678,
-								HostNetwork: "loopback",
-							},
-						},
-					},
-				},
 			},
 		},
 		{
@@ -2728,17 +2488,6 @@ func TestTask_Validate_ConnectProxyKind(t *testing.T) {
 			Kind:      kind,
 			Leader:    leader,
 		}
-		task.Resources.Networks = []*NetworkResource{
-			{
-				MBits: 10,
-				DynamicPorts: []Port{
-					{
-						Label: "http",
-						Value: 80,
-					},
-				},
-			},
-		}
 		return task
 	}
 
@@ -2826,8 +2575,8 @@ func TestTask_Validate_ConnectProxyKind(t *testing.T) {
 			require.Containsf(t, err.Error(), tc.ErrContains, "expected %q but found: %v", tc.ErrContains, err)
 		})
 	}
-
 }
+
 func TestTask_Validate_LogConfig(t *testing.T) {
 	ci.Parallel(t)
 
@@ -2876,56 +2625,6 @@ func TestLogConfig_Equals(t *testing.T) {
 		b := &LogConfig{MaxFiles: 1, MaxFileSizeMB: 200}
 		require.True(t, a.Equal(b))
 	})
-}
-
-func TestTask_Validate_CSIPluginConfig(t *testing.T) {
-	ci.Parallel(t)
-
-	table := []struct {
-		name          string
-		pc            *TaskCSIPluginConfig
-		expectedErr   string
-		unexpectedErr string
-	}{
-		{
-			name:          "no errors when not specified",
-			pc:            nil,
-			unexpectedErr: "CSIPluginConfig",
-		},
-		{
-			name:        "requires non-empty plugin id",
-			pc:          &TaskCSIPluginConfig{},
-			expectedErr: "CSIPluginConfig must have a non-empty PluginID",
-		},
-		{
-			name: "requires valid plugin type",
-			pc: &TaskCSIPluginConfig{
-				ID:   "com.hashicorp.csi",
-				Type: "nonsense",
-			},
-			expectedErr: "CSIPluginConfig PluginType must be one of 'node', 'controller', or 'monolith', got: \"nonsense\"",
-		},
-	}
-
-	for _, tt := range table {
-		t.Run(tt.name, func(t *testing.T) {
-			task := testJob().TaskGroups[0].Tasks[0]
-			task.CSIPluginConfig = tt.pc
-			tg := &TaskGroup{
-				EphemeralDisk: &EphemeralDisk{
-					SizeMB: 100,
-				},
-			}
-
-			err := task.Validate(JobTypeService, tg)
-			if tt.expectedErr != "" {
-				require.Error(t, err)
-				require.Contains(t, err.Error(), tt.expectedErr)
-			} else {
-				require.NoError(t, err)
-			}
-		})
-	}
 }
 
 func TestTask_Validate_Template(t *testing.T) {
@@ -2995,7 +2694,6 @@ func TestTemplate_Copy(t *testing.T) {
 		LeftDelim:  "[[",
 		RightDelim: "]]",
 		Envvars:    true,
-		VaultGrace: time.Minute,
 		Wait: &WaitConfig{
 			Min: pointer.Of(time.Second),
 			Max: pointer.Of(time.Minute),
@@ -3016,7 +2714,6 @@ func TestTemplate_Copy(t *testing.T) {
 	t1.LeftDelim = "(("
 	t1.RightDelim = "))"
 	t1.Envvars = false
-	t1.VaultGrace = 2 * time.Minute
 	t1.Wait.Min = pointer.Of(2 * time.Second)
 	t1.Wait.Max = pointer.Of(2 * time.Minute)
 
@@ -3033,10 +2730,8 @@ func TestTemplate_Copy(t *testing.T) {
 	require.NotEqual(t, t1.LeftDelim, t2.LeftDelim)
 	require.NotEqual(t, t1.RightDelim, t2.RightDelim)
 	require.NotEqual(t, t1.Envvars, t2.Envvars)
-	require.NotEqual(t, t1.VaultGrace, t2.VaultGrace)
 	require.NotEqual(t, t1.Wait.Min, t2.Wait.Min)
 	require.NotEqual(t, t1.Wait.Max, t2.Wait.Max)
-
 }
 
 func TestTemplate_Validate(t *testing.T) {
@@ -3474,113 +3169,6 @@ func TestUpdateStrategy_Validate(t *testing.T) {
 	)
 }
 
-func TestResource_NetIndex(t *testing.T) {
-	ci.Parallel(t)
-
-	r := &Resources{
-		Networks: []*NetworkResource{
-			{Device: "eth0"},
-			{Device: "lo0"},
-			{Device: ""},
-		},
-	}
-	if idx := r.NetIndex(&NetworkResource{Device: "eth0"}); idx != 0 {
-		t.Fatalf("Bad: %d", idx)
-	}
-	if idx := r.NetIndex(&NetworkResource{Device: "lo0"}); idx != 1 {
-		t.Fatalf("Bad: %d", idx)
-	}
-	if idx := r.NetIndex(&NetworkResource{Device: "eth1"}); idx != -1 {
-		t.Fatalf("Bad: %d", idx)
-	}
-}
-
-func TestResource_Add(t *testing.T) {
-	ci.Parallel(t)
-
-	r1 := &Resources{
-		CPU:      2000,
-		MemoryMB: 2048,
-		DiskMB:   10000,
-		Networks: []*NetworkResource{
-			{
-				CIDR:          "10.0.0.0/8",
-				MBits:         100,
-				ReservedPorts: []Port{{"ssh", 22, 0, ""}},
-			},
-		},
-	}
-	r2 := &Resources{
-		CPU:      2000,
-		MemoryMB: 1024,
-		DiskMB:   5000,
-		Networks: []*NetworkResource{
-			{
-				IP:            "10.0.0.1",
-				MBits:         50,
-				ReservedPorts: []Port{{"web", 80, 0, ""}},
-			},
-		},
-	}
-
-	r1.Add(r2)
-
-	expect := &Resources{
-		CPU:      3000,
-		MemoryMB: 3072,
-		DiskMB:   15000,
-		Networks: []*NetworkResource{
-			{
-				CIDR:          "10.0.0.0/8",
-				MBits:         150,
-				ReservedPorts: []Port{{"ssh", 22, 0, ""}, {"web", 80, 0, ""}},
-			},
-		},
-	}
-
-	if !reflect.DeepEqual(expect.Networks, r1.Networks) {
-		t.Fatalf("bad: %#v %#v", expect, r1)
-	}
-}
-
-func TestResource_Add_Network(t *testing.T) {
-	ci.Parallel(t)
-
-	r1 := &Resources{}
-	r2 := &Resources{
-		Networks: []*NetworkResource{
-			{
-				MBits:        50,
-				DynamicPorts: []Port{{"http", 0, 80, ""}, {"https", 0, 443, ""}},
-			},
-		},
-	}
-	r3 := &Resources{
-		Networks: []*NetworkResource{
-			{
-				MBits:        25,
-				DynamicPorts: []Port{{"admin", 0, 8080, ""}},
-			},
-		},
-	}
-
-	r1.Add(r2)
-	r1.Add(r3)
-
-	expect := &Resources{
-		Networks: []*NetworkResource{
-			{
-				MBits:        75,
-				DynamicPorts: []Port{{"http", 0, 80, ""}, {"https", 0, 443, ""}, {"admin", 0, 8080, ""}},
-			},
-		},
-	}
-
-	if !reflect.DeepEqual(expect.Networks, r1.Networks) {
-		t.Fatalf("bad: %#v %#v", expect.Networks[0], r1.Networks[0])
-	}
-}
-
 func TestComparableResources_Subtract(t *testing.T) {
 	ci.Parallel(t)
 
@@ -3915,7 +3503,6 @@ func TestDistinctCheckID(t *testing.T) {
 	if c1Hash == c2Hash || c1Hash == c3Hash || c3Hash == c2Hash {
 		t.Fatalf("Checks need to be uniq c1: %s, c2: %s, c3: %s", c1Hash, c2Hash, c3Hash)
 	}
-
 }
 
 func TestService_Canonicalize(t *testing.T) {
@@ -3994,23 +3581,6 @@ func TestService_Canonicalize(t *testing.T) {
 			},
 			name: "interpolate base in name",
 		},
-		{
-			inputService: &Service{
-				Name:     "db",
-				Provider: "nomad",
-			},
-			inputJob:          "example",
-			inputTaskGroup:    "cache",
-			inputTask:         "redis",
-			inputJobNamespace: "platform",
-			expectedOutputService: &Service{
-				Name:      "db",
-				Provider:  "nomad",
-				Namespace: "platform",
-				TaskName:  "redis",
-			},
-			name: "nomad provider",
-		},
 	}
 
 	for _, tc := range testCases {
@@ -4065,7 +3635,6 @@ func TestJob_ExpandServiceNames(t *testing.T) {
 	if service2Name != "jmx" {
 		t.Fatalf("Expected Service Name: %s, Actual: %s", "jmx", service2Name)
 	}
-
 }
 
 func TestJob_CombinedTaskMeta(t *testing.T) {
@@ -4112,7 +3681,6 @@ func TestJob_CombinedTaskMeta(t *testing.T) {
 		"group_test": "job",
 		"task_test":  "job",
 	}, j.CombinedTaskMeta("", "task"))
-
 }
 
 func TestPeriodicConfig_EnabledInvalid(t *testing.T) {
@@ -4298,7 +3866,6 @@ func TestTaskLifecycleConfig_Validate(t *testing.T) {
 				require.Nil(t, err)
 			}
 		})
-
 	}
 }
 
@@ -4373,13 +3940,15 @@ func TestReschedulePolicy_Validate(t *testing.T) {
 			desc: "Disabled",
 			ReschedulePolicy: &ReschedulePolicy{
 				Attempts: 0,
-				Interval: 0 * time.Second},
+				Interval: 0 * time.Second,
+			},
 		},
 		{
 			desc: "Disabled",
 			ReschedulePolicy: &ReschedulePolicy{
 				Attempts: -1,
-				Interval: 5 * time.Minute},
+				Interval: 5 * time.Minute,
+			},
 		},
 		{
 			desc: "Valid Linear Delay",
@@ -4387,7 +3956,8 @@ func TestReschedulePolicy_Validate(t *testing.T) {
 				Attempts:      1,
 				Interval:      5 * time.Minute,
 				Delay:         10 * time.Second,
-				DelayFunction: "constant"},
+				DelayFunction: "constant",
+			},
 		},
 		{
 			desc: "Valid Exponential Delay",
@@ -4396,7 +3966,8 @@ func TestReschedulePolicy_Validate(t *testing.T) {
 				Interval:      1 * time.Hour,
 				Delay:         30 * time.Second,
 				MaxDelay:      5 * time.Minute,
-				DelayFunction: "exponential"},
+				DelayFunction: "exponential",
+			},
 		},
 		{
 			desc: "Valid Fibonacci Delay",
@@ -4405,14 +3976,16 @@ func TestReschedulePolicy_Validate(t *testing.T) {
 				Interval:      15 * time.Minute,
 				Delay:         10 * time.Second,
 				MaxDelay:      5 * time.Minute,
-				DelayFunction: "fibonacci"},
+				DelayFunction: "fibonacci",
+			},
 		},
 		{
 			desc: "Invalid delay function",
 			ReschedulePolicy: &ReschedulePolicy{
 				Attempts:      1,
 				Interval:      1 * time.Second,
-				DelayFunction: "blah"},
+				DelayFunction: "blah",
+			},
 			errors: []error{
 				fmt.Errorf("Interval cannot be less than %v (got %v)", ReschedulePolicyMinInterval, time.Second),
 				fmt.Errorf("Delay cannot be less than %v (got %v)", ReschedulePolicyMinDelay, 0*time.Second),
@@ -4426,7 +3999,8 @@ func TestReschedulePolicy_Validate(t *testing.T) {
 				Interval:      8 * time.Second,
 				DelayFunction: "exponential",
 				Delay:         15 * time.Second,
-				MaxDelay:      5 * time.Second},
+				MaxDelay:      5 * time.Second,
+			},
 			errors: []error{
 				fmt.Errorf("Max Delay cannot be less than Delay %v (got %v)",
 					15*time.Second, 5*time.Second),
@@ -4437,12 +4011,14 @@ func TestReschedulePolicy_Validate(t *testing.T) {
 			ReschedulePolicy: &ReschedulePolicy{
 				Attempts:      1,
 				Interval:      1 * time.Second,
-				DelayFunction: "constant"},
+				DelayFunction: "constant",
+			},
 			errors: []error{
 				fmt.Errorf("Interval cannot be less than %v (got %v)", ReschedulePolicyMinInterval, time.Second),
 				fmt.Errorf("Delay cannot be less than %v (got %v)", ReschedulePolicyMinDelay, 0*time.Second),
 			},
-		}, {
+		},
+		{
 			// Should suggest 2h40m as the interval
 			desc: "Invalid Attempts - linear delay",
 			ReschedulePolicy: &ReschedulePolicy{
@@ -4559,7 +4135,8 @@ func TestAllocation_Index(t *testing.T) {
 		JobID:     "example",
 		Job: &Job{
 			ID:         "example",
-			TaskGroups: []*TaskGroup{{Name: "cache"}}},
+			TaskGroups: []*TaskGroup{{Name: "cache"}},
+		},
 	}
 	e1 := uint(1)
 	a2 := a1.Copy()
@@ -4923,8 +4500,6 @@ func TestPlan_AppendPreemptedAllocAppendsAllocWithUpdatedAttrs(t *testing.T) {
 		DesiredStatus:         AllocDesiredStatusEvict,
 		DesiredDescription:    fmt.Sprintf("Preempted by alloc ID %v", preemptingAllocID),
 		AllocatedResources:    alloc.AllocatedResources,
-		TaskResources:         alloc.TaskResources,
-		SharedResources:       alloc.SharedResources,
 	}
 	assert.Equal(t, expectedAlloc, appendedAlloc)
 }
@@ -5145,35 +4720,47 @@ func TestAllocation_LastEventTime(t *testing.T) {
 		},
 		{
 			desc: "Finished At not set",
-			taskState: map[string]*TaskState{"foo": {State: "start",
-				StartedAt: t1.Add(-2 * time.Hour)}},
+			taskState: map[string]*TaskState{"foo": {
+				State:     "start",
+				StartedAt: t1.Add(-2 * time.Hour),
+			}},
 			expectedLastEventTime: t1,
 		},
 		{
 			desc: "One finished ",
-			taskState: map[string]*TaskState{"foo": {State: "start",
+			taskState: map[string]*TaskState{"foo": {
+				State:      "start",
 				StartedAt:  t1.Add(-2 * time.Hour),
-				FinishedAt: t1.Add(-1 * time.Hour)}},
+				FinishedAt: t1.Add(-1 * time.Hour),
+			}},
 			expectedLastEventTime: t1.Add(-1 * time.Hour),
 		},
 		{
 			desc: "Multiple task groups",
-			taskState: map[string]*TaskState{"foo": {State: "start",
-				StartedAt:  t1.Add(-2 * time.Hour),
-				FinishedAt: t1.Add(-1 * time.Hour)},
-				"bar": {State: "start",
+			taskState: map[string]*TaskState{
+				"foo": {
+					State:      "start",
 					StartedAt:  t1.Add(-2 * time.Hour),
-					FinishedAt: t1.Add(-40 * time.Minute)}},
+					FinishedAt: t1.Add(-1 * time.Hour),
+				},
+				"bar": {
+					State:      "start",
+					StartedAt:  t1.Add(-2 * time.Hour),
+					FinishedAt: t1.Add(-40 * time.Minute),
+				},
+			},
 			expectedLastEventTime: t1.Add(-40 * time.Minute),
 		},
 		{
 			desc: "No finishedAt set, one task event, should use modify time",
-			taskState: map[string]*TaskState{"foo": {
-				State:     "run",
-				StartedAt: t1.Add(-2 * time.Hour),
-				Events: []*TaskEvent{
-					{Type: "start", Time: t1.Add(-20 * time.Minute).UnixNano()},
-				}},
+			taskState: map[string]*TaskState{
+				"foo": {
+					State:     "run",
+					StartedAt: t1.Add(-2 * time.Hour),
+					Events: []*TaskEvent{
+						{Type: "start", Time: t1.Add(-20 * time.Minute).UnixNano()},
+					},
+				},
 			},
 			expectedLastEventTime: t1,
 		},
@@ -5234,9 +4821,11 @@ func TestAllocation_NextDelay(t *testing.T) {
 			},
 			alloc: &Allocation{
 				ClientStatus: AllocClientStatusFailed,
-				TaskStates: map[string]*TaskState{"foo": {State: "dead",
+				TaskStates: map[string]*TaskState{"foo": {
+					State:      "dead",
 					StartedAt:  now.Add(-1 * time.Hour),
-					FinishedAt: now.Add(-2 * time.Second)}},
+					FinishedAt: now.Add(-2 * time.Second),
+				}},
 			},
 			expectedRescheduleTime:     now.Add(-2 * time.Second).Add(5 * time.Second),
 			expectedRescheduleEligible: true,
@@ -5251,15 +4840,18 @@ func TestAllocation_NextDelay(t *testing.T) {
 			},
 			alloc: &Allocation{
 				ClientStatus: AllocClientStatusFailed,
-				TaskStates: map[string]*TaskState{"foo": {State: "start",
+				TaskStates: map[string]*TaskState{"foo": {
+					State:      "start",
 					StartedAt:  now.Add(-1 * time.Hour),
-					FinishedAt: now.Add(-2 * time.Second)}},
+					FinishedAt: now.Add(-2 * time.Second),
+				}},
 				RescheduleTracker: &RescheduleTracker{
 					Events: []*RescheduleEvent{{
 						RescheduleTime: now.Add(-2 * time.Minute).UTC().UnixNano(),
 						Delay:          5 * time.Second,
 					}},
-				}},
+				},
+			},
 			expectedRescheduleTime:     now.Add(-2 * time.Second).Add(5 * time.Second),
 			expectedRescheduleEligible: true,
 		},
@@ -5273,9 +4865,11 @@ func TestAllocation_NextDelay(t *testing.T) {
 			},
 			alloc: &Allocation{
 				ClientStatus: AllocClientStatusFailed,
-				TaskStates: map[string]*TaskState{"foo": {State: "start",
+				TaskStates: map[string]*TaskState{"foo": {
+					State:      "start",
 					StartedAt:  now.Add(-1 * time.Hour),
-					FinishedAt: now.Add(-2 * time.Second)}},
+					FinishedAt: now.Add(-2 * time.Second),
+				}},
 				RescheduleTracker: &RescheduleTracker{
 					Events: []*RescheduleEvent{
 						{
@@ -5287,7 +4881,8 @@ func TestAllocation_NextDelay(t *testing.T) {
 							Delay:          5 * time.Second,
 						},
 					},
-				}},
+				},
+			},
 			expectedRescheduleTime:     now.Add(-2 * time.Second).Add(5 * time.Second),
 			expectedRescheduleEligible: false,
 		},
@@ -5301,9 +4896,11 @@ func TestAllocation_NextDelay(t *testing.T) {
 			},
 			alloc: &Allocation{
 				ClientStatus: AllocClientStatusFailed,
-				TaskStates: map[string]*TaskState{"foo": {State: "start",
+				TaskStates: map[string]*TaskState{"foo": {
+					State:      "start",
 					StartedAt:  now.Add(-1 * time.Hour),
-					FinishedAt: now.Add(-2 * time.Second)}},
+					FinishedAt: now.Add(-2 * time.Second),
+				}},
 			},
 			expectedRescheduleTime:     now.Add(-2 * time.Second).Add(5 * time.Second),
 			expectedRescheduleEligible: true,
@@ -5318,9 +4915,11 @@ func TestAllocation_NextDelay(t *testing.T) {
 			},
 			alloc: &Allocation{
 				ClientStatus: AllocClientStatusFailed,
-				TaskStates: map[string]*TaskState{"foo": {State: "start",
+				TaskStates: map[string]*TaskState{"foo": {
+					State:      "start",
 					StartedAt:  now.Add(-1 * time.Hour),
-					FinishedAt: now.Add(-2 * time.Second)}},
+					FinishedAt: now.Add(-2 * time.Second),
+				}},
 				RescheduleTracker: &RescheduleTracker{
 					Events: []*RescheduleEvent{
 						{
@@ -5336,7 +4935,8 @@ func TestAllocation_NextDelay(t *testing.T) {
 							Delay:          20 * time.Second,
 						},
 					},
-				}},
+				},
+			},
 			expectedRescheduleTime:     now.Add(-2 * time.Second).Add(40 * time.Second),
 			expectedRescheduleEligible: true,
 		},
@@ -5350,9 +4950,11 @@ func TestAllocation_NextDelay(t *testing.T) {
 			},
 			alloc: &Allocation{
 				ClientStatus: AllocClientStatusFailed,
-				TaskStates: map[string]*TaskState{"foo": {State: "start",
+				TaskStates: map[string]*TaskState{"foo": {
+					State:      "start",
 					StartedAt:  now.Add(-1 * time.Hour),
-					FinishedAt: now.Add(-15 * time.Second)}},
+					FinishedAt: now.Add(-15 * time.Second),
+				}},
 				RescheduleTracker: &RescheduleTracker{
 					Events: []*RescheduleEvent{
 						{
@@ -5376,7 +4978,8 @@ func TestAllocation_NextDelay(t *testing.T) {
 							Delay:          80 * time.Second,
 						},
 					},
-				}},
+				},
+			},
 			expectedRescheduleTime:     now.Add(-15 * time.Second).Add(90 * time.Second),
 			expectedRescheduleEligible: true,
 		},
@@ -5391,9 +4994,11 @@ func TestAllocation_NextDelay(t *testing.T) {
 			},
 			alloc: &Allocation{
 				ClientStatus: AllocClientStatusFailed,
-				TaskStates: map[string]*TaskState{"foo": {State: "start",
+				TaskStates: map[string]*TaskState{"foo": {
+					State:      "start",
 					StartedAt:  now.Add(-1 * time.Hour),
-					FinishedAt: now.Add(-15 * time.Minute)}},
+					FinishedAt: now.Add(-15 * time.Minute),
+				}},
 				RescheduleTracker: &RescheduleTracker{
 					Events: []*RescheduleEvent{
 						{
@@ -5425,7 +5030,8 @@ func TestAllocation_NextDelay(t *testing.T) {
 							Delay:          90 * time.Second,
 						},
 					},
-				}},
+				},
+			},
 			expectedRescheduleTime:     now.Add(-15 * time.Minute).Add(5 * time.Second),
 			expectedRescheduleEligible: true,
 		},
@@ -5439,9 +5045,12 @@ func TestAllocation_NextDelay(t *testing.T) {
 			},
 			alloc: &Allocation{
 				ClientStatus: AllocClientStatusFailed,
-				TaskStates: map[string]*TaskState{"foo": {State: "start",
+				TaskStates: map[string]*TaskState{"foo": {
+					State:      "start",
 					StartedAt:  now.Add(-1 * time.Hour),
-					FinishedAt: now.Add(-2 * time.Second)}}},
+					FinishedAt: now.Add(-2 * time.Second),
+				}},
+			},
 			expectedRescheduleTime:     now.Add(-2 * time.Second).Add(5 * time.Second),
 			expectedRescheduleEligible: true,
 		},
@@ -5455,9 +5064,11 @@ func TestAllocation_NextDelay(t *testing.T) {
 			},
 			alloc: &Allocation{
 				ClientStatus: AllocClientStatusFailed,
-				TaskStates: map[string]*TaskState{"foo": {State: "start",
+				TaskStates: map[string]*TaskState{"foo": {
+					State:      "start",
 					StartedAt:  now.Add(-1 * time.Hour),
-					FinishedAt: now.Add(-2 * time.Second)}},
+					FinishedAt: now.Add(-2 * time.Second),
+				}},
 				RescheduleTracker: &RescheduleTracker{
 					Events: []*RescheduleEvent{
 						{
@@ -5469,7 +5080,8 @@ func TestAllocation_NextDelay(t *testing.T) {
 							Delay:          5 * time.Second,
 						},
 					},
-				}},
+				},
+			},
 			expectedRescheduleTime:     now.Add(-2 * time.Second).Add(10 * time.Second),
 			expectedRescheduleEligible: true,
 		},
@@ -5483,9 +5095,11 @@ func TestAllocation_NextDelay(t *testing.T) {
 			},
 			alloc: &Allocation{
 				ClientStatus: AllocClientStatusFailed,
-				TaskStates: map[string]*TaskState{"foo": {State: "start",
+				TaskStates: map[string]*TaskState{"foo": {
+					State:      "start",
 					StartedAt:  now.Add(-1 * time.Hour),
-					FinishedAt: now.Add(-2 * time.Second)}},
+					FinishedAt: now.Add(-2 * time.Second),
+				}},
 				RescheduleTracker: &RescheduleTracker{
 					Events: []*RescheduleEvent{
 						{
@@ -5509,7 +5123,8 @@ func TestAllocation_NextDelay(t *testing.T) {
 							Delay:          25 * time.Second,
 						},
 					},
-				}},
+				},
+			},
 			expectedRescheduleTime:     now.Add(-2 * time.Second).Add(40 * time.Second),
 			expectedRescheduleEligible: true,
 		},
@@ -5523,9 +5138,11 @@ func TestAllocation_NextDelay(t *testing.T) {
 			},
 			alloc: &Allocation{
 				ClientStatus: AllocClientStatusFailed,
-				TaskStates: map[string]*TaskState{"foo": {State: "start",
+				TaskStates: map[string]*TaskState{"foo": {
+					State:      "start",
 					StartedAt:  now.Add(-1 * time.Hour),
-					FinishedAt: now.Add(-15 * time.Second)}},
+					FinishedAt: now.Add(-15 * time.Second),
+				}},
 				RescheduleTracker: &RescheduleTracker{
 					Events: []*RescheduleEvent{
 						{
@@ -5553,7 +5170,8 @@ func TestAllocation_NextDelay(t *testing.T) {
 							Delay:          40 * time.Second,
 						},
 					},
-				}},
+				},
+			},
 			expectedRescheduleTime:     now.Add(-15 * time.Second).Add(50 * time.Second),
 			expectedRescheduleEligible: true,
 		},
@@ -5567,9 +5185,11 @@ func TestAllocation_NextDelay(t *testing.T) {
 			},
 			alloc: &Allocation{
 				ClientStatus: AllocClientStatusFailed,
-				TaskStates: map[string]*TaskState{"foo": {State: "start",
+				TaskStates: map[string]*TaskState{"foo": {
+					State:      "start",
 					StartedAt:  now.Add(-1 * time.Hour),
-					FinishedAt: now.Add(-5 * time.Minute)}},
+					FinishedAt: now.Add(-5 * time.Minute),
+				}},
 				RescheduleTracker: &RescheduleTracker{
 					Events: []*RescheduleEvent{
 						{
@@ -5597,7 +5217,8 @@ func TestAllocation_NextDelay(t *testing.T) {
 							Delay:          40 * time.Second,
 						},
 					},
-				}},
+				},
+			},
 			expectedRescheduleTime:     now.Add(-5 * time.Minute).Add(5 * time.Second),
 			expectedRescheduleEligible: true,
 		},
@@ -5611,9 +5232,11 @@ func TestAllocation_NextDelay(t *testing.T) {
 			},
 			alloc: &Allocation{
 				ClientStatus: AllocClientStatusFailed,
-				TaskStates: map[string]*TaskState{"foo": {State: "start",
+				TaskStates: map[string]*TaskState{"foo": {
+					State:      "start",
 					StartedAt:  now.Add(-1 * time.Hour),
-					FinishedAt: now.Add(-5 * time.Second)}},
+					FinishedAt: now.Add(-5 * time.Second),
+				}},
 				RescheduleTracker: &RescheduleTracker{
 					Events: []*RescheduleEvent{
 						{
@@ -5649,7 +5272,8 @@ func TestAllocation_NextDelay(t *testing.T) {
 							Delay:          5 * time.Second,
 						},
 					},
-				}},
+				},
+			},
 			expectedRescheduleTime:     now.Add(-5 * time.Second).Add(5 * time.Second),
 			expectedRescheduleEligible: true,
 		},
@@ -5668,7 +5292,6 @@ func TestAllocation_NextDelay(t *testing.T) {
 			require.Equal(tc.expectedRescheduleTime, reschedTime)
 		})
 	}
-
 }
 
 func TestAllocation_WaitClientStop(t *testing.T) {
@@ -5771,7 +5394,6 @@ func TestAllocation_DisconnectTimeout(t *testing.T) {
 				difference := reschedTime.Sub(now)
 				require.Equal(t, *tc.maxDisconnect, difference, "expected durations to be equal")
 			}
-
 		})
 	}
 }
@@ -6017,61 +5639,6 @@ func TestAllocation_NeedsToReconnect(t *testing.T) {
 	}
 }
 
-func TestAllocation_Canonicalize_Old(t *testing.T) {
-	ci.Parallel(t)
-
-	alloc := MockAlloc()
-	alloc.AllocatedResources = nil
-	alloc.TaskResources = map[string]*Resources{
-		"web": {
-			CPU:      500,
-			MemoryMB: 256,
-			Networks: []*NetworkResource{
-				{
-					Device:        "eth0",
-					IP:            "192.168.0.100",
-					ReservedPorts: []Port{{Label: "admin", Value: 5000}},
-					MBits:         50,
-					DynamicPorts:  []Port{{Label: "http", Value: 9876}},
-				},
-			},
-		},
-	}
-	alloc.SharedResources = &Resources{
-		DiskMB: 150,
-	}
-	alloc.Canonicalize()
-
-	expected := &AllocatedResources{
-		Tasks: map[string]*AllocatedTaskResources{
-			"web": {
-				Cpu: AllocatedCpuResources{
-					CpuShares: 500,
-				},
-				Memory: AllocatedMemoryResources{
-					MemoryMB: 256,
-				},
-				Networks: []*NetworkResource{
-					{
-						Device:        "eth0",
-						IP:            "192.168.0.100",
-						ReservedPorts: []Port{{Label: "admin", Value: 5000}},
-						MBits:         50,
-						DynamicPorts:  []Port{{Label: "http", Value: 9876}},
-					},
-				},
-			},
-		},
-		Shared: AllocatedSharedResources{
-			DiskMB: 150,
-		},
-	}
-
-	require.Equal(t, expected, alloc.AllocatedResources)
-}
-
-// TestAllocation_Canonicalize_New asserts that an alloc with latest
-// schema isn't modified with Canonicalize
 func TestAllocation_Canonicalize_New(t *testing.T) {
 	ci.Parallel(t)
 
@@ -6091,15 +5658,19 @@ func TestRescheduleTracker_Copy(t *testing.T) {
 	cases := []testCase{
 		{nil, nil},
 		{&RescheduleTracker{Events: []*RescheduleEvent{
-			{RescheduleTime: 2,
-				PrevAllocID: "12",
-				PrevNodeID:  "12",
-				Delay:       30 * time.Second},
+			{
+				RescheduleTime: 2,
+				PrevAllocID:    "12",
+				PrevNodeID:     "12",
+				Delay:          30 * time.Second,
+			},
 		}}, &RescheduleTracker{Events: []*RescheduleEvent{
-			{RescheduleTime: 2,
-				PrevAllocID: "12",
-				PrevNodeID:  "12",
-				Delay:       30 * time.Second},
+			{
+				RescheduleTime: 2,
+				PrevAllocID:    "12",
+				PrevNodeID:     "12",
+				Delay:          30 * time.Second,
+			},
 		}}},
 	}
 
@@ -6575,7 +6146,7 @@ func TestNetworkResourcesEquals(t *testing.T) {
 	ci.Parallel(t)
 
 	require := require.New(t)
-	var networkResourcesTest = []struct {
+	networkResourcesTest := []struct {
 		input    []*NetworkResource
 		expected bool
 		errorMsg string
@@ -6768,31 +6339,6 @@ func TestNode_Copy(t *testing.T) {
 			"driver.exec":        "1",
 			"driver.mock_driver": "1",
 		},
-		Resources: &Resources{
-			CPU:      4000,
-			MemoryMB: 8192,
-			DiskMB:   100 * 1024,
-			Networks: []*NetworkResource{
-				{
-					Device: "eth0",
-					CIDR:   "192.168.0.100/32",
-					MBits:  1000,
-				},
-			},
-		},
-		Reserved: &Resources{
-			CPU:      100,
-			MemoryMB: 256,
-			DiskMB:   4 * 1024,
-			Networks: []*NetworkResource{
-				{
-					Device:        "eth0",
-					IP:            "192.168.0.100",
-					ReservedPorts: []Port{{Label: "ssh", Value: 22}},
-					MBits:         1,
-				},
-			},
-		},
 		NodeResources: &NodeResources{
 			Cpu: NodeCpuResources{
 				CpuShares:          4000,
@@ -6854,8 +6400,8 @@ func TestNode_Copy(t *testing.T) {
 	node2 := node.Copy()
 
 	require.Equal(node.Attributes, node2.Attributes)
-	require.Equal(node.Resources, node2.Resources)
-	require.Equal(node.Reserved, node2.Reserved)
+	require.Equal(node.NodeResources, node2.NodeResources)
+	require.Equal(node.ReservedResources, node2.ReservedResources)
 	require.Equal(node.Links, node2.Links)
 	require.Equal(node.Meta, node2.Meta)
 	require.Equal(node.Events, node2.Events)
@@ -7203,150 +6749,6 @@ func TestAllocatedPortMapping_Equal(t *testing.T) {
 	}})
 }
 
-func TestAllocatedResources_Canonicalize(t *testing.T) {
-	ci.Parallel(t)
-
-	cases := map[string]struct {
-		input    *AllocatedResources
-		expected *AllocatedResources
-	}{
-		"base": {
-			input: &AllocatedResources{
-				Tasks: map[string]*AllocatedTaskResources{
-					"task": {
-						Networks: Networks{
-							{
-								IP:           "127.0.0.1",
-								DynamicPorts: []Port{{"admin", 8080, 0, "default"}},
-							},
-						},
-					},
-				},
-			},
-			expected: &AllocatedResources{
-				Tasks: map[string]*AllocatedTaskResources{
-					"task": {
-						Networks: Networks{
-							{
-								IP:           "127.0.0.1",
-								DynamicPorts: []Port{{"admin", 8080, 0, "default"}},
-							},
-						},
-					},
-				},
-				Shared: AllocatedSharedResources{
-					Ports: AllocatedPorts{
-						{
-							Label:  "admin",
-							Value:  8080,
-							To:     0,
-							HostIP: "127.0.0.1",
-						},
-					},
-				},
-			},
-		},
-		"base with existing": {
-			input: &AllocatedResources{
-				Tasks: map[string]*AllocatedTaskResources{
-					"task": {
-						Networks: Networks{
-							{
-								IP:           "127.0.0.1",
-								DynamicPorts: []Port{{"admin", 8080, 0, "default"}},
-							},
-						},
-					},
-				},
-				Shared: AllocatedSharedResources{
-					Ports: AllocatedPorts{
-						{
-							Label:  "http",
-							Value:  80,
-							To:     8080,
-							HostIP: "127.0.0.1",
-						},
-					},
-				},
-			},
-			expected: &AllocatedResources{
-				Tasks: map[string]*AllocatedTaskResources{
-					"task": {
-						Networks: Networks{
-							{
-								IP:           "127.0.0.1",
-								DynamicPorts: []Port{{"admin", 8080, 0, "default"}},
-							},
-						},
-					},
-				},
-				Shared: AllocatedSharedResources{
-					Ports: AllocatedPorts{
-						{
-							Label:  "http",
-							Value:  80,
-							To:     8080,
-							HostIP: "127.0.0.1",
-						},
-						{
-							Label:  "admin",
-							Value:  8080,
-							To:     0,
-							HostIP: "127.0.0.1",
-						},
-					},
-				},
-			},
-		},
-	}
-	for name, tc := range cases {
-		tc.input.Canonicalize()
-		require.Exactly(t, tc.expected, tc.input, "case %s did not match", name)
-	}
-}
-
-func TestAllocatedSharedResources_Canonicalize(t *testing.T) {
-	ci.Parallel(t)
-
-	a := &AllocatedSharedResources{
-		Networks: []*NetworkResource{
-			{
-				IP: "127.0.0.1",
-				DynamicPorts: []Port{
-					{
-						Label: "http",
-						Value: 22222,
-						To:    8080,
-					},
-				},
-				ReservedPorts: []Port{
-					{
-						Label: "redis",
-						Value: 6783,
-						To:    6783,
-					},
-				},
-			},
-		},
-	}
-
-	a.Canonicalize()
-	require.Exactly(t, AllocatedPorts{
-		{
-			Label:  "http",
-			Value:  22222,
-			To:     8080,
-			HostIP: "127.0.0.1",
-		},
-		{
-			Label:  "redis",
-			Value:  6783,
-			To:     6783,
-			HostIP: "127.0.0.1",
-		},
-	}, a.Ports)
-}
-
 func TestTaskGroup_validateScriptChecksInGroupServices(t *testing.T) {
 	ci.Parallel(t)
 
@@ -7672,7 +7074,6 @@ func TestTemplate_Equal(t *testing.T) {
 		LeftDelim:  "{",
 		RightDelim: "}",
 		Envvars:    true,
-		VaultGrace: 1 * time.Second,
 		Wait: &WaitConfig{
 			Min: pointer.Of[time.Duration](1),
 			Max: pointer.Of[time.Duration](2),
@@ -7724,9 +7125,6 @@ func TestTemplate_Equal(t *testing.T) {
 	}, {
 		Field: "Envvars",
 		Apply: func(t *Template) { t.Envvars = false },
-	}, {
-		Field: "VaultGrace",
-		Apply: func(t *Template) { t.VaultGrace = 2 * time.Second },
 	}, {
 		Field: "Wait",
 		Apply: func(t *Template) {
@@ -7808,4 +7206,41 @@ func TestSpread_Equal(t *testing.T) {
 		Field: "SpreadTarget",
 		Apply: func(s *Spread) { s.SpreadTarget = nil },
 	}})
+}
+
+// TestNodeResources_Comparable_CopiesNetworks checks that a change to the
+// result of Comparable does not change the node. Nomad 1.6.1 shared the
+// networks, so the preemptor added bandwidth to a node in the state store.
+func TestNodeResources_Comparable_CopiesNetworks(t *testing.T) {
+	ci.Parallel(t)
+
+	n := &NodeResources{
+		Networks: []*NetworkResource{{Device: "eth0", CIDR: "10.0.0.1/32", MBits: 1000}},
+	}
+	c := n.Comparable()
+	c.Flattened.Add(&AllocatedTaskResources{
+		Networks: []*NetworkResource{{Device: "eth0", IP: "10.0.0.1", MBits: 50}},
+	})
+	must.Eq(t, 1000, n.Networks[0].MBits)
+	must.Eq(t, 1050, c.Flattened.Networks[0].MBits)
+}
+
+// TestComparableResources_Copy_Networks checks that a change to a copy does
+// not change the networks of the original.
+func TestComparableResources_Copy_Networks(t *testing.T) {
+	ci.Parallel(t)
+
+	orig := &ComparableResources{
+		Flattened: AllocatedTaskResources{
+			Networks: []*NetworkResource{{Device: "eth0", IP: "10.0.0.1", MBits: 100}},
+		},
+		Shared: AllocatedSharedResources{
+			Networks: []*NetworkResource{{Device: "eth0", IP: "10.0.0.1", MBits: 10}},
+		},
+	}
+	c := orig.Copy()
+	c.Flattened.Networks[0].MBits = 999
+	c.Shared.Networks[0].MBits = 999
+	must.Eq(t, 100, orig.Flattened.Networks[0].MBits)
+	must.Eq(t, 10, orig.Shared.Networks[0].MBits)
 }

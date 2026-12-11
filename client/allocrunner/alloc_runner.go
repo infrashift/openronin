@@ -21,14 +21,10 @@ import (
 	"github.com/hashicorp/nomad/client/config"
 	"github.com/hashicorp/nomad/client/consul"
 	"github.com/hashicorp/nomad/client/devicemanager"
-	"github.com/hashicorp/nomad/client/dynamicplugins"
 	cinterfaces "github.com/hashicorp/nomad/client/interfaces"
 	"github.com/hashicorp/nomad/client/lib/cgutil"
-	"github.com/hashicorp/nomad/client/pluginmanager/csimanager"
 	"github.com/hashicorp/nomad/client/pluginmanager/drivermanager"
 	"github.com/hashicorp/nomad/client/serviceregistration"
-	"github.com/hashicorp/nomad/client/serviceregistration/checks/checkstore"
-	"github.com/hashicorp/nomad/client/serviceregistration/wrapper"
 	cstate "github.com/hashicorp/nomad/client/state"
 	cstructs "github.com/hashicorp/nomad/client/structs"
 	"github.com/hashicorp/nomad/client/vaultclient"
@@ -136,10 +132,6 @@ type allocRunner struct {
 	// transitions.
 	runnerHooks []interfaces.RunnerHook
 
-	// hookResources holds the output from allocrunner hooks so that later
-	// allocrunner hooks or task runner hooks can read them
-	hookResources *cstructs.AllocHookResources
-
 	// tasks are the set of task runners
 	tasks map[string]*taskrunner.TaskRunner
 
@@ -155,14 +147,6 @@ type allocRunner struct {
 
 	// prevAllocMigrator allows the migration of a previous allocations alloc dir.
 	prevAllocMigrator config.PrevAllocMigrator
-
-	// dynamicRegistry contains all locally registered dynamic plugins (e.g csi
-	// plugins).
-	dynamicRegistry dynamicplugins.Registry
-
-	// csiManager is used to wait for CSI Volumes to be attached, and by the task
-	// runner to manage their mounting
-	csiManager csimanager.Manager
 
 	// cpusetManager is responsible for configuring task cgroups if supported by the platform
 	cpusetManager cgutil.CpusetManager
@@ -191,12 +175,9 @@ type allocRunner struct {
 	// hooks to communicate with Nomad Servers.
 	rpcClient config.RPCer
 
-	// serviceRegWrapper is the handler wrapper that is used by service hooks
-	// to perform service and check registration and deregistration.
-	serviceRegWrapper *wrapper.HandlerWrapper
-
-	// checkStore contains check status information
-	checkStore checkstore.Shim
+	// serviceRegHandler is the Consul service handler. The service hooks use it to
+	// register and deregister services and checks.
+	serviceRegHandler serviceregistration.Handler
 
 	// getter is an interface for retrieving artifacts.
 	getter cinterfaces.ArtifactGetter
@@ -231,17 +212,13 @@ func NewAllocRunner(config *config.AllocRunnerConfig) (interfaces.AllocRunner, e
 		deviceStatsReporter:      config.DeviceStatsReporter,
 		prevAllocWatcher:         config.PrevAllocWatcher,
 		prevAllocMigrator:        config.PrevAllocMigrator,
-		dynamicRegistry:          config.DynamicRegistry,
-		csiManager:               config.CSIManager,
 		cpusetManager:            config.CpusetManager,
 		devicemanager:            config.DeviceManager,
 		driverManager:            config.DriverManager,
 		serversContactedCh:       config.ServersContactedCh,
 		rpcClient:                config.RPCClient,
-		serviceRegWrapper:        config.ServiceRegWrapper,
-		checkStore:               config.CheckStore,
+		serviceRegHandler:        config.ServiceRegHandler,
 		getter:                   config.Getter,
-		hookResources:            cstructs.NewAllocHookResources(),
 	}
 
 	// Create the logger based on the allocation ID
@@ -283,21 +260,18 @@ func (ar *allocRunner) initTaskRunners(tasks []*structs.Task) error {
 			Logger:              ar.logger,
 			StateDB:             ar.stateDB,
 			StateUpdater:        ar,
-			DynamicRegistry:     ar.dynamicRegistry,
 			Consul:              ar.consulClient,
 			ConsulProxies:       ar.consulProxiesClient,
 			ConsulSI:            ar.sidsClient,
 			Vault:               ar.vaultClient,
 			DeviceStatsReporter: ar.deviceStatsReporter,
-			CSIManager:          ar.csiManager,
 			DeviceManager:       ar.devicemanager,
 			DriverManager:       ar.driverManager,
 			ServersContactedCh:  ar.serversContactedCh,
 			StartConditionMetCh: ar.taskCoordinator.StartConditionForTask(task),
 			ShutdownDelayCtx:    ar.shutdownDelayCtx,
-			ServiceRegWrapper:   ar.serviceRegWrapper,
+			ServiceRegHandler:   ar.serviceRegHandler,
 			Getter:              ar.getter,
-			AllocHookResources:  ar.hookResources,
 		}
 
 		if ar.cpusetManager != nil {
@@ -1459,21 +1433,4 @@ func (ar *allocRunner) GetUpdatePriority(a *structs.Allocation) cstructs.AllocUp
 	}
 
 	return cstructs.AllocUpdatePriorityNone
-}
-
-func (ar *allocRunner) SetCSIVolumes(vols map[string]*state.CSIVolumeStub) error {
-	return ar.stateDB.PutAllocVolumes(ar.id, &state.AllocVolumes{
-		CSIVolumes: vols,
-	})
-}
-
-func (ar *allocRunner) GetCSIVolumes() (map[string]*state.CSIVolumeStub, error) {
-	allocVols, err := ar.stateDB.GetAllocVolumes(ar.id)
-	if err != nil {
-		return nil, err
-	}
-	if allocVols == nil {
-		return nil, nil
-	}
-	return allocVols.CSIVolumes, nil
 }

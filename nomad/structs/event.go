@@ -30,7 +30,6 @@ const (
 	TopicACLRole        Topic = "ACLRole"
 	TopicACLAuthMethod  Topic = "ACLAuthMethod"
 	TopicACLBindingRule Topic = "ACLBindingRule"
-	TopicService        Topic = "Service"
 	TopicAll            Topic = "*"
 
 	TypeNodeRegistration              = "NodeRegistration"
@@ -61,8 +60,6 @@ const (
 	TypeACLAuthMethodDeleted          = "ACLAuthMethodDeleted"
 	TypeACLBindingRuleUpserted        = "ACLBindingRuleUpserted"
 	TypeACLBindingRuleDeleted         = "ACLBindingRuleDeleted"
-	TypeServiceRegistration           = "ServiceRegistration"
-	TypeServiceDeregistration         = "ServiceDeregistration"
 )
 
 // Event represents a change in Nomads state.
@@ -144,12 +141,6 @@ type NodePoolEvent struct {
 type ACLTokenEvent struct {
 	ACLToken *ACLToken
 	secretID string
-}
-
-// ServiceRegistrationStreamEvent holds a newly updated or deleted service
-// registration.
-type ServiceRegistrationStreamEvent struct {
-	Service *ServiceRegistration
 }
 
 // NewACLTokenEvent takes a token and creates a new ACLTokenEvent.  It creates

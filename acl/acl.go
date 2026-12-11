@@ -65,16 +65,12 @@ type ACL struct {
 	hostVolumes         *iradix.Tree[capabilitySet]
 	wildcardHostVolumes *iradix.Tree[capabilitySet]
 
-	variables         *iradix.Tree[capabilitySet]
-	wildcardVariables *iradix.Tree[capabilitySet]
-
 	// The attributes below store the policy value for policies that don't have
 	// fine-grained capabilities.
 	agent    string
 	node     string
 	operator string
 	quota    string
-	plugin   string
 }
 
 // maxPrivilege returns the policy which grants the most privilege
@@ -112,9 +108,6 @@ func NewACL(management bool, policies []*Policy) (*ACL, error) {
 	hvTxn := iradix.New[capabilitySet]().Txn()
 	whvTxn := iradix.New[capabilitySet]().Txn()
 
-	svTxn := iradix.New[capabilitySet]().Txn()
-	wsvTxn := iradix.New[capabilitySet]().Txn()
-
 	for _, policy := range policies {
 	NAMESPACES:
 		for _, ns := range policy.Namespaces {
@@ -139,33 +132,6 @@ func NewACL(management bool, policies []*Policy) (*ACL, error) {
 				} else {
 					capabilities = make(capabilitySet)
 					nsTxn.Insert([]byte(ns.Name), capabilities)
-				}
-			}
-
-			if ns.Variables != nil {
-				for _, pathPolicy := range ns.Variables.Paths {
-					key := []byte(ns.Name + "\x00" + pathPolicy.PathSpec)
-					var svCapabilities capabilitySet
-					if globDefinition || strings.Contains(pathPolicy.PathSpec, "*") {
-						raw, ok := wsvTxn.Get(key)
-						if ok {
-							svCapabilities = raw
-						} else {
-							svCapabilities = make(capabilitySet)
-						}
-						wsvTxn.Insert(key, svCapabilities)
-					} else {
-						raw, ok := svTxn.Get(key)
-						if ok {
-							svCapabilities = raw
-						} else {
-							svCapabilities = make(capabilitySet)
-						}
-						svTxn.Insert(key, svCapabilities)
-					}
-					for _, cap := range pathPolicy.Capabilities {
-						svCapabilities.Set(cap)
-					}
 				}
 			}
 
@@ -278,9 +244,6 @@ func NewACL(management bool, policies []*Policy) (*ACL, error) {
 		if policy.Quota != nil {
 			acl.quota = maxPrivilege(acl.quota, policy.Quota.Policy)
 		}
-		if policy.Plugin != nil {
-			acl.plugin = maxPrivilege(acl.plugin, policy.Plugin.Policy)
-		}
 	}
 
 	// Finalize policies with capabilities.
@@ -292,9 +255,6 @@ func NewACL(management bool, policies []*Policy) (*ACL, error) {
 
 	acl.hostVolumes = hvTxn.Commit()
 	acl.wildcardHostVolumes = whvTxn.Commit()
-
-	acl.variables = svTxn.Commit()
-	acl.wildcardVariables = wsvTxn.Commit()
 
 	return acl, nil
 }
@@ -477,51 +437,6 @@ func (a *ACL) AllowHostVolume(ns string) bool {
 	return !capabilities.Check(PolicyDeny)
 }
 
-func (a *ACL) AllowVariableOperation(ns, path, op string, claim *ACLClaim) bool {
-	if a.management {
-		return true
-	}
-
-	// Check for a matching capability set
-	capabilities, ok := a.matchingVariablesCapabilitySet(ns, path, claim)
-	if !ok {
-		return false
-	}
-
-	return capabilities.Check(op)
-}
-
-type ACLClaim struct {
-	Namespace string
-	Job       string
-	Group     string
-	Task      string
-}
-
-// AllowVariableSearch is a very loose check that the token has *any* access to
-// a variables path for the namespace, with an expectation that the actual
-// search result will be filtered by specific paths
-func (a *ACL) AllowVariableSearch(ns string) bool {
-	if a.management {
-		return true
-	}
-	if ns == "*" {
-		return a.variables.Len() > 0 || a.wildcardVariables.Len() > 0
-	}
-
-	iter := a.variables.Root().Iterator()
-	iter.SeekPrefix([]byte(ns))
-	_, _, ok := iter.Next()
-	if ok {
-		return true
-	}
-
-	iter = a.wildcardVariables.Root().Iterator()
-	iter.SeekPrefix([]byte(ns))
-	_, _, ok = iter.Next()
-	return ok
-}
-
 // matchingNamespaceCapabilitySet looks for a capabilitySet that matches the namespace,
 // if no concrete definitions are found, then we return the closest matching
 // glob.
@@ -598,36 +513,6 @@ func (a *ACL) matchingHostVolumeCapabilitySet(name string) (capabilitySet, bool)
 
 	// We didn't find a concrete match, so lets try and evaluate globs.
 	return a.findClosestMatchingGlob(a.wildcardHostVolumes, name)
-}
-
-var workloadVariablesCapabilitySet = capabilitySet{"read": struct{}{}, "list": struct{}{}}
-
-// matchingVariablesCapabilitySet looks for a capabilitySet in the following order:
-// - matching the namespace and path from a policy
-// - automatic access based on the claim
-// - closest matching glob
-//
-// The closest matching glob is the one that has the smallest character
-// difference between the namespace and the glob.
-func (a *ACL) matchingVariablesCapabilitySet(ns, path string, claim *ACLClaim) (capabilitySet, bool) {
-	// Check for a concrete matching capability set
-	capSet, ok := a.variables.Get([]byte(ns + "\x00" + path))
-	if ok {
-		return capSet, true
-	}
-	if claim != nil && ns == claim.Namespace {
-		switch path {
-		case "nomad/jobs",
-			fmt.Sprintf("nomad/jobs/%s", claim.Job),
-			fmt.Sprintf("nomad/jobs/%s/%s", claim.Job, claim.Group),
-			fmt.Sprintf("nomad/jobs/%s/%s/%s", claim.Job, claim.Group, claim.Task):
-			return workloadVariablesCapabilitySet, true
-		default:
-		}
-	}
-
-	// We didn't find a concrete match, so lets try and evaluate globs.
-	return a.findClosestMatchingGlob(a.wildcardVariables, ns+"\x00"+path)
 }
 
 type matchingGlob struct {
@@ -786,38 +671,6 @@ func (a *ACL) AllowQuotaWrite() bool {
 	case a.management:
 		return true
 	case a.quota == PolicyWrite:
-		return true
-	default:
-		return false
-	}
-}
-
-// AllowPluginRead checks if read operations are allowed for all plugins
-func (a *ACL) AllowPluginRead() bool {
-	switch {
-	// ACL is nil only if ACLs are disabled
-	case a == nil:
-		return true
-	case a.management:
-		return true
-	case a.plugin == PolicyRead:
-		return true
-	default:
-		return false
-	}
-}
-
-// AllowPluginList checks if list operations are allowed for all plugins
-func (a *ACL) AllowPluginList() bool {
-	switch {
-	// ACL is nil only if ACLs are disabled
-	case a == nil:
-		return true
-	case a.management:
-		return true
-	case a.plugin == PolicyList:
-		return true
-	case a.plugin == PolicyRead:
 		return true
 	default:
 		return false

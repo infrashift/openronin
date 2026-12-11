@@ -8,8 +8,6 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/docker/docker/libnetwork/resolvconf"
-	"github.com/docker/docker/libnetwork/types"
 	"github.com/hashicorp/nomad/plugins/drivers"
 )
 
@@ -37,28 +35,24 @@ func GenerateDNSMount(taskDir string, conf *drivers.DNSConfig) (*drivers.MountCo
 		return mount, nil
 	}
 
-	currRC, err := resolvconf.Get()
+	content, err := os.ReadFile(SystemPath())
 	if err != nil {
 		return nil, err
 	}
 
-	var (
-		dnsList        = resolvconf.GetNameservers(currRC.Content, types.IP)
-		dnsSearchList  = resolvconf.GetSearchDomains(currRC.Content)
-		dnsOptionsList = resolvconf.GetOptions(currRC.Content)
-	)
+	rc := Parse(content)
 	if nServers > 0 {
-		dnsList = conf.Servers
+		rc.Servers = conf.Servers
 	}
 	if nSearches > 0 {
-		dnsSearchList = conf.Searches
+		rc.Searches = conf.Searches
 	}
 	if nOptions > 0 {
-		dnsOptionsList = conf.Options
+		rc.Options = conf.Options
 	}
 
-	_, err = resolvconf.Build(path, dnsList, dnsSearchList, dnsOptionsList)
-	if err != nil {
+	//nolint:gosec // G306: the task user must read resolv.conf, as with the file of the host.
+	if err := os.WriteFile(path, Render(rc), 0o644); err != nil {
 		return nil, err
 	}
 
@@ -66,7 +60,7 @@ func GenerateDNSMount(taskDir string, conf *drivers.DNSConfig) (*drivers.MountCo
 }
 
 func copySystemDNS(filePath string) error {
-	in, err := os.Open(resolvconf.Path())
+	in, err := os.Open(SystemPath())
 	if err != nil {
 		return err
 	}

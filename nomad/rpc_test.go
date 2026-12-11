@@ -509,7 +509,6 @@ func TestRPC_streamingRpcConn_goodMethod_TLS(t *testing.T) {
 	require.True(structs.IsErrUnknownAllocation(result.Error))
 }
 
-// COMPAT: Remove in 0.10
 // This is a very low level test to assert that the V2 handling works. It is
 // making manual RPC calls since no helpers exist at this point since we are
 // only implementing support for v2 but not using it yet. In the future we can
@@ -1195,9 +1194,6 @@ func TestRPC_TLS_Enforcement_RPC(t *testing.T) {
 			WriteRequest: structs.WriteRequest{Region: "global"},
 		},
 		"Node.UpdateAlloc": &structs.AllocUpdateRequest{
-			WriteRequest: structs.WriteRequest{Region: "global"},
-		},
-		"ServiceRegistration.Upsert": &structs.ServiceRegistrationUpsertRequest{
 			WriteRequest: structs.WriteRequest{Region: "global"},
 		},
 	}

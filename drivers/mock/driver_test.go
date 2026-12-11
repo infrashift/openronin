@@ -66,26 +66,24 @@ func TestMockDriver_StartWaitRecoverWaitStop(t *testing.T) {
 	handle, _, err := harness.StartTask(task)
 	must.NoError(t, err)
 
-	ch, err := harness.WaitTask(context.Background(), task.ID)
-	must.NoError(t, err)
-
-	var waitDone bool
-	var wg sync.WaitGroup
-	wg.Add(1)
-	go func() {
-		defer wg.Done()
-		result := <-ch
-		must.Error(t, result.Err)
-		waitDone = true
-	}()
-
+	// The task goroutine sets the state. Record the status after it runs.
+	must.Wait(t, wait.InitialSuccess(
+		wait.BoolFunc(func() bool {
+			status, ierr := d.InspectTask(task.ID)
+			return ierr == nil && status.State == drivers.TaskStateRunning
+		}),
+		wait.Timeout(5*time.Second),
+		wait.Gap(10*time.Millisecond),
+	))
 	originalStatus, err := d.InspectTask(task.ID)
 	must.NoError(t, err)
 
+	// The driver forgets the task, as after an agent restart. The agent calls
+	// an in-tree driver directly, so a wait for the task fails at once.
 	d.tasks.Delete(task.ID)
 
-	wg.Wait()
-	must.True(t, waitDone)
+	_, err = harness.WaitTask(context.Background(), task.ID)
+	must.ErrorIs(t, err, drivers.ErrTaskNotFound)
 	_, err = d.InspectTask(task.ID)
 	must.Eq(t, drivers.ErrTaskNotFound, err)
 
@@ -108,11 +106,12 @@ func TestMockDriver_StartWaitRecoverWaitStop(t *testing.T) {
 	must.NoError(t, err)
 	must.Eq(t, originalStatus, status)
 
-	ch, err = harness.WaitTask(context.Background(), task.ID)
+	ch, err := harness.WaitTask(context.Background(), task.ID)
 	must.NoError(t, err)
 
+	var waitDone bool
+	var wg sync.WaitGroup
 	wg.Add(1)
-	waitDone = false
 	go func() {
 		defer wg.Done()
 		result := <-ch

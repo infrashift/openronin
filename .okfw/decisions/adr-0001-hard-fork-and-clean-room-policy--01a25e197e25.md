@@ -27,6 +27,7 @@ HashiCorp released Nomad 1.6.1 on 2023-07-21 under the Mozilla Public License 2.
 - Do not open the diff of an upstream fix pull request.
 - Keep each HashiCorp copyright line and each SPDX line (MPL-2.0 section 3.4).
 - You can copy code from repositories that still use MPL-2.0, for example `hashicorp/nomad-driver-podman`. Record the source repository and the commit.
+- Do not copy code from an MPL-2.0 repository when the code says that it came from Nomad 1.6.2 or later. Write that change again from its description.
 
 ## Consequences
 

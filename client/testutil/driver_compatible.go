@@ -52,21 +52,6 @@ func ExecCompatible(t *testing.T) {
 	}
 }
 
-// JavaCompatible skips tests unless:
-// - "java" executable is detected on $PATH
-// - running as root
-// - running on Linux
-func JavaCompatible(t *testing.T) {
-	_, err := exec.Command("java", "-version").CombinedOutput()
-	if err != nil {
-		t.Skipf("Test requires Java: %v", err)
-	}
-
-	if syscall.Geteuid() != 0 {
-		t.Skip("Test requires root")
-	}
-}
-
 // QemuCompatible skips tests unless:
 // - the "qemu-system-x86_64" executable is on $PATH
 func QemuCompatible(t *testing.T) {
