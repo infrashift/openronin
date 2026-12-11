@@ -59,7 +59,6 @@ type serviceHook struct {
 	driverNet  *drivers.DriverNetwork
 	canary     bool
 	services   []*structs.Service
-	networks   structs.Networks
 	ports      structs.AllocatedPorts
 	taskEnv    *taskenv.TaskEnv
 
@@ -96,10 +95,6 @@ func newServiceHook(c serviceHookConfig) *serviceHook {
 		services:          c.task.Services,
 		restarter:         c.restarter,
 		ports:             c.alloc.AllocatedResources.Shared.Ports,
-	}
-
-	if res := c.alloc.AllocatedResources.Tasks[c.task.Name]; res != nil {
-		h.networks = res.Networks
 	}
 
 	if c.alloc.DeploymentStatus != nil && c.alloc.DeploymentStatus.Canary {
@@ -161,11 +156,6 @@ func (h *serviceHook) updateHookFields(req *interfaces.TaskUpdateRequest) error 
 		canary = req.Alloc.DeploymentStatus.Canary
 	}
 
-	var networks structs.Networks
-	if res := req.Alloc.AllocatedResources.Tasks[h.taskName]; res != nil {
-		networks = res.Networks
-	}
-
 	task := req.Alloc.LookupTask(h.taskName)
 	if task == nil {
 		return fmt.Errorf("task %q not found in updated alloc", h.taskName)
@@ -174,7 +164,6 @@ func (h *serviceHook) updateHookFields(req *interfaces.TaskUpdateRequest) error 
 	// Update service hook fields
 	h.taskEnv = req.TaskEnv
 	h.services = task.Services
-	h.networks = networks
 	h.canary = canary
 	h.ports = req.Alloc.AllocatedResources.Shared.Ports
 
@@ -239,7 +228,6 @@ func (h *serviceHook) getWorkloadServices() *serviceregistration.WorkloadService
 		Services:          interpolatedServices,
 		DriverExec:        h.driverExec,
 		DriverNetwork:     h.driverNet,
-		Networks:          h.networks,
 		Canary:            h.canary,
 		Ports:             h.ports,
 	}

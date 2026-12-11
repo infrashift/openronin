@@ -54,14 +54,15 @@ func TestNetworkIndex_Copy(t *testing.T) {
 		{
 			AllocatedResources: &AllocatedResources{
 				Tasks: map[string]*AllocatedTaskResources{
-					"web": {
-						Networks: []*NetworkResource{
-							{
-								Device:        "eth0",
-								IP:            "192.168.0.100",
-								MBits:         20,
-								ReservedPorts: []Port{{"one", 8000, 0, ""}, {"two", 9000, 0, ""}},
-							},
+					"web": {},
+				},
+				Shared: AllocatedSharedResources{
+					Networks: []*NetworkResource{
+						{
+							Device:        "eth0",
+							IP:            "192.168.0.100",
+							MBits:         20,
+							ReservedPorts: []Port{{"one", 8000, 0, ""}, {"two", 9000, 0, ""}},
 						},
 					},
 				},
@@ -70,14 +71,15 @@ func TestNetworkIndex_Copy(t *testing.T) {
 		{
 			AllocatedResources: &AllocatedResources{
 				Tasks: map[string]*AllocatedTaskResources{
-					"api": {
-						Networks: []*NetworkResource{
-							{
-								Device:        "eth0",
-								IP:            "192.168.0.100",
-								MBits:         50,
-								ReservedPorts: []Port{{"one", 10000, 0, ""}},
-							},
+					"api": {},
+				},
+				Shared: AllocatedSharedResources{
+					Networks: []*NetworkResource{
+						{
+							Device:        "eth0",
+							IP:            "192.168.0.100",
+							MBits:         50,
+							ReservedPorts: []Port{{"one", 10000, 0, ""}},
 						},
 					},
 				},
@@ -99,14 +101,15 @@ func TestNetworkIndex_Copy(t *testing.T) {
 	allocs = append(allocs, &Allocation{
 		AllocatedResources: &AllocatedResources{
 			Tasks: map[string]*AllocatedTaskResources{
-				"db": {
-					Networks: []*NetworkResource{
-						{
-							Device:        "eth1",
-							IP:            "192.168.0.104",
-							MBits:         50,
-							ReservedPorts: []Port{{"one", 4567, 0, ""}},
-						},
+				"db": {},
+			},
+			Shared: AllocatedSharedResources{
+				Networks: []*NetworkResource{
+					{
+						Device:        "eth1",
+						IP:            "192.168.0.104",
+						MBits:         50,
+						ReservedPorts: []Port{{"one", 4567, 0, ""}},
 					},
 				},
 			},
@@ -199,15 +202,13 @@ func TestNetworkIndex_AddAllocs(t *testing.T) {
 			ClientStatus:  AllocClientStatusRunning,
 			DesiredStatus: AllocDesiredStatusRun,
 			AllocatedResources: &AllocatedResources{
-				Tasks: map[string]*AllocatedTaskResources{
-					"web": {
-						Networks: []*NetworkResource{
-							{
-								Device:        "eth0",
-								IP:            "192.168.0.100",
-								MBits:         20,
-								ReservedPorts: []Port{{"one", 8000, 0, ""}, {"two", 9000, 0, ""}},
-							},
+				Shared: AllocatedSharedResources{
+					Networks: []*NetworkResource{
+						{
+							Device:        "eth0",
+							IP:            "192.168.0.100",
+							MBits:         20,
+							ReservedPorts: []Port{{"one", 8000, 0, ""}, {"two", 9000, 0, ""}},
 						},
 					},
 				},
@@ -217,15 +218,13 @@ func TestNetworkIndex_AddAllocs(t *testing.T) {
 			ClientStatus:  AllocClientStatusRunning,
 			DesiredStatus: AllocDesiredStatusRun,
 			AllocatedResources: &AllocatedResources{
-				Tasks: map[string]*AllocatedTaskResources{
-					"api": {
-						Networks: []*NetworkResource{
-							{
-								Device:        "eth0",
-								IP:            "192.168.0.100",
-								MBits:         50,
-								ReservedPorts: []Port{{"one", 10000, 0, ""}},
-							},
+				Shared: AllocatedSharedResources{
+					Networks: []*NetworkResource{
+						{
+							Device:        "eth0",
+							IP:            "192.168.0.100",
+							MBits:         50,
+							ReservedPorts: []Port{{"one", 10000, 0, ""}},
 						},
 					},
 				},
@@ -237,15 +236,13 @@ func TestNetworkIndex_AddAllocs(t *testing.T) {
 			ClientStatus:  AllocClientStatusRunning,
 			DesiredStatus: AllocDesiredStatusStop,
 			AllocatedResources: &AllocatedResources{
-				Tasks: map[string]*AllocatedTaskResources{
-					"api": {
-						Networks: []*NetworkResource{
-							{
-								Device:        "eth0",
-								IP:            "192.168.0.100",
-								MBits:         50,
-								ReservedPorts: []Port{{"one", 10001, 0, ""}},
-							},
+				Shared: AllocatedSharedResources{
+					Networks: []*NetworkResource{
+						{
+							Device:        "eth0",
+							IP:            "192.168.0.100",
+							MBits:         50,
+							ReservedPorts: []Port{{"one", 10001, 0, ""}},
 						},
 					},
 				},
@@ -258,15 +255,13 @@ func TestNetworkIndex_AddAllocs(t *testing.T) {
 			ClientStatus:  AllocClientStatusFailed,
 			DesiredStatus: AllocDesiredStatusRun,
 			AllocatedResources: &AllocatedResources{
-				Tasks: map[string]*AllocatedTaskResources{
-					"api": {
-						Networks: []*NetworkResource{
-							{
-								Device:        "eth0",
-								IP:            "192.168.0.100",
-								MBits:         50,
-								ReservedPorts: []Port{{"one", 10001, 0, ""}},
-							},
+				Shared: AllocatedSharedResources{
+					Networks: []*NetworkResource{
+						{
+							Device:        "eth0",
+							IP:            "192.168.0.100",
+							MBits:         50,
+							ReservedPorts: []Port{{"one", 10001, 0, ""}},
 						},
 					},
 				},

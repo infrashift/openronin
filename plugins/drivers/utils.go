@@ -87,27 +87,6 @@ func ResourcesFromProto(pb *proto.Resources) *Resources {
 			r.NomadResources.Memory.MemoryMB = pb.AllocatedResources.Memory.MemoryMb
 			r.NomadResources.Memory.MemoryMaxMB = pb.AllocatedResources.Memory.MemoryMaxMb
 		}
-
-		for _, network := range pb.AllocatedResources.Networks {
-			var n structs.NetworkResource
-			n.Device = network.Device
-			n.IP = network.Ip
-			n.CIDR = network.Cidr
-			n.MBits = int(network.Mbits)
-			for _, port := range network.ReservedPorts {
-				n.ReservedPorts = append(n.ReservedPorts, structs.Port{
-					Label: port.Label,
-					Value: int(port.Value),
-				})
-			}
-			for _, port := range network.DynamicPorts {
-				n.DynamicPorts = append(n.DynamicPorts, structs.Port{
-					Label: port.Label,
-					Value: int(port.Value),
-				})
-			}
-			r.NomadResources.Networks = append(r.NomadResources.Networks, &n)
-		}
 	}
 
 	if pb.LinuxResources != nil {
@@ -154,30 +133,8 @@ func ResourcesToProto(r *Resources) *proto.Resources {
 				MemoryMb:    r.NomadResources.Memory.MemoryMB,
 				MemoryMaxMb: r.NomadResources.Memory.MemoryMaxMB,
 			},
-			Networks: make([]*proto.NetworkResource, len(r.NomadResources.Networks)),
 		}
 
-		for i, network := range r.NomadResources.Networks {
-			var n proto.NetworkResource
-			n.Device = network.Device
-			n.Ip = network.IP
-			n.Cidr = network.CIDR
-			n.Mbits = int32(network.MBits)
-			n.ReservedPorts = []*proto.NetworkPort{}
-			for _, port := range network.ReservedPorts {
-				n.ReservedPorts = append(n.ReservedPorts, &proto.NetworkPort{
-					Label: port.Label,
-					Value: int32(port.Value),
-				})
-			}
-			for _, port := range network.DynamicPorts {
-				n.DynamicPorts = append(n.DynamicPorts, &proto.NetworkPort{
-					Label: port.Label,
-					Value: int32(port.Value),
-				})
-			}
-			pb.AllocatedResources.Networks[i] = &n
-		}
 	}
 
 	if r.LinuxResources != nil {

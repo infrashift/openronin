@@ -796,12 +796,10 @@ func TestSystemSched_JobModify_InPlace(t *testing.T) {
 	require.Len(t, out, 10)
 	h.AssertEvalStatus(t, structs.EvalStatusComplete)
 
-	// Verify the network did not change
+	// Verify the group network did not change
 	rp := structs.Port{Label: "admin", Value: 5000}
 	for _, alloc := range out {
-		for _, resources := range alloc.AllocatedResources.Tasks {
-			require.Equal(t, rp, resources.Networks[0].ReservedPorts[0])
-		}
+		require.Equal(t, rp, alloc.AllocatedResources.Shared.Networks[0].ReservedPorts[0])
 	}
 }
 
@@ -1921,14 +1919,16 @@ func TestSystemSched_Preemption(t *testing.T) {
 			"web": {
 				Cpu:    structs.AllocatedCpuResources{CpuShares: 512},
 				Memory: structs.AllocatedMemoryResources{MemoryMB: 1024},
-				Networks: []*structs.NetworkResource{{
-					Device: "eth0",
-					IP:     "192.168.0.100",
-					MBits:  200,
-				}},
 			},
 		},
-		Shared: structs.AllocatedSharedResources{DiskMB: 5 * 1024},
+		Shared: structs.AllocatedSharedResources{
+			DiskMB: 5 * 1024,
+			Networks: []*structs.NetworkResource{{
+				Device: "eth0",
+				IP:     "192.168.0.100",
+				MBits:  200,
+			}},
+		},
 	}
 	require.NoError(t, h.State.UpsertJob(structs.MsgTypeTestSetup, h.NextIndex(), nil, job1))
 
@@ -1952,14 +1952,16 @@ func TestSystemSched_Preemption(t *testing.T) {
 			"web": {
 				Cpu:    structs.AllocatedCpuResources{CpuShares: 512},
 				Memory: structs.AllocatedMemoryResources{MemoryMB: 1024},
-				Networks: []*structs.NetworkResource{{
-					Device: "eth0",
-					IP:     "192.168.0.100",
-					MBits:  200,
-				}},
 			},
 		},
-		Shared: structs.AllocatedSharedResources{DiskMB: 5 * 1024},
+		Shared: structs.AllocatedSharedResources{
+			DiskMB: 5 * 1024,
+			Networks: []*structs.NetworkResource{{
+				Device: "eth0",
+				IP:     "192.168.0.100",
+				MBits:  200,
+			}},
+		},
 	}
 	require.NoError(t, h.State.UpsertJob(structs.MsgTypeTestSetup, h.NextIndex(), nil, job2))
 
@@ -1986,14 +1988,16 @@ func TestSystemSched_Preemption(t *testing.T) {
 			"web": {
 				Cpu:    structs.AllocatedCpuResources{CpuShares: 1024},
 				Memory: structs.AllocatedMemoryResources{MemoryMB: 25},
-				Networks: []*structs.NetworkResource{{
-					Device: "eth0",
-					IP:     "192.168.0.100",
-					MBits:  400,
-				}},
 			},
 		},
-		Shared: structs.AllocatedSharedResources{DiskMB: 5 * 1024},
+		Shared: structs.AllocatedSharedResources{
+			DiskMB: 5 * 1024,
+			Networks: []*structs.NetworkResource{{
+				Device: "eth0",
+				IP:     "192.168.0.100",
+				MBits:  400,
+			}},
+		},
 	}
 	require.NoError(t, h.State.UpsertAllocs(structs.MsgTypeTestSetup, h.NextIndex(), []*structs.Allocation{alloc1, alloc2, alloc3}))
 
@@ -2024,17 +2028,17 @@ func TestSystemSched_Preemption(t *testing.T) {
 				Memory: structs.AllocatedMemoryResources{
 					MemoryMB: 2048,
 				},
-				Networks: []*structs.NetworkResource{
-					{
-						Device:        "eth0",
-						IP:            "192.168.0.100",
-						ReservedPorts: []structs.Port{{Label: "web", Value: 80}},
-						MBits:         100,
-					},
-				},
 			},
 		},
 		Shared: structs.AllocatedSharedResources{
+			Networks: []*structs.NetworkResource{
+				{
+					Device:        "eth0",
+					IP:            "192.168.0.100",
+					ReservedPorts: []structs.Port{{Label: "web", Value: 80}},
+					MBits:         100,
+				},
+			},
 			DiskMB: 2 * 1024,
 		},
 	}

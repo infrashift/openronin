@@ -20,6 +20,7 @@ import (
 	"github.com/hashicorp/nomad/plugins/drivers"
 	dtestutil "github.com/hashicorp/nomad/plugins/drivers/testutils"
 	"github.com/hashicorp/nomad/testutil"
+	"github.com/shoenig/test/must"
 	"github.com/stretchr/testify/require"
 )
 
@@ -49,11 +50,10 @@ func TestQemuDriver_Start_Wait_Stop(t *testing.T) {
 				Cpu: structs.AllocatedCpuResources{
 					CpuShares: 100,
 				},
-				Networks: []*structs.NetworkResource{
-					{
-						ReservedPorts: []structs.Port{{Label: "main", Value: 22000}, {Label: "web", Value: 80}},
-					},
-				},
+			},
+			Ports: &structs.AllocatedPorts{
+				{Label: "main", Value: 22000},
+				{Label: "web", Value: 80},
 			},
 		},
 	}
@@ -137,11 +137,10 @@ func TestQemuDriver_User(t *testing.T) {
 				Cpu: structs.AllocatedCpuResources{
 					CpuShares: 100,
 				},
-				Networks: []*structs.NetworkResource{
-					{
-						ReservedPorts: []structs.Port{{Label: "main", Value: 22000}, {Label: "web", Value: 80}},
-					},
-				},
+			},
+			Ports: &structs.AllocatedPorts{
+				{Label: "main", Value: 22000},
+				{Label: "web", Value: 80},
 			},
 		},
 	}
@@ -195,11 +194,10 @@ func TestQemuDriver_Stats(t *testing.T) {
 				Cpu: structs.AllocatedCpuResources{
 					CpuShares: 100,
 				},
-				Networks: []*structs.NetworkResource{
-					{
-						ReservedPorts: []structs.Port{{Label: "main", Value: 22000}, {Label: "web", Value: 80}},
-					},
-				},
+			},
+			Ports: &structs.AllocatedPorts{
+				{Label: "main", Value: 22000},
+				{Label: "web", Value: 80},
 			},
 		},
 	}
@@ -379,4 +377,34 @@ func TestArgsAllowList(t *testing.T) {
 		require.NoError(t, validateArgs([]string{}, args))
 	}
 
+}
+
+// TestPortForwards asserts that the port map gives one hostfwd option for
+// each protocol of each group port, in the order of the labels.
+func TestPortForwards(t *testing.T) {
+	ci.Parallel(t)
+
+	ports := &structs.AllocatedPorts{
+		{Label: "web", Value: 25080},
+		{Label: "main", Value: 22000},
+	}
+
+	forwards, err := portForwards(ports, map[string]int{"web": 8080, "main": 22})
+	must.NoError(t, err)
+	must.Eq(t, []string{
+		"hostfwd=udp::22000-:22",
+		"hostfwd=tcp::22000-:22",
+		"hostfwd=udp::25080-:8080",
+		"hostfwd=tcp::25080-:8080",
+	}, forwards)
+
+	forwards, err = portForwards(nil, nil)
+	must.NoError(t, err)
+	must.SliceEmpty(t, forwards)
+
+	_, err = portForwards(ports, map[string]int{"ssh": 22})
+	must.ErrorContains(t, err, `unknown port label "ssh"`)
+
+	_, err = portForwards(nil, map[string]int{"web": 8080})
+	must.ErrorContains(t, err, "network block of the group")
 }

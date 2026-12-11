@@ -280,17 +280,17 @@ func TestAllocsFit_TerminalAlloc(t *testing.T) {
 					Memory: AllocatedMemoryResources{
 						MemoryMB: 1024,
 					},
-					Networks: []*NetworkResource{
-						{
-							Device:        "eth0",
-							IP:            "10.0.0.1",
-							MBits:         50,
-							ReservedPorts: []Port{{"main", 8000, 80, ""}},
-						},
-					},
 				},
 			},
 			Shared: AllocatedSharedResources{
+				Networks: []*NetworkResource{
+					{
+						Device:        "eth0",
+						IP:            "10.0.0.1",
+						MBits:         50,
+						ReservedPorts: []Port{{"main", 8000, 80, ""}},
+					},
+				},
 				DiskMB: 5000,
 			},
 		},
@@ -369,17 +369,17 @@ func TestAllocsFit_ClientTerminalAlloc(t *testing.T) {
 					Memory: AllocatedMemoryResources{
 						MemoryMB: 1024,
 					},
-					Networks: []*NetworkResource{
-						{
-							Device:        "eth0",
-							IP:            "10.0.0.1",
-							MBits:         50,
-							ReservedPorts: []Port{{"main", 8000, 80, ""}},
-						},
-					},
 				},
 			},
 			Shared: AllocatedSharedResources{
+				Networks: []*NetworkResource{
+					{
+						Device:        "eth0",
+						IP:            "10.0.0.1",
+						MBits:         50,
+						ReservedPorts: []Port{{"main", 8000, 80, ""}},
+					},
+				},
 				DiskMB: 5000,
 			},
 		},
@@ -455,17 +455,17 @@ func TestAllocsFit_ServerTerminalAlloc(t *testing.T) {
 					Memory: AllocatedMemoryResources{
 						MemoryMB: 1024,
 					},
-					Networks: []*NetworkResource{
-						{
-							Device:        "eth0",
-							IP:            "10.0.0.1",
-							MBits:         50,
-							ReservedPorts: []Port{{"main", 8000, 80, ""}},
-						},
-					},
 				},
 			},
 			Shared: AllocatedSharedResources{
+				Networks: []*NetworkResource{
+					{
+						Device:        "eth0",
+						IP:            "10.0.0.1",
+						MBits:         50,
+						ReservedPorts: []Port{{"main", 8000, 80, ""}},
+					},
+				},
 				DiskMB: 5000,
 			},
 		},

@@ -3686,23 +3686,6 @@ func (a *AllocatedResources) Comparable() *ComparableResources {
 	return c
 }
 
-func (a *AllocatedResources) Canonicalize() {
-	a.Shared.Canonicalize()
-
-	for _, r := range a.Tasks {
-		for _, nw := range r.Networks {
-			for _, port := range append(nw.DynamicPorts, nw.ReservedPorts...) {
-				a.Shared.Ports = append(a.Shared.Ports, AllocatedPortMapping{
-					Label:  port.Label,
-					Value:  port.Value,
-					To:     port.To,
-					HostIP: nw.IP,
-				})
-			}
-		}
-	}
-}
-
 // AllocatedTaskResources are the set of resources allocated to a task.
 type AllocatedTaskResources struct {
 	Cpu      AllocatedCpuResources
@@ -3774,16 +3757,6 @@ func (a *AllocatedTaskResources) Max(other *AllocatedTaskResources) {
 
 	a.Cpu.Max(&other.Cpu)
 	a.Memory.Max(&other.Memory)
-
-	for _, n := range other.Networks {
-		// Find the matching interface by IP or CIDR
-		idx := a.NetIndex(n)
-		if idx == -1 {
-			a.Networks = append(a.Networks, n.Copy())
-		} else {
-			a.Networks[idx].Add(n)
-		}
-	}
 
 	for _, d := range other.Devices {
 		// Find the matching device
@@ -3867,23 +3840,6 @@ func (a *AllocatedSharedResources) Subtract(delta *AllocatedSharedResources) {
 	}
 	a.Networks = nets
 	a.DiskMB -= delta.DiskMB
-}
-
-func (a *AllocatedSharedResources) Canonicalize() {
-	if len(a.Networks) > 0 {
-		if len(a.Networks[0].DynamicPorts)+len(a.Networks[0].ReservedPorts) > 0 && len(a.Ports) == 0 {
-			for _, ports := range [][]Port{a.Networks[0].DynamicPorts, a.Networks[0].ReservedPorts} {
-				for _, p := range ports {
-					a.Ports = append(a.Ports, AllocatedPortMapping{
-						Label:  p.Label,
-						Value:  p.Value,
-						To:     p.To,
-						HostIP: a.Networks[0].IP,
-					})
-				}
-			}
-		}
-	}
 }
 
 // AllocatedCpuResources captures the allocated CPU resources.

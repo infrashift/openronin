@@ -63,6 +63,11 @@ change it.
 - OpenRonin builds and runs on Linux only.
 - Go API: `Allocations().Stop` takes the allocation ID and `WriteOptions`.
   `WriteOptions` has a new `Params` field for query parameters.
+- The `port_map` of the QEMU driver uses the ports of the `network` block of
+  the group. Each key is the label of a group port. A task with a `port_map`
+  and no group ports does not start.
+- The Podman driver gives a clear error for a `port_map` without task
+  networks: use `ports` with the `network` block of the group.
 
 ### Removed
 
@@ -143,6 +148,11 @@ change it.
   agent refuses a job that has one (HTTP 400). Move the block to the `network`
   block of the group. Nomad 0.12 deprecated task networks.
 - The `iops` setting of task resources. Nomad 0.9 deprecated it.
+- The `Networks` field of `AllocatedTaskResources` in the Go package `api`.
+  The HTTP API sends the field, but it is always empty. The ports of an
+  allocation are in `AllocatedResources.Shared.Ports`.
+- The `Addresses` column of the task resources table of `alloc status`. The
+  "Allocation Addresses" table shows the ports of the allocation.
 - The scheduler does not accept a `driver.<name>` node attribute without the
   driver information of the node. Nodes have sent driver information since
   Nomad 0.8.

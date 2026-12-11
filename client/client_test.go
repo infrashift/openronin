@@ -1744,10 +1744,11 @@ func TestClient_getAllocatedResources(t *testing.T) {
 		require.NoError(err)
 	})
 
-	result := client.getAllocatedResources(client.config.Node)
+	result := client.getAllocatedResources()
 
-	// Ignore comparing networks for now
+	// This test does not compare the networks.
 	result.Flattened.Networks = nil
+	result.Shared.Networks = nil
 
 	expected := structs.ComparableResources{
 		Flattened: structs.AllocatedTaskResources{

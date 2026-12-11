@@ -382,10 +382,9 @@ type AllocatedResources struct {
 }
 
 type AllocatedTaskResources struct {
-	Cpu      AllocatedCpuResources
-	Memory   AllocatedMemoryResources
-	Networks []*NetworkResource
-	Devices  []*AllocatedDeviceResource
+	Cpu     AllocatedCpuResources
+	Memory  AllocatedMemoryResources
+	Devices []*AllocatedDeviceResource
 }
 
 type AllocatedSharedResources struct {

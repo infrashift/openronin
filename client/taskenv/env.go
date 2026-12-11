@@ -17,7 +17,6 @@ import (
 	"github.com/hashicorp/nomad/helper/escapingfs"
 	"github.com/hashicorp/nomad/lib/cpuset"
 	"github.com/hashicorp/nomad/nomad/structs"
-	"github.com/hashicorp/nomad/plugins/drivers"
 	"github.com/zclconf/go-cty/cty"
 )
 
@@ -437,15 +436,6 @@ type Builder struct {
 	// otherPorts for tasks in the same alloc
 	otherPorts map[string]string
 
-	// driverNetwork is the network defined by the driver (or nil if none
-	// was defined).
-	driverNetwork *drivers.DriverNetwork
-
-	// network resources from the task; must be lazily turned into env vars
-	// because portMaps and advertiseIP can change after builder creation
-	// and affect network env vars.
-	networks []*structs.NetworkResource
-
 	// hookEnvs are env vars set by hooks and stored by hook name to
 	// support adding/removing vars from multiple hooks (eg HookA adds A:1,
 	// HookB adds A:2, HookA removes A, A should equal 2)
@@ -553,9 +543,6 @@ func (b *Builder) buildEnv(allocDir, localDir, secretsDir string,
 	if b.region != "" {
 		envMap[Region] = b.region
 	}
-
-	// Build the network related env vars
-	buildNetworkEnv(envMap, b.networks, b.driverNetwork)
 
 	// Build the addr of the other tasks
 	for k, v := range b.otherPorts {
@@ -771,42 +758,6 @@ func (b *Builder) setAlloc(alloc *structs.Allocation) *Builder {
 			b.cpuCores = cpuset.New(tr.Cpu.ReservedCores...).String()
 			b.memLimit = tr.Memory.MemoryMB
 			b.memMaxLimit = tr.Memory.MemoryMaxMB
-
-			// Copy networks to prevent sharing
-			b.networks = make([]*structs.NetworkResource, len(tr.Networks))
-			for i, n := range tr.Networks {
-				b.networks[i] = n.Copy()
-			}
-		}
-
-		// COMPAT(1.0): remove in 1.0 when AllocatedPorts can be used exclusively
-		// Add ports from other tasks
-		for taskName, resources := range alloc.AllocatedResources.Tasks {
-			// Add ports from other tasks
-			if taskName == b.taskName {
-				continue
-			}
-
-			for _, nw := range resources.Networks {
-				for _, p := range nw.ReservedPorts {
-					addPort(b.otherPorts, taskName, nw.IP, p.Label, p.Value)
-				}
-				for _, p := range nw.DynamicPorts {
-					addPort(b.otherPorts, taskName, nw.IP, p.Label, p.Value)
-				}
-			}
-		}
-
-		// COMPAT(1.0): remove in 1.0 when AllocatedPorts can be used exclusively
-		// Add ports from group networks
-		//TODO Expose IPs but possibly only via variable interpolation
-		for _, nw := range alloc.AllocatedResources.Shared.Networks {
-			for _, p := range nw.ReservedPorts {
-				addGroupPort(b.otherPorts, p)
-			}
-			for _, p := range nw.DynamicPorts {
-				addGroupPort(b.otherPorts, p)
-			}
 		}
 
 		// Add any allocated host ports
@@ -897,50 +848,6 @@ func (b *Builder) SetSecretsDir(dir string) *Builder {
 	b.secretsDir = dir
 	b.mu.Unlock()
 	return b
-}
-
-// SetDriverNetwork defined by the driver.
-func (b *Builder) SetDriverNetwork(n *drivers.DriverNetwork) *Builder {
-	ncopy := n.Copy()
-	b.mu.Lock()
-	b.driverNetwork = ncopy
-	b.mu.Unlock()
-	return b
-}
-
-// buildNetworkEnv env vars in the given map.
-//
-//	Auto:   NOMAD_PORT_<label>
-//	Host:   NOMAD_IP_<label>, NOMAD_ADDR_<label>, NOMAD_HOST_PORT_<label>
-//
-// Handled by setAlloc -> otherPorts:
-//
-//	Task:   NOMAD_TASK_{IP,PORT,ADDR}_<task>_<label> # Always host values
-func buildNetworkEnv(envMap map[string]string, nets structs.Networks, driverNet *drivers.DriverNetwork) {
-	for _, n := range nets {
-		for _, p := range n.ReservedPorts {
-			buildPortEnv(envMap, p, n.IP, driverNet)
-		}
-		for _, p := range n.DynamicPorts {
-			buildPortEnv(envMap, p, n.IP, driverNet)
-		}
-	}
-}
-
-func buildPortEnv(envMap map[string]string, p structs.Port, ip string, driverNet *drivers.DriverNetwork) {
-	// Host IP, port, and address
-	portStr := strconv.Itoa(p.Value)
-	envMap[IpPrefix+p.Label] = ip
-	envMap[HostPortPrefix+p.Label] = portStr
-	envMap[AddrPrefix+p.Label] = net.JoinHostPort(ip, portStr)
-
-	// Set Port to task's value if there's a port map
-	if driverNet != nil && driverNet.PortMap[p.Label] != 0 {
-		envMap[PortPrefix+p.Label] = strconv.Itoa(driverNet.PortMap[p.Label])
-	} else {
-		// Default to host's
-		envMap[PortPrefix+p.Label] = portStr
-	}
 }
 
 // SetUpstreams defined by connect enabled group services
@@ -1036,28 +943,6 @@ func (b *Builder) SetWorkloadToken(token string, inject bool) *Builder {
 	b.injectWorkloadToken = inject
 	b.mu.Unlock()
 	return b
-}
-
-// addPort keys and values for other tasks to an env var map
-func addPort(m map[string]string, taskName, ip, portLabel string, port int) {
-	key := fmt.Sprintf("%s%s_%s", AddrPrefix, taskName, portLabel)
-	m[key] = net.JoinHostPort(ip, strconv.Itoa(port))
-	key = fmt.Sprintf("%s%s_%s", IpPrefix, taskName, portLabel)
-	m[key] = ip
-	key = fmt.Sprintf("%s%s_%s", PortPrefix, taskName, portLabel)
-	m[key] = strconv.Itoa(port)
-}
-
-// addGroupPort adds a group network port. The To value is used if one is
-// specified.
-func addGroupPort(m map[string]string, port structs.Port) {
-	if port.To > 0 {
-		m[PortPrefix+port.Label] = strconv.Itoa(port.To)
-	} else {
-		m[PortPrefix+port.Label] = strconv.Itoa(port.Value)
-	}
-
-	m[HostPortPrefix+port.Label] = strconv.Itoa(port.Value)
 }
 
 func addPorts(m map[string]string, ports structs.AllocatedPorts) {

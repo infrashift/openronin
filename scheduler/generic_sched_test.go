@@ -2732,16 +2732,12 @@ func TestServiceSched_JobModify_InPlace(t *testing.T) {
 	h.AssertEvalStatus(t, structs.EvalStatusComplete)
 
 	// Verify the allocated networks and devices did not change
-	rp := structs.Port{Label: "admin", Value: 5000}
 	for _, alloc := range out {
 		// Verify Shared Allocared Resources Persisted
 		require.Equal(t, alloc.AllocatedResources.Shared.Ports, asr.Ports)
 		require.Equal(t, alloc.AllocatedResources.Shared.Networks, asr.Networks)
 
 		for _, resources := range alloc.AllocatedResources.Tasks {
-			if resources.Networks[0].ReservedPorts[0] != rp {
-				t.Fatalf("bad: %#v", alloc)
-			}
 			if len(resources.Devices) == 0 || reflect.DeepEqual(resources.Devices[0], adr) {
 				t.Fatalf("bad devices has changed: %#v", alloc)
 			}

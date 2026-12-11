@@ -139,6 +139,12 @@ const (
 	mockPortAdmin = "admin"
 )
 
+// The group network of MockAlloc.
+const (
+	mockNetworkMode = "host"
+	mockAllocIP     = "192.168.0.100"
+)
+
 func MockJob() *Job {
 	job := &Job{
 		Region:      "global",
@@ -261,19 +267,24 @@ func MockAlloc() *Allocation {
 					Memory: AllocatedMemoryResources{
 						MemoryMB: 256,
 					},
-					Networks: []*NetworkResource{
-						{
-							Device:        "eth0",
-							IP:            "192.168.0.100",
-							ReservedPorts: []Port{{Label: "admin", Value: 5000}},
-							MBits:         50,
-							DynamicPorts:  []Port{{Label: "http", Value: 9876}},
-						},
-					},
 				},
 			},
 			Shared: AllocatedSharedResources{
 				DiskMB: 150,
+				Networks: []*NetworkResource{
+					{
+						Mode:          mockNetworkMode,
+						Device:        "eth0",
+						IP:            mockAllocIP,
+						ReservedPorts: []Port{{Label: mockPortAdmin, Value: 5000}},
+						MBits:         50,
+						DynamicPorts:  []Port{{Label: mockPortHTTP, Value: 9876}},
+					},
+				},
+				Ports: AllocatedPorts{
+					{Label: mockPortAdmin, Value: 5000, HostIP: mockAllocIP},
+					{Label: mockPortHTTP, Value: 9876, HostIP: mockAllocIP},
+				},
 			},
 		},
 		Job:           MockJob(),

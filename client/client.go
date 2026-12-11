@@ -3020,7 +3020,7 @@ func (c *Client) setGaugeForAllocationStats(nodeID string, baseLabels []metrics.
 	node := c.GetConfig().Node
 	total := node.NodeResources
 	res := node.ReservedResources
-	allocated := c.getAllocatedResources(node)
+	allocated := c.getAllocatedResources()
 
 	// Emit allocated
 	metrics.SetGaugeWithLabels([]string{"client", "allocated", "memory"}, float32(allocated.Flattened.Memory.MemoryMB), baseLabels)
@@ -3124,56 +3124,19 @@ func (c *Client) labels() []metrics.Label {
 	)
 }
 
-func (c *Client) getAllocatedResources(selfNode *structs.Node) *structs.ComparableResources {
-	// Unfortunately the allocs only have IP so we need to match them to the
-	// device
-	cidrToDevice := make(map[*net.IPNet]string, len(selfNode.NodeResources.Networks))
-	for _, n := range selfNode.NodeResources.Networks {
-		_, ipnet, err := net.ParseCIDR(n.CIDR)
-		if err != nil {
-			continue
-		}
-		cidrToDevice[ipnet] = n.Device
-	}
-
-	// Sum the allocated resources
+// getAllocatedResources returns the sum of the resources of the allocations
+// that are not terminal. The flattened sum has no networks, so the client
+// does not send bandwidth metrics for the allocations.
+func (c *Client) getAllocatedResources() *structs.ComparableResources {
 	var allocated structs.ComparableResources
-	allocatedDeviceMbits := make(map[string]int)
 	for _, ar := range c.getAllocRunners() {
 		alloc := ar.Alloc()
 		if alloc.ServerTerminalStatus() || ar.AllocState().ClientTerminalStatus() {
 			continue
 		}
-
-		// Add the resources
 		allocated.Add(alloc.ComparableResources())
-
-		// Add the used network
-		if alloc.AllocatedResources != nil {
-			for _, tr := range alloc.AllocatedResources.Tasks {
-				for _, allocatedNetwork := range tr.Networks {
-					for cidr, dev := range cidrToDevice {
-						ip := net.ParseIP(allocatedNetwork.IP)
-						if cidr.Contains(ip) {
-							allocatedDeviceMbits[dev] += allocatedNetwork.MBits
-							break
-						}
-					}
-				}
-			}
-		}
 	}
-
-	// Clear the networks
 	allocated.Flattened.Networks = nil
-	for dev, speed := range allocatedDeviceMbits {
-		net := &structs.NetworkResource{
-			Device: dev,
-			MBits:  speed,
-		}
-		allocated.Flattened.Networks = append(allocated.Flattened.Networks, net)
-	}
-
 	return &allocated
 }
 

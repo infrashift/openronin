@@ -569,28 +569,12 @@ func (c *AllocStatusCommand) outputTaskResources(alloc *api.Allocation, task str
 	}
 
 	c.Ui.Output("Task Resources:")
-	var addr []string
-	for _, nw := range resource.Networks {
-		ports := append(nw.DynamicPorts, nw.ReservedPorts...) //nolint:gocritic
-		for _, port := range ports {
-			addr = append(addr, fmt.Sprintf("%v: %v:%v\n", port.Label, nw.IP, port.Value))
-		}
-	}
-
 	var resourcesOutput []string
 	cpuHeader := "CPU"
 	if cores := len(resource.Cpu.ReservedCores); cores > 0 {
 		cpuHeader = fmt.Sprintf("CPU (%v cores)", cores)
 	}
-	resourcesOutput = append(resourcesOutput, fmt.Sprintf("%s|Memory|Disk|Addresses", cpuHeader))
-	firstAddr := ""
-	secondAddr := ""
-	if len(addr) > 0 {
-		firstAddr = addr[0]
-	}
-	if len(addr) > 1 {
-		secondAddr = addr[1]
-	}
+	resourcesOutput = append(resourcesOutput, fmt.Sprintf("%s|Memory|Disk", cpuHeader))
 
 	// Display the rolled up stats. If possible prefer the live statistics
 	cpuUsage := strconv.FormatInt(resource.Cpu.CpuShares, 10)
@@ -618,16 +602,12 @@ func (c *AllocStatusCommand) outputTaskResources(alloc *api.Allocation, task str
 			deviceStats = ru.ResourceUsage.DeviceStats
 		}
 	}
-	resourcesOutput = append(resourcesOutput, fmt.Sprintf("%v MHz|%v|%v|%v",
+	resourcesOutput = append(resourcesOutput, fmt.Sprintf("%v MHz|%v|%v",
 		cpuUsage,
 		memUsage,
-		humanize.IBytes(megabytesToBytes(alloc.AllocatedResources.Shared.DiskMB)),
-		firstAddr))
-	if memMax != "" || secondAddr != "" {
-		resourcesOutput = append(resourcesOutput, fmt.Sprintf("|%v||%v", memMax, secondAddr))
-	}
-	for i := 2; i < len(addr); i++ {
-		resourcesOutput = append(resourcesOutput, fmt.Sprintf("|||%v", addr[i]))
+		humanize.IBytes(megabytesToBytes(alloc.AllocatedResources.Shared.DiskMB))))
+	if memMax != "" {
+		resourcesOutput = append(resourcesOutput, fmt.Sprintf("|%v|", memMax))
 	}
 	c.Ui.Output(formatListWithSpaces(resourcesOutput))
 

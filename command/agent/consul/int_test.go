@@ -85,7 +85,10 @@ func TestConsul_Integration(t *testing.T) {
 		MBits:         50,
 		ReservedPorts: []structs.Port{{Label: "http", Value: 3}},
 	}
-	alloc.AllocatedResources.Tasks["web"].Networks[0] = netResource
+	alloc.AllocatedResources.Shared.Networks = structs.Networks{netResource}
+	alloc.AllocatedResources.Shared.Ports = structs.AllocatedPorts{
+		{Label: "http", Value: 3, HostIP: "127.0.0.1"},
+	}
 
 	task.Services = []*structs.Service{
 		{

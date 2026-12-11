@@ -345,17 +345,6 @@ func (idx *NetworkIndex) AddAllocs(allocs []*Allocation) (collide bool, reason s
 						}
 					}
 				}
-
-				for task, resources := range alloc.AllocatedResources.Tasks {
-					if len(resources.Networks) == 0 {
-						continue
-					}
-					n := resources.Networks[0]
-					if c, r := idx.AddReserved(n); c {
-						collide = true
-						reason = fmt.Sprintf("collision when reserving port for network %s in task %s of alloc %s: %v", n.IP, task, alloc.ID, r)
-					}
-				}
 			}
 		}
 	}

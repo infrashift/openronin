@@ -657,22 +657,15 @@ func inplaceUpdate(ctx Context, eval *structs.Evaluation, job *structs.Job,
 			continue
 		}
 
-		// Restore the network and device offers from the existing allocation.
-		// We do not allow network resources (reserved/dynamic ports)
-		// to be updated. This is guarded in taskUpdated, so we can
-		// safely restore those here.
+		// Restore the device offers from the old allocation. The update
+		// check does not allow a change of the devices.
 		for task, resources := range option.TaskResources {
-			var networks structs.Networks
 			var devices []*structs.AllocatedDeviceResource
 			if update.Alloc.AllocatedResources != nil {
 				if tr, ok := update.Alloc.AllocatedResources.Tasks[task]; ok {
-					networks = tr.Networks
 					devices = tr.Devices
 				}
 			}
-
-			// Add the networks and devices back
-			resources.Networks = networks
 			resources.Devices = devices
 		}
 
@@ -900,22 +893,15 @@ func genericAllocUpdateFn(ctx Context, stack Stack, evalID string) allocUpdateTy
 			return false, true, nil
 		}
 
-		// Restore the network and device offers from the existing allocation.
-		// We do not allow network resources (reserved/dynamic ports)
-		// to be updated. This is guarded in taskUpdated, so we can
-		// safely restore those here.
+		// Restore the device offers from the old allocation. The update
+		// check does not allow a change of the devices.
 		for task, resources := range option.TaskResources {
-			var networks structs.Networks
 			var devices []*structs.AllocatedDeviceResource
 			if existing.AllocatedResources != nil {
 				if tr, ok := existing.AllocatedResources.Tasks[task]; ok {
-					networks = tr.Networks
 					devices = tr.Devices
 				}
 			}
-
-			// Add the networks back
-			resources.Networks = networks
 			resources.Devices = devices
 		}
 

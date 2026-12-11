@@ -359,15 +359,6 @@ func BatchAlloc() *structs.Allocation {
 					Memory: structs.AllocatedMemoryResources{
 						MemoryMB: 256,
 					},
-					Networks: []*structs.NetworkResource{
-						{
-							Device:        "eth0",
-							IP:            "192.168.0.100",
-							ReservedPorts: []structs.Port{{Label: "admin", Value: 5000}},
-							MBits:         50,
-							DynamicPorts:  []structs.Port{{Label: "http", Value: 9876}},
-						},
-					},
 				},
 			},
 			Shared: structs.AllocatedSharedResources{

@@ -288,10 +288,10 @@ func TestHTTP_Alloc_Port_Response(t *testing.T) {
 					if err != nil {
 						return false, err
 					}
-					if len(eventAlloc.AllocatedResources.Tasks["web"].Networks) == 0 {
+					if len(eventAlloc.AllocatedResources.Shared.Networks) == 0 {
 						return false, nil
 					}
-					networkResource = eventAlloc.AllocatedResources.Tasks["web"].Networks[0]
+					networkResource = eventAlloc.AllocatedResources.Shared.Networks[0]
 					if networkResource.ReservedPorts[0].Value == 5000 {
 						return true, nil
 					}

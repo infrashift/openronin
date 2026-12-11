@@ -53,16 +53,16 @@ func allocUpdateFnDestructive(*structs.Allocation, *structs.Job, *structs.TaskGr
 func allocUpdateFnInplace(existing *structs.Allocation, _ *structs.Job, newTG *structs.TaskGroup) (bool, bool, *structs.Allocation) {
 	// Create a shallow copy
 	newAlloc := existing.CopySkipJob()
+	// Use the new task resources but keep the group network from the old
 	newAlloc.AllocatedResources = &structs.AllocatedResources{
 		Tasks: map[string]*structs.AllocatedTaskResources{},
 		Shared: structs.AllocatedSharedResources{
-			DiskMB: int64(newTG.EphemeralDisk.SizeMB),
+			DiskMB:   int64(newTG.EphemeralDisk.SizeMB),
+			Networks: existing.AllocatedResources.Shared.Networks.Copy(),
+			Ports:    existing.AllocatedResources.Shared.Ports,
 		},
 	}
-
-	// Use the new task resources but keep the network from the old
 	for _, task := range newTG.Tasks {
-		networks := existing.AllocatedResources.Tasks[task.Name].Copy().Networks
 		newAlloc.AllocatedResources.Tasks[task.Name] = &structs.AllocatedTaskResources{
 			Cpu: structs.AllocatedCpuResources{
 				CpuShares: int64(task.Resources.CPU),
@@ -70,7 +70,6 @@ func allocUpdateFnInplace(existing *structs.Allocation, _ *structs.Job, newTG *s
 			Memory: structs.AllocatedMemoryResources{
 				MemoryMB: int64(task.Resources.MemoryMB),
 			},
-			Networks: networks,
 		}
 	}
 

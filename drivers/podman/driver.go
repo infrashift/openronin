@@ -1381,7 +1381,7 @@ func (d *Driver) portMappings(taskCfg *drivers.TaskConfig, driverCfg TaskConfig)
 	}
 
 	if len(driverCfg.PortMap) > 0 && len(taskCfg.Resources.NomadResources.Networks) == 0 {
-		return nil, fmt.Errorf("Trying to map ports but no network interface is available")
+		return nil, errors.New("port_map needs a task network, and tasks have no network: use ports with a network block of the group")
 	}
 
 	if taskCfg.Resources.Ports == nil && len(driverCfg.Ports) > 0 {
