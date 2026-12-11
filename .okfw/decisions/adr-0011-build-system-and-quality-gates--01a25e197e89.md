@@ -43,6 +43,7 @@ OpenRonin uses the infrashift toolchain: zmake, semscope, lexiscope, whac, okfw 
 - The `test` task runs only the `quick` group. Some tests in the `client` and `drivers` groups need root. Run these groups with `sudo -E` before you merge a change to the client or to a driver.
 - `ci.SkipTestWithoutRootAccess` skips a test when the user is not root. It does not look at `CI`, because the gates set `CI=true` without root.
 - The task runner test harness makes its cgroup only as root. So the `client/allocrunner/taskrunner` tests run without root, and they all pass or skip (Phase 2c). Before this change, 43 of them failed without root.
+- The shared executor tests use the libcontainer executor only as root. Without root they use only the universal executor, so the `drivers/shared/executor` tests pass without root (Phase 2c). Before this change, 7 of them failed at `chown`.
 - `scripts/test.sh` sets `CI=true`, as Nomad 1.6.1 CI did. When `CI` is true, `ci.Parallel` does not run tests in parallel. Many tests stop their server with `defer` before their parallel subtests start, so these tests fail in parallel mode. If you run `go test` without the tasks, set `CI=true`.
 
 ## Phase 0 test findings
