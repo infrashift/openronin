@@ -277,5 +277,11 @@ change it.
   these directories. Now the API refuses these directories and the links to
   them. The error messages of the Alloc FS API now start with a lowercase
   letter.
+- A template read the environment of the agent process with `sprig_env` or
+  `sprig_expandenv`, for example the Vault token of the agent. A template
+  could also send DNS queries from the client with `sprig_getHostByName`. Now
+  a template can never call these three functions.
+- The default `function_denylist` of the client now has `executeTemplate`. A
+  template that calls itself with this function has no limit on its depth.
 
 [Unreleased]: https://github.com/infrashift/openronin/compare/515895c...HEAD

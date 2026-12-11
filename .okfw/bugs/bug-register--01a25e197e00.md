@@ -72,3 +72,4 @@ This register lists the upstream bugs that can apply to Nomad 1.6.1. Phase 2c fi
 | Local: `TestRegionsList` (`api`) failed once and passed on rerun. The test server did not start in time (`server.go:314`) (Phase 2b) | `api` test harness | 6 | to triage | open |
 | Local: `TestSearch_PrefixSearch` (`api`) failed once and passed on rerun. The test server did not start in time (`server.go:314`) (Phase 2b) | `api` test harness | 6 | to triage | open |
 | Local: `TestWatcher_FailDeployment_Running` failed once and passed on rerun: `watchersCount` was 0, not 1, right after `FailDeployment`. The watcher can stop the deployment before the check (Phase 2b) | `nomad/deploymentwatcher` test | 6 | to triage | open |
+| Local: `TestOperator_MetricsSummary` (`api`) failed once and passed on rerun. It expects a gauge right after the test server starts, but the metrics interval can still be empty (Phase 2b) | `api` test | 6 | to triage | open |

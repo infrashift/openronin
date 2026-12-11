@@ -117,7 +117,7 @@ func TestConfig_Merge(t *testing.T) {
 			ClientMaxPort:     19996,
 			DisableRemoteExec: false,
 			TemplateConfig: &client.ClientTemplateConfig{
-				FunctionDenylist: client.DefaultTemplateFunctionDenylist,
+				FunctionDenylist: client.DefaultTemplateFunctionDenylist(),
 				DisableSandbox:   false,
 			},
 			Reserved: &Resources{
@@ -308,7 +308,7 @@ func TestConfig_Merge(t *testing.T) {
 			MaxKillTimeout:    "50s",
 			DisableRemoteExec: false,
 			TemplateConfig: &client.ClientTemplateConfig{
-				FunctionDenylist: client.DefaultTemplateFunctionDenylist,
+				FunctionDenylist: client.DefaultTemplateFunctionDenylist(),
 				DisableSandbox:   false,
 			},
 			Reserved: &Resources{
