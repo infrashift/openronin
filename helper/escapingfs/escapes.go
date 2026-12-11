@@ -42,28 +42,6 @@ func PathEscapesAllocViaRelative(prefix, path string) (bool, error) {
 	return strings.HasPrefix(rel, ".."), nil
 }
 
-// pathEscapesBaseViaSymlink returns if path escapes dir, taking into account evaluation
-// of symlinks.
-//
-// The base directory must be an absolute path.
-func pathEscapesBaseViaSymlink(base, full string) (bool, error) {
-	resolveSym, err := filepath.EvalSymlinks(full)
-	if err != nil {
-		return false, err
-	}
-
-	rel, err := filepath.Rel(resolveSym, base)
-	if err != nil {
-		return true, nil
-	}
-
-	// note: this is not the same as !filesystem.IsAbs; we are asking if the relative
-	// path is descendent of the base path, indicating it does not escape.
-	isRelative := strings.HasPrefix(rel, "..") || rel == "."
-	escapes := !isRelative
-	return escapes, nil
-}
-
 // PathEscapesAllocDir returns true if base/prefix/path escapes the given base directory.
 //
 // Escaping a directory can be done with relative paths (e.g. ../../ etc.) or by
@@ -86,19 +64,11 @@ func PathEscapesAllocDir(base, prefix, path string) (bool, error) {
 	}
 
 	// Check path does not escape the alloc dir using symlinks.
-	if escapes, err := pathEscapesBaseViaSymlink(base, full); err != nil {
-		if os.IsNotExist(err) {
-			// Treat non-existent files as non-errors; perhaps not ideal but we
-			// have existing features (log-follow) that depend on this. Still safe,
-			// because we do the symlink check on every ReadAt call also.
-			return false, nil
-		}
-		return false, err
-	} else if escapes {
-		return true, nil
-	}
-
-	return false, nil
+	// ResolvesOutside resolves the longest part of the path that exists. So
+	// a file that does not exist yet is not an error (log-follow needs
+	// that). The old check compared the paths in the wrong order. It found
+	// only a link to an ancestor of base, not a link to another host path.
+	return ResolvesOutside(base, full)
 }
 
 // PathEscapesSandbox returns whether previously cleaned path inside the

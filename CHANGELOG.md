@@ -267,5 +267,10 @@ change it.
 - Fix CVE-2026-107347 (HCSEC-2026-52). The client wrote the dispatch payload,
   and the executor wrote its log file, through a symbolic link. Now both
   refuse to follow a link.
+- The Alloc FS API (`alloc fs`, `alloc logs`) followed a symbolic link that a
+  task made to a host path. A user with the `read-fs` capability could read
+  host files. The check found only a link to a parent directory of the
+  allocation. Now the API refuses each link that resolves outside the
+  allocation directory.
 
 [Unreleased]: https://github.com/infrashift/openronin/compare/515895c...HEAD
