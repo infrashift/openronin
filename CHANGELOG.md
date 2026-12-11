@@ -197,6 +197,7 @@ change it.
 
 ### Fixed
 
+- A submit of the same job with a different ACL token no longer makes a new job version and a new deployment. Upstream reference: GH-26810.
 - The scheduler now checks the host volumes of each node. Before, one node without a volume could hide all nodes of its node class. One node with the volume could let the scheduler use nodes without it. Upstream reference: GH-28422.
 - An eval no longer refers to a deployment that the plan applier did not write. This can occur when the applier refuses each try of a plan. Upstream reference: GH-28307.
 - The scheduler can now preempt allocations for the devices of more than one task in a group. Before, the scheduler could not place the allocation, or two tasks could get the same device. Upstream reference: GH-27880.
