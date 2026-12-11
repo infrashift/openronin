@@ -40,21 +40,19 @@ The [memory concept](/metrics/per-task-helper-process-memory--01a25e54f024.md) s
 - Only a separate binary gives this result. A new start of the agent binary runs the `init` functions of all packages before `main`, so it cannot be small.
 - The user decided: a release ships each helper as a separate binary next to `ronin` (`ronin-logmon`, and later `ronin-executor`). The agent finds a helper in the directory of its own executable. See [ADR-0025](/decisions/adr-0025-release-only-tar-gz-archives--01a261022583.md).
 
-## Design of step 2: the agent uses ronin-logmon
+## Step 2: the agent uses ronin-logmon (done 2026-12-11)
 
-- The agent starts the helper and writes the configuration as JSON to the standard input of the helper. Then it closes the standard input. There is no configuration file, so the task cannot change the configuration.
-- The helper copies the two FIFOs with the package `client/logmon/tasklog`. When the task closes both FIFOs, for example in a task restart, the helper opens them again and continues.
-- The helper ignores SIGPIPE, so a stop of the agent does not stop it. It stops on SIGTERM.
-- The task runner keeps the process ID and the start time of the helper in its hook state. After an agent restart, it uses the helper again only on two conditions. The process with that ID must have the same start time, and it must run the helper binary. This keeps the check of the CVE fixes for a reattach.
-- Tests use the test binary as the helper: package `logmon` runs the helper when the first argument is `ronin-logmon`.
-- Then remove the go-plugin path of `logmon`: the plugin, the gRPC protocol and the `logmon` subcommand of the agent.
+- The agent starts the helper with `ronin-logmon` as argument 0. It writes the configuration as JSON to the standard input of the helper and closes it. There is no configuration file, so the task cannot change the configuration.
+- The helper writes the line `ready` to its standard output when both FIFOs exist and have a reader. `Prestart` waits for this line for at most 10 seconds, so the driver never opens a FIFO before it exists.
+- The helper holds a write end of each FIFO. So the reader does not get the end of the file when the task stops, and the next task process connects to the same reader. The first design opened the FIFOs again after the end of the file. A test showed a gap: a task that opens the FIFO in that gap gets EPIPE, and SIGPIPE can stop it.
+- Limit: if a task removes its FIFO and makes a new FIFO at the same path, its restarted process waits for a reader. This affects only that task.
+- The helper ignores SIGPIPE, SIGINT and SIGHUP, and it runs in its own session. It stops on SIGTERM. The agent sends SIGKILL after 5 seconds.
+- The hook state holds the process ID and the start time of the helper. After an agent restart, `logmon.Reattach` opens a pidfd and then checks the start time and the command line of the process. Signals go through the pidfd, so a reused process ID cannot get a signal.
+- The agent looks for `ronin-logmon` in the directory of its own binary. If it is not there, the agent binary runs as the helper and the agent logs a warning. Test binaries use this path too.
+- The agent forwards the log lines of the helper to its own log, at the level of each line. After an agent restart, the agent does not get the lines of a helper that it found again.
+- Removed: the `logmon` subcommand, the logmon go-plugin and gRPC protocol, and `client/logmon/proto`.
+- A dev agent test: the helper used 3.9 MB RSS. It continued to copy the logs while the agent did not run, and the new agent found the same helper again. A job stop stopped the helper.
 
-## Rejected options
+## Next: the executor
 
-- One log process for each node: when it stops, the FIFOs of all tasks fill and all tasks stop.
-- journald or conmon: this changes the `alloc logs` API, needs systemd and removes the limits on log files for each allocation. It helps only containers.
-
-## Consequences
-
-- Phase 2d comes after the CVE fixes in Phase 2b. The regression tests for CVE-2026-6959 (logmon FIFO) and CVE-2026-107347 (executor log files) must pass on the new helpers.
-- If neither helper uses go-plugin, Phase 4 does not need to upgrade go-plugin.
+- Do the same for the `executor` process. It includes libcontainer for the `exec` driver, so measure how much memory it saves first.

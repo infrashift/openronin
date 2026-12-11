@@ -51,6 +51,10 @@ change it.
 
 ### Changed
 
+- The agent copies the logs of each task with the small `ronin-logmon` helper
+  program. Install `ronin-logmon` in the same directory as the agent binary.
+  Each helper uses about 1.2 MB of private memory, not about 11 MB. Without
+  `ronin-logmon`, the agent binary runs as the helper (ADR-0015).
 - Consul Connect: the default sidecar proxy and the gateway tasks use the
   Podman driver.
 - `job init` writes examples that use the Podman driver.
@@ -71,6 +75,7 @@ change it.
 
 ### Removed
 
+- The hidden `logmon` command and the go-plugin protocol of the log helper.
 - The web UI, the `ui` agent block and the `nomad ui` command. A request to
   `/` or `/ui/` gets 404 Not Found.
 - The one-time token API (`/v1/acl/token/onetime` and

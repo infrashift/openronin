@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/hashicorp/nomad/ci"
+	"github.com/hashicorp/nomad/client/logmon"
 	regMock "github.com/hashicorp/nomad/client/serviceregistration/mock"
 	"github.com/hashicorp/nomad/client/state"
 	"github.com/hashicorp/nomad/nomad/mock"
@@ -78,20 +79,18 @@ func TestAllocRunner_Restore_RunningTerminal(t *testing.T) {
 		require.Fail(t, "AR took too long to exit")
 	}
 
-	// Assert logmon is still running. This is a super ugly hack that pulls
-	// logmon's PID out of its reattach config, but it does properly ensure
-	// logmon gets cleaned up.
+	// Make sure that the log helper still runs. The test reads its process
+	// ID from the hook state, so it can check later that the helper stops.
 	ls, _, err := conf.StateDB.GetTaskRunnerState(alloc.ID, task.Name)
 	require.NoError(t, err)
 	require.NotNil(t, ls)
 
-	logmonReattach := struct {
-		Pid int
-	}{}
-	err = json.Unmarshal([]byte(ls.Hooks["logmon"].Data["reattach_config"]), &logmonReattach)
+	var helperState logmon.State
+	err = json.Unmarshal([]byte(ls.Hooks["logmon"].Data["helper"]), &helperState)
 	require.NoError(t, err)
 
-	logmonProc, _ := os.FindProcess(logmonReattach.Pid)
+	logmonProc, err := os.FindProcess(helperState.Pid)
+	require.NoError(t, err)
 	require.NoError(t, logmonProc.Signal(syscall.Signal(0)))
 
 	// Fake alloc terminal during Restore()

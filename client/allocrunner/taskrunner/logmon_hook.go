@@ -9,32 +9,24 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"time"
 
 	hclog "github.com/hashicorp/go-hclog"
-	plugin "github.com/hashicorp/go-plugin"
 	"github.com/hashicorp/nomad/client/allocrunner/interfaces"
 	"github.com/hashicorp/nomad/client/logmon"
 	"github.com/hashicorp/nomad/nomad/structs"
-	bstructs "github.com/hashicorp/nomad/plugins/base/structs"
-	pstructs "github.com/hashicorp/nomad/plugins/shared/structs"
-	"google.golang.org/grpc"
-	"google.golang.org/grpc/codes"
 )
 
 const (
-	// logmonReattachKey is the HookData key where logmon's reattach config
-	// is stored.
-	logmonReattachKey = "reattach_config"
+	// logmonStateKey is the HookData key of the state of the log helper.
+	logmonStateKey = "helper"
 )
 
-// logmonHook launches logmon and manages task logging
+// logmonHook starts the log helper of the task and stops it (ADR-0015).
 type logmonHook struct {
 	runner *TaskRunner
 
-	// logmon is the handle to the log monitor process for the task.
-	logmon             logmon.LogMon
-	logmonPluginClient *plugin.Client
+	// helper is the log helper of the task, or nil.
+	helper *logmon.Helper
 
 	config *logmonHookConfig
 
@@ -80,65 +72,46 @@ func (*logmonHook) Name() string {
 	return "logmon"
 }
 
-func (h *logmonHook) launchLogMon(reattachConfig *plugin.ReattachConfig) error {
-	l, c, err := logmon.LaunchLogMon(h.logger, reattachConfig)
-	if err != nil {
-		return err
-	}
-
-	h.logmon = l
-	h.logmonPluginClient = c
-	return nil
-}
-
-func reattachConfigFromHookData(data map[string]string) (*plugin.ReattachConfig, error) {
-	if data == nil || data[logmonReattachKey] == "" {
-		return nil, nil
-	}
-
-	var cfg pstructs.ReattachConfig
-	err := json.Unmarshal([]byte(data[logmonReattachKey]), &cfg)
-	if err != nil {
-		return nil, err
-	}
-
-	return pstructs.ReattachConfigToGoPlugin(&cfg)
-}
-
-func (h *logmonHook) Prestart(ctx context.Context,
-	req *interfaces.TaskPrestartRequest, resp *interfaces.TaskPrestartResponse) error {
+// Prestart makes sure that a log helper runs for the task. After an agent
+// restart, it uses the helper of the previous state again if that helper
+// still runs. The hook is never done, so it runs again at each task restart.
+func (h *logmonHook) Prestart(_ context.Context,
+	req *interfaces.TaskPrestartRequest, resp *interfaces.TaskPrestartResponse,
+) error {
 	if h.isLoggingDisabled() {
 		return nil
 	}
 
-	attempts := 0
-	for {
-		err := h.prestartOneLoop(ctx, req)
-		if err == bstructs.ErrPluginShutdown || grpc.Code(err) == codes.Unavailable {
-			h.logger.Warn("logmon shutdown while making request", "error", err)
-
-			if attempts > 3 {
-				h.logger.Warn("logmon shutdown while making request; giving up", "attempts", attempts, "error", err)
-				return err
-			}
-
-			// retry after killing process and ensure we start a new logmon process
-			attempts++
-			h.logger.Warn("logmon shutdown while making request; retrying", "attempts", attempts, "error", err)
-			h.logmonPluginClient.Kill()
-			time.Sleep(1 * time.Second)
-			continue
-		} else if err != nil {
-			return err
-		}
-
-		rCfg := pstructs.ReattachConfigFromGoPlugin(h.logmonPluginClient.ReattachConfig())
-		jsonCfg, err := json.Marshal(rCfg)
+	if h.helper == nil {
+		h.helper = h.reattach(req.PreviousState)
+	}
+	if h.helper == nil || !h.helper.Alive() {
+		helper, err := logmon.Start(h.logConfig(req.Task), h.logger)
 		if err != nil {
-			return err
+			h.logger.Error("failed to start the log helper", "error", err)
+			return structs.NewRecoverableError(err, true)
 		}
-		resp.State = map[string]string{logmonReattachKey: string(jsonCfg)}
-		return nil
+		h.helper = helper
+	}
+
+	state, err := json.Marshal(h.helper.State())
+	if err != nil {
+		return fmt.Errorf("encode the log helper state: %w", err)
+	}
+	resp.State = map[string]string{logmonStateKey: string(state)}
+	return nil
+}
+
+// logConfig returns the log configuration of task.
+func (h *logmonHook) logConfig(task *structs.Task) *logmon.LogConfig {
+	return &logmon.LogConfig{
+		LogDir:        h.config.logDir,
+		StdoutLogFile: fmt.Sprintf("%s.stdout", task.Name),
+		StderrLogFile: fmt.Sprintf("%s.stderr", task.Name),
+		StdoutFifo:    h.config.stdoutFifo,
+		StderrFifo:    h.config.stderrFifo,
+		MaxFiles:      task.LogConfig.MaxFiles,
+		MaxFileSizeMB: task.LogConfig.MaxFileSizeMB,
 	}
 }
 
@@ -157,84 +130,41 @@ func (h *logmonHook) isLoggingDisabled() bool {
 	return false
 }
 
-func (h *logmonHook) prestartOneLoop(ctx context.Context, req *interfaces.TaskPrestartRequest) error {
-	// attach to a running logmon if state indicates one
-	if h.logmonPluginClient == nil {
-		reattachConfig, err := reattachConfigFromHookData(req.PreviousState)
-		if err != nil {
-			h.logger.Error("failed to load reattach config", "error", err)
-			return err
-		}
-		if reattachConfig != nil {
-			if err := h.launchLogMon(reattachConfig); err != nil {
-				h.logger.Warn("failed to reattach to logmon process", "error", err)
-				// if we failed to launch logmon, try again below
-			}
-		}
-
+// reattach returns the log helper of the hook state data, or nil when that
+// helper does not run.
+func (h *logmonHook) reattach(data map[string]string) *logmon.Helper {
+	raw := data[logmonStateKey]
+	if raw == "" {
+		return nil
 	}
-
-	// create a new client in initial starts, failed reattachment, or if we detect exits
-	if h.logmonPluginClient == nil || h.logmonPluginClient.Exited() {
-		if err := h.launchLogMon(nil); err != nil {
-			// Retry errors launching logmon as logmon may have crashed on start and
-			// subsequent attempts will start a new one.
-			h.logger.Error("failed to launch logmon process", "error", err)
-			return structs.NewRecoverableError(err, true)
-		}
+	var state logmon.State
+	if err := json.Unmarshal([]byte(raw), &state); err != nil {
+		h.logger.Warn("failed to decode the log helper state", "error", err)
+		return nil
 	}
-
-	err := h.logmon.Start(&logmon.LogConfig{
-		LogDir:        h.config.logDir,
-		StdoutLogFile: fmt.Sprintf("%s.stdout", req.Task.Name),
-		StderrLogFile: fmt.Sprintf("%s.stderr", req.Task.Name),
-		StdoutFifo:    h.config.stdoutFifo,
-		StderrFifo:    h.config.stderrFifo,
-		MaxFiles:      req.Task.LogConfig.MaxFiles,
-		MaxFileSizeMB: req.Task.LogConfig.MaxFileSizeMB,
-	})
+	helper, err := logmon.Reattach(state, h.logger)
 	if err != nil {
-		h.logger.Error("failed to start logmon", "error", err)
-		return err
+		h.logger.Debug("cannot use the previous log helper", "error", err)
+		return nil
 	}
-
-	return nil
+	return helper
 }
 
+// Stop stops the log helper. After an agent restart, the agent can call Stop
+// without Prestart. Then Stop finds the helper through the hook state.
 func (h *logmonHook) Stop(_ context.Context, req *interfaces.TaskStopRequest, _ *interfaces.TaskStopResponse) error {
 	if h.isLoggingDisabled() {
 		return nil
 	}
 
-	// It's possible that Stop was called without calling Prestart on agent
-	// restarts. Attempt to reattach to an existing logmon.
-	if h.logmon == nil || h.logmonPluginClient == nil {
-		if err := h.reattach(req); err != nil {
-			h.logger.Trace("error reattaching to logmon when stopping", "error", err)
+	if h.helper == nil && req != nil {
+		h.helper = h.reattach(req.ExistingState)
+	}
+	if h.helper != nil {
+		if err := h.helper.Stop(); err != nil {
+			h.logger.Warn("failed to stop the log helper", "error", err)
 		}
+		h.helper = nil
 	}
-
-	if h.logmon != nil {
-		h.logmon.Stop()
-	}
-	if h.logmonPluginClient != nil {
-		h.logmonPluginClient.Kill()
-	}
-
 	return nil
-}
-
-// reattach to a running logmon if possible. Will not start a new logmon.
-func (h *logmonHook) reattach(req *interfaces.TaskStopRequest) error {
-	reattachConfig, err := reattachConfigFromHookData(req.ExistingState)
-	if err != nil {
-		return err
-	}
-
-	// Give up if there's no reattach config
-	if reattachConfig == nil {
-		return nil
-	}
-
-	return h.launchLogMon(reattachConfig)
 }

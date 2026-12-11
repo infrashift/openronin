@@ -58,11 +58,12 @@ func TestLogmon_ReplacesSymlinkFIFO(t *testing.T) {
 	must.NoError(t, err)
 	must.True(t, info.Mode()&os.ModeNamedPipe != 0, must.Sprint("the path is not a FIFO"))
 
-	// Open the write side and close it, so that the reader gets the end of
-	// the stream.
+	// Open the write side and close it. Then stop the wrapper, so that the
+	// reader gets the end of the stream.
 	f, err := os.OpenFile(path, os.O_WRONLY, 0) //nolint:gosec // G304: the test opens a file in its own temporary directory.
 	must.NoError(t, err)
 	must.NoError(t, f.Close())
+	w.Close()
 	select {
 	case <-w.hasFinishedCopied:
 	case <-time.After(5 * time.Second):

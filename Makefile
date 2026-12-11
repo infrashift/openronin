@@ -125,9 +125,10 @@ generate:
 proto:
 	buf --config tools/buf/buf.yaml --template tools/buf/buf.gen.yaml generate
 
-## dev: build bin/nomad for this machine
+## dev: build bin/nomad and the log helper bin/ronin-logmon for this machine
 dev:
 	CGO_ENABLED=$(CGO_ENABLED) $(GO) build -trimpath -ldflags "$(GO_LDFLAGS)" -tags "$(GO_TAGS)" -o bin/nomad .
+	CGO_ENABLED=0 $(GO) build -trimpath -ldflags "$(GO_LDFLAGS)" -o bin/ronin-logmon ./cmd/ronin-logmon
 
 ## test: run the unit tests of the GOTEST_GROUP package groups
 test: dev
@@ -170,3 +171,7 @@ ci: verify vuln
 # pkg/linux_ARCH/nomad builds a release binary for Linux on ARCH.
 pkg/linux_%/nomad:
 	CGO_ENABLED=$(CGO_ENABLED) GOOS=linux GOARCH=$* $(GO) build -trimpath -ldflags "$(GO_LDFLAGS)" -tags "$(GO_TAGS)" -o $@ .
+
+# pkg/linux_ARCH/ronin-logmon builds the log helper for Linux on ARCH (ADR-0015).
+pkg/linux_%/ronin-logmon:
+	CGO_ENABLED=0 GOOS=linux GOARCH=$* $(GO) build -trimpath -ldflags "$(GO_LDFLAGS)" -o $@ ./cmd/ronin-logmon

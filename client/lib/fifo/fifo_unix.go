@@ -42,6 +42,13 @@ func OpenReader(path string) (io.ReadCloser, error) {
 	return openFIFO(path, unix.O_RDONLY)
 }
 
+// OpenReaderNonBlocking opens the FIFO at path to read, with O_NONBLOCK. The
+// open does not wait for a writer. It refuses a symbolic link or a file that
+// is not a FIFO (CVE-2026-6959).
+func OpenReaderNonBlocking(path string) (io.ReadCloser, error) {
+	return openFIFO(path, unix.O_RDONLY|unix.O_NONBLOCK)
+}
+
 // OpenWriter opens the FIFO at path to write. The FIFO must exist. It refuses
 // a symbolic link or a file that is not a FIFO (CVE-2026-6959).
 func OpenWriter(path string) (io.WriteCloser, error) {

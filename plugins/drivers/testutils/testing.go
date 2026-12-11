@@ -14,7 +14,7 @@ import (
 	"github.com/hashicorp/nomad/ci"
 	"github.com/hashicorp/nomad/client/allocdir"
 	"github.com/hashicorp/nomad/client/lib/cgutil"
-	"github.com/hashicorp/nomad/client/logmon"
+	"github.com/hashicorp/nomad/client/logmon/tasklog"
 	"github.com/hashicorp/nomad/client/taskenv"
 	"github.com/hashicorp/nomad/helper/testlog"
 	"github.com/hashicorp/nomad/nomad/mock"
@@ -142,12 +142,11 @@ func (h *DriverHarness) MkAllocDir(t *drivers.TaskConfig, enableLogs bool) func(
 	// setup a v2 cgroup for test cases that assume one exists
 	h.setupCgroupV2(alloc.ID, task.Name)
 
-	//logmon
+	// Copy the task output into log files in this process.
 	if enableLogs {
-		lm := logmon.NewLogMon(h.logger.Named("logmon"))
 		t.StdoutPath = filepath.Join(taskDir.LogDir, fmt.Sprintf(".%s.stdout.fifo", t.Name))
 		t.StderrPath = filepath.Join(taskDir.LogDir, fmt.Sprintf(".%s.stderr.fifo", t.Name))
-		err = lm.Start(&logmon.LogConfig{
+		tl, err := tasklog.NewTaskLogger(&tasklog.Config{
 			LogDir:        taskDir.LogDir,
 			StdoutLogFile: fmt.Sprintf("%s.stdout", t.Name),
 			StderrLogFile: fmt.Sprintf("%s.stderr", t.Name),
@@ -155,11 +154,11 @@ func (h *DriverHarness) MkAllocDir(t *drivers.TaskConfig, enableLogs bool) func(
 			StderrFifo:    t.StderrPath,
 			MaxFiles:      10,
 			MaxFileSizeMB: 10,
-		})
+		}, h.logger.Named("tasklog"))
 		require.NoError(h.t, err)
 
 		return func() {
-			lm.Stop()
+			tl.Close()
 			allocDir.Destroy()
 		}
 	}

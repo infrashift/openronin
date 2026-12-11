@@ -4,15 +4,10 @@ package logmon
 
 import (
 	"bufio"
-	"context"
-	"encoding/json"
 	"fmt"
 	"os"
-	"os/exec"
-	"path/filepath"
 	"strconv"
 	"strings"
-	"syscall"
 	"testing"
 	"time"
 
@@ -23,9 +18,11 @@ import (
 // measureCount is the number of helper processes of each kind.
 const measureCount = 10
 
-// TestMeasure_HelperMemory compares the memory of the logmon plugin process
-// with the memory of the ronin-logmon prototype (Phase 2d, ADR-0015). Both
-// get the same log load: one line each 50 ms on stdout and on stderr.
+// TestMeasure_HelperMemory compares the memory of two kinds of log helper
+// process (ADR-0015). The first kind is the agent binary that runs as the
+// helper. The agent uses it when ronin-logmon is not installed. The second
+// kind is the ronin-logmon program. Both get the same log load: one line each
+// 50 ms on stdout and on stderr.
 //
 // The test runs only when LOGMON_MEASURE_NOMAD names the agent binary and
 // LOGMON_MEASURE_HELPER names the ronin-logmon binary.
@@ -35,58 +32,29 @@ func TestMeasure_HelperMemory(t *testing.T) {
 	if nomadBin == "" || helperBin == "" {
 		t.Skip("set LOGMON_MEASURE_NOMAD and LOGMON_MEASURE_HELPER to measure")
 	}
-	bin = nomadBin
 
-	var oldPids, newPids []int
+	agentPids := make([]int, 0, measureCount)
+	helperPids := make([]int, 0, measureCount)
 	for i := 0; i < measureCount; i++ {
-		cfg := measureConfig(t)
-		l, client, err := LaunchLogMon(testlog.HCLogger(t), nil)
-		must.NoError(t, err)
-		t.Cleanup(client.Kill)
-		must.NoError(t, l.Start(cfg))
-		oldPids = append(oldPids, client.ReattachConfig().Pid)
-		startWriters(t, cfg)
-
-		cfg = measureConfig(t)
-		newPids = append(newPids, startHelper(t, helperBin, cfg))
-		startWriters(t, cfg)
+		agentPids = append(agentPids, measureHelper(t, nomadBin))
+		helperPids = append(helperPids, measureHelper(t, helperBin))
 	}
 
 	// Let the processes copy logs for a while before the measure.
 	time.Sleep(15 * time.Second)
-	t.Logf("nomad logmon:  %s", summarize(t, oldPids))
-	t.Logf("ronin-logmon:  %s", summarize(t, newPids))
+	t.Logf("agent binary:  %s", summarize(t, agentPids))
+	t.Logf("ronin-logmon:  %s", summarize(t, helperPids))
 }
 
-// measureConfig returns a log configuration in a new directory.
-func measureConfig(t *testing.T) *LogConfig {
-	dir := t.TempDir()
-	return &LogConfig{
-		LogDir:        dir,
-		StdoutLogFile: "stdout",
-		StderrLogFile: "stderr",
-		StdoutFifo:    filepath.Join(dir, "stdout.fifo"),
-		StderrFifo:    filepath.Join(dir, "stderr.fifo"),
-		MaxFiles:      2,
-		MaxFileSizeMB: 1,
-	}
-}
-
-// startHelper starts ronin-logmon for cfg and returns its process ID.
-func startHelper(t *testing.T, helperBin string, cfg *LogConfig) int {
-	path := filepath.Join(cfg.LogDir, "logmon.json")
-	data, err := json.Marshal(cfg)
+// measureHelper starts the program at path as a log helper with writers, and
+// returns its process ID.
+func measureHelper(t *testing.T, path string) int {
+	cfg := testConfig(t)
+	h, err := start(path, cfg, testlog.HCLogger(t))
 	must.NoError(t, err)
-	must.NoError(t, os.WriteFile(path, data, 0o600))
-
-	cmd := exec.CommandContext(context.Background(), helperBin, path) //nolint:gosec // G204: the test starts the binary that its user names.
-	cmd.Stderr = os.Stderr
-	must.NoError(t, cmd.Start())
-	t.Cleanup(func() {
-		_ = cmd.Process.Signal(syscall.SIGTERM) //nolint:errcheck // The process can be gone already.
-		_ = cmd.Wait()                          //nolint:errcheck // The exit status is not part of the measure.
-	})
-	return cmd.Process.Pid
+	t.Cleanup(func() { must.NoError(t, h.Stop()) })
+	startWriters(t, cfg)
+	return h.State().Pid
 }
 
 // startWriters writes one line each 50 ms to both FIFOs of cfg until the test
@@ -156,7 +124,7 @@ func summarize(t *testing.T, pids []int) string {
 
 // readRollup returns the kB values of /proc/<pid>/smaps_rollup.
 func readRollup(t *testing.T, pid int) map[string]float64 {
-	f, err := os.Open(fmt.Sprintf("/proc/%d/smaps_rollup", pid)) //nolint:gosec // G304, G703: a proc file of a process that the test started.
+	f, err := os.Open(fmt.Sprintf("/proc/%d/smaps_rollup", pid))
 	must.NoError(t, err)
 	defer func() { _ = f.Close() }() //nolint:errcheck // A read-only proc file.
 	out := map[string]float64{}

@@ -1,260 +1,149 @@
-// Copyright (c) HashiCorp, Inc.
 // SPDX-License-Identifier: MPL-2.0
 
 package logmon
 
 import (
-	"crypto/rand"
+	"context"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"syscall"
 	"testing"
+	"time"
 
 	"github.com/hashicorp/nomad/ci"
 	"github.com/hashicorp/nomad/client/lib/fifo"
 	"github.com/hashicorp/nomad/helper/testlog"
-	"github.com/hashicorp/nomad/testutil"
-	"github.com/stretchr/testify/require"
+	"github.com/shoenig/test/must"
+	"github.com/shoenig/test/wait"
 )
 
-func TestLogmon_Start_rotate(t *testing.T) {
-	ci.Parallel(t)
-
-	require := require.New(t)
-	var stdoutFifoPath, stderrFifoPath string
-
+// testConfig returns a log configuration in a new directory.
+func testConfig(t *testing.T) *LogConfig {
+	t.Helper()
 	dir := t.TempDir()
-
-	stdoutFifoPath = filepath.Join(dir, "stdout.fifo")
-	stderrFifoPath = filepath.Join(dir, "stderr.fifo")
-
-	cfg := &LogConfig{
+	return &LogConfig{
 		LogDir:        dir,
-		StdoutLogFile: "stdout",
-		StdoutFifo:    stdoutFifoPath,
-		StderrLogFile: "stderr",
-		StderrFifo:    stderrFifoPath,
+		StdoutLogFile: "web.stdout",
+		StderrLogFile: "web.stderr",
+		StdoutFifo:    filepath.Join(dir, ".web.stdout.fifo"),
+		StderrFifo:    filepath.Join(dir, ".web.stderr.fifo"),
 		MaxFiles:      2,
 		MaxFileSizeMB: 1,
 	}
-
-	lm := NewLogMon(testlog.HCLogger(t))
-	require.NoError(lm.Start(cfg))
-
-	stdout, err := fifo.OpenWriter(stdoutFifoPath)
-	require.NoError(err)
-
-	// Write enough bytes such that the log is rotated
-	bytes1MB := make([]byte, 1024*1024)
-	_, err = rand.Read(bytes1MB)
-	require.NoError(err)
-
-	_, err = stdout.Write(bytes1MB)
-	require.NoError(err)
-
-	testutil.WaitForResult(func() (bool, error) {
-		_, err = os.Stat(filepath.Join(dir, "stdout.0"))
-		return err == nil, err
-	}, func(err error) {
-		require.NoError(err)
-	})
-	testutil.WaitForResult(func() (bool, error) {
-		_, err = os.Stat(filepath.Join(dir, "stdout.1"))
-		return err == nil, err
-	}, func(err error) {
-		require.NoError(err)
-	})
-	_, err = os.Stat(filepath.Join(dir, "stdout.2"))
-	require.Error(err)
-	require.NoError(lm.Stop())
-	require.NoError(lm.Stop())
 }
 
-// asserts that calling Start twice restarts the log rotator and that any logs
-// published while the listener was unavailable are received.
-func TestLogmon_Start_restart_flusheslogs(t *testing.T) {
-	ci.Parallel(t)
-
-	require := require.New(t)
-	var stdoutFifoPath, stderrFifoPath string
-
-	dir := t.TempDir()
-
-	stdoutFifoPath = filepath.Join(dir, "stdout.fifo")
-	stderrFifoPath = filepath.Join(dir, "stderr.fifo")
-
-	cfg := &LogConfig{
-		LogDir:        dir,
-		StdoutLogFile: "stdout",
-		StdoutFifo:    stdoutFifoPath,
-		StderrLogFile: "stderr",
-		StderrFifo:    stderrFifoPath,
-		MaxFiles:      2,
-		MaxFileSizeMB: 1,
-	}
-
-	lm := NewLogMon(testlog.HCLogger(t))
-	impl, ok := lm.(*logmonImpl)
-	require.True(ok)
-	require.NoError(lm.Start(cfg))
-
-	stdout, err := fifo.OpenWriter(stdoutFifoPath)
-	require.NoError(err)
-	stderr, err := fifo.OpenWriter(stderrFifoPath)
-	require.NoError(err)
-
-	// Write a string and assert it was written to the file
-	_, err = stdout.Write([]byte("test\n"))
-	require.NoError(err)
-
-	testutil.WaitForResult(func() (bool, error) {
-		raw, err := os.ReadFile(filepath.Join(dir, "stdout.0"))
-		if err != nil {
-			return false, err
+// startHelper starts a helper for cfg and stops it at the test end. The test
+// binary runs as the helper, through the init function of this package.
+func startHelper(t *testing.T, cfg *LogConfig) *Helper {
+	t.Helper()
+	h, err := Start(cfg, testlog.HCLogger(t))
+	must.NoError(t, err)
+	t.Cleanup(func() {
+		if h.Alive() {
+			must.NoError(t, h.Stop())
 		}
-		return "test\n" == string(raw), fmt.Errorf("unexpected stdout %q", string(raw))
-	}, func(err error) {
-		require.NoError(err)
 	})
-	require.True(impl.tl.IsRunning())
-
-	// Close stdout and assert that logmon no longer writes to the file
-	require.NoError(stdout.Close())
-	require.NoError(stderr.Close())
-
-	testutil.WaitForResult(func() (bool, error) {
-		return !impl.tl.IsRunning(), fmt.Errorf("logmon is still running")
-	}, func(err error) {
-		require.NoError(err)
-	})
-
-	stdout, err = fifo.OpenWriter(stdoutFifoPath)
-	require.NoError(err)
-	stderr, err = fifo.OpenWriter(stderrFifoPath)
-	require.NoError(err)
-
-	_, err = stdout.Write([]byte("te"))
-	require.NoError(err)
-
-	testutil.WaitForResult(func() (bool, error) {
-		raw, err := os.ReadFile(filepath.Join(dir, "stdout.0"))
-		if err != nil {
-			return false, err
-		}
-		return "test\n" == string(raw), fmt.Errorf("unexpected stdout %q", string(raw))
-	}, func(err error) {
-		require.NoError(err)
-	})
-
-	// Start logmon again and assert that it appended to the file
-	require.NoError(lm.Start(cfg))
-
-	stdout, err = fifo.OpenWriter(stdoutFifoPath)
-	require.NoError(err)
-	stderr, err = fifo.OpenWriter(stderrFifoPath)
-	require.NoError(err)
-
-	_, err = stdout.Write([]byte("st\n"))
-	require.NoError(err)
-	testutil.WaitForResult(func() (bool, error) {
-		raw, err := os.ReadFile(filepath.Join(dir, "stdout.0"))
-		if err != nil {
-			return false, err
-		}
-
-		expected := "test\ntest\n" == string(raw)
-		return expected, fmt.Errorf("unexpected stdout %q", string(raw))
-	}, func(err error) {
-		require.NoError(err)
-	})
+	return h
 }
 
-// asserts that calling Start twice restarts the log rotator
-func TestLogmon_Start_restart(t *testing.T) {
+// TestStart_CopiesLogs makes sure that the helper process copies the task
+// output into the log file, and that Stop stops it.
+func TestStart_CopiesLogs(t *testing.T) {
 	ci.Parallel(t)
+	cfg := testConfig(t)
+	h := startHelper(t, cfg)
+	must.True(t, h.Alive())
 
-	require := require.New(t)
-	var stdoutFifoPath, stderrFifoPath string
+	// Start returns when the FIFOs exist and have a reader.
+	w, err := fifo.OpenWriterNonBlocking(cfg.StdoutFifo)
+	must.NoError(t, err)
+	_, err = w.Write([]byte("hello\n"))
+	must.NoError(t, err)
+	must.NoError(t, w.Close())
 
-	dir := t.TempDir()
+	must.Wait(t, wait.InitialSuccess(
+		wait.ErrorFunc(func() error {
+			raw, err := os.ReadFile(filepath.Join(cfg.LogDir, "web.stdout.0"))
+			if err != nil {
+				return err
+			}
+			if string(raw) != "hello\n" {
+				return fmt.Errorf("unexpected log %q", raw)
+			}
+			return nil
+		}),
+		wait.Timeout(10*time.Second),
+		wait.Gap(20*time.Millisecond),
+	))
 
-	stdoutFifoPath = filepath.Join(dir, "stdout.fifo")
-	stderrFifoPath = filepath.Join(dir, "stderr.fifo")
+	must.NoError(t, h.Stop())
+	must.True(t, h.exited(0))
+}
 
-	cfg := &LogConfig{
-		LogDir:        dir,
-		StdoutLogFile: "stdout",
-		StdoutFifo:    stdoutFifoPath,
-		StderrLogFile: "stderr",
-		StderrFifo:    stderrFifoPath,
-		MaxFiles:      2,
-		MaxFileSizeMB: 1,
-	}
+// TestStart_RefusesBadConfig makes sure that Start returns an error when the
+// helper stops before it reports ready.
+func TestStart_RefusesBadConfig(t *testing.T) {
+	ci.Parallel(t)
+	cfg := testConfig(t)
+	cfg.MaxFiles = 0
+	_, err := Start(cfg, testlog.HCLogger(t))
+	must.ErrorContains(t, err, "did not report ready")
+}
 
-	lm := NewLogMon(testlog.HCLogger(t))
-	impl, ok := lm.(*logmonImpl)
-	require.True(ok)
-	require.NoError(lm.Start(cfg))
+// TestReattach makes sure that Reattach finds a helper that runs, and refuses a
+// state with a different start time.
+func TestReattach(t *testing.T) {
+	ci.Parallel(t)
+	h := startHelper(t, testConfig(t))
+
+	logger := testlog.HCLogger(t)
+	again, err := Reattach(h.State(), logger)
+	must.NoError(t, err)
+	must.True(t, again.Alive())
+	again.closePidfd()
+
+	wrong := h.State()
+	wrong.StartTime++
+	_, err = Reattach(wrong, logger)
+	must.ErrorContains(t, err, "not the log helper")
+
+	_, err = Reattach(State{}, logger)
+	must.Error(t, err)
+}
+
+// TestReattach_RefusesOtherProcess makes sure that Reattach refuses a process
+// that is not a log helper, also when its start time matches. After a host
+// restart, a different process can have the process ID of the stored state.
+// The agent must not send a signal to that process.
+func TestReattach_RefusesOtherProcess(t *testing.T) {
+	ci.Parallel(t)
+	ctx, cancel := context.WithCancel(context.Background())
+	cmd := exec.CommandContext(ctx, "sleep", "60")
+	must.NoError(t, cmd.Start())
 	t.Cleanup(func() {
-		require.NoError(lm.Stop())
+		cancel()
+		_ = cmd.Wait() //nolint:errcheck // The cancel kills the process, so Wait returns an error.
 	})
 
-	stdout, err := fifo.OpenWriter(stdoutFifoPath)
-	require.NoError(err)
-	stderr, err := fifo.OpenWriter(stderrFifoPath)
-	require.NoError(err)
+	startTime, err := processStartTime(cmd.Process.Pid)
+	must.NoError(t, err)
+	_, err = Reattach(State{Pid: cmd.Process.Pid, StartTime: startTime}, testlog.HCLogger(t))
+	must.ErrorContains(t, err, "not the log helper")
 
-	// Write a string and assert it was written to the file
-	_, err = stdout.Write([]byte("test\n"))
-	require.NoError(err)
+	// The other process still runs. Signal 0 only checks that.
+	must.NoError(t, cmd.Process.Signal(syscall.Signal(0)))
+}
 
-	testutil.WaitForResult(func() (bool, error) {
-		raw, err := os.ReadFile(filepath.Join(dir, "stdout.0"))
-		if err != nil {
-			return false, err
-		}
-		return "test\n" == string(raw), fmt.Errorf("unexpected stdout %q", string(raw))
-	}, func(err error) {
-		require.NoError(err)
-	})
-	require.True(impl.tl.IsRunning())
+// TestProcessStartTime makes sure that the parse of /proc/<pid>/stat finds
+// the start time of this process, and refuses a process that does not run.
+func TestProcessStartTime(t *testing.T) {
+	ci.Parallel(t)
+	startTime, err := processStartTime(os.Getpid())
+	must.NoError(t, err)
+	must.Positive(t, startTime)
 
-	// Close stderr and assert that logmon no longer writes to the file
-	// Keep stdout open to ensure that IsRunning requires both
-	require.NoError(stderr.Close())
-
-	testutil.WaitForResult(func() (bool, error) {
-		return !impl.tl.IsRunning(), fmt.Errorf("logmon is still running")
-	}, func(err error) {
-		require.NoError(err)
-	})
-
-	// Start logmon again and assert that it can receive logs again
-	require.NoError(lm.Start(cfg))
-
-	stdout, err = fifo.OpenWriter(stdoutFifoPath)
-	require.NoError(err)
-	t.Cleanup(func() {
-		require.NoError(stdout.Close())
-	})
-
-	stderr, err = fifo.OpenWriter(stderrFifoPath)
-	require.NoError(err)
-	t.Cleanup(func() {
-		require.NoError(stderr.Close())
-	})
-
-	_, err = stdout.Write([]byte("test\n"))
-	require.NoError(err)
-	testutil.WaitForResult(func() (bool, error) {
-		raw, err := os.ReadFile(filepath.Join(dir, "stdout.0"))
-		if err != nil {
-			return false, err
-		}
-
-		expected := "test\ntest\n" == string(raw)
-		return expected, fmt.Errorf("unexpected stdout %q", string(raw))
-	}, func(err error) {
-		require.NoError(err)
-	})
+	_, err = processStartTime(-1)
+	must.Error(t, err)
 }
