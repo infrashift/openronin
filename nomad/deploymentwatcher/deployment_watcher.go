@@ -289,16 +289,7 @@ func (w *deploymentWatcher) autoPromoteDeployment(allocs []*structs.AllocListStu
 			return nil
 		}
 
-		healthyCanaries := 0
-		// Find the health status of each canary
-		for _, c := range dstate.PlacedCanaries {
-			for _, a := range allocs {
-				if c == a.ID && a.DeploymentStatus.IsHealthy() {
-					healthyCanaries += 1
-				}
-			}
-		}
-		if healthyCanaries != dstate.DesiredCanaries {
+		if !canariesReady(dstate, allocs) {
 			return nil
 		}
 	}
@@ -309,6 +300,37 @@ func (w *deploymentWatcher) autoPromoteDeployment(allocs []*structs.AllocListStu
 		Eval:                     w.getEval(),
 	})
 	return err
+}
+
+// canariesReady returns true when the watcher can promote the placed
+// canaries of dstate: at least DesiredCanaries of them are healthy and still
+// run. A canary that a node drain stopped can keep its healthy status. The
+// scheduler places a new canary for it. So the count can be more than
+// DesiredCanaries.
+func canariesReady(dstate *structs.DeploymentState, allocs []*structs.AllocListStub) bool {
+	healthyCanaries := 0
+	for _, c := range dstate.PlacedCanaries {
+		for _, a := range allocs {
+			if c == a.ID && stubRuns(a) && a.DeploymentStatus.IsHealthy() {
+				healthyCanaries++
+			}
+		}
+	}
+	return healthyCanaries >= dstate.DesiredCanaries
+}
+
+// stubRuns returns true when the allocation is to run and did not stop on
+// the client.
+func stubRuns(a *structs.AllocListStub) bool {
+	if a.DesiredStatus != structs.AllocDesiredStatusRun {
+		return false
+	}
+	switch a.ClientStatus {
+	case structs.AllocClientStatusComplete, structs.AllocClientStatusFailed, structs.AllocClientStatusLost:
+		return false
+	default:
+		return true
+	}
 }
 
 func (w *deploymentWatcher) PauseDeployment(
