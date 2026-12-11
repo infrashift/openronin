@@ -386,9 +386,11 @@ func (idx *NetworkIndex) AssignPorts(ask *NetworkResource) (AllocatedPorts, erro
 				return nil, fmt.Errorf("invalid port %d (out of range)", port.Value)
 			}
 
-			// Check if in use
+			// Check if in use. When another allocation uses the port on
+			// this address, try the next address of the host network.
 			if used != nil && used.Check(uint(port.Value)) {
-				return nil, fmt.Errorf("reserved port collision %s=%d", port.Label, port.Value)
+				addrErr = fmt.Errorf("reserved port collision %s=%d", port.Label, port.Value)
+				continue
 			}
 
 			allocPort = &AllocatedPortMapping{

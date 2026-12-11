@@ -197,6 +197,7 @@ change it.
 
 ### Fixed
 
+- Two allocations on one node can now use the same static port on a host network that has more than one address. The second allocation gets the port on the next address. Upstream reference: GH-23693.
 - The scheduler no longer stops a failed allocation when it cannot place a new allocation for it. The failed allocation keeps its reschedule tracker, so the limits of the reschedule policy apply when a node is free again. Upstream reference: GH-12319.
 - A job update now gives unique allocation indexes to a task group that has two allocations with the same index. Before, the update kept the duplicate, and no allocation got the free index. Upstream reference: GH-18873.
 - A task no longer starts without its prestart hooks when the server stops its allocation while the task waits to start. Upstream reference: GH-18662.
