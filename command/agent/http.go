@@ -560,6 +560,11 @@ func (b *builtinAPI) Shutdown() {
 	}
 }
 
+// contentTypeText is the Content-Type of an error response. Each error
+// response sets it, so that Go and the browser do not detect the type from
+// the body, which can repeat request input (GH-24489).
+const contentTypeText = "text/plain; charset=utf-8"
+
 // HTTPCodedError is used to provide the HTTP error code
 type HTTPCodedError interface {
 	error
@@ -624,6 +629,7 @@ func errCodeFromHandler(err error) (int, string) {
 func (s *HTTPServer) wrap(handler func(resp http.ResponseWriter, req *http.Request) (interface{}, error)) func(resp http.ResponseWriter, req *http.Request) {
 	f := func(resp http.ResponseWriter, req *http.Request) {
 		setHeaders(resp, s.agent.GetConfig().HTTPAPIResponseHeaders)
+		resp.Header().Set("X-Content-Type-Options", "nosniff")
 		// Invoke the handler
 		reqURL := req.URL.String()
 		start := time.Now()
@@ -659,6 +665,7 @@ func (s *HTTPServer) wrap(handler func(resp http.ResponseWriter, req *http.Reque
 				}
 			}
 
+			resp.Header().Set("Content-Type", contentTypeText)
 			resp.WriteHeader(code)
 			resp.Write([]byte(errMsg))
 			if isAPIClientError(code) {
@@ -706,6 +713,7 @@ func (s *HTTPServer) wrap(handler func(resp http.ResponseWriter, req *http.Reque
 func (s *HTTPServer) wrapNonJSON(handler func(resp http.ResponseWriter, req *http.Request) ([]byte, error)) func(resp http.ResponseWriter, req *http.Request) {
 	f := func(resp http.ResponseWriter, req *http.Request) {
 		setHeaders(resp, s.agent.GetConfig().HTTPAPIResponseHeaders)
+		resp.Header().Set("X-Content-Type-Options", "nosniff")
 		// Invoke the handler
 		reqURL := req.URL.String()
 		start := time.Now()
@@ -717,6 +725,7 @@ func (s *HTTPServer) wrapNonJSON(handler func(resp http.ResponseWriter, req *htt
 		// Check for an error
 		if err != nil {
 			code, errMsg := errCodeFromHandler(err)
+			resp.Header().Set("Content-Type", contentTypeText)
 			resp.WriteHeader(code)
 			resp.Write([]byte(errMsg))
 			if isAPIClientError(code) {
@@ -729,6 +738,11 @@ func (s *HTTPServer) wrapNonJSON(handler func(resp http.ResponseWriter, req *htt
 
 		// write response
 		if obj != nil {
+			// A handler that sets no type gets a type that a browser does
+			// not show (GH-24489).
+			if resp.Header().Get("Content-Type") == "" {
+				resp.Header().Set("Content-Type", "application/octet-stream")
+			}
 			resp.Write(obj)
 		}
 	}
@@ -800,6 +814,7 @@ func parseWait(resp http.ResponseWriter, req *http.Request, b *structs.QueryOpti
 	if wait := query.Get("wait"); wait != "" {
 		dur, err := time.ParseDuration(wait)
 		if err != nil {
+			resp.Header().Set("Content-Type", contentTypeText)
 			resp.WriteHeader(400)
 			resp.Write([]byte("Invalid wait time"))
 			return true
@@ -809,6 +824,7 @@ func parseWait(resp http.ResponseWriter, req *http.Request, b *structs.QueryOpti
 	if idx := query.Get("index"); idx != "" {
 		index, err := strconv.ParseUint(idx, 10, 64)
 		if err != nil {
+			resp.Header().Set("Content-Type", contentTypeText)
 			resp.WriteHeader(400)
 			resp.Write([]byte("Invalid index"))
 			return true
@@ -828,6 +844,7 @@ func parseConsistency(resp http.ResponseWriter, req *http.Request, b *structs.Qu
 		}
 		staleQuery, err := strconv.ParseBool(staleVal[0])
 		if err != nil {
+			resp.Header().Set("Content-Type", contentTypeText)
 			resp.WriteHeader(400)
 			_, _ = resp.Write([]byte(fmt.Sprintf("Expect `true` or `false` for `stale` query string parameter, got %s", staleVal[0])))
 			return
@@ -1063,6 +1080,7 @@ func (a *authMiddleware) ServeHTTP(resp http.ResponseWriter, req *http.Request) 
 	reply := structs.ACLWhoAmIResponse{}
 	if a.srv.parse(resp, req, &args.Region, &args.QueryOptions) {
 		// Error parsing request, 400
+		resp.Header().Set("Content-Type", contentTypeText)
 		resp.WriteHeader(http.StatusBadRequest)
 		resp.Write([]byte(http.StatusText(http.StatusBadRequest)))
 		return
@@ -1070,6 +1088,7 @@ func (a *authMiddleware) ServeHTTP(resp http.ResponseWriter, req *http.Request) 
 
 	if args.AuthToken == "" {
 		// 401 instead of 403 since no token was present.
+		resp.Header().Set("Content-Type", contentTypeText)
 		resp.WriteHeader(http.StatusUnauthorized)
 		resp.Write([]byte(http.StatusText(http.StatusUnauthorized)))
 		return
@@ -1080,12 +1099,14 @@ func (a *authMiddleware) ServeHTTP(resp http.ResponseWriter, req *http.Request) 
 		// credentials, so convert it to a Forbidden response code.
 		if strings.HasSuffix(err.Error(), structs.ErrPermissionDenied.Error()) {
 			a.srv.logger.Debug("Failed to authenticated Task API request", "method", req.Method, "url", req.URL)
+			resp.Header().Set("Content-Type", contentTypeText)
 			resp.WriteHeader(http.StatusForbidden)
 			resp.Write([]byte(http.StatusText(http.StatusForbidden)))
 			return
 		}
 
 		a.srv.logger.Error("error authenticating built API request", "error", err, "url", req.URL, "method", req.Method)
+		resp.Header().Set("Content-Type", contentTypeText)
 		resp.WriteHeader(500)
 		resp.Write([]byte("Server error authenticating request\n"))
 		return
@@ -1094,6 +1115,7 @@ func (a *authMiddleware) ServeHTTP(resp http.ResponseWriter, req *http.Request) 
 	// Require an acl token or workload identity
 	if reply.Identity == nil || (reply.Identity.ACLToken == nil && reply.Identity.Claims == nil) {
 		a.srv.logger.Debug("Failed to authenticated Task API request", "method", req.Method, "url", req.URL)
+		resp.Header().Set("Content-Type", contentTypeText)
 		resp.WriteHeader(http.StatusForbidden)
 		resp.Write([]byte(http.StatusText(http.StatusForbidden)))
 		return

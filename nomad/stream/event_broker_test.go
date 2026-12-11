@@ -17,6 +17,7 @@ import (
 	"github.com/hashicorp/nomad/nomad/mock"
 	"github.com/hashicorp/nomad/nomad/structs"
 	"github.com/shoenig/test/must"
+	"github.com/shoenig/test/wait"
 
 	"github.com/stretchr/testify/require"
 )
@@ -1123,4 +1124,84 @@ func consumeSub(ctx context.Context, sub *Subscription) error {
 			return err
 		}
 	}
+}
+
+// TestEventBroker_AllNamespaces_ACL checks that a subscription to all
+// namespaces gives only the events of the namespaces in which the token can
+// read jobs (CVE-2025-0937). After a policy change, the subscription uses the
+// new policy.
+func TestEventBroker_AllNamespaces_ACL(t *testing.T) {
+	ci.Parallel(t)
+
+	ctx, cancel := context.WithCancel(context.Background())
+	t.Cleanup(cancel)
+
+	policy := &structs.ACLPolicy{
+		Name:        "read-default",
+		Rules:       `namespace "default" { policy = "read" }`,
+		ModifyIndex: 10,
+	}
+	policy.SetHash()
+	clientACL := &structs.ACLToken{
+		AccessorID: uuid.Generate(),
+		SecretID:   uuid.Generate(),
+		Type:       structs.ACLClientToken,
+		Policies:   []string{policy.Name},
+	}
+	provider := &fakeACLTokenProvider{token: clientACL, policy: policy}
+	publisher, err := NewEventBroker(ctx, &fakeACLDelegate{tokenProvider: provider}, EventBrokerCfg{})
+	must.NoError(t, err)
+
+	sub, _, err := publisher.SubscribeWithACLCheck(&SubscribeRequest{
+		Topics:    map[structs.Topic][]string{structs.TopicJob: {"*"}},
+		Namespace: "*",
+		Token:     clientACL.SecretID,
+	})
+	must.NoError(t, err)
+	t.Cleanup(sub.Unsubscribe)
+
+	jobEvent := func(ns string) structs.Event {
+		return structs.Event{Topic: structs.TopicJob, Type: structs.TypeJobRegistered, Key: "job-" + ns, Namespace: ns}
+	}
+	nextNamespaces := func() []string {
+		t.Helper()
+		nextCtx, nextCancel := context.WithTimeout(ctx, time.Second)
+		defer nextCancel()
+		events, err := sub.Next(nextCtx)
+		must.NoError(t, err)
+		namespaces := make([]string, 0, len(events.Events))
+		for _, e := range events.Events {
+			namespaces = append(namespaces, e.Namespace)
+		}
+		return namespaces
+	}
+
+	publisher.Publish(&structs.Events{Index: 1, Events: []structs.Event{jobEvent("other"), jobEvent("default")}})
+	must.Eq(t, []string{"default"}, nextNamespaces())
+
+	// Change the policy to the namespace "other" and wait for the broker to
+	// apply the change to the subscription.
+	newPolicy := &structs.ACLPolicy{
+		Name:        policy.Name,
+		Rules:       `namespace "other" { policy = "read" }`,
+		ModifyIndex: 11,
+	}
+	newPolicy.SetHash()
+	provider.policy = newPolicy
+	publisher.Publish(&structs.Events{Index: 2, Events: []structs.Event{{
+		Topic:   structs.TopicACLPolicy,
+		Type:    structs.TypeACLPolicyUpserted,
+		Payload: &structs.ACLPolicyEvent{ACLPolicy: newPolicy},
+	}}})
+	must.Wait(t, wait.InitialSuccess(
+		wait.BoolFunc(func() bool {
+			aclObj := sub.acl.Load()
+			return aclObj != nil && aclObj.AllowNsOp("other", acl.NamespaceCapabilityReadJob)
+		}),
+		wait.Timeout(time.Second),
+		wait.Gap(10*time.Millisecond),
+	))
+
+	publisher.Publish(&structs.Events{Index: 3, Events: []structs.Event{jobEvent("default"), jobEvent("other")}})
+	must.Eq(t, []string{"other"}, nextNamespaces())
 }

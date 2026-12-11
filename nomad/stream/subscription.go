@@ -8,6 +8,7 @@ import (
 	"errors"
 	"sync/atomic"
 
+	"github.com/hashicorp/nomad/acl"
 	"github.com/hashicorp/nomad/nomad/structs"
 )
 
@@ -46,6 +47,12 @@ type Subscription struct {
 	// It must be safe to call the function from multiple goroutines and the function
 	// must be idempotent.
 	unsub func()
+
+	// acl is the ACL of the token of a subscription to all namespaces. When
+	// it is not nil, the subscription gives only the events of the namespaces
+	// in which the ACL allows read-job. The broker replaces it when the token,
+	// its policies or its roles change.
+	acl atomic.Pointer[acl.ACL]
 }
 
 type SubscribeRequest struct {
@@ -76,6 +83,7 @@ func (s *Subscription) Next(ctx context.Context) (structs.Events, error) {
 		return structs.Events{}, ErrSubscriptionClosed
 	}
 
+	// semscope: allow(NASA-P10-02) The loop ends when an event matches, the context ends or the broker closes the subscription.
 	for {
 		next, err := s.currentItem.Next(ctx, s.forceClosed)
 		switch {
@@ -86,7 +94,7 @@ func (s *Subscription) Next(ctx context.Context) (structs.Events, error) {
 		}
 		s.currentItem = next
 
-		events := filter(s.req, next.Events.Events)
+		events := filterNamespaceACL(filter(s.req, next.Events.Events), s.acl.Load())
 		if len(events) == 0 {
 			continue
 		}
@@ -99,6 +107,7 @@ func (s *Subscription) NextNoBlock() ([]structs.Event, error) {
 		return nil, ErrSubscriptionClosed
 	}
 
+	// semscope: allow(NASA-P10-02) The loop ends at the end of the buffer or at the first event that matches. The buffer is finite.
 	for {
 		next := s.currentItem.NextNoBlock()
 		if next == nil {
@@ -106,7 +115,7 @@ func (s *Subscription) NextNoBlock() ([]structs.Event, error) {
 		}
 		s.currentItem = next
 
-		events := filter(s.req, next.Events.Events)
+		events := filterNamespaceACL(filter(s.req, next.Events.Events), s.acl.Load())
 		if len(events) == 0 {
 			continue
 		}
@@ -178,4 +187,41 @@ func eventMatchesKey(event structs.Event, key string) bool {
 	}
 
 	return false
+}
+
+// setNamespaceACL keeps the ACL of the token for a subscription to all
+// namespaces. A management token, or no ACL, gives all events.
+func (s *Subscription) setNamespaceACL(aclObj *acl.ACL) {
+	if s.req.Namespace != structs.AllNamespacesSentinel || aclObj == nil || aclObj.IsManagement() {
+		s.acl.Store(nil)
+		return
+	}
+	s.acl.Store(aclObj)
+}
+
+// recheckACL returns false if the changed ACL of the token no longer allows
+// the subscription. Else it keeps the changed ACL for the namespace filter.
+func (s *Subscription) recheckACL(aclObj *acl.ACL) bool {
+	if !aclAllowsSubscription(aclObj, s.req) {
+		return false
+	}
+	s.setNamespaceACL(aclObj)
+	return true
+}
+
+// filterNamespaceACL removes the events of the namespaces in which the ACL
+// does not allow read-job. A nil ACL keeps all events. An event without a
+// namespace stays: the subscribe check covers its topic.
+func filterNamespaceACL(events []structs.Event, aclObj *acl.ACL) []structs.Event {
+	if aclObj == nil || len(events) == 0 {
+		return events
+	}
+	result := make([]structs.Event, 0, len(events))
+	for _, event := range events {
+		if event.Namespace != "" && !aclObj.AllowNsOp(event.Namespace, acl.NamespaceCapabilityReadJob) {
+			continue
+		}
+		result = append(result, event)
+	}
+	return result
 }

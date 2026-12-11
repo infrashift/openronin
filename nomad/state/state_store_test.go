@@ -8665,6 +8665,30 @@ func TestStateStore_DeleteACLPolicy(t *testing.T) {
 	}
 }
 
+// TestStateStore_ACLPolicyByJob checks that the lookup uses the exact job ID.
+// A policy of a job with a longer ID that starts with the same text must not
+// match (CVE-2025-4922).
+func TestStateStore_ACLPolicyByJob(t *testing.T) {
+	ci.Parallel(t)
+
+	state := testStateStore(t)
+	web := mock.ACLPolicy()
+	web.JobACL = &structs.JobACL{Namespace: structs.DefaultNamespace, JobID: "web"}
+	webAdmin := mock.ACLPolicy()
+	webAdmin.JobACL = &structs.JobACL{Namespace: structs.DefaultNamespace, JobID: "web-admin"}
+	must.NoError(t, state.UpsertACLPolicies(structs.MsgTypeTestSetup, 1000, []*structs.ACLPolicy{web, webAdmin}))
+
+	iter, err := state.ACLPolicyByJob(nil, structs.DefaultNamespace, "web")
+	must.NoError(t, err)
+	var names []string
+	for raw := iter.Next(); raw != nil; raw = iter.Next() {
+		policy, ok := raw.(*structs.ACLPolicy)
+		must.True(t, ok)
+		names = append(names, policy.Name)
+	}
+	must.Eq(t, []string{web.Name}, names)
+}
+
 func TestStateStore_ACLPolicyByNamePrefix(t *testing.T) {
 	ci.Parallel(t)
 

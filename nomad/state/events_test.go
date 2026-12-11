@@ -1091,8 +1091,17 @@ func Test_eventsFromChanges_ACLAuthMethod(t *testing.T) {
 	must.Eq(t, structs.TypeACLAuthMethodUpserted, receivedChange.Events[0].Type)
 	must.Eq(t, uint64(10), receivedChange.Events[0].Index)
 
-	eventPayload := receivedChange.Events[0].Payload.(*structs.ACLAuthMethodEvent)
+	// The event must not give the OIDC client secret (CVE-2025-1296). The
+	// auth method in the state store keeps the secret. must.Eq uses
+	// ACLAuthMethod.Equal, which compares only the hash, so compare the
+	// secret itself.
+	eventPayload, ok := receivedChange.Events[0].Payload.(*structs.ACLAuthMethodEvent)
+	must.True(t, ok)
 	must.Eq(t, authMethod, eventPayload.AuthMethod)
+	must.Eq(t, structs.RedactedValue, eventPayload.AuthMethod.Config.OIDCClientSecret)
+	stored, err := testState.GetACLAuthMethodByName(nil, authMethod.Name)
+	must.NoError(t, err)
+	must.Eq(t, "very secret secret", stored.Config.OIDCClientSecret)
 
 	// Delete the previously upserted auth method
 	deleteTxn := testState.db.WriteTxn(20)
@@ -1112,8 +1121,10 @@ func Test_eventsFromChanges_ACLAuthMethod(t *testing.T) {
 	must.Eq(t, structs.TypeACLAuthMethodDeleted, receivedDeleteChange.Events[0].Type)
 	must.Eq(t, uint64(20), receivedDeleteChange.Events[0].Index)
 
-	eventPayload = receivedChange.Events[0].Payload.(*structs.ACLAuthMethodEvent)
+	eventPayload, ok = receivedDeleteChange.Events[0].Payload.(*structs.ACLAuthMethodEvent)
+	must.True(t, ok)
 	must.Eq(t, authMethod, eventPayload.AuthMethod)
+	must.Eq(t, structs.RedactedValue, eventPayload.AuthMethod.Config.OIDCClientSecret)
 }
 
 func Test_eventsFromChanges_ACLBindingRule(t *testing.T) {

@@ -166,7 +166,7 @@ func newTestHarness(t *testing.T, templates []*structs.Template, consul, vault b
 			Node:   mockNode,
 			Region: region,
 			TemplateConfig: &config.ClientTemplateConfig{
-				FunctionDenylist: config.DefaultTemplateFunctionDenylist,
+				FunctionDenylist: config.DefaultTemplateFunctionDenylist(),
 				DisableSandbox:   false,
 				ConsulRetry:      &config.RetryConfig{Backoff: pointer.Of(10 * time.Millisecond)},
 			}},

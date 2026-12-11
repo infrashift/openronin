@@ -30,8 +30,13 @@ var (
 )
 
 // dropDirPermissions gives full access to a directory to all users and sets
-// the owner to nobody.
+// the owner to nobody. It refuses a symbolic link. A task can put a link to a
+// host path in place of a directory, and chmod follows a link
+// (CVE-2026-119168).
 func dropDirPermissions(path string, desired os.FileMode) error {
+	if err := checkRealDir(path); err != nil {
+		return err
+	}
 	if err := os.Chmod(path, desired|0777); err != nil {
 		return fmt.Errorf("Chmod(%v) failed: %v", path, err)
 	}
@@ -56,7 +61,7 @@ func dropDirPermissions(path string, desired os.FileMode) error {
 		return err
 	}
 
-	if err := os.Chown(path, uid, gid); err != nil {
+	if err := os.Lchown(path, uid, gid); err != nil {
 		return fmt.Errorf("Couldn't change owner/group of %v to (uid: %v, gid: %v): %v", path, uid, gid, err)
 	}
 
@@ -106,4 +111,20 @@ func getOwner(fi os.FileInfo) (int, int) {
 		return -1, -1
 	}
 	return int(stat.Uid), int(stat.Gid)
+}
+
+// checkRealDir returns an error if path is a symbolic link or not a
+// directory. It does not follow a symbolic link.
+func checkRealDir(path string) error {
+	info, err := os.Lstat(path)
+	if err != nil {
+		return err
+	}
+	if info.Mode()&os.ModeSymlink != 0 {
+		return fmt.Errorf("%s is a symbolic link, not a directory", path)
+	}
+	if !info.IsDir() {
+		return fmt.Errorf("%s is not a directory", path)
+	}
+	return nil
 }

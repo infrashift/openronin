@@ -14,6 +14,7 @@ import (
 	"github.com/hashicorp/nomad/nomad/mock"
 	"github.com/hashicorp/nomad/nomad/structs"
 	"github.com/hashicorp/nomad/testutil"
+	"github.com/shoenig/test/must"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -355,4 +356,36 @@ func TestScalingEndpoint_ListPolicies_Blocking(t *testing.T) {
 	require.EqualValues(200, resp.Index, "bad index")
 	require.Len(resp.Policies, 2)
 	require.ElementsMatch([]string{p1.ID, p2.ID}, []string{resp.Policies[0].ID, resp.Policies[1].ID})
+}
+
+// TestScalingEndpoint_GetPolicy_OtherNamespace checks that GetPolicy uses the
+// namespace of the policy for the ACL check, not the namespace of the request
+// (CVE-2026-102260).
+func TestScalingEndpoint_GetPolicy_OtherNamespace(t *testing.T) {
+	ci.Parallel(t)
+
+	s1, _, cleanupS1 := TestACLServer(t, nil)
+	t.Cleanup(cleanupS1)
+	codec := rpcClient(t, s1)
+	testutil.WaitForLeader(t, s1.RPC)
+	fsmState := s1.fsm.State()
+
+	must.NoError(t, fsmState.UpsertNamespaces(900, []*structs.Namespace{{Name: "teamB"}}))
+	policy := mock.ScalingPolicy()
+	policy.Target[structs.ScalingTargetNamespace] = "teamB"
+	must.NoError(t, fsmState.UpsertScalingPolicies(1000, []*structs.ScalingPolicy{policy}))
+
+	reader := mock.CreatePolicyAndToken(t, fsmState, 1001, "read-default",
+		mock.NamespacePolicy(structs.DefaultNamespace, "read", nil))
+	get := &structs.ScalingPolicySpecificRequest{
+		ID: policy.ID,
+		QueryOptions: structs.QueryOptions{
+			Region:    "global",
+			Namespace: structs.DefaultNamespace,
+			AuthToken: reader.SecretID,
+		},
+	}
+	var resp structs.SingleScalingPolicyResponse
+	must.NoError(t, msgpackrpc.CallWithCodec(codec, "Scaling.GetPolicy", get, &resp))
+	must.Nil(t, resp.Policy)
 }

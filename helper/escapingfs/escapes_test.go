@@ -48,42 +48,6 @@ func Test_PathEscapesAllocViaRelative(t *testing.T) {
 	}
 }
 
-func Test_pathEscapesBaseViaSymlink(t *testing.T) {
-	t.Run("symlink-escape", func(t *testing.T) {
-		dir := t.TempDir()
-
-		// link from dir/link
-		link := filepath.Join(dir, "link")
-
-		// link to /tmp
-		target := filepath.Clean("/tmp")
-		err := os.Symlink(target, link)
-		require.NoError(t, err)
-
-		escape, err := pathEscapesBaseViaSymlink(dir, link)
-		require.NoError(t, err)
-		require.True(t, escape)
-	})
-
-	t.Run("symlink-noescape", func(t *testing.T) {
-		dir := t.TempDir()
-
-		// create a file within dir
-		target := filepath.Join(dir, "foo")
-		write(t, target, "hi")
-
-		// link to file within dir
-		link := filepath.Join(dir, "link")
-		err := os.Symlink(target, link)
-		require.NoError(t, err)
-
-		// link to file within dir does not escape dir
-		escape, err := pathEscapesBaseViaSymlink(dir, link)
-		require.NoError(t, err)
-		require.False(t, escape)
-	})
-}
-
 func Test_PathEscapesAllocDir(t *testing.T) {
 
 	t.Run("no-escape-root", func(t *testing.T) {

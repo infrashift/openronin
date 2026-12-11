@@ -2315,3 +2315,110 @@ func TestSearch_FuzzySearch_fuzzyIndex(t *testing.T) {
 		require.Equal(t, tc.exp, result, "name: %s, text: %s, exp: %d, got: %d", tc.name, tc.text, tc.exp, result)
 	}
 }
+
+// TestSearch_AllNamespaces_ACL checks that a search in all namespaces gives
+// only the objects of the namespaces in which the token can read jobs
+// (CVE-2026-102260).
+func TestSearch_AllNamespaces_ACL(t *testing.T) {
+	ci.Parallel(t)
+
+	s, _, cleanupS := TestACLServer(t, func(c *Config) {
+		c.NumSchedulers = 0
+	})
+	t.Cleanup(cleanupS)
+	codec := rpcClient(t, s)
+	testutil.WaitForLeader(t, s.RPC)
+	fsmState := s.fsm.State()
+
+	must.NoError(t, fsmState.UpsertNamespaces(500, []*structs.Namespace{{Name: "teamA"}, {Name: "teamB"}}))
+
+	// Make one job, evaluation, allocation and deployment in each namespace.
+	// The IDs in the two namespaces start with the same text.
+	index := uint64(1000)
+	for i, ns := range []string{"teamA", "teamB"} {
+		suffix := fmt.Sprintf("%d", i+1)
+		job := mock.Job()
+		job.ID = "job-" + ns
+		job.Namespace = ns
+		index++
+		must.NoError(t, fsmState.UpsertJob(structs.MsgTypeTestSetup, index, nil, job))
+
+		eval := mock.Eval()
+		eval.ID = "11111111-1111-1111-1111-11111111111" + suffix
+		eval.Namespace = ns
+		eval.JobID = job.ID
+		index++
+		must.NoError(t, fsmState.UpsertEvals(structs.MsgTypeTestSetup, index, []*structs.Evaluation{eval}))
+
+		alloc := mock.Alloc()
+		alloc.ID = "22222222-2222-2222-2222-22222222222" + suffix
+		alloc.Namespace = ns
+		alloc.JobID = job.ID
+		alloc.Job = job
+		index++
+		must.NoError(t, fsmState.UpsertAllocs(structs.MsgTypeTestSetup, index, []*structs.Allocation{alloc}))
+
+		deployment := mock.Deployment()
+		deployment.ID = "33333333-3333-3333-3333-33333333333" + suffix
+		deployment.Namespace = ns
+		deployment.JobID = job.ID
+		index++
+		must.NoError(t, fsmState.UpsertDeployment(index, deployment))
+	}
+
+	index++
+	reader := mock.CreatePolicyAndToken(t, fsmState, index, "read-team-a",
+		mock.NamespacePolicy("teamA", "read", nil))
+
+	prefixCases := []struct {
+		context structs.Context
+		prefix  string
+		want    string
+	}{
+		{structs.Jobs, "job-", "job-teamA"},
+		{structs.Evals, "1111", "11111111-1111-1111-1111-111111111111"},
+		{structs.Allocs, "2222", "22222222-2222-2222-2222-222222222221"},
+		{structs.Deployments, "3333", "33333333-3333-3333-3333-333333333331"},
+	}
+	for _, tc := range prefixCases {
+		t.Run("prefix "+string(tc.context), func(t *testing.T) {
+			req := &structs.SearchRequest{
+				Prefix:  tc.prefix,
+				Context: tc.context,
+				QueryOptions: structs.QueryOptions{
+					Region:    "global",
+					Namespace: structs.AllNamespacesSentinel,
+					AuthToken: reader.SecretID,
+				},
+			}
+			var resp structs.SearchResponse
+			must.NoError(t, msgpackrpc.CallWithCodec(codec, "Search.PrefixSearch", req, &resp))
+			must.Eq(t, []string{tc.want}, resp.Matches[tc.context])
+		})
+	}
+
+	fuzzyCases := []struct {
+		context structs.Context
+		text    string
+		want    string
+	}{
+		{structs.Evals, "1111", "11111111-1111-1111-1111-111111111111"},
+		{structs.Deployments, "3333", "33333333-3333-3333-3333-333333333331"},
+	}
+	for _, tc := range fuzzyCases {
+		t.Run("fuzzy "+string(tc.context), func(t *testing.T) {
+			req := &structs.FuzzySearchRequest{
+				Text:    tc.text,
+				Context: tc.context,
+				QueryOptions: structs.QueryOptions{
+					Region:    "global",
+					Namespace: structs.AllNamespacesSentinel,
+					AuthToken: reader.SecretID,
+				},
+			}
+			var resp structs.FuzzySearchResponse
+			must.NoError(t, msgpackrpc.CallWithCodec(codec, "Search.FuzzySearch", req, &resp))
+			must.Eq(t, []structs.FuzzyMatch{{ID: tc.want}}, resp.Matches[tc.context])
+		})
+	}
+}

@@ -8,8 +8,6 @@ import (
 	"context"
 	"fmt"
 	"io"
-	"os"
-	"path/filepath"
 	"sync"
 	"syscall"
 	"time"
@@ -582,45 +580,33 @@ func (p *remotePrevAlloc) streamAllocDir(ctx context.Context, resp io.ReadCloser
 				p.prevAllocID, p.allocID, string(errBuf))
 		}
 
+		// The archive is not trusted. The path must stay in dest, and no
+		// parent directory can be a symbolic link.
+		path, err := archivePath(dest, hdr.Name)
+		if err != nil {
+			return err
+		}
+
 		// If the header is for a directory we create the directory
 		if hdr.Typeflag == tar.TypeDir {
-			name := filepath.Join(dest, hdr.Name)
-			os.MkdirAll(name, os.FileMode(hdr.Mode))
-
-			// Can't change owner if not root or on Windows.
-			if euid == 0 {
-				if err := os.Chown(name, hdr.Uid, hdr.Gid); err != nil {
-					return fmt.Errorf("error chowning directory %v", err)
-				}
+			// The owner can change only when the client runs as root.
+			if err := unpackDir(path, hdr, euid == 0); err != nil {
+				return err
 			}
 			continue
 		}
 		// If the header is for a symlink we create the symlink
 		if hdr.Typeflag == tar.TypeSymlink {
-			if err = os.Symlink(hdr.Linkname, filepath.Join(dest, hdr.Name)); err != nil {
-				return fmt.Errorf("error creating symlink: %v", err)
+			if err := unpackSymlink(dest, path, hdr); err != nil {
+				return err
 			}
 			continue
 		}
 		// If the header is a file, we write to a file
 		if hdr.Typeflag == tar.TypeReg {
-			f, err := os.Create(filepath.Join(dest, hdr.Name))
+			f, err := createArchiveFile(path, hdr, euid == 0)
 			if err != nil {
-				return fmt.Errorf("error creating file: %v", err)
-			}
-
-			// Setting the permissions of the file as the origin.
-			if err := f.Chmod(os.FileMode(hdr.Mode)); err != nil {
-				f.Close()
-				return fmt.Errorf("error chmoding file %v", err)
-			}
-
-			// Can't change owner if not root or on Windows.
-			if euid == 0 {
-				if err := f.Chown(hdr.Uid, hdr.Gid); err != nil {
-					f.Close()
-					return fmt.Errorf("error chowning file %v", err)
-				}
+				return err
 			}
 
 			// We write in chunks so that we can test if the client

@@ -90,25 +90,27 @@ func environment() map[string]string {
 	return env
 }
 
-// DefaultEnvDenyList is the default set of environment variables that are
-// filtered when passing the environment variables of the host to the task.
-//
-// Update https://www.nomadproject.io/docs/configuration/client#env-denylist
-// whenever this is changed.
-var DefaultEnvDenyList = []string{
-	"CONSUL_TOKEN",
-	"CONSUL_HTTP_TOKEN",
-	"VAULT_TOKEN",
-	"NOMAD_LICENSE",
-	"AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY", "AWS_SESSION_TOKEN",
-	"GOOGLE_APPLICATION_CREDENTIALS",
+// DefaultEnvDenyList returns, as a new slice, the environment variables of
+// the host that a task does not get by default (GH-24540). Each name holds a
+// credential that the environment of an agent often has. The debug bundle
+// also redacts these names.
+func DefaultEnvDenyList() []string {
+	return []string{
+		"CONSUL_TOKEN", "CONSUL_HTTP_TOKEN", "CONSUL_HTTP_AUTH",
+		"VAULT_TOKEN", "BAO_TOKEN",
+		"NOMAD_TOKEN", "NOMAD_LICENSE",
+		"AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY", "AWS_SESSION_TOKEN", "AWS_SECURITY_TOKEN",
+		"GOOGLE_APPLICATION_CREDENTIALS", "GOOGLE_CREDENTIALS", "GOOGLE_OAUTH_ACCESS_TOKEN",
+		"AZURE_CLIENT_SECRET", "ARM_CLIENT_SECRET", "ARM_ACCESS_KEY",
+		"GITHUB_TOKEN", "GH_TOKEN", "GITLAB_TOKEN",
+	}
 }
 
 // makeEnvRedactSet creates a set of well known environment variables that should be
 // redacted in the output
 func makeEnvRedactSet() map[string]struct{} {
 	set := make(map[string]struct{})
-	for _, e := range DefaultEnvDenyList {
+	for _, e := range DefaultEnvDenyList() {
 		set[e] = struct{}{}
 	}
 

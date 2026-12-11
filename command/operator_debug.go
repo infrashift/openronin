@@ -1445,11 +1445,75 @@ func (c *OperatorDebugCommand) writeBody(dir, file string, resp *http.Response, 
 type flagExport struct {
 	Name      string
 	Parsed    bool
-	Actual    map[string]*flag.Flag
-	Formal    map[string]*flag.Flag
-	Effective map[string]*flag.Flag // All flags with non-empty value
-	Args      []string              // arguments after flags
+	Actual    map[string]exportedFlag
+	Formal    map[string]exportedFlag
+	Effective map[string]exportedFlag // All flags with non-empty value
+	Args      []string                // arguments after flags
 	OsArgs    []string
+}
+
+// exportedFlag is a copy of a flag for the debug bundle. It has the same
+// JSON fields as flag.Flag.
+type exportedFlag struct {
+	Name     string
+	Usage    string
+	Value    string
+	DefValue string
+}
+
+// redactedValue replaces the value of a secret flag in the debug bundle.
+const redactedValue = "<redacted>"
+
+// isSecretFlag reports whether the flag holds a token. The bundle must not
+// hold its value or its default, which can come from the environment
+// (GH-28063).
+func isSecretFlag(name string) bool {
+	switch name {
+	case "token", "consul-token", "vault-token":
+		return true
+	default:
+		return false
+	}
+}
+
+// exportFlag returns a copy of the flag, with the value and the default of a
+// secret flag redacted.
+func exportFlag(fl *flag.Flag) exportedFlag {
+	out := exportedFlag{Name: fl.Name, Usage: fl.Usage, Value: fl.Value.String(), DefValue: fl.DefValue}
+	if isSecretFlag(fl.Name) {
+		if out.Value != "" {
+			out.Value = redactedValue
+		}
+		if out.DefValue != "" {
+			out.DefValue = redactedValue
+		}
+	}
+	return out
+}
+
+// redactArgs returns a copy of the command line with the values of the
+// secret flags redacted. It knows the forms -name=value, --name=value,
+// -name value and --name value.
+func redactArgs(args []string) []string {
+	out := make([]string, len(args))
+	copy(out, args)
+	for i := 0; i < len(out); i++ {
+		arg := out[i]
+		if !strings.HasPrefix(arg, "-") {
+			continue
+		}
+		name, _, hasValue := strings.Cut(strings.TrimLeft(arg, "-"), "=")
+		if !isSecretFlag(name) {
+			continue
+		}
+		if hasValue {
+			out[i] = arg[:strings.Index(arg, "=")+1] + redactedValue
+		} else if i+1 < len(out) {
+			i++
+			out[i] = redactedValue
+		}
+	}
+	return out
 }
 
 // writeFlags exports the CLI flags to JSON file
@@ -1458,24 +1522,24 @@ func (c *OperatorDebugCommand) writeFlags(flags *flag.FlagSet) {
 	var f flagExport
 	f.Name = flags.Name()
 	f.Parsed = flags.Parsed()
-	f.Formal = make(map[string]*flag.Flag)
-	f.Actual = make(map[string]*flag.Flag)
-	f.Effective = make(map[string]*flag.Flag)
+	f.Formal = make(map[string]exportedFlag)
+	f.Actual = make(map[string]exportedFlag)
+	f.Effective = make(map[string]exportedFlag)
 	f.Args = flags.Args()
-	f.OsArgs = os.Args
+	f.OsArgs = redactArgs(os.Args)
 
 	// Formal flags (all flags)
 	flags.VisitAll(func(flagA *flag.Flag) {
-		f.Formal[flagA.Name] = flagA
+		f.Formal[flagA.Name] = exportFlag(flagA)
 
 		// Determine which of thees are "effective" flags by comparing to empty string
 		if flagA.Value.String() != "" {
-			f.Effective[flagA.Name] = flagA
+			f.Effective[flagA.Name] = exportFlag(flagA)
 		}
 	})
 	// Actual flags (everything passed on cmdline)
 	flags.Visit(func(flag *flag.Flag) {
-		f.Actual[flag.Name] = flag
+		f.Actual[flag.Name] = exportFlag(flag)
 	})
 
 	c.reportErr(writeResponseToFile(f, c.newFile(clusterDir, "cli-flags.json")))

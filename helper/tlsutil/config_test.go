@@ -798,17 +798,6 @@ func TestConfig_ParseCiphers_Valid(t *testing.T) {
 			"TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256",
 			"TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384",
 			"TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384",
-			"TLS_ECDHE_RSA_WITH_AES_128_CBC_SHA256",
-			"TLS_ECDHE_RSA_WITH_AES_128_CBC_SHA",
-			"TLS_ECDHE_ECDSA_WITH_AES_128_CBC_SHA256",
-			"TLS_ECDHE_ECDSA_WITH_AES_128_CBC_SHA",
-			"TLS_ECDHE_RSA_WITH_AES_256_CBC_SHA",
-			"TLS_ECDHE_ECDSA_WITH_AES_256_CBC_SHA",
-			"TLS_RSA_WITH_AES_128_GCM_SHA256",
-			"TLS_RSA_WITH_AES_256_GCM_SHA384",
-			"TLS_RSA_WITH_AES_128_CBC_SHA256",
-			"TLS_RSA_WITH_AES_128_CBC_SHA",
-			"TLS_RSA_WITH_AES_256_CBC_SHA",
 		}, ","),
 	}
 
@@ -819,50 +808,9 @@ func TestConfig_ParseCiphers_Valid(t *testing.T) {
 		tls.TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256,
 		tls.TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384,
 		tls.TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384,
-		tls.TLS_ECDHE_RSA_WITH_AES_128_CBC_SHA256,
-		tls.TLS_ECDHE_RSA_WITH_AES_128_CBC_SHA,
-		tls.TLS_ECDHE_ECDSA_WITH_AES_128_CBC_SHA256,
-		tls.TLS_ECDHE_ECDSA_WITH_AES_128_CBC_SHA,
-		tls.TLS_ECDHE_RSA_WITH_AES_256_CBC_SHA,
-		tls.TLS_ECDHE_ECDSA_WITH_AES_256_CBC_SHA,
-		tls.TLS_RSA_WITH_AES_128_GCM_SHA256,
-		tls.TLS_RSA_WITH_AES_256_GCM_SHA384,
-		tls.TLS_RSA_WITH_AES_128_CBC_SHA256,
-		tls.TLS_RSA_WITH_AES_128_CBC_SHA,
-		tls.TLS_RSA_WITH_AES_256_CBC_SHA,
 	}
 
 	parsedCiphers, err := ParseCiphers(tlsConfig)
-	require.Nil(err)
-	require.Equal(parsedCiphers, expectedCiphers)
-}
-
-// This test relies on the fact that the specified certificate has an ECDSA
-// signature algorithm
-func TestConfig_ParseCiphers_Default(t *testing.T) {
-	ci.Parallel(t)
-
-	require := require.New(t)
-
-	expectedCiphers := []uint16{
-		tls.TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384,
-		tls.TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384,
-		tls.TLS_ECDHE_ECDSA_WITH_CHACHA20_POLY1305,
-		tls.TLS_ECDHE_RSA_WITH_CHACHA20_POLY1305,
-		tls.TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256,
-		tls.TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256,
-		tls.TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384,
-		tls.TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384,
-		tls.TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256,
-		tls.TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256,
-	}
-
-	empty := &config.TLSConfig{
-		CertFile:  fooclientcert,
-		KeyFile:   fooclientkey,
-		KeyLoader: &config.KeyLoader{},
-	}
-	parsedCiphers, err := ParseCiphers(empty)
 	require.Nil(err)
 	require.Equal(parsedCiphers, expectedCiphers)
 }
@@ -924,46 +872,6 @@ func TestConfig_ParseCiphers_SupportedSignature(t *testing.T) {
 		parsedCiphers, err := ParseCiphers(tlsConfig)
 		require.NotNil(err)
 		require.Equal(0, len(parsedCiphers))
-	}
-}
-
-func TestConfig_ParseMinVersion_Valid(t *testing.T) {
-	ci.Parallel(t)
-
-	require := require.New(t)
-
-	validVersions := []string{"tls10",
-		"tls11",
-		"tls12",
-	}
-
-	expected := map[string]uint16{
-		"tls10": tls.VersionTLS10,
-		"tls11": tls.VersionTLS11,
-		"tls12": tls.VersionTLS12,
-	}
-
-	for _, version := range validVersions {
-		parsedVersion, err := ParseMinVersion(version)
-		require.Nil(err)
-		require.Equal(expected[version], parsedVersion)
-	}
-}
-
-func TestConfig_ParseMinVersion_Invalid(t *testing.T) {
-	ci.Parallel(t)
-
-	require := require.New(t)
-
-	invalidVersions := []string{"tls13",
-		"tls15",
-	}
-
-	for _, version := range invalidVersions {
-		parsedVersion, err := ParseMinVersion(version)
-		require.NotNil(err)
-		require.Equal(fmt.Sprintf("unsupported TLS version %q", version), err.Error())
-		require.Equal(uint16(0), parsedVersion)
 	}
 }
 

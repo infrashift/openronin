@@ -84,3 +84,26 @@ func outside(dir, p string) bool {
 	assert.That(rel != "", "filepath.Rel gives \".\" for the same path")
 	return rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator))
 }
+
+// ResolveExisting resolves the symbolic links in the longest part of the
+// absolute path full that exists, and returns the result.
+func ResolveExisting(full string) (string, error) {
+	if !filepath.IsAbs(full) {
+		return "", fmt.Errorf("path must be absolute: %q", full)
+	}
+	resolved, err := resolveExisting(filepath.Clean(full))
+	if err != nil {
+		return "", err
+	}
+	assert.That(filepath.IsAbs(resolved), "a resolved path is absolute")
+	assert.That(filepath.Clean(resolved) == resolved, "a resolved path is clean")
+	return resolved, nil
+}
+
+// IsWithin reports whether the clean absolute path p is the directory dir or
+// a path in it. It does not resolve symbolic links.
+func IsWithin(dir, p string) bool {
+	assert.That(filepath.IsAbs(dir), "the directory must be absolute")
+	assert.That(filepath.IsAbs(p), "the path must be absolute")
+	return !outside(filepath.Clean(dir), filepath.Clean(p))
+}

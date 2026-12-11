@@ -31,11 +31,14 @@ import (
 	"github.com/hashicorp/nomad/version"
 )
 
-var (
-	// DefaultEnvDenylist is the default set of environment variables that are
-	// filtered when passing the environment variables of the host to a task.
-	DefaultEnvDenylist = strings.Join(host.DefaultEnvDenyList, ",")
+// DefaultEnvDenylist returns the default env.denylist of the client: the
+// environment variables of the host that a task does not get, separated by
+// commas.
+func DefaultEnvDenylist() string {
+	return strings.Join(host.DefaultEnvDenyList(), ",")
+}
 
+var (
 	// DefaultUserDenylist is the default set of users that tasks are not
 	// allowed to run as when using a driver in "user.checked_drivers"
 	DefaultUserDenylist = strings.Join([]string{
@@ -70,9 +73,14 @@ var (
 	}
 
 	DefaultTemplateMaxStale = 87600 * time.Hour
-
-	DefaultTemplateFunctionDenylist = []string{"plugin", "writeToFile"}
 )
+
+// DefaultTemplateFunctionDenylist returns the default denylist of template
+// functions, as a new slice. executeTemplate is in the list because a
+// template that calls itself has no limit on its depth (GH-24541).
+func DefaultTemplateFunctionDenylist() []string {
+	return []string{"plugin", "writeToFile", "executeTemplate"}
+}
 
 // RPCHandler can be provided to the Client if there is a local server
 // to avoid going over the network. If not provided, the Client will
@@ -762,7 +770,7 @@ func DefaultConfig() *Config {
 		NoHostUUID:              true,
 		DisableRemoteExec:       false,
 		TemplateConfig: &ClientTemplateConfig{
-			FunctionDenylist:   DefaultTemplateFunctionDenylist,
+			FunctionDenylist:   DefaultTemplateFunctionDenylist(),
 			DisableSandbox:     false,
 			BlockQueryWaitTime: pointer.Of(5 * time.Minute),         // match Consul default
 			MaxStale:           pointer.Of(DefaultTemplateMaxStale), // match Consul default

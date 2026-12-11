@@ -14,36 +14,9 @@ import (
 	"strings"
 	"time"
 
+	"github.com/hashicorp/nomad/helper/assert"
 	"github.com/hashicorp/nomad/nomad/structs/config"
 )
-
-// supportedTLSVersions are the current TLS versions that Nomad supports
-var supportedTLSVersions = map[string]uint16{
-	"tls10": tls.VersionTLS10,
-	"tls11": tls.VersionTLS11,
-	"tls12": tls.VersionTLS12,
-}
-
-// supportedTLSCiphers are the complete list of TLS ciphers supported by Nomad
-var supportedTLSCiphers = map[string]uint16{
-	"TLS_ECDHE_RSA_WITH_CHACHA20_POLY1305":    tls.TLS_ECDHE_RSA_WITH_CHACHA20_POLY1305,
-	"TLS_ECDHE_ECDSA_WITH_CHACHA20_POLY1305":  tls.TLS_ECDHE_ECDSA_WITH_CHACHA20_POLY1305,
-	"TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256":   tls.TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256,
-	"TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256": tls.TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256,
-	"TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384":   tls.TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384,
-	"TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384": tls.TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384,
-	"TLS_ECDHE_RSA_WITH_AES_128_CBC_SHA256":   tls.TLS_ECDHE_RSA_WITH_AES_128_CBC_SHA256,
-	"TLS_ECDHE_RSA_WITH_AES_128_CBC_SHA":      tls.TLS_ECDHE_RSA_WITH_AES_128_CBC_SHA,
-	"TLS_ECDHE_ECDSA_WITH_AES_128_CBC_SHA256": tls.TLS_ECDHE_ECDSA_WITH_AES_128_CBC_SHA256,
-	"TLS_ECDHE_ECDSA_WITH_AES_128_CBC_SHA":    tls.TLS_ECDHE_ECDSA_WITH_AES_128_CBC_SHA,
-	"TLS_ECDHE_RSA_WITH_AES_256_CBC_SHA":      tls.TLS_ECDHE_RSA_WITH_AES_256_CBC_SHA,
-	"TLS_ECDHE_ECDSA_WITH_AES_256_CBC_SHA":    tls.TLS_ECDHE_ECDSA_WITH_AES_256_CBC_SHA,
-	"TLS_RSA_WITH_AES_128_GCM_SHA256":         tls.TLS_RSA_WITH_AES_128_GCM_SHA256,
-	"TLS_RSA_WITH_AES_256_GCM_SHA384":         tls.TLS_RSA_WITH_AES_256_GCM_SHA384,
-	"TLS_RSA_WITH_AES_128_CBC_SHA256":         tls.TLS_RSA_WITH_AES_128_CBC_SHA256,
-	"TLS_RSA_WITH_AES_128_CBC_SHA":            tls.TLS_RSA_WITH_AES_128_CBC_SHA,
-	"TLS_RSA_WITH_AES_256_CBC_SHA":            tls.TLS_RSA_WITH_AES_256_CBC_SHA,
-}
 
 // signatureAlgorithm is the string representation of a signing algorithm
 type signatureAlgorithm string
@@ -53,40 +26,39 @@ const (
 	ecdsaStringRepr signatureAlgorithm = "ECDSA"
 )
 
-// supportedCipherSignatures is the supported cipher suites with their
-// corresponding signature algorithm
-var supportedCipherSignatures = map[string]signatureAlgorithm{
-	"TLS_ECDHE_RSA_WITH_CHACHA20_POLY1305":    rsaStringRepr,
-	"TLS_ECDHE_ECDSA_WITH_CHACHA20_POLY1305":  ecdsaStringRepr,
-	"TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256":   rsaStringRepr,
-	"TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256": ecdsaStringRepr,
-	"TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384":   rsaStringRepr,
-	"TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384": ecdsaStringRepr,
-	"TLS_ECDHE_RSA_WITH_AES_128_CBC_SHA256":   rsaStringRepr,
-	"TLS_ECDHE_RSA_WITH_AES_128_CBC_SHA":      rsaStringRepr,
-	"TLS_ECDHE_ECDSA_WITH_AES_128_CBC_SHA256": ecdsaStringRepr,
-	"TLS_ECDHE_ECDSA_WITH_AES_128_CBC_SHA":    ecdsaStringRepr,
-	"TLS_ECDHE_RSA_WITH_AES_256_CBC_SHA":      rsaStringRepr,
-	"TLS_ECDHE_ECDSA_WITH_AES_256_CBC_SHA":    ecdsaStringRepr,
-	"TLS_RSA_WITH_AES_128_GCM_SHA256":         rsaStringRepr,
-	"TLS_RSA_WITH_AES_256_GCM_SHA384":         rsaStringRepr,
-	"TLS_RSA_WITH_AES_128_CBC_SHA256":         rsaStringRepr,
-	"TLS_RSA_WITH_AES_128_CBC_SHA":            rsaStringRepr,
-	"TLS_RSA_WITH_AES_256_CBC_SHA":            rsaStringRepr,
+// cipherSuite is a TLS 1.2 cipher suite that the agent accepts, with the
+// signature algorithm of the certificate that it needs.
+type cipherSuite struct {
+	name string
+	id   uint16
+	sig  signatureAlgorithm
 }
 
-// defaultTLSCiphers are the TLS Ciphers that are supported by default
-var defaultTLSCiphers = []string{
-	"TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384",
-	"TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384",
-	"TLS_ECDHE_ECDSA_WITH_CHACHA20_POLY1305",
-	"TLS_ECDHE_RSA_WITH_CHACHA20_POLY1305",
-	"TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256",
-	"TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256",
-	"TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384",
-	"TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384",
-	"TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256",
-	"TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256",
+// cipherSuites returns the TLS 1.2 cipher suites that the agent accepts, in
+// the default order. Only the ECDHE suites with AES-GCM or ChaCha20 stay. The
+// static RSA key exchange has no forward secrecy, and the CBC suites are weak
+// (GH-23551). Go selects the TLS 1.3 suites itself.
+func cipherSuites() []cipherSuite {
+	suites := []cipherSuite{
+		{"TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384", tls.TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384, ecdsaStringRepr},
+		{"TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384", tls.TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384, rsaStringRepr},
+		{"TLS_ECDHE_ECDSA_WITH_CHACHA20_POLY1305", tls.TLS_ECDHE_ECDSA_WITH_CHACHA20_POLY1305, ecdsaStringRepr},
+		{"TLS_ECDHE_RSA_WITH_CHACHA20_POLY1305", tls.TLS_ECDHE_RSA_WITH_CHACHA20_POLY1305, rsaStringRepr},
+		{"TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256", tls.TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256, ecdsaStringRepr},
+		{"TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256", tls.TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256, rsaStringRepr},
+	}
+	assert.That(len(suites) == 6, "the agent accepts six TLS 1.2 cipher suites")
+	return suites
+}
+
+// lookupCipherSuite returns the accepted cipher suite with the name.
+func lookupCipherSuite(name string) (cipherSuite, bool) {
+	for _, suite := range cipherSuites() {
+		if suite.name == name {
+			return suite, true
+		}
+	}
+	return cipherSuite{}, false
 }
 
 // RegionSpecificWrapper is used to invoke a static Region and turns a
@@ -397,19 +369,20 @@ func ParseCiphers(tlsConfig *config.TLSConfig) ([]uint16, error) {
 
 	cipherStr := strings.TrimSpace(tlsConfig.TLSCipherSuites)
 
-	var parsedCiphers []string
+	var parsedCiphers []cipherSuite
 	if cipherStr == "" {
-		parsedCiphers = defaultTLSCiphers
-
+		parsedCiphers = cipherSuites()
 	} else {
-		parsedCiphers = strings.Split(tlsConfig.TLSCipherSuites, ",")
-	}
-	for _, cipher := range parsedCiphers {
-		c, ok := supportedTLSCiphers[cipher]
-		if !ok {
-			return suites, fmt.Errorf("unsupported TLS cipher %q", cipher)
+		for _, name := range strings.Split(tlsConfig.TLSCipherSuites, ",") {
+			suite, ok := lookupCipherSuite(name)
+			if !ok {
+				return suites, fmt.Errorf("unsupported TLS cipher %q", name)
+			}
+			parsedCiphers = append(parsedCiphers, suite)
 		}
-		suites = append(suites, c)
+	}
+	for _, suite := range parsedCiphers {
+		suites = append(suites, suite.id)
 	}
 
 	// Ensure that the specified cipher suite list is supported by the TLS
@@ -427,8 +400,8 @@ func ParseCiphers(tlsConfig *config.TLSConfig) ([]uint16, error) {
 			return []uint16{}, err
 		}
 
-		for _, cipher := range parsedCiphers {
-			if supportedCipherSignatures[cipher] == supportedSignatureAlgorithm {
+		for _, suite := range parsedCiphers {
+			if suite.sig == supportedSignatureAlgorithm {
 				// Positive case, return the matched cipher suites as the signature
 				// algorithm is also supported
 				return suites, nil
@@ -464,16 +437,15 @@ func getSignatureAlgorithm(tlsCert *tls.Certificate) (signatureAlgorithm, error)
 
 // ParseMinVersion parses the specified minimum TLS version for the Nomad agent
 func ParseMinVersion(version string) (uint16, error) {
-	if version == "" {
-		return supportedTLSVersions["tls12"], nil
-	}
-
-	vers, ok := supportedTLSVersions[version]
-	if !ok {
+	// The agent accepts only TLS 1.2 and TLS 1.3 (GH-23551).
+	switch version {
+	case "", "tls12":
+		return tls.VersionTLS12, nil
+	case "tls13":
+		return tls.VersionTLS13, nil
+	default:
 		return 0, fmt.Errorf("unsupported TLS version %q", version)
 	}
-
-	return vers, nil
 }
 
 // ShouldReloadRPCConnections compares two TLS Configurations and determines

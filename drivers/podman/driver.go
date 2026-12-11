@@ -16,6 +16,7 @@ import (
 
 	"github.com/armon/circbuf"
 	"github.com/hashicorp/go-hclog"
+	"github.com/hashicorp/nomad/client/lib/fifo"
 	"github.com/hashicorp/nomad/client/stats"
 	"github.com/hashicorp/nomad/client/taskenv"
 	"github.com/hashicorp/nomad/drivers/podman/api"
@@ -741,6 +742,14 @@ func (d *Driver) StartTask(cfg *drivers.TaskConfig) (*drivers.TaskHandle, *drive
 		}
 		createOpts.Image = imageID
 
+		// conmon opens the log path as root and follows a symbolic link. A
+		// task can put a link in place of its log FIFO, so check the path
+		// immediately before the create (CVE-2026-6959).
+		if createOpts.LogConfiguration.Driver == "k8s-file" {
+			if ok, fifoErr := fifo.IsFIFO(cfg.StdoutPath); fifoErr != nil || !ok {
+				return nil, nil, errors.Join(fmt.Errorf("stdout path %q is not a fifo", cfg.StdoutPath), fifoErr)
+			}
+		}
 		createResponse, createErr := d.podman.ContainerCreate(d.ctx, createOpts)
 		for _, w := range createResponse.Warnings {
 			d.logger.Warn("Create Warning", "warning", w)

@@ -197,6 +197,9 @@ change it.
 
 ### Fixed
 
+- The event broker read its list of subscriptions without the lock, while a
+  client could stop a subscription at the same time. Go can stop the server
+  process for this race.
 - Scheduler: when the scheduler preempted allocations for a network ask, it
   added bandwidth to the node in the memory of the server. The bandwidth
   that later placements saw on that node increased each time.
@@ -226,5 +229,86 @@ change it.
   signed workload identities in HTTP API responses. OpenRonin removes the
   codecgen encoder, and this closes the problem. A test prevents a return of
   the problem.
+- Fix CVE-2025-4922 (HCSEC-2025-12). The server found the ACL policies of a
+  job by the start of the job ID. A workload of the job `web` got the policies
+  of the job `web-admin` too. The server now uses the exact job ID.
+- Fix CVE-2025-0937 (HCSEC-2025-02). An event stream request for all
+  namespaces (`namespace=*`) passed the ACL check when the token could read
+  jobs in one namespace. Then the stream sent the events of all namespaces.
+  Now the stream sends only the events of the namespaces in which the token
+  can read jobs. A change of the policies of the token changes the filter.
+- Fix CVE-2026-102260 (HCSEC-2026-51). A search in all namespaces
+  (`namespace=*`) gave the IDs of jobs, evaluations, allocations and
+  deployments in each namespace. The token needed access to only one
+  namespace. Now the search gives only the objects of the namespaces that the
+  token can read. `Scaling.GetPolicy` checked the namespace of the request,
+  not the namespace of the policy. Now it gives no policy when the token
+  cannot read the namespace of the policy.
+- Fix CVE-2025-1296 (HCSEC-2025-04), the part outside the audit log. The
+  events of the `ACLAuthMethod` topic sent the OIDC client secret. Now the
+  events send `<redacted>` in place of the secret.
+- Fix CVE-2024-6717 (HCSEC-2024-15), CVE-2024-7625 (HCSEC-2024-17) and
+  GH-19887. A client unpacks a migration archive from the old node of an
+  allocation. A task on the old node controls that archive. The archive could
+  write outside the allocation directory. It could use `..` in a name, a
+  symbolic link to a path outside, or a path through a symbolic link. Now the
+  client stops the migration for such an entry. It never follows a symbolic
+  link when it unpacks.
+- Fix CVE-2026-119168 (HCSEC-2026-53). A task could replace its `local`
+  directory or the shared `alloc/data` directory with a symbolic link to a
+  host directory. After a sticky disk move on the same node, the client made
+  that host directory writable for all users. The client now refuses to move
+  or change a directory that is a symbolic link.
+- Fix CVE-2026-6959 (HCSEC-2026-14). A task could put a symbolic link in
+  place of its log FIFO. Then the executor wrote the task output into the
+  target, and logmon read the target into the task logs. Now the client opens
+  only a real FIFO, and logmon makes a new FIFO in place of a link. The Podman
+  driver checks its log FIFOs too.
+- Fix CVE-2026-107347 (HCSEC-2026-52). The client wrote the dispatch payload,
+  and the executor wrote its log file, through a symbolic link. Now both
+  refuse to follow a link.
+- The Alloc FS API (`alloc fs`, `alloc logs`) followed a symbolic link that a
+  task made to a host path. A user with the `read-fs` capability could read
+  host files. The check found only a link to a parent directory of the
+  allocation. Now the API refuses each link that resolves outside the
+  allocation directory.
+- The Alloc FS API read a file in the `secrets` or `private` directory of a
+  task through a symbolic link in the allocation directory. It also listed
+  these directories. Now the API refuses these directories and the links to
+  them. The error messages of the Alloc FS API now start with a lowercase
+  letter.
+- A template read the environment of the agent process with `sprig_env` or
+  `sprig_expandenv`, for example the Vault token of the agent. A template
+  could also send DNS queries from the client with `sprig_getHostByName`. Now
+  a template can never call these three functions.
+- The default `function_denylist` of the client now has `executeTemplate`. A
+  template that calls itself with this function has no limit on its depth.
+- The default `env.denylist` of the client now has more names of credentials:
+  `CONSUL_HTTP_AUTH`, `BAO_TOKEN`, `NOMAD_TOKEN`, `AWS_SECURITY_TOKEN`,
+  `GOOGLE_CREDENTIALS`, `GOOGLE_OAUTH_ACCESS_TOKEN`, `AZURE_CLIENT_SECRET`,
+  `ARM_CLIENT_SECRET`, `ARM_ACCESS_KEY`, `GITHUB_TOKEN`, `GH_TOKEN` and
+  `GITLAB_TOKEN`. A task without file system isolation (`raw_exec`) does not
+  get these variables from the environment of the agent. The debug bundle
+  redacts them.
+- The server now refuses a job with a task named `alloc`, `.` or `..`. The
+  client used the task name as the name of the task directory. `alloc` is the
+  shared directory of all tasks, `.` is the allocation directory and `..` is
+  the directory of all allocations on the node.
+- The agent supports only TLS 1.2 and TLS 1.3. `tls_min_version` accepts
+  `tls12` (the default) and the new value `tls13`. An agent configuration with
+  `tls10` or `tls11` does not load.
+- `tls_cipher_suites` accepts only the six ECDHE cipher suites with AES-GCM or
+  ChaCha20. An agent configuration with a CBC suite or a suite with static RSA
+  key exchange (`TLS_RSA_*`) does not load. These suites have no forward
+  secrecy or are weak.
+- The error responses of the HTTP API had no Content-Type, so a browser could
+  detect the type from the body. Some error messages repeat request input.
+  Now each error response has `text/plain; charset=utf-8`, and each API
+  response has `X-Content-Type-Options: nosniff`.
+- `operator debug` wrote the Nomad, Consul and Vault tokens of the command to
+  `cluster/cli-flags.json` in the bundle. The file had the command line and
+  the value and default of each flag, and the Consul and Vault defaults come
+  from the environment. Now the bundle has `<redacted>` in place of these
+  tokens.
 
 [Unreleased]: https://github.com/infrashift/openronin/compare/515895c...HEAD
