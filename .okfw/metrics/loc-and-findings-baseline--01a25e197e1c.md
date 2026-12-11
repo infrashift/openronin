@@ -24,8 +24,11 @@ Run `scripts/loc-report.sh`. It counts the lines of the files that git tracks.
 | End of Phase 1 | `a70dbee` | 262,240 | 286,712 | 11,135 | 147,425 | 37 | 3,187 |
 | Phase 2, after the CSI removal | the CSI commit | 229,813 | 255,373 | 9,846 | 15,436 | 21 | 1,699 |
 | Phase 2, after the external plugin removal | the dead code commit | 225,743 | 253,160 | 8,134 | 15,140 | 21 | 1,672 |
+| End of Phase 2 | `b10c5f6` | 223,116 | 249,779 | 8,134 | 15,275 | 17 | 1,665 |
 
 Phase 1 removed 18,553 lines of handwritten Go (6.6%), 255,584 generated lines (codecgen) and 1,976 files.
+
+Phase 2 removed 39,124 lines of handwritten Go (14.9% of the Phase 1 end), 36,933 lines of Go tests and 1,522 files. Since the fork, OpenRonin has 57,677 fewer lines of handwritten Go (20.5%).
 
 ## semscope findings (nasa-p10 and the `.semscope` overlay)
 
