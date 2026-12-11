@@ -226,5 +226,8 @@ change it.
   signed workload identities in HTTP API responses. OpenRonin removes the
   codecgen encoder, and this closes the problem. A test prevents a return of
   the problem.
+- Fix CVE-2025-4922 (HCSEC-2025-12). The server found the ACL policies of a
+  job by the start of the job ID. A workload of the job `web` got the policies
+  of the job `web-admin` too. The server now uses the exact job ID.
 
 [Unreleased]: https://github.com/infrashift/openronin/compare/515895c...HEAD
