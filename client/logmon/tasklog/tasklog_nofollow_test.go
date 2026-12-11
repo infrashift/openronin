@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
-package logmon
+package tasklog
 
 import (
 	"bytes"
