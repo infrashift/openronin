@@ -1284,6 +1284,10 @@ func (a *allocReconciler) computeReconnecting(reconnecting allocSet) {
 		// Use a copy to prevent mutating the object from statestore.
 		reconnectedAlloc := alloc.Copy()
 		reconnectedAlloc.AppendState(structs.AllocStateFieldClientStatus, alloc.ClientStatus)
+		// The follow-up eval of the disconnect is not necessary now. If the
+		// link stays, the reconciler does not make a new follow-up eval when
+		// the allocation fails later, and the allocation does not reschedule.
+		reconnectedAlloc.FollowupEvalID = ""
 		a.result.reconnectUpdates[reconnectedAlloc.ID] = reconnectedAlloc
 	}
 }
