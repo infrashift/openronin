@@ -330,6 +330,15 @@ func (s *GenericScheduler) process() (bool, error) {
 		return false, err
 	}
 
+	// The plan applier can refuse the new deployment of the plan. Then the
+	// deployment is not in the state, and the eval must not refer to it.
+	if s.plan.Deployment != nil && (result == nil || result.Deployment == nil) {
+		s.deployment, err = s.state.LatestDeploymentByJobID(nil, s.eval.Namespace, s.eval.JobID)
+		if err != nil {
+			return false, fmt.Errorf("failed to get job deployment %q: %w", s.eval.JobID, err)
+		}
+	}
+
 	// Decrement the number of allocations pending per task group based on the
 	// number of allocations successfully placed
 	adjustQueuedAllocations(s.logger, result, s.queuedAllocs)
