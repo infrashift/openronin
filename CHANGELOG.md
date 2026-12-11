@@ -197,6 +197,49 @@ change it.
 
 ### Fixed
 
+- A submit of the same job with a different ACL token no longer makes a new job version and a new deployment. Upstream reference: GH-26810.
+- The scheduler now checks the host volumes of each node. Before, one node without a volume could hide all nodes of its node class. One node with the volume could let the scheduler use nodes without it. Upstream reference: GH-28422.
+- An eval no longer refers to a deployment that the plan applier did not write. This can occur when the applier refuses each try of a plan. Upstream reference: GH-28307.
+- The scheduler can now preempt allocations for the devices of more than one task in a group. Before, the scheduler could not place the allocation, or two tasks could get the same device. Upstream reference: GH-27880.
+- A paused deployment no longer fails when its `progress_deadline` passes, and a resume gives it a new deadline. Upstream reference: GH-27804.
+- A job with a `sticky` or `migrate` ephemeral disk now moves to its new node pool or datacenters after a job update. Before, the scheduler could keep a new allocation on its previous node outside them. Upstream reference: GH-26662.
+- `job dispatch` now writes the dispatched job and its eval in one Raft entry. Before, a server failure between two entries could leave a dispatched job with no eval, and the job did not run. Upstream reference: GH-26710.
+- The scheduler now gives a node that matches no `affinity` an affinity score of zero. Before, such a node could rank above a node with a low affinity. Upstream reference: GH-25800.
+- An allocation that reconnects after a client disconnect now reschedules when it fails later. Before, it kept the follow-up eval of its disconnect, and the scheduler did not reschedule it. Upstream reference: GH-25923.
+- A client that loses contact with the servers now stops all allocations with `stop_after_client_disconnect` on time. Before, two or more such allocations blocked the client, and new allocations moved the stop later. Upstream reference: GH-25946.
+- A deployment with `auto_promote` now promotes after a node drain stops one of its canaries. Before, the drained canary and the new canary for it both counted, and the deployment did not promote. Upstream reference: GH-25726.
+- A job update that changes only `affinity` or `spread` blocks now updates the allocations in place. Before, the scheduler stopped them and placed them again. Upstream reference: GH-25109.
+- The scheduler now counts the reserved CPU cores of all tasks in a group, also of prestart and poststop tasks. Before, it counted only the larger set, so another allocation could get the same cores. Upstream reference: GH-24304.
+- The scheduler now counts the CPU and memory of poststart tasks. Before, a node with such tasks looked to have more free resources than it had. Upstream reference: GH-24297.
+- When a disconnected allocation reconnects and the new allocation for it failed, the scheduler now keeps the allocation that reconnects and stops the failed allocation. Upstream reference: GH-24165.
+- Two allocations on one node can now use the same static port on a host network that has more than one address. The second allocation gets the port on the next address. Upstream reference: GH-23693.
+- The scheduler no longer stops a failed allocation when it cannot place a new allocation for it. The failed allocation keeps its reschedule tracker, so the limits of the reschedule policy apply when a node is free again. Upstream reference: GH-12319.
+- A job update now gives unique allocation indexes to a task group that has two allocations with the same index. Before, the update kept the duplicate, and no allocation got the free index. Upstream reference: GH-18873.
+- A task no longer starts without its prestart hooks when the server stops its allocation while the task waits to start. Upstream reference: GH-18662.
+- The interface in `network_interface` now gets the `default` network alias also when a `host_network` matches it. Before, ports without a `host_network` had no address on that interface. Upstream reference: GH-18096.
+- A client no longer stops its allocations because of an old allocation list from a stale server. The client ignores a list with an index below the index it saw before. Upstream reference: GH-18269.
+- A device constraint on `${device.ids}` now limits which device instances a task gets. Before, the scheduler used the constraint only to select the device group and then gave any free instance. Upstream reference: GH-18141.
+- A template with `change_mode = "signal"` that renders again during a restart of the task no longer kills the task. The task reads the new template when it starts. Upstream reference: GH-27960.
+- A large backlog of capacity changes for blocked evaluations no longer stops Raft applies on the leader. The leader merges the changes for each node class and quota. Upstream reference: GH-27184.
+- The agent no longer panics when an `alloc exec` stream closes while the task writes output. Upstream reference: GH-19932.
+- The client waits for a previous allocation on a different node and migrates its data. It now stops at a permanent server error, for example "Permission denied". Before, it tried again with no end. Upstream reference: GH-28191.
+- After a client restart, the executor and logmon processes no longer stop with SIGPIPE when they write to standard output or standard error. Tasks still start with the default action for SIGPIPE. Upstream reference: GH-27825.
+- The HCL job parser no longer panics on a duration with a null value, for example a variable with `default = null`. A null duration is the same as a duration that is not set. Upstream reference: GH-25294.
+- After a client restart, the client no longer kills a process that has the PID of an old logmon. The client first checks that the process is a logmon that accepts connections on the stored socket. Upstream reference: GH-24798.
+- After a client restart, the `exec`, `raw_exec` and `qemu` drivers no longer kill a process that has the PID of an old executor. The driver first checks that the process is the executor of the task. Upstream reference: GH-24538.
+- A server that waits for the active key of the keyring now signs the workload identity when the key arrives. Before, it waited 5 seconds and gave an empty identity with no error.
+- The leader no longer panics when the heartbeat timer of a node fires after the garbage collector removed the node. Upstream reference: GH-23383.
+- A client no longer panics on restore when its state file has an allocation entry with no allocation. It reports the entry as an error. Upstream reference: GH-19972.
+- `operator client-state` no longer panics on an allocation with no task state. It now also shows tasks that have no task handle. Upstream reference: GH-18996.
+- The `Allocation.Stub` method of the Go API no longer panics when the allocation has no job, or the job has no type or version. Upstream reference: GH-19115.
+- `alloc logs -f` with no stream or size option follows stdout and stderr. It no longer panics on an empty log frame, and it stops when both streams close. Upstream reference: GH-17815.
+- An auto revert of a deployment no longer changes the stable job version in the state store of the leader.
+- Two stopped copies of one allocation in a plan no longer overwrite the last allocation state of each other.
+- An event of `Job.Scale` no longer changes the stored scale events of the job in place. Before, older state snapshots saw the change, and a server could crash when it read the events at the same time.
+- Replication in a federated region no longer deletes namespaces, node pools, ACL policies or ACL roles when the replication token is not a management token. The list RPCs give such a token only the objects that it can read. Now replication deletes nothing and logs a warning.
+- `acl token update` now keeps the type and the global mode of the token when you do not give `-type` or `-global`. Before, the command set the type to `client` and the global mode to false.
+- An update to an ACL auth method now changes the stored method when only `JWTValidationPubKeys`, `JWKSURL`, `OIDCScopes`, `BoundIssuer`, `JWKSCACert` or a leeway changes. Before, the server dropped these updates without an error.
+- A Raft snapshot now keeps the source of each job version (the job submission). Before, a server that restored a snapshot lost the source of each job. Upstream reference: GH-19605.
 - The event broker read its list of subscriptions without the lock, while a
   client could stop a subscription at the same time. Go can stop the server
   process for this race.
@@ -220,6 +263,9 @@ change it.
 
 ### Security
 
+- With ACLs, the secret ID of a client node no longer works as a management token. Before, endpoints read its empty ACL as "ACLs off". A node can still drain itself.
+- With ACLs, `Node.UpdateStatus`, `Node.UpdateAlloc` and `Node.EmitEvents` accept only the node itself or a management token, and `Alloc.GetAllocs` accepts only a node or a management token. Before, a caller with no token could mark a node down or change its allocations.
+- Each process that the universal executor starts as a `user` (`raw_exec` with `user`, `alloc exec`) got the root group (GID 0) as a supplementary group. Now it gets only the groups of the user.
 - Update runc to 1.1.12 for CVE-2024-21626. The executor of the exec driver
   uses runc.
 - Podman driver: the plugin configuration can disable volumes. Then a task

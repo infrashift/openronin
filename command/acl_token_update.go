@@ -29,11 +29,13 @@ Update Options:
   -name=""
     Sets the human readable name for the ACL token.
 
-  -type="client"
-    Sets the type of token. Must be one of "client" (default), or "management".
+  -type=""
+    Sets the type of token. Must be one of "client" or "management". When you
+    do not give -type, the token keeps its type.
 
   -global=false
     Toggles the global mode of the token. Global tokens are replicated to all regions.
+    When you do not give -global, the token keeps its global mode.
 
   -policy=""
     Specifies a policy to associate with the token. Can be specified multiple times,
@@ -70,7 +72,7 @@ func (c *ACLTokenUpdateCommand) Run(args []string) int {
 	flags := c.Meta.FlagSet(c.Name(), FlagSetClient)
 	flags.Usage = func() { c.Ui.Output(c.Help()) }
 	flags.StringVar(&name, "name", "", "")
-	flags.StringVar(&tokenType, "type", "client", "")
+	flags.StringVar(&tokenType, "type", "", "")
 	flags.BoolVar(&global, "global", false, "")
 	flags.Var((funcVar)(func(s string) error {
 		policies = append(policies, s)
@@ -113,8 +115,9 @@ func (c *ACLTokenUpdateCommand) Run(args []string) int {
 		token.Type = tokenType
 	}
 
-	// This will default to false if the user does not specify it
-	if global != token.Global {
+	// Change Global only when the user gives -global. The flag defaults to
+	// false, and a global token must stay global.
+	if flagPassed(flags, "global") {
 		token.Global = global
 	}
 

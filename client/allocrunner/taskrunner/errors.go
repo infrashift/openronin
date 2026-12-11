@@ -4,18 +4,15 @@
 package taskrunner
 
 import (
-	"errors"
-
+	"github.com/hashicorp/nomad/client/allocrunner/taskrunner/interfaces"
 	"github.com/hashicorp/nomad/nomad/structs"
 )
 
-const (
-	errTaskNotRunning = "Task not running"
-)
-
-var (
-	ErrTaskNotRunning = errors.New(errTaskNotRunning)
-)
+// ErrTaskNotRunning is the same value as in the interfaces package, so other
+// packages can check for it with errors.Is.
+//
+// semscope: allow(NASA-P10-06) A sentinel error must be a package value, so callers can check it with errors.Is.
+var ErrTaskNotRunning = interfaces.ErrTaskNotRunning
 
 // NewHookError contains an underlying err and a pre-formatted task event.
 func NewHookError(err error, taskEvent *structs.TaskEvent) error {

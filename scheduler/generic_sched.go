@@ -330,6 +330,15 @@ func (s *GenericScheduler) process() (bool, error) {
 		return false, err
 	}
 
+	// The plan applier can refuse the new deployment of the plan. Then the
+	// deployment is not in the state, and the eval must not refer to it.
+	if s.plan.Deployment != nil && (result == nil || result.Deployment == nil) {
+		s.deployment, err = s.state.LatestDeploymentByJobID(nil, s.eval.Namespace, s.eval.JobID)
+		if err != nil {
+			return false, fmt.Errorf("failed to get job deployment %q: %w", s.eval.JobID, err)
+		}
+	}
+
 	// Decrement the number of allocations pending per task group based on the
 	// number of allocations successfully placed
 	adjustQueuedAllocations(s.logger, result, s.queuedAllocs)
@@ -846,11 +855,22 @@ func (s *GenericScheduler) findPreferredNode(place placementResult) (*structs.No
 			return nil, err
 		}
 
-		if preferredNode != nil && preferredNode.Ready() {
+		if preferredNode != nil && preferredNode.Ready() && nodeServesJob(preferredNode, s.job) {
 			return preferredNode, nil
 		}
 	}
 	return nil, nil
+}
+
+// nodeServesJob returns true when the node is in the node pool and in one of
+// the datacenters of the job. The previous node of an allocation can be
+// outside them after a job update.
+func nodeServesJob(node *structs.Node, job *structs.Job) bool {
+	pool := job.NodePool
+	if pool != "" && pool != structs.NodePoolAll && node.NodePool != pool {
+		return false
+	}
+	return node.IsInAnyDC(job.Datacenters)
 }
 
 // selectNextOption calls the stack to get a node for placement

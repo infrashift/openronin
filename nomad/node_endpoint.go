@@ -555,6 +555,9 @@ func (n *Node) UpdateStatus(args *structs.NodeUpdateStatusRequest, reply *struct
 	if args.NodeID == "" {
 		return fmt.Errorf("missing node ID for client status update")
 	}
+	if err := n.srv.AuthorizeNode(args, args.NodeID); err != nil {
+		return err
+	}
 	if !structs.ValidNodeStatus(args.Status) {
 		return fmt.Errorf("invalid status for node")
 	}
@@ -728,10 +731,12 @@ func (n *Node) UpdateDrain(args *structs.NodeUpdateDrainRequest,
 	}
 	defer metrics.MeasureSince([]string{"nomad", "client", "update_drain"}, time.Now())
 
-	// Check node write permissions
+	// Check node write permissions. A node can drain itself: the client
+	// does this when the operator sets drain_on_shutdown.
 	if aclObj, err := n.srv.ResolveACL(args); err != nil {
 		return err
-	} else if aclObj != nil && !aclObj.AllowNodeWrite() {
+	} else if aclObj != nil && !aclObj.AllowNodeWrite() &&
+		!identityIsNode(args.GetIdentity(), args.NodeID) {
 		return structs.ErrPermissionDenied
 	}
 
@@ -1318,6 +1323,9 @@ func (n *Node) UpdateAlloc(args *structs.AllocUpdateRequest, reply *structs.Gene
 	if nodeID == "" {
 		return fmt.Errorf("missing node ID")
 	}
+	if nodeErr := n.srv.AuthorizeNode(args, nodeID); nodeErr != nil {
+		return nodeErr
+	}
 
 	node, err := n.srv.State().NodeByID(nil, nodeID)
 	if err != nil {
@@ -1328,6 +1336,9 @@ func (n *Node) UpdateAlloc(args *structs.AllocUpdateRequest, reply *structs.Gene
 	}
 	if node.UnresponsiveStatus() {
 		return fmt.Errorf("node %s is not allowed to update allocs while in status %s", nodeID, node.Status)
+	}
+	if ownErr := allocsBelongToNode(n.srv.State(), args.Alloc, nodeID); ownErr != nil {
+		return ownErr
 	}
 
 	// Ensure that evals aren't set from client RPCs
@@ -2244,6 +2255,9 @@ func (n *Node) EmitEvents(args *structs.EmitNodeEventsRequest, reply *structs.Em
 		return fmt.Errorf("no node events given")
 	}
 	for nodeID, events := range args.NodeEvents {
+		if nodeErr := n.srv.AuthorizeNode(args, nodeID); nodeErr != nil {
+			return nodeErr
+		}
 		if len(events) == 0 {
 			return fmt.Errorf("no node events given for node %q", nodeID)
 		}
@@ -2256,5 +2270,24 @@ func (n *Node) EmitEvents(args *structs.EmitNodeEventsRequest, reply *structs.Em
 	}
 
 	reply.Index = index
+	return nil
+}
+
+// allocsBelongToNode returns an error when an allocation in allocs is not on
+// the node with the ID nodeID. It checks the request and the state store. A
+// node can change only its own allocations.
+func allocsBelongToNode(store *state.StateStore, allocs []*structs.Allocation, nodeID string) error {
+	for _, upd := range allocs {
+		if upd.NodeID != nodeID {
+			return structs.ErrPermissionDenied
+		}
+		stored, err := store.AllocByID(nil, upd.ID)
+		if err != nil {
+			return err
+		}
+		if stored != nil && stored.NodeID != nodeID {
+			return structs.ErrPermissionDenied
+		}
+	}
 	return nil
 }

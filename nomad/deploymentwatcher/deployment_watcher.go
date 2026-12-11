@@ -289,16 +289,7 @@ func (w *deploymentWatcher) autoPromoteDeployment(allocs []*structs.AllocListStu
 			return nil
 		}
 
-		healthyCanaries := 0
-		// Find the health status of each canary
-		for _, c := range dstate.PlacedCanaries {
-			for _, a := range allocs {
-				if c == a.ID && a.DeploymentStatus.IsHealthy() {
-					healthyCanaries += 1
-				}
-			}
-		}
-		if healthyCanaries != dstate.DesiredCanaries {
+		if !canariesReady(dstate, allocs) {
 			return nil
 		}
 	}
@@ -309,6 +300,37 @@ func (w *deploymentWatcher) autoPromoteDeployment(allocs []*structs.AllocListStu
 		Eval:                     w.getEval(),
 	})
 	return err
+}
+
+// canariesReady returns true when the watcher can promote the placed
+// canaries of dstate: at least DesiredCanaries of them are healthy and still
+// run. A canary that a node drain stopped can keep its healthy status. The
+// scheduler places a new canary for it. So the count can be more than
+// DesiredCanaries.
+func canariesReady(dstate *structs.DeploymentState, allocs []*structs.AllocListStub) bool {
+	healthyCanaries := 0
+	for _, c := range dstate.PlacedCanaries {
+		for _, a := range allocs {
+			if c == a.ID && stubRuns(a) && a.DeploymentStatus.IsHealthy() {
+				healthyCanaries++
+			}
+		}
+	}
+	return healthyCanaries >= dstate.DesiredCanaries
+}
+
+// stubRuns returns true when the allocation is to run and did not stop on
+// the client.
+func stubRuns(a *structs.AllocListStub) bool {
+	if a.DesiredStatus != structs.AllocDesiredStatusRun {
+		return false
+	}
+	switch a.ClientStatus {
+	case structs.AllocClientStatusComplete, structs.AllocClientStatusFailed, structs.AllocClientStatusLost:
+		return false
+	default:
+		return true
+	}
 }
 
 func (w *deploymentWatcher) PauseDeployment(
@@ -643,6 +665,12 @@ func (w *deploymentWatcher) shouldFail() (fail, rollback bool, err error) {
 		return false, false, fmt.Errorf("deployment id not found: %q", w.deploymentID)
 	}
 
+	// A paused deployment makes no progress on purpose, so its progress
+	// deadline does not apply. A resume gives the groups a new deadline.
+	if d.Status == structs.DeploymentStatusPaused {
+		return false, false, nil
+	}
+
 	fail = false
 	for tg, dstate := range d.TaskGroups {
 		// If we are in a canary state we fail if there aren't enough healthy
@@ -776,15 +804,14 @@ func (w *deploymentWatcher) latestStableJob() (*structs.Job, error) {
 		return nil, err
 	}
 
-	var stable *structs.Job
+	// Return a copy. The state store owns the job objects, and the callers
+	// change the job (for example with Canonicalize).
 	for _, job := range versions {
 		if job.Stable {
-			stable = job
-			break
+			return job.Copy(), nil
 		}
 	}
-
-	return stable, nil
+	return nil, nil
 }
 
 // createBatchedUpdate creates an eval for the given index as well as updating

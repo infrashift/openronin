@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
+	"sort"
 	"strconv"
 	"time"
 
@@ -759,50 +760,81 @@ type ACLAuthMethod struct {
 // changed before updating the Nomad state store.
 func (a *ACLAuthMethod) SetHash() []byte {
 
-	// Initialize a 256bit Blake2 hash (32 bytes).
-	hash, err := blake2b.New256(nil)
-	if err != nil {
-		panic(err)
-	}
+	h := authMethodHasher{buf: new(bytes.Buffer)}
 
-	_, _ = hash.Write([]byte(a.Name))
-	_, _ = hash.Write([]byte(a.Type))
-	_, _ = hash.Write([]byte(a.TokenLocality))
-	_, _ = hash.Write([]byte(a.MaxTokenTTL.String()))
-	_, _ = hash.Write([]byte(strconv.FormatBool(a.Default)))
-
+	h.str(a.Name)
+	h.str(a.Type)
+	h.str(a.TokenLocality)
+	h.str(a.MaxTokenTTL.String())
+	h.str(strconv.FormatBool(a.Default))
 	if a.Config != nil {
-		_, _ = hash.Write([]byte(a.Config.OIDCDiscoveryURL))
-		_, _ = hash.Write([]byte(a.Config.OIDCClientID))
-		_, _ = hash.Write([]byte(a.Config.OIDCClientSecret))
-		for _, ba := range a.Config.BoundAudiences {
-			_, _ = hash.Write([]byte(ba))
-		}
-		for _, uri := range a.Config.AllowedRedirectURIs {
-			_, _ = hash.Write([]byte(uri))
-		}
-		for _, pem := range a.Config.DiscoveryCaPem {
-			_, _ = hash.Write([]byte(pem))
-		}
-		for _, sa := range a.Config.SigningAlgs {
-			_, _ = hash.Write([]byte(sa))
-		}
-		for k, v := range a.Config.ClaimMappings {
-			_, _ = hash.Write([]byte(k))
-			_, _ = hash.Write([]byte(v))
-		}
-		for k, v := range a.Config.ListClaimMappings {
-			_, _ = hash.Write([]byte(k))
-			_, _ = hash.Write([]byte(v))
-		}
+		h.config(a.Config)
 	}
 
-	// Finalize the hash.
-	hashVal := hash.Sum(nil)
+	// Make a 256 bit Blake2 hash (32 bytes) of the buffer.
+	sum := blake2b.Sum256(h.buf.Bytes())
+	hashVal := sum[:]
 
 	// Set and return the hash.
 	a.Hash = hashVal
 	return hashVal
+}
+
+// authMethodHasher writes the fields of an auth method to a buffer. Each
+// value ends with a zero byte and each list starts with its length. So
+// values with the same characters in different fields give different hashes.
+type authMethodHasher struct {
+	buf *bytes.Buffer
+}
+
+func (h authMethodHasher) str(s string) {
+	h.buf.WriteString(s)
+	h.buf.WriteByte(0)
+}
+
+func (h authMethodHasher) list(items []string) {
+	h.str(strconv.Itoa(len(items)))
+	for _, item := range items {
+		h.str(item)
+	}
+}
+
+// strMap writes the map in the order of its sorted keys. The order of a Go
+// map is random, and the hash must not change with it.
+func (h authMethodHasher) strMap(m map[string]string) {
+	keys := make([]string, 0, len(m))
+	for k := range m {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	h.str(strconv.Itoa(len(keys)))
+	for _, k := range keys {
+		h.str(k)
+		h.str(m[k])
+	}
+}
+
+// config writes each field of the auth method configuration. When you add a
+// field to ACLAuthMethodConfig, add it here too.
+// TestACLAuthMethod_SetHash_AllConfigFields fails when you do not.
+func (h authMethodHasher) config(c *ACLAuthMethodConfig) {
+	h.list(c.JWTValidationPubKeys)
+	h.str(c.JWKSURL)
+	h.str(c.OIDCDiscoveryURL)
+	h.str(c.OIDCClientID)
+	h.str(c.OIDCClientSecret)
+	h.list(c.OIDCScopes)
+	h.list(c.BoundAudiences)
+	h.list(c.BoundIssuer)
+	h.list(c.AllowedRedirectURIs)
+	h.list(c.DiscoveryCaPem)
+	h.str(c.JWKSCACert)
+	h.list(c.SigningAlgs)
+	h.str(c.ExpirationLeeway.String())
+	h.str(c.NotBeforeLeeway.String())
+	h.str(c.ClockSkewLeeway.String())
+	h.strMap(c.ClaimMappings)
+	h.strMap(c.ListClaimMappings)
 }
 
 // MarshalJSON implements the json.Marshaler interface and allows

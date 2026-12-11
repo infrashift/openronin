@@ -15,6 +15,8 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"strings"
+	"syscall"
 	"testing"
 	"time"
 
@@ -1461,24 +1463,56 @@ func (h tlsTestHelper) connect(t *testing.T, s *Server, c *config.TLSConfig) net
 func (h tlsTestHelper) nomadRPC(t *testing.T, s *Server, c *config.TLSConfig, method string, arg interface{}) error {
 	conn := h.connect(t, s, c)
 	defer conn.Close()
-	_, err := conn.Write([]byte{byte(pool.RpcNomad)})
-	require.NoError(t, err)
+	if _, err := conn.Write([]byte{byte(pool.RpcNomad)}); err != nil {
+		return withServerAlert(conn, err)
+	}
 
 	codec := pool.NewClientCodec(conn)
 
 	var out struct{}
-	return msgpackrpc.CallWithCodec(codec, method, arg, &out)
+	return withServerAlert(conn, msgpackrpc.CallWithCodec(codec, method, arg, &out))
+}
+
+// withServerAlert adds the TLS alert of the server to a write error. With TLS
+// 1.3 the server checks the client certificate after the client completes
+// its part of the handshake. When the server refuses the certificate, it
+// sends an alert and closes the connection. A write of the client can then
+// fail with "broken pipe" before the client reads the alert. The alert stays
+// in the receive buffer, so a read gets it.
+func withServerAlert(conn net.Conn, err error) error {
+	if err == nil || !isClosedByPeer(err) {
+		return err
+	}
+	if dlErr := conn.SetReadDeadline(time.Now().Add(time.Second)); dlErr != nil {
+		return fmt.Errorf("%w (set read deadline: %w)", err, dlErr)
+	}
+	buf := make([]byte, 1)
+	if _, readErr := conn.Read(buf); readErr != nil {
+		return fmt.Errorf("%w (read after the write error: %w)", err, readErr)
+	}
+	return err
+}
+
+// isClosedByPeer returns true when err shows that the server closed the
+// connection. Some callers wrap the error as text, so also check the text.
+func isClosedByPeer(err error) bool {
+	if errors.Is(err, syscall.EPIPE) || errors.Is(err, syscall.ECONNRESET) {
+		return true
+	}
+	msg := err.Error()
+	return strings.Contains(msg, "broken pipe") || strings.Contains(msg, "connection reset by peer")
 }
 
 func (h tlsTestHelper) raftRPC(t *testing.T, s *Server, c *config.TLSConfig) error {
 	conn := h.connect(t, s, c)
 	defer conn.Close()
 
-	_, err := conn.Write([]byte{byte(pool.RpcRaft)})
-	require.NoError(t, err)
+	if _, err := conn.Write([]byte{byte(pool.RpcRaft)}); err != nil {
+		return withServerAlert(conn, err)
+	}
 
-	_, err = doRaftRPC(conn, s.config.NodeName)
-	return err
+	_, err := doRaftRPC(conn, s.config.NodeName)
+	return withServerAlert(conn, err)
 }
 
 func doRaftRPC(conn net.Conn, leader string) (*raft.AppendEntriesResponse, error) {

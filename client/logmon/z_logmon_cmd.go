@@ -8,6 +8,7 @@ import (
 
 	hclog "github.com/hashicorp/go-hclog"
 	plugin "github.com/hashicorp/go-plugin"
+	"github.com/hashicorp/nomad/helper/sigpipe"
 	"github.com/hashicorp/nomad/plugins/base"
 )
 
@@ -18,6 +19,10 @@ import (
 // here. See eeaa95d commit message for more details.
 func init() {
 	if len(os.Args) > 1 && os.Args[1] == "logmon" {
+		// After a client restart, the log pipes to the client have no
+		// reader. A write to them must not end logmon.
+		sigpipe.Handle()
+
 		logger := hclog.New(&hclog.LoggerOptions{
 			Level:      hclog.Trace,
 			JSONFormat: true,

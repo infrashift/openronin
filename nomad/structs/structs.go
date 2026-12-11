@@ -3630,6 +3630,9 @@ func (a *AllocatedResources) Comparable() *ComparableResources {
 			} else {
 				prestartEphemeralTasks.Add(r)
 			}
+		} else if lc.Hook == TaskLifecycleHookPoststart {
+			// Poststart tasks run beside the main tasks.
+			main.Add(r)
 		} else if lc.Hook == TaskLifecycleHookPoststop {
 			poststopTasks.Add(r)
 		}
@@ -3841,9 +3844,9 @@ func (a *AllocatedCpuResources) Max(other *AllocatedCpuResources) {
 		a.CpuShares = other.CpuShares
 	}
 
-	if len(other.ReservedCores) > len(a.ReservedCores) {
-		a.ReservedCores = other.ReservedCores
-	}
+	// Each task has its own reserved cores, so keep the cores of both sets.
+	// The node must not give any of them to another allocation.
+	a.ReservedCores = cpuset.New(a.ReservedCores...).Union(cpuset.New(other.ReservedCores...)).ToSlice()
 }
 
 // AllocatedMemoryResources captures the allocated memory resources.
@@ -4757,6 +4760,9 @@ func (j *Job) SpecChanged(new *Job) bool {
 	c.ModifyIndex = j.ModifyIndex
 	c.JobModifyIndex = j.JobModifyIndex
 	c.SubmitTime = j.SubmitTime
+	// The submit token is not part of the job spec. A submit of the same job
+	// with a different token must not make a new job version.
+	c.NomadTokenID = j.NomadTokenID
 
 	// cgbaker: FINISH: probably need some consideration of scaling policy ID here
 
@@ -11637,6 +11643,9 @@ func (p *Plan) AppendStoppedAlloc(alloc *Allocation, desiredDesc, clientStatus, 
 		newAlloc.ClientStatus = clientStatus
 	}
 
+	// Copy AllocStates before the append. The shallow copy above shares the
+	// array with the original, and an append can write into that array.
+	newAlloc.AllocStates = append([]*AllocState(nil), alloc.AllocStates...)
 	newAlloc.AppendState(AllocStateFieldClientStatus, clientStatus)
 
 	if followupEvalID != "" {

@@ -798,9 +798,22 @@ func (s *StateStore) UpsertScalingEvent(index uint64, req *structs.ScalingEventR
 		return fmt.Errorf("scaling event lookup failed: %v", err)
 	}
 
+	// Change a copy, never the stored object: older snapshots still read the
+	// stored object. Copy the map too, because the code below sets a key.
 	var jobEvents *structs.JobScalingEvents
 	if existing != nil {
-		jobEvents = existing.(*structs.JobScalingEvents)
+		stored, ok := existing.(*structs.JobScalingEvents)
+		if !ok {
+			return fmt.Errorf("unexpected type %T in the scaling_event table", existing)
+		}
+		jobEvents = &structs.JobScalingEvents{
+			Namespace:     stored.Namespace,
+			JobID:         stored.JobID,
+			ScalingEvents: make(map[string][]*structs.ScalingEvent, len(stored.ScalingEvents)+1),
+		}
+		for group, events := range stored.ScalingEvents {
+			jobEvents.ScalingEvents[group] = events
+		}
 	} else {
 		jobEvents = &structs.JobScalingEvents{
 			Namespace:     req.Namespace,
@@ -1745,6 +1758,18 @@ func (s *StateStore) upsertJobVersion(index uint64, job *structs.Job, txn *txn) 
 func (s *StateStore) JobSubmission(ws memdb.WatchSet, namespace, jobName string, version uint64) (*structs.JobSubmission, error) {
 	txn := s.db.ReadTxn()
 	return s.jobSubmission(ws, namespace, jobName, version, txn)
+}
+
+// JobSubmissions returns an iterator over all job submissions. The FSM uses
+// it to write the snapshot.
+func (s *StateStore) JobSubmissions(ws memdb.WatchSet) (memdb.ResultIterator, error) {
+	txn := s.db.ReadTxn()
+	iter, err := txn.Get("job_submission", "id")
+	if err != nil {
+		return nil, fmt.Errorf("job submissions lookup failed: %w", err)
+	}
+	ws.Add(iter.WatchCh())
+	return iter, nil
 }
 
 func (s *StateStore) jobSubmission(ws memdb.WatchSet, namespace, jobName string, version uint64, txn Txn) (*structs.JobSubmission, error) {
@@ -3651,6 +3676,16 @@ func (s *StateStore) updateDeploymentStatusImpl(index uint64, u *structs.Deploym
 	copy.Status = u.Status
 	copy.StatusDescription = u.StatusDescription
 	copy.ModifyIndex = index
+
+	// A resume gives each group a new progress deadline. A promote does too.
+	// The old deadline can be in the past after the pause.
+	if deployment.Status == structs.DeploymentStatusPaused && u.Status == structs.DeploymentStatusRunning {
+		for _, status := range copy.TaskGroups {
+			if status.ProgressDeadline > 0 && !status.RequireProgressBy.IsZero() {
+				status.RequireProgressBy = time.Now().Add(status.ProgressDeadline)
+			}
+		}
+	}
 
 	// Insert the deployment
 	if err := txn.Insert("deployment", copy); err != nil {

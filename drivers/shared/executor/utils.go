@@ -73,8 +73,14 @@ func CreateExecutor(logger hclog.Logger, driverConfig *base.ClientDriverConfig,
 	return newExecutorClient(config, logger)
 }
 
-// ReattachToExecutor launches a plugin with a given plugin config
-func ReattachToExecutor(reattachConfig *plugin.ReattachConfig, logger hclog.Logger) (Executor, *plugin.Client, error) {
+// ReattachToExecutor connects to the executor of a task again. logFile is the
+// log file that the driver gave the executor at start. The function first
+// checks that the process is that executor, because a failed reattach kills
+// the process at the stored PID.
+func ReattachToExecutor(reattachConfig *plugin.ReattachConfig, logger hclog.Logger, logFile string) (Executor, *plugin.Client, error) {
+	if err := checkExecutorProcess(reattachConfig.Pid, logFile); err != nil {
+		return nil, nil, fmt.Errorf("process %d is not the executor of this task: %w", reattachConfig.Pid, err)
+	}
 	config := &plugin.ClientConfig{
 		HandshakeConfig:  base.Handshake,
 		Reattach:         reattachConfig,

@@ -102,6 +102,8 @@ func (h *Harness) SubmitPlan(plan *structs.Plan) (*structs.PlanResult, State, er
 	result.NodeUpdate = plan.NodeUpdate
 	result.NodeAllocation = plan.NodeAllocation
 	result.NodePreemptions = plan.NodePreemptions
+	result.Deployment = plan.Deployment
+	result.DeploymentUpdates = plan.DeploymentUpdates
 	result.AllocIndex = index
 
 	// Flatten evicts and allocs

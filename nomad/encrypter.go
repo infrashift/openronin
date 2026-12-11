@@ -110,25 +110,9 @@ const keyIDHeader = "kid"
 // sign it, and any error.
 func (e *Encrypter) SignClaims(claim *structs.IdentityClaims) (string, string, error) {
 
-	// If a key is rotated immediately following a leader election, plans that
-	// are in-flight may get signed before the new leader has the key. Allow for
-	// a short timeout-and-retry to avoid rejecting plans
-	keyset, err := e.activeKeySet()
+	keyset, err := e.waitForActiveKeySet()
 	if err != nil {
-		ctx, cancel := context.WithTimeout(e.srv.shutdownCtx, 5*time.Second)
-		defer cancel()
-		for {
-			select {
-			case <-ctx.Done():
-				return "", "", err
-			default:
-				time.Sleep(50 * time.Millisecond)
-				keyset, err = e.activeKeySet()
-				if keyset != nil {
-					break
-				}
-			}
-		}
+		return "", "", err
 	}
 
 	token := jwt.NewWithClaims(&jwt.SigningMethodEd25519{}, claim)
@@ -140,6 +124,41 @@ func (e *Encrypter) SignClaims(claim *structs.IdentityClaims) (string, string, e
 	}
 
 	return tokenString, keyset.rootKey.Meta.KeyID, nil
+}
+
+// activeKeyWait is the maximum time that SignClaims waits for the active key.
+const activeKeyWait = 5 * time.Second
+
+// activeKeyPoll is the time between two reads of the active key.
+const activeKeyPoll = 50 * time.Millisecond
+
+// waitForActiveKeySet returns the active keyset. A key rotation can occur
+// right after a server becomes the leader. Then the new leader can get a plan
+// before it has the new key. So the function reads the keyset again until it
+// has it, the wait time is over, or the server stops. It returns the last
+// error when it has no keyset.
+func (e *Encrypter) waitForActiveKeySet() (*keyset, error) {
+	keyset, err := e.activeKeySet()
+	if err == nil {
+		return keyset, nil
+	}
+	ctx, cancel := context.WithTimeout(e.srv.shutdownCtx, activeKeyWait)
+	defer cancel()
+	ticker := time.NewTicker(activeKeyPoll)
+	defer ticker.Stop()
+	maxTries := int(activeKeyWait / activeKeyPoll)
+	for try := 0; try < maxTries; try++ {
+		select {
+		case <-ctx.Done():
+			return nil, err
+		case <-ticker.C:
+		}
+		keyset, err = e.activeKeySet()
+		if err == nil {
+			return keyset, nil
+		}
+	}
+	return nil, err
 }
 
 // VerifyClaim accepts a previously-signed encoded claim and validates

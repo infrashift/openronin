@@ -288,7 +288,8 @@ func (d *Driver) RecoverTask(handle *drivers.TaskHandle) error {
 	}
 
 	execImpl, pluginClient, err := executor.ReattachToExecutor(plugRC,
-		d.logger.With("task_name", handle.Config.Name, "alloc_id", handle.Config.AllocID))
+		d.logger.With("task_name", handle.Config.Name, "alloc_id", handle.Config.AllocID),
+		filepath.Join(handle.Config.TaskDir().Dir, fmt.Sprintf("%s-executor.out", handle.Config.Name)))
 	if err != nil {
 		d.logger.Error("failed to reattach to executor", "error", err, "task_id", handle.Config.ID)
 		return fmt.Errorf("failed to reattach to executor: %v", err)

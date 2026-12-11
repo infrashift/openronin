@@ -275,6 +275,18 @@ type NodeScoreMeta struct {
 
 // Stub returns a list stub for the allocation
 func (a *Allocation) Stub() *AllocationListStub {
+	// The job, its type and its version can be nil, for example in a
+	// stripped allocation. Then the stub has zero values.
+	var jobType string
+	var jobVersion uint64
+	if a.Job != nil {
+		if a.Job.Type != nil {
+			jobType = *a.Job.Type
+		}
+		if a.Job.Version != nil {
+			jobVersion = *a.Job.Version
+		}
+	}
 	return &AllocationListStub{
 		ID:                    a.ID,
 		EvalID:                a.EvalID,
@@ -283,8 +295,8 @@ func (a *Allocation) Stub() *AllocationListStub {
 		NodeID:                a.NodeID,
 		NodeName:              a.NodeName,
 		JobID:                 a.JobID,
-		JobType:               *a.Job.Type,
-		JobVersion:            *a.Job.Version,
+		JobType:               jobType,
+		JobVersion:            jobVersion,
 		TaskGroup:             a.TaskGroup,
 		DesiredStatus:         a.DesiredStatus,
 		DesiredDescription:    a.DesiredDescription,

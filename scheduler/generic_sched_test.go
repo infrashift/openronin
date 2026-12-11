@@ -3234,6 +3234,11 @@ func TestServiceSched_NodeDown(t *testing.T) {
 			if tc.terminal {
 				// No plan for terminal state allocs
 				require.Len(t, h.Plans, 0)
+			} else if tc.reschedule {
+				// The only node is down, so the scheduler cannot place a new
+				// allocation. It does not stop the failed allocation, which
+				// keeps its reschedule tracker, so there is no plan.
+				require.Len(t, h.Plans, 0)
 			} else {
 				require.Len(t, h.Plans, 1)
 
@@ -3244,8 +3249,6 @@ func TestServiceSched_NodeDown(t *testing.T) {
 				outAlloc := out[0]
 				if tc.migrate {
 					require.NotEqual(t, structs.AllocClientStatusLost, outAlloc.ClientStatus)
-				} else if tc.reschedule {
-					require.Equal(t, structs.AllocClientStatusFailed, outAlloc.ClientStatus)
 				} else if tc.lost {
 					require.Equal(t, structs.AllocClientStatusLost, outAlloc.ClientStatus)
 				} else {

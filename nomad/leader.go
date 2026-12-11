@@ -418,6 +418,7 @@ func (s *Server) replicateNamespaces(stopCh chan struct{}) {
 	s.logger.Debug("starting namespace replication from authoritative region", "region", req.Region)
 
 START:
+	// semscope: allow(NASA-P10-02) Replication runs while this server is the leader. The loop ends when stopCh closes.
 	for {
 		select {
 		case <-stopCh:
@@ -439,6 +440,9 @@ START:
 
 		// Perform a two-way diff
 		delete, update := diffNamespaces(s.State(), req.MinQueryIndex, resp.Namespaces)
+		if len(delete) > 0 && !s.replicationCanDelete("namespaces") {
+			delete = nil
+		}
 
 		// Delete namespaces that should not exist
 		if len(delete) > 0 {
@@ -567,6 +571,7 @@ func (s *Server) replicateNodePools(stopCh chan struct{}) {
 	limiter := rate.NewLimiter(replicationRateLimit, int(replicationRateLimit))
 	s.logger.Debug("starting node pool replication from authoritative region", "region", req.Region)
 
+	// semscope: allow(NASA-P10-02) Replication runs while this server is the leader. The loop ends when stopCh closes.
 	for {
 		select {
 		case <-stopCh:
@@ -591,6 +596,9 @@ func (s *Server) replicateNodePools(stopCh chan struct{}) {
 
 		// Perform a two-way diff
 		delete, update := diffNodePools(s.State(), req.MinQueryIndex, resp.NodePools)
+		if len(delete) > 0 && !s.replicationCanDelete("node pools") {
+			delete = nil
+		}
 
 		// A significant amount of time could pass between the last check
 		// on whether we should stop the replication process. Therefore, do
@@ -1591,6 +1599,7 @@ func (s *Server) replicateACLPolicies(stopCh chan struct{}) {
 	s.logger.Debug("starting ACL policy replication from authoritative region", "authoritative_region", req.Region)
 
 START:
+	// semscope: allow(NASA-P10-02) Replication runs while this server is the leader. The loop ends when stopCh closes.
 	for {
 		select {
 		case <-stopCh:
@@ -1611,6 +1620,9 @@ START:
 
 			// Perform a two-way diff
 			delete, update := diffACLPolicies(s.State(), req.MinQueryIndex, resp.Policies)
+			if len(delete) > 0 && !s.replicationCanDelete("ACL policies") {
+				delete = nil
+			}
 
 			// Delete policies that should not exist
 			if len(delete) > 0 {
@@ -1889,6 +1901,7 @@ func (s *Server) replicateACLRoles(stopCh chan struct{}) {
 	// Any error encountered will use the replicationBackoffContinue function
 	// which handles replication backoff and shutdown coordination in the event
 	// of an error inside the loop.
+	// semscope: allow(NASA-P10-02) Replication runs while this server is the leader. The loop ends when stopCh closes.
 	for {
 		select {
 		case <-stopCh:
@@ -1920,6 +1933,9 @@ func (s *Server) replicateACLRoles(stopCh chan struct{}) {
 
 			// Perform a two-way diff on the ACL roles.
 			toDelete, toUpdate := diffACLRoles(s.State(), req.MinQueryIndex, resp.ACLRoles)
+			if len(toDelete) > 0 && !s.replicationCanDelete("ACL roles") {
+				toDelete = nil
+			}
 
 			// A significant amount of time could pass between the last check
 			// on whether we should stop the replication process. Therefore, do

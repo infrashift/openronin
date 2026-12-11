@@ -524,11 +524,16 @@ func (s *HTTPServer) execStreamImpl(ws *websocket.Conn, args *cstructs.AllocExec
 
 		go forwardExecInput(encoder, ws, errCh)
 
+		// semscope: allow(NASA-P10-02) The loop copies the exec output until the stream closes or gives an error.
 		for {
 			var res cstructs.StreamErrWrapper
 			err := decoder.Decode(&res)
 			if isClosedError(err) {
-				ws.WriteMessage(websocket.CloseMessage, websocket.FormatCloseMessage(websocket.CloseNormalClosure, ""))
+				// The close message can come while the input goroutine
+				// or the main goroutine writes, so use writeWSClose.
+				if closeErr := writeWSClose(ws, websocket.CloseNormalClosure, ""); closeErr != nil {
+					s.logger.Debug("cannot send the websocket close message", "error", closeErr)
+				}
 				errCh <- nil
 				return
 			}
@@ -572,8 +577,11 @@ func (s *HTTPServer) execStreamImpl(ws *websocket.Conn, args *cstructs.AllocExec
 	if isClosedError(codedErr) {
 		codedErr = nil
 	} else if codedErr != nil {
-		ws.WriteMessage(websocket.CloseMessage,
-			websocket.FormatCloseMessage(toWsCode(codedErr.Code()), codedErr.Error()))
+		// The output goroutine can still write a data message, so use
+		// writeWSClose, which is safe with a concurrent write.
+		if closeErr := writeWSClose(ws, toWsCode(codedErr.Code()), codedErr.Error()); closeErr != nil {
+			s.logger.Debug("cannot send the websocket close message", "error", closeErr)
+		}
 	}
 	ws.Close()
 
@@ -604,6 +612,7 @@ func isClosedError(err error) bool {
 // forwardExecInput forwards exec input (e.g. stdin) from websocket connection
 // to the streaming RPC connection to client
 func forwardExecInput(encoder *codec.Encoder, ws *websocket.Conn, errCh chan<- HTTPCodedError) {
+	// semscope: allow(NASA-P10-02) The loop copies the exec input until the websocket closes or gives an error.
 	for {
 		sf := &drivers.ExecTaskStreamingRequestMsg{}
 		err := ws.ReadJSON(sf)
@@ -618,7 +627,10 @@ func forwardExecInput(encoder *codec.Encoder, ws *websocket.Conn, errCh chan<- H
 
 		err = encoder.Encode(sf)
 		if err != nil {
+			// Stop after the first error. errCh has space for one error
+			// from each goroutine, so a second send can block.
 			errCh <- CodedError(500, err.Error())
+			return
 		}
 	}
 }

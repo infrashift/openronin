@@ -5,6 +5,7 @@ package taskrunner
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"sync"
 	"time"
@@ -176,13 +177,20 @@ func (tr *TaskRunner) emitHookError(err error, hookName string) {
 	tr.EmitEvent(taskEvent)
 }
 
-// prestart is used to run the runners prestart hooks.
+// errPrestartSkipped is the error of prestart when the allocation is
+// terminal. The hooks did not run, so the task must not start.
+//
+// semscope: allow(NASA-P10-06) A sentinel error must be a package value, so callers can check it with errors.Is.
+var errPrestartSkipped = errors.New("prestart hooks skipped: allocation is terminal")
+
+// prestart runs the prestart hooks of the task runner. It returns
+// errPrestartSkipped when the allocation is terminal.
 func (tr *TaskRunner) prestart() error {
 	// Determine if the allocation is terminal and we should avoid running
 	// prestart hooks.
 	if tr.shouldShutdown() {
 		tr.logger.Trace("skipping prestart hooks since allocation is terminal")
-		return nil
+		return errPrestartSkipped
 	}
 
 	if tr.logger.IsTrace() {

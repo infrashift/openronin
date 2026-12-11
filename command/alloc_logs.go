@@ -16,6 +16,7 @@ import (
 	"github.com/hashicorp/nomad/api"
 	"github.com/hashicorp/nomad/api/contexts"
 	"github.com/hashicorp/nomad/command/ui"
+	"github.com/mitchellh/cli"
 	"github.com/posener/complete"
 )
 
@@ -385,25 +386,42 @@ func (l *AllocLogsCommand) tailMultipleFiles(client *api.Client, alloc *api.Allo
 		return err
 	}
 
-	// Enter the main loop where we listen for log frames, errors, and a cancel
-	// signal. Any error at this point will result in the stream being ended,
-	// therefore should result in this command exiting. Otherwise, we would
-	// just be printing a single stream, which might be hard to notice for the
-	// user.
-	for {
+	return printLogFrames(logUI, signalCh, stdoutFrames, stdoutErrCh, stderrFrames, stderrErrCh)
+}
+
+// printLogFrames prints the frames of the stdout and stderr streams until the
+// user stops the command, a stream gives an error, or both streams close. Any
+// error ends the command, because the user can miss that only one stream
+// continues. A nil frame has no data, so the function skips it.
+func printLogFrames(
+	logUI cli.Ui, signalCh <-chan os.Signal,
+	stdoutFrames <-chan *api.StreamFrame, stdoutErrCh <-chan error,
+	stderrFrames <-chan *api.StreamFrame, stderrErrCh <-chan error,
+) error {
+	for stdoutFrames != nil || stderrFrames != nil {
 		select {
 		case <-signalCh:
 			return nil
 		case stdoutErr := <-stdoutErrCh:
-			return fmt.Errorf("received an error from stdout log stream: %v", stdoutErr)
-		case stdoutFrame := <-stdoutFrames:
-			logUI.Output(string(stdoutFrame.Data))
+			return fmt.Errorf("received an error from stdout log stream: %w", stdoutErr)
+		case frame, ok := <-stdoutFrames:
+			if !ok {
+				// A nil channel blocks, so select no longer reads it.
+				stdoutFrames = nil
+			} else if frame != nil {
+				logUI.Output(string(frame.Data))
+			}
 		case stderrErr := <-stderrErrCh:
-			return fmt.Errorf("received an error from stderr log stream: %v", stderrErr)
-		case stderrFrame := <-stderrFrames:
-			logUI.Warn(string(stderrFrame.Data))
+			return fmt.Errorf("received an error from stderr log stream: %w", stderrErr)
+		case frame, ok := <-stderrFrames:
+			if !ok {
+				stderrFrames = nil
+			} else if frame != nil {
+				logUI.Warn(string(frame.Data))
+			}
 		}
 	}
+	return nil
 }
 
 func lookupAllocTask(alloc *api.Allocation) (string, error) {

@@ -5,9 +5,16 @@ package interfaces
 
 import (
 	"context"
+	"errors"
 
 	"github.com/hashicorp/nomad/nomad/structs"
 )
+
+// ErrTaskNotRunning is the error of a lifecycle call for a task that does not
+// run, for example a task in a restart.
+//
+// semscope: allow(NASA-P10-06) A sentinel error must be a package value, so callers can check it with errors.Is.
+var ErrTaskNotRunning = errors.New("Task not running") //nolint:staticcheck // ST1005: the CLI and the tests match this text.
 
 type TaskLifecycle interface {
 	// Restart a task in place. If failure=false then the restart does not

@@ -34,7 +34,11 @@ import (
 )
 
 func init() {
-	executorFactories["LibcontainerExecutor"] = libcontainerFactory
+	// The libcontainer executor makes containers, which needs root. Without
+	// root, the shared executor tests use only the universal executor.
+	if os.Geteuid() == 0 {
+		executorFactories["LibcontainerExecutor"] = libcontainerFactory
+	}
 }
 
 var libcontainerFactory = executorFactory{

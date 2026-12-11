@@ -229,6 +229,19 @@ func destructiveResultsToNames(destructive []allocDestructiveResult) []string {
 	return names
 }
 
+// allStops returns the stops in r.stop. It also returns the previous
+// allocations that the scheduler stops when it places a new allocation
+// (allocPlaceResult.stopPrevious).
+func allStops(r *reconcileResults) []allocStopResult {
+	stops := append([]allocStopResult(nil), r.stop...)
+	for _, p := range r.place {
+		if ok, desc := p.StopPreviousAlloc(); ok {
+			stops = append(stops, allocStopResult{alloc: p.PreviousAllocation(), statusDescription: desc})
+		}
+	}
+	return stops
+}
+
 func stopResultsToNames(stop []allocStopResult) []string {
 	names := make([]string, 0, len(stop))
 	for _, s := range stop {
@@ -290,7 +303,7 @@ func assertResults(t *testing.T, r *reconcileResults, exp *resultExpectation) {
 	assertion.Len(r.attributeUpdates, exp.attributeUpdates, "Expected Attribute Updates")
 	assertion.Len(r.reconnectUpdates, exp.reconnectUpdates, "Expected Reconnect Updates")
 	assertion.Len(r.disconnectUpdates, exp.disconnectUpdates, "Expected Disconnect Updates")
-	assertion.Len(r.stop, exp.stop, "Expected Stops")
+	assertion.Len(allStops(r), exp.stop, "Expected Stops")
 	assertion.EqualValues(exp.desiredTGUpdates, r.desiredTGUpdates, "Expected Desired TG Update Annotations")
 }
 
@@ -449,7 +462,7 @@ func TestReconciler_ScaleDown_Partial(t *testing.T) {
 		},
 	})
 
-	assertNamesHaveIndexes(t, intRange(10, 19), stopResultsToNames(r.stop))
+	assertNamesHaveIndexes(t, intRange(10, 19), stopResultsToNames(allStops(r)))
 }
 
 // Tests the reconciler properly handles stopping allocations for a job that has
@@ -490,7 +503,7 @@ func TestReconciler_ScaleDown_Zero(t *testing.T) {
 		},
 	})
 
-	assertNamesHaveIndexes(t, intRange(0, 19), stopResultsToNames(r.stop))
+	assertNamesHaveIndexes(t, intRange(0, 19), stopResultsToNames(allStops(r)))
 }
 
 // Tests the reconciler properly handles stopping allocations for a job that has
@@ -533,7 +546,7 @@ func TestReconciler_ScaleDown_Zero_DuplicateNames(t *testing.T) {
 		},
 	})
 
-	assertNamesHaveIndexes(t, expectedStopped, stopResultsToNames(r.stop))
+	assertNamesHaveIndexes(t, expectedStopped, stopResultsToNames(allStops(r)))
 }
 
 // Tests the reconciler properly handles inplace upgrading allocations
@@ -657,7 +670,7 @@ func TestReconciler_Inplace_ScaleDown(t *testing.T) {
 	})
 
 	assertNamesHaveIndexes(t, intRange(0, 4), allocsToNames(r.inplaceUpdate))
-	assertNamesHaveIndexes(t, intRange(5, 9), stopResultsToNames(r.stop))
+	assertNamesHaveIndexes(t, intRange(5, 9), stopResultsToNames(allStops(r)))
 }
 
 // TestReconciler_Inplace_Rollback tests that a rollback to a previous version
@@ -726,7 +739,7 @@ func TestReconciler_Inplace_Rollback(t *testing.T) {
 
 	assert.Len(t, r.desiredFollowupEvals, 1, "expected 1 follow-up eval")
 	assertNamesHaveIndexes(t, intRange(0, 0), allocsToNames(r.inplaceUpdate))
-	assertNamesHaveIndexes(t, intRange(2, 2), stopResultsToNames(r.stop))
+	assertNamesHaveIndexes(t, intRange(2, 2), stopResultsToNames(allStops(r)))
 	assertNamesHaveIndexes(t, intRange(2, 3), placeResultsToNames(r.place))
 }
 
@@ -882,7 +895,7 @@ func TestReconciler_Destructive_ScaleDown(t *testing.T) {
 		},
 	})
 
-	assertNamesHaveIndexes(t, intRange(5, 9), stopResultsToNames(r.stop))
+	assertNamesHaveIndexes(t, intRange(5, 9), stopResultsToNames(allStops(r)))
 	assertNamesHaveIndexes(t, intRange(0, 4), destructiveResultsToNames(r.destructiveUpdate))
 }
 
@@ -932,7 +945,7 @@ func TestReconciler_LostNode(t *testing.T) {
 		},
 	})
 
-	assertNamesHaveIndexes(t, intRange(0, 1), stopResultsToNames(r.stop))
+	assertNamesHaveIndexes(t, intRange(0, 1), stopResultsToNames(allStops(r)))
 	assertNamesHaveIndexes(t, intRange(0, 1), placeResultsToNames(r.place))
 }
 
@@ -985,7 +998,7 @@ func TestReconciler_LostNode_ScaleUp(t *testing.T) {
 		},
 	})
 
-	assertNamesHaveIndexes(t, intRange(0, 1), stopResultsToNames(r.stop))
+	assertNamesHaveIndexes(t, intRange(0, 1), stopResultsToNames(allStops(r)))
 	assertNamesHaveIndexes(t, intRange(0, 1, 10, 14), placeResultsToNames(r.place))
 }
 
@@ -1037,7 +1050,7 @@ func TestReconciler_LostNode_ScaleDown(t *testing.T) {
 		},
 	})
 
-	assertNamesHaveIndexes(t, intRange(0, 1, 7, 9), stopResultsToNames(r.stop))
+	assertNamesHaveIndexes(t, intRange(0, 1, 7, 9), stopResultsToNames(allStops(r)))
 }
 
 // Tests the reconciler properly handles draining nodes with allocations
@@ -1085,7 +1098,7 @@ func TestReconciler_DrainNode(t *testing.T) {
 		},
 	})
 
-	assertNamesHaveIndexes(t, intRange(0, 1), stopResultsToNames(r.stop))
+	assertNamesHaveIndexes(t, intRange(0, 1), stopResultsToNames(allStops(r)))
 	assertNamesHaveIndexes(t, intRange(0, 1), placeResultsToNames(r.place))
 	assertPlaceResultsHavePreviousAllocs(t, 2, r.place)
 	// These should not have the reschedule field set
@@ -1141,7 +1154,7 @@ func TestReconciler_DrainNode_ScaleUp(t *testing.T) {
 		},
 	})
 
-	assertNamesHaveIndexes(t, intRange(0, 1), stopResultsToNames(r.stop))
+	assertNamesHaveIndexes(t, intRange(0, 1), stopResultsToNames(allStops(r)))
 	assertNamesHaveIndexes(t, intRange(0, 1, 10, 14), placeResultsToNames(r.place))
 	assertPlaceResultsHavePreviousAllocs(t, 2, r.place)
 	// These should not have the reschedule field set
@@ -1197,7 +1210,7 @@ func TestReconciler_DrainNode_ScaleDown(t *testing.T) {
 		},
 	})
 
-	assertNamesHaveIndexes(t, intRange(0, 2), stopResultsToNames(r.stop))
+	assertNamesHaveIndexes(t, intRange(0, 2), stopResultsToNames(allStops(r)))
 	assertNamesHaveIndexes(t, intRange(0, 0), placeResultsToNames(r.place))
 	assertPlaceResultsHavePreviousAllocs(t, 1, r.place)
 	// These should not have the reschedule field set
@@ -1246,7 +1259,7 @@ func TestReconciler_RemovedTG(t *testing.T) {
 		},
 	})
 
-	assertNamesHaveIndexes(t, intRange(0, 9), stopResultsToNames(r.stop))
+	assertNamesHaveIndexes(t, intRange(0, 9), stopResultsToNames(allStops(r)))
 	assertNamesHaveIndexes(t, intRange(0, 9), placeResultsToNames(r.place))
 }
 
@@ -1308,7 +1321,7 @@ func TestReconciler_JobStopped(t *testing.T) {
 				},
 			})
 
-			assertNamesHaveIndexes(t, intRange(0, 9), stopResultsToNames(r.stop))
+			assertNamesHaveIndexes(t, intRange(0, 9), stopResultsToNames(allStops(r)))
 		})
 	}
 }
@@ -2721,7 +2734,7 @@ func TestReconciler_CancelDeployment_JobStop(t *testing.T) {
 				},
 			})
 
-			assertNamesHaveIndexes(t, intRange(0, 9), stopResultsToNames(r.stop))
+			assertNamesHaveIndexes(t, intRange(0, 9), stopResultsToNames(allStops(r)))
 		})
 	}
 }
@@ -3280,7 +3293,7 @@ func TestReconciler_DrainNode_Canary(t *testing.T) {
 			},
 		},
 	})
-	assertNamesHaveIndexes(t, intRange(1, 1), stopResultsToNames(r.stop))
+	assertNamesHaveIndexes(t, intRange(1, 1), stopResultsToNames(allStops(r)))
 	assertNamesHaveIndexes(t, intRange(1, 1), placeResultsToNames(r.place))
 }
 
@@ -3356,7 +3369,7 @@ func TestReconciler_LostNode_Canary(t *testing.T) {
 		},
 	})
 
-	assertNamesHaveIndexes(t, intRange(1, 1), stopResultsToNames(r.stop))
+	assertNamesHaveIndexes(t, intRange(1, 1), stopResultsToNames(allStops(r)))
 	assertNamesHaveIndexes(t, intRange(1, 1), placeResultsToNames(r.place))
 }
 
@@ -3439,7 +3452,7 @@ func TestReconciler_StopOldCanaries(t *testing.T) {
 		},
 	})
 
-	assertNamesHaveIndexes(t, intRange(0, 1), stopResultsToNames(r.stop))
+	assertNamesHaveIndexes(t, intRange(0, 1), stopResultsToNames(allStops(r)))
 	assertNamesHaveIndexes(t, intRange(0, 1), placeResultsToNames(r.place))
 }
 
@@ -3702,7 +3715,7 @@ func TestReconciler_NewCanaries_ScaleDown(t *testing.T) {
 	})
 
 	assertNamesHaveIndexes(t, intRange(0, 1), placeResultsToNames(r.place))
-	assertNamesHaveIndexes(t, intRange(5, 9), stopResultsToNames(r.stop))
+	assertNamesHaveIndexes(t, intRange(5, 9), stopResultsToNames(allStops(r)))
 }
 
 // Tests the reconciler handles filling the names of partially placed canaries
@@ -3847,7 +3860,7 @@ func TestReconciler_PromoteCanaries_Unblock(t *testing.T) {
 
 	assertNoCanariesStopped(t, d, r.stop)
 	assertNamesHaveIndexes(t, intRange(2, 3), destructiveResultsToNames(r.destructiveUpdate))
-	assertNamesHaveIndexes(t, intRange(0, 1), stopResultsToNames(r.stop))
+	assertNamesHaveIndexes(t, intRange(0, 1), stopResultsToNames(allStops(r)))
 }
 
 // Tests the reconciler handles canary promotion when the canary count equals
@@ -3931,7 +3944,7 @@ func TestReconciler_PromoteCanaries_CanariesEqualCount(t *testing.T) {
 	})
 
 	assertNoCanariesStopped(t, d, r.stop)
-	assertNamesHaveIndexes(t, intRange(0, 1), stopResultsToNames(r.stop))
+	assertNamesHaveIndexes(t, intRange(0, 1), stopResultsToNames(allStops(r)))
 }
 
 // Tests the reconciler checks the health of placed allocs to determine the
@@ -4113,7 +4126,7 @@ func TestReconciler_TaintedNode_RollingUpgrade(t *testing.T) {
 
 	assertNamesHaveIndexes(t, intRange(8, 9), destructiveResultsToNames(r.destructiveUpdate))
 	assertNamesHaveIndexes(t, intRange(0, 2), placeResultsToNames(r.place))
-	assertNamesHaveIndexes(t, intRange(0, 2), stopResultsToNames(r.stop))
+	assertNamesHaveIndexes(t, intRange(0, 2), stopResultsToNames(allStops(r)))
 }
 
 // Tests the reconciler handles a failed deployment with allocs on tainted
@@ -4199,7 +4212,7 @@ func TestReconciler_FailedDeployment_TaintedNodes(t *testing.T) {
 	})
 
 	assertNamesHaveIndexes(t, intRange(0, 1), placeResultsToNames(r.place))
-	assertNamesHaveIndexes(t, intRange(0, 1), stopResultsToNames(r.stop))
+	assertNamesHaveIndexes(t, intRange(0, 1), stopResultsToNames(allStops(r)))
 }
 
 // Tests the reconciler handles a run after a deployment is complete
@@ -4414,7 +4427,7 @@ func TestReconciler_FailedDeployment_CancelCanaries(t *testing.T) {
 		},
 	})
 
-	assertNamesHaveIndexes(t, intRange(0, 1), stopResultsToNames(r.stop))
+	assertNamesHaveIndexes(t, intRange(0, 1), stopResultsToNames(allStops(r)))
 }
 
 // Test that a failed deployment and updated job works

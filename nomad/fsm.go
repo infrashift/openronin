@@ -68,6 +68,10 @@ const (
 	ACLBindingRuleSnapshot SnapshotType = 27
 	NodePoolSnapshot       SnapshotType = 28
 
+	// JobSubmissionSnapshot holds the source of a job version. Nomad 1.6.1
+	// did not write the job_submission table to the snapshot.
+	JobSubmissionSnapshot SnapshotType = 29
+
 	// NamespaceSnapshot starts at 64, because HashiCorp moved the namespace
 	// types from Nomad Enterprise.
 	NamespaceSnapshot SnapshotType = 64
@@ -1602,6 +1606,15 @@ func (n *nomadFSM) restoreImpl(old io.ReadCloser, filter *FSMFilter) error {
 				return err
 			}
 
+		case JobSubmissionSnapshot:
+			sub := new(structs.JobSubmission)
+			if err := dec.Decode(sub); err != nil {
+				return err
+			}
+			if err := restore.JobSubmissionRestore(sub); err != nil {
+				return err
+			}
+
 		default:
 			return fmt.Errorf("unrecognized snapshot type: %v", msgType)
 		}
@@ -1960,6 +1973,10 @@ func (s *nomadSnapshot) Persist(sink raft.SnapshotSink) error {
 		sink.Cancel()
 		return err
 	}
+	if err := s.persistJobSubmissions(sink, encoder); err != nil {
+		sink.Cancel()
+		return err
+	}
 	if err := s.persistDeployments(sink, encoder); err != nil {
 		sink.Cancel()
 		return err
@@ -2081,6 +2098,28 @@ func (s *nomadSnapshot) persistNodePools(sink raft.SnapshotSink,
 
 		sink.Write([]byte{byte(NodePoolSnapshot)})
 		if err := encoder.Encode(pool); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// persistJobSubmissions writes each job submission (the source of a job
+// version) to the snapshot.
+func (s *nomadSnapshot) persistJobSubmissions(sink raft.SnapshotSink, encoder *codec.Encoder) error {
+	subs, err := s.snap.JobSubmissions(memdb.NewWatchSet())
+	if err != nil {
+		return err
+	}
+	for raw := subs.Next(); raw != nil; raw = subs.Next() {
+		sub, ok := raw.(*structs.JobSubmission)
+		if !ok {
+			return fmt.Errorf("unexpected type %T in the job_submission table", raw)
+		}
+		if _, err := sink.Write([]byte{byte(JobSubmissionSnapshot)}); err != nil {
+			return err
+		}
+		if err := encoder.Encode(sub); err != nil {
 			return err
 		}
 	}

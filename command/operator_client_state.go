@@ -71,6 +71,11 @@ func (c *OperatorClientStateCommand) Run(args []string) int {
 		}
 
 		tasks := map[string]*taskState{}
+		if alloc.Job == nil || alloc.Job.LookupTaskGroup(alloc.TaskGroup) == nil {
+			c.Ui.Warn(fmt.Sprintf("allocation %s has no job or task group", allocID))
+			data[allocID] = &clientStateAlloc{Alloc: alloc, DeployStatus: deployState, Tasks: tasks}
+			continue
+		}
 		tg := alloc.Job.LookupTaskGroup(alloc.TaskGroup)
 		for _, jt := range tg.Tasks {
 			ls, rs, err := db.GetTaskRunnerState(allocID, jt.Name)
@@ -79,8 +84,11 @@ func (c *OperatorClientStateCommand) Run(args []string) int {
 				return 1
 			}
 
+			// A task that has not started yet has no local state or no
+			// task handle. Show the states that the client has.
 			var ds interface{}
-			if ls.TaskHandle == nil {
+			if ls == nil || ls.TaskHandle == nil {
+				tasks[jt.Name] = &taskState{LocalState: ls, RemoteState: rs}
 				continue
 			}
 			err = ls.TaskHandle.GetDriverState(&ds)

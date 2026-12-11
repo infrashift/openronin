@@ -214,6 +214,9 @@ func (a *Alloc) GetAllocs(args *structs.AllocsGetRequest,
 	if authErr != nil {
 		return structs.ErrPermissionDenied
 	}
+	if err := a.srv.AuthorizeAnyNode(args); err != nil {
+		return err
+	}
 	defer metrics.MeasureSince([]string{"nomad", "alloc", "get_allocs"}, time.Now())
 
 	allocs := make([]*structs.Allocation, len(args.AllocIDs))
