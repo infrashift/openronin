@@ -197,6 +197,8 @@ change it.
 
 ### Fixed
 
+- An auto revert of a deployment no longer changes the stable job version in the state store of the leader.
+- Two stopped copies of one allocation in a plan no longer overwrite the last allocation state of each other.
 - An event of `Job.Scale` no longer changes the stored scale events of the job in place. Before, older state snapshots saw the change, and a server could crash when it read the events at the same time.
 - Replication in a federated region no longer deletes namespaces, node pools, ACL policies or ACL roles when the replication token is not a management token. The list RPCs give such a token only the objects that it can read. Now replication deletes nothing and logs a warning.
 - `acl token update` now keeps the type and the global mode of the token when you do not give `-type` or `-global`. Before, the command set the type to `client` and the global mode to false.

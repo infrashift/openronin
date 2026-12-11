@@ -11637,6 +11637,9 @@ func (p *Plan) AppendStoppedAlloc(alloc *Allocation, desiredDesc, clientStatus, 
 		newAlloc.ClientStatus = clientStatus
 	}
 
+	// Copy AllocStates before the append. The shallow copy above shares the
+	// array with the original, and an append can write into that array.
+	newAlloc.AllocStates = append([]*AllocState(nil), alloc.AllocStates...)
 	newAlloc.AppendState(AllocStateFieldClientStatus, clientStatus)
 
 	if followupEvalID != "" {

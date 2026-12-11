@@ -776,15 +776,14 @@ func (w *deploymentWatcher) latestStableJob() (*structs.Job, error) {
 		return nil, err
 	}
 
-	var stable *structs.Job
+	// Return a copy. The state store owns the job objects, and the callers
+	// change the job (for example with Canonicalize).
 	for _, job := range versions {
 		if job.Stable {
-			stable = job
-			break
+			return job.Copy(), nil
 		}
 	}
-
-	return stable, nil
+	return nil, nil
 }
 
 // createBatchedUpdate creates an eval for the given index as well as updating
