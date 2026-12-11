@@ -2222,6 +2222,20 @@ OUTER:
 		default:
 		}
 
+		// A stale server can answer with an index below the index that the
+		// client saw before. Its list does not have the newer allocations,
+		// and runAllocs removes them. Ignore the answer and ask again.
+		if resp.Index < req.MinQueryIndex {
+			c.logger.Debug("ignored allocation list from a stale server",
+				"index", resp.Index, "min_index", req.MinQueryIndex)
+			select {
+			case <-time.After(c.retryIntv(getAllocRetryIntv)):
+				continue
+			case <-c.shutdownCh:
+				return
+			}
+		}
+
 		// Filter all allocations whose AllocModifyIndex was not incremented.
 		// These are the allocations who have either not been updated, or whose
 		// updates are a result of the client sending an update for the alloc.

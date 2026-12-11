@@ -197,6 +197,7 @@ change it.
 
 ### Fixed
 
+- A client no longer stops its allocations because of an old allocation list from a stale server. The client ignores a list with an index below the index it saw before. Upstream reference: GH-18269.
 - A device constraint on `${device.ids}` now limits which device instances a task gets. Before, the scheduler used the constraint only to select the device group and then gave any free instance. Upstream reference: GH-18141.
 - A template with `change_mode = "signal"` that renders again during a restart of the task no longer kills the task. The task reads the new template when it starts. Upstream reference: GH-27960.
 - A large backlog of capacity changes for blocked evaluations no longer stops Raft applies on the leader. The leader merges the changes for each node class and quota. Upstream reference: GH-27184.
