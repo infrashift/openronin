@@ -12,6 +12,14 @@ import (
 	"golang.org/x/sys/unix"
 )
 
+// Create makes a FIFO at path. The path must not exist.
+func Create(path string) error {
+	if err := mkfifo(path, 0o600); err != nil {
+		return fmt.Errorf("error creating fifo %v: %w", path, err)
+	}
+	return nil
+}
+
 // CreateAndRead creates a fifo at the given path, and returns an open function for reading.
 // For compatibility with windows, the fifo must not exist already.
 //
@@ -19,7 +27,7 @@ import (
 // so it's advised to run it in a goroutine different from reader goroutine
 func CreateAndRead(path string) (func() (io.ReadCloser, error), error) {
 	// create first
-	if err := mkfifo(path, 0600); err != nil {
+	if err := mkfifo(path, 0o600); err != nil {
 		return nil, fmt.Errorf("error creating fifo %v: %v", path, err)
 	}
 

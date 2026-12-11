@@ -34,6 +34,21 @@ The [memory concept](/metrics/per-task-helper-process-memory--01a25e54f024.md) s
   - Fixed buffers (NASA Power of 10 rule 3).
 - Keep the `alloc/logs/` files and the `alloc logs` API as they are.
 
+## Result of step 1 (2026-12-11)
+
+- The prototype `ronin-logmon` uses 1.2 MB USS and 1.5 MB PSS for each task. The `nomad logmon` plugin process uses 11.3 MB USS and 17.3 MB PSS. See [Per-task helper process memory](/metrics/per-task-helper-process-memory--01a25e54f024.md). So Phase 2d continues.
+- Only a separate binary gives this result. A new start of the agent binary runs the `init` functions of all packages before `main`, so it cannot be small.
+- The user decided: a release ships each helper as a separate binary next to `ronin` (`ronin-logmon`, and later `ronin-executor`). The agent finds a helper in the directory of its own executable. See [ADR-0025](/decisions/adr-0025-release-only-tar-gz-archives--01a261022583.md).
+
+## Design of step 2: the agent uses ronin-logmon
+
+- The agent starts the helper and writes the configuration as JSON to the standard input of the helper. Then it closes the standard input. There is no configuration file, so the task cannot change the configuration.
+- The helper copies the two FIFOs with the package `client/logmon/tasklog`. When the task closes both FIFOs, for example in a task restart, the helper opens them again and continues.
+- The helper ignores SIGPIPE, so a stop of the agent does not stop it. It stops on SIGTERM.
+- The task runner keeps the process ID and the start time of the helper in its hook state. After an agent restart, it uses the helper again only on two conditions. The process with that ID must have the same start time, and it must run the helper binary. This keeps the check of the CVE fixes for a reattach.
+- Tests use the test binary as the helper: package `logmon` runs the helper when the first argument is `ronin-logmon`.
+- Then remove the go-plugin path of `logmon`: the plugin, the gRPC protocol and the `logmon` subcommand of the agent.
+
 ## Rejected options
 
 - One log process for each node: when it stops, the FIFOs of all tasks fill and all tasks stop.

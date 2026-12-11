@@ -25,7 +25,7 @@ description: "Each release has tar.gz archives for amd64 and arm64 and a checksu
 
 - Each release has only `.tar.gz` archives. OpenRonin does not release `.deb`, `.rpm` or other packages for one type of Linux system. It does not release zip archives.
 - There is one archive for each architecture: `ronin_<version>_linux_amd64.tar.gz` and `ronin_<version>_linux_arm64.tar.gz`. The version has the SemVer and the CalVer of [ADR-0017](/decisions/adr-0017-first-release-is-v0-1-0--01a25e85a325.md).
-- Each archive holds the `ronin` binary, `LICENSE`, `README.md` and `CHANGELOG.md`.
+- Each archive holds the `ronin` binary, the helper binaries (`ronin-logmon`, and later `ronin-executor`, see [ADR-0015](/decisions/adr-0015-small-go-helpers-for-logmon-and-executor--01a25e5f2b67.md)), `LICENSE`, `README.md` and `CHANGELOG.md`. Install the helpers in the same directory as `ronin`.
 - A `SHA256SUMS` file comes with the archives.
 - A `release` target in the `Makefile` and in the `ZMakefile` makes the archives and the checksum file. See [ADR-0011](/decisions/adr-0011-build-system-and-quality-gates--01a25e197e89.md).
 - Phase 3b deletes `.release/`, after the rename in Phase 3.
