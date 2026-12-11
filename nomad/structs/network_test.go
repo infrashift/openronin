@@ -5,8 +5,6 @@ package structs
 
 import (
 	"fmt"
-	"net"
-	"reflect"
 	"testing"
 
 	"github.com/hashicorp/nomad/ci"
@@ -144,7 +142,6 @@ func TestNetworkIndex_SetNode(t *testing.T) {
 		},
 	}
 	require.NoError(t, idx.SetNode(n))
-	require.Len(t, idx.TaskNetworks, 1)
 	require.True(t, idx.UsedPorts["192.168.0.100"].Check(22))
 }
 
@@ -260,38 +257,6 @@ func TestNetworkIndex_AddReserved(t *testing.T) {
 	collide, reasons = idx.AddReserved(reserved)
 	if !collide || len(reasons) == 0 {
 		t.Fatalf("bad")
-	}
-}
-
-// XXX Reserving ports doesn't work when yielding from a CIDR block. This is
-// okay for now since we do not actually fingerprint CIDR blocks.
-func TestNetworkIndex_yieldIP(t *testing.T) {
-	ci.Parallel(t)
-
-	idx := NewNetworkIndex()
-	n := &Node{
-		NodeResources: &NodeResources{
-			Networks: []*NetworkResource{
-				{
-					Device: "eth0",
-					CIDR:   "192.168.0.100/30",
-					MBits:  1000,
-				},
-			},
-		},
-	}
-	idx.SetNode(n)
-
-	var out []string
-	idx.yieldIP(func(n *NetworkResource, ip net.IP) (stop bool) {
-		out = append(out, ip.String())
-		return
-	})
-
-	expect := []string{"192.168.0.100", "192.168.0.101",
-		"192.168.0.102", "192.168.0.103"}
-	if !reflect.DeepEqual(out, expect) {
-		t.Fatalf("bad: %v", out)
 	}
 }
 
@@ -549,7 +514,6 @@ func TestNetworkIndex_SetNode_HostNets(t *testing.T) {
 	require.NoError(t, idx.SetNode(n))
 
 	// TaskNetworks should only contain the bridge and agent network
-	require.Len(t, idx.TaskNetworks, 2)
 
 	// Ports should be used across all 4 IPs
 	require.Equal(t, 4, len(idx.UsedPorts))

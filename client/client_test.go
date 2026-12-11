@@ -1853,7 +1853,6 @@ func TestClient_updateNodeFromDriverUpdatesAll(t *testing.T) {
 	}
 }
 
-// COMPAT(0.12): remove once upgrading from 0.9.5 is no longer supported
 func TestClient_hasLocalState(t *testing.T) {
 	ci.Parallel(t)
 

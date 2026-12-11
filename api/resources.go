@@ -121,27 +121,17 @@ type NetworkResource struct {
 	DynamicPorts  []Port     `hcl:"port,block"`
 	Hostname      string     `hcl:"hostname,optional"`
 
-	// COMPAT(0.13)
-	// XXX Deprecated. Please do not use. The field will be removed in Nomad
-	// 0.13 and is only being kept to allow any references to be removed before
-	// then.
+	// MBits is not supported. The agent refuses a job that sets it. The
+	// field stays so that the agent can find the value and not ignore it.
 	MBits *int `hcl:"mbits,optional"`
 }
 
-// COMPAT(0.13)
-// XXX Deprecated. Please do not use. The method will be removed in Nomad
-// 0.13 and is only being kept to allow any references to be removed before
-// then.
+// Megabits returns the value of MBits, or zero when MBits is not set.
 func (n *NetworkResource) Megabits() int {
 	if n == nil || n.MBits == nil {
 		return 0
 	}
 	return *n.MBits
-}
-
-func (n *NetworkResource) Canonicalize() {
-	// COMPAT(0.13)
-	// Noop to maintain backwards compatibility
 }
 
 func (n *NetworkResource) HasPorts() bool {

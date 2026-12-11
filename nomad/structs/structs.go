@@ -2152,30 +2152,6 @@ func (n *Node) Canonicalize() {
 	} else if n.SchedulingEligibility == "" {
 		n.SchedulingEligibility = NodeSchedulingEligible
 	}
-
-	// COMPAT remove in 1.0
-	// In v0.12.0 we introduced a separate node specific network resource struct
-	// so we need to covert any pre 0.12 clients to the correct struct
-	if n.NodeResources != nil && n.NodeResources.NodeNetworks == nil {
-		if n.NodeResources.Networks != nil {
-			for _, nr := range n.NodeResources.Networks {
-				nnr := &NodeNetworkResource{
-					Mode:   nr.Mode,
-					Speed:  nr.MBits,
-					Device: nr.Device,
-				}
-				if nr.IP != "" {
-					nnr.Addresses = []NodeNetworkAddress{
-						{
-							Alias:   "default",
-							Address: nr.IP,
-						},
-					}
-				}
-				n.NodeResources.NodeNetworks = append(n.NodeResources.NodeNetworks, nnr)
-			}
-		}
-	}
 }
 
 func (n *Node) Copy() *Node {
@@ -2408,8 +2384,7 @@ func (r *Resources) Validate() error {
 	return mErr.ErrorOrNil()
 }
 
-// Merge merges this resource with another resource.
-// COMPAT(0.10): Remove in 0.10
+// Merge copies to r each field of other that does not have its zero value.
 func (r *Resources) Merge(other *Resources) {
 	if other.CPU != 0 {
 		r.CPU = other.CPU
@@ -2431,9 +2406,7 @@ func (r *Resources) Merge(other *Resources) {
 	}
 }
 
-// Equal Resources.
-//
-// COMPAT(0.10): Remove in 0.10
+// Equal returns true if r and o ask for the same task resources.
 func (r *Resources) Equal(o *Resources) bool {
 	if r == o {
 		return true
@@ -2449,14 +2422,10 @@ func (r *Resources) Equal(o *Resources) bool {
 		r.Devices.Equal(&o.Devices)
 }
 
-// ResourceDevices are part of Resources.
-//
-// COMPAT(0.10): Remove in 0.10.
+// ResourceDevices are the devices that a task asks for in its resources.
 type ResourceDevices []*RequestedDevice
 
-// Equal ResourceDevices as set keyed by Name.
-//
-// COMPAT(0.10): Remove in 0.10
+// Equal compares the devices as a set with the device name as the key.
 func (d *ResourceDevices) Equal(o *ResourceDevices) bool {
 	if d == o {
 		return true
@@ -2480,9 +2449,8 @@ func (d *ResourceDevices) Equal(o *ResourceDevices) bool {
 	return true
 }
 
-// Canonicalize the Resources struct.
-//
-// COMPAT(0.10): Remove in 0.10
+// Canonicalize sets an empty device list to nil, so that the scheduler sees
+// no change between an empty and a nil list.
 func (r *Resources) Canonicalize() {
 	// Ensure that an empty and nil slices are treated the same to avoid scheduling
 	// problems since we use reflect DeepEquals.
@@ -2493,8 +2461,7 @@ func (r *Resources) Canonicalize() {
 
 // MeetsMinResources returns an error if the resources specified are less than
 // the minimum allowed.
-// This is based on the minimums defined in the Resources type
-// COMPAT(0.10): Remove in 0.10
+// MinResources gives the minimums.
 func (r *Resources) MeetsMinResources() error {
 	var mErr multierror.Error
 	minResources := MinResources()
@@ -2528,8 +2495,6 @@ func (r *Resources) Copy() *Resources {
 }
 
 // GoString returns the string representation of the Resources struct.
-//
-// COMPAT(0.10): Remove in 0.10
 func (r *Resources) GoString() string {
 	return fmt.Sprintf("*%#v", *r)
 }

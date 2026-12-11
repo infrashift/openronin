@@ -67,7 +67,8 @@ func testRegisterJob(t *testing.T, s *Server, j *structs.Job) {
 	}
 }
 
-// COMPAT 0.11: Tests the older unoptimized code path for applyPlan
+// TestPlanApply_applyPlan applies a plan with full allocations in
+// NodeUpdate and NodeAllocation.
 func TestPlanApply_applyPlan(t *testing.T) {
 	ci.Parallel(t)
 

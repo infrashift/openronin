@@ -2956,7 +2956,8 @@ func TestFSM_ReconcileSummaries(t *testing.T) {
 	}
 }
 
-// COMPAT: Remove in 0.11
+// TestFSM_ReconcileParentJobSummary checks the summary of a parent job after
+// a reconcile of the job summaries.
 func TestFSM_ReconcileParentJobSummary(t *testing.T) {
 	// This test exercises code to handle https://github.com/hashicorp/nomad/issues/3886
 	ci.Parallel(t)

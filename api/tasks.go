@@ -550,9 +550,6 @@ func (g *TaskGroup) Canonicalize(job *Job) {
 	for _, a := range g.Affinities {
 		a.Canonicalize()
 	}
-	for _, n := range g.Networks {
-		n.Canonicalize()
-	}
 	for _, s := range g.Services {
 		s.Canonicalize(nil, g, job)
 	}

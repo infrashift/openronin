@@ -29,7 +29,7 @@ func TestCoreScheduler_EvalGC(t *testing.T) {
 	defer cleanupS1()
 	testutil.WaitForLeader(t, s1.RPC)
 
-	// COMPAT Remove in 0.6: Reset the FSM time table since we reconcile which sets index 0
+	// Reset the FSM time table: the reconcile of the leader sets index 0
 	s1.fsm.timetable.table = make([]TimeTableEntry, 1, 10)
 
 	// Insert "dead" eval
@@ -122,7 +122,7 @@ func TestCoreScheduler_EvalGC_ReschedulingAllocs(t *testing.T) {
 	defer cleanupS1()
 	testutil.WaitForLeader(t, s1.RPC)
 
-	// COMPAT Remove in 0.6: Reset the FSM time table since we reconcile which sets index 0
+	// Reset the FSM time table: the reconcile of the leader sets index 0
 	s1.fsm.timetable.table = make([]TimeTableEntry, 1, 10)
 
 	// Insert "dead" eval
@@ -226,7 +226,7 @@ func TestCoreScheduler_EvalGC_StoppedJob_Reschedulable(t *testing.T) {
 	defer cleanupS1()
 	testutil.WaitForLeader(t, s1.RPC)
 
-	// COMPAT Remove in 0.6: Reset the FSM time table since we reconcile which sets index 0
+	// Reset the FSM time table: the reconcile of the leader sets index 0
 	s1.fsm.timetable.table = make([]TimeTableEntry, 1, 10)
 
 	// Insert "dead" eval
@@ -306,7 +306,7 @@ func TestCoreScheduler_EvalGC_Batch(t *testing.T) {
 	defer cleanupS1()
 	testutil.WaitForLeader(t, s1.RPC)
 
-	// COMPAT Remove in 0.6: Reset the FSM time table since we reconcile which sets index 0
+	// Reset the FSM time table: the reconcile of the leader sets index 0
 	s1.fsm.timetable.table = make([]TimeTableEntry, 2, 10)
 
 	var jobModifyIdx uint64 = 1000
@@ -620,7 +620,7 @@ func TestCoreScheduler_EvalGC_Partial(t *testing.T) {
 	defer cleanupS1()
 	testutil.WaitForLeader(t, s1.RPC)
 
-	// COMPAT Remove in 0.6: Reset the FSM time table since we reconcile which sets index 0
+	// Reset the FSM time table: the reconcile of the leader sets index 0
 	s1.fsm.timetable.table = make([]TimeTableEntry, 1, 10)
 
 	// Insert "dead" eval
@@ -744,7 +744,7 @@ func TestCoreScheduler_EvalGC_Force(t *testing.T) {
 			defer cleanup()
 			testutil.WaitForLeader(t, server.RPC)
 
-			// COMPAT Remove in 0.6: Reset the FSM time table since we reconcile which sets index 0
+			// Reset the FSM time table: the reconcile of the leader sets index 0
 			server.fsm.timetable.table = make([]TimeTableEntry, 1, 10)
 
 			// Insert "dead" eval
@@ -827,7 +827,7 @@ func TestCoreScheduler_NodeGC(t *testing.T) {
 			defer cleanup()
 			testutil.WaitForLeader(t, server.RPC)
 
-			// COMPAT Remove in 0.6: Reset the FSM time table since we reconcile which sets index 0
+			// Reset the FSM time table: the reconcile of the leader sets index 0
 			server.fsm.timetable.table = make([]TimeTableEntry, 1, 10)
 
 			// Insert "dead" node
@@ -877,7 +877,7 @@ func TestCoreScheduler_NodeGC_TerminalAllocs(t *testing.T) {
 	defer cleanupS1()
 	testutil.WaitForLeader(t, s1.RPC)
 
-	// COMPAT Remove in 0.6: Reset the FSM time table since we reconcile which sets index 0
+	// Reset the FSM time table: the reconcile of the leader sets index 0
 	s1.fsm.timetable.table = make([]TimeTableEntry, 1, 10)
 
 	// Insert "dead" node
@@ -933,7 +933,7 @@ func TestCoreScheduler_NodeGC_RunningAllocs(t *testing.T) {
 	defer cleanupS1()
 	testutil.WaitForLeader(t, s1.RPC)
 
-	// COMPAT Remove in 0.6: Reset the FSM time table since we reconcile which sets index 0
+	// Reset the FSM time table: the reconcile of the leader sets index 0
 	s1.fsm.timetable.table = make([]TimeTableEntry, 1, 10)
 
 	// Insert "dead" node
@@ -991,7 +991,7 @@ func TestCoreScheduler_NodeGC_Force(t *testing.T) {
 	defer cleanupS1()
 	testutil.WaitForLeader(t, s1.RPC)
 
-	// COMPAT Remove in 0.6: Reset the FSM time table since we reconcile which sets index 0
+	// Reset the FSM time table: the reconcile of the leader sets index 0
 	s1.fsm.timetable.table = make([]TimeTableEntry, 1, 10)
 
 	// Insert "dead" node
@@ -1035,7 +1035,7 @@ func TestCoreScheduler_JobGC_OutstandingEvals(t *testing.T) {
 	defer cleanupS1()
 	testutil.WaitForLeader(t, s1.RPC)
 
-	// COMPAT Remove in 0.6: Reset the FSM time table since we reconcile which sets index 0
+	// Reset the FSM time table: the reconcile of the leader sets index 0
 	s1.fsm.timetable.table = make([]TimeTableEntry, 1, 10)
 
 	// Insert job.
@@ -1159,7 +1159,7 @@ func TestCoreScheduler_JobGC_OutstandingAllocs(t *testing.T) {
 	defer cleanupS1()
 	testutil.WaitForLeader(t, s1.RPC)
 
-	// COMPAT Remove in 0.6: Reset the FSM time table since we reconcile which sets index 0
+	// Reset the FSM time table: the reconcile of the leader sets index 0
 	s1.fsm.timetable.table = make([]TimeTableEntry, 1, 10)
 
 	// Insert job.
@@ -1305,7 +1305,7 @@ func TestCoreScheduler_JobGC_OneShot(t *testing.T) {
 	defer cleanupS1()
 	testutil.WaitForLeader(t, s1.RPC)
 
-	// COMPAT Remove in 0.6: Reset the FSM time table since we reconcile which sets index 0
+	// Reset the FSM time table: the reconcile of the leader sets index 0
 	s1.fsm.timetable.table = make([]TimeTableEntry, 1, 10)
 
 	// Insert job.
@@ -1418,7 +1418,7 @@ func TestCoreScheduler_JobGC_Stopped(t *testing.T) {
 	defer cleanupS1()
 	testutil.WaitForLeader(t, s1.RPC)
 
-	// COMPAT Remove in 0.6: Reset the FSM time table since we reconcile which sets index 0
+	// Reset the FSM time table: the reconcile of the leader sets index 0
 	s1.fsm.timetable.table = make([]TimeTableEntry, 1, 10)
 
 	// Insert job.
@@ -1526,7 +1526,7 @@ func TestCoreScheduler_JobGC_Force(t *testing.T) {
 			defer cleanup()
 			testutil.WaitForLeader(t, server.RPC)
 
-			// COMPAT Remove in 0.6: Reset the FSM time table since we reconcile which sets index 0
+			// Reset the FSM time table: the reconcile of the leader sets index 0
 			server.fsm.timetable.table = make([]TimeTableEntry, 1, 10)
 
 			// Insert job.
@@ -1591,7 +1591,7 @@ func TestCoreScheduler_JobGC_Parameterized(t *testing.T) {
 	defer cleanupS1()
 	testutil.WaitForLeader(t, s1.RPC)
 
-	// COMPAT Remove in 0.6: Reset the FSM time table since we reconcile which sets index 0
+	// Reset the FSM time table: the reconcile of the leader sets index 0
 	s1.fsm.timetable.table = make([]TimeTableEntry, 1, 10)
 
 	// Insert a parameterized job.
@@ -1671,7 +1671,7 @@ func TestCoreScheduler_JobGC_Periodic(t *testing.T) {
 	defer cleanupS1()
 	testutil.WaitForLeader(t, s1.RPC)
 
-	// COMPAT Remove in 0.6: Reset the FSM time table since we reconcile which sets index 0
+	// Reset the FSM time table: the reconcile of the leader sets index 0
 	s1.fsm.timetable.table = make([]TimeTableEntry, 1, 10)
 
 	// Insert a parameterized job.
@@ -1746,7 +1746,7 @@ func TestCoreScheduler_DeploymentGC(t *testing.T) {
 	testutil.WaitForLeader(t, s1.RPC)
 	assert := assert.New(t)
 
-	// COMPAT Remove in 0.6: Reset the FSM time table since we reconcile which sets index 0
+	// Reset the FSM time table: the reconcile of the leader sets index 0
 	s1.fsm.timetable.table = make([]TimeTableEntry, 1, 10)
 
 	// Insert an active, terminal, and terminal with allocations deployment
@@ -1804,7 +1804,7 @@ func TestCoreScheduler_DeploymentGC_Force(t *testing.T) {
 			testutil.WaitForLeader(t, server.RPC)
 			assert := assert.New(t)
 
-			// COMPAT Remove in 0.6: Reset the FSM time table since we reconcile which sets index 0
+			// Reset the FSM time table: the reconcile of the leader sets index 0
 			server.fsm.timetable.table = make([]TimeTableEntry, 1, 10)
 
 			// Insert terminal and active deployment
@@ -1842,7 +1842,7 @@ func TestCoreScheduler_PartitionEvalReap(t *testing.T) {
 	defer cleanupS1()
 	testutil.WaitForLeader(t, s1.RPC)
 
-	// COMPAT Remove in 0.6: Reset the FSM time table since we reconcile which sets index 0
+	// Reset the FSM time table: the reconcile of the leader sets index 0
 	s1.fsm.timetable.table = make([]TimeTableEntry, 1, 10)
 
 	// Create a core scheduler
@@ -1884,7 +1884,7 @@ func TestCoreScheduler_PartitionDeploymentReap(t *testing.T) {
 	defer cleanupS1()
 	testutil.WaitForLeader(t, s1.RPC)
 
-	// COMPAT Remove in 0.6: Reset the FSM time table since we reconcile which sets index 0
+	// Reset the FSM time table: the reconcile of the leader sets index 0
 	s1.fsm.timetable.table = make([]TimeTableEntry, 1, 10)
 
 	// Create a core scheduler

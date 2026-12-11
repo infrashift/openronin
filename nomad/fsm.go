@@ -1346,7 +1346,7 @@ func (n *nomadFSM) restoreImpl(old io.ReadCloser, filter *FSMFilter) error {
 				return err
 			}
 			if filter.Include(node) {
-				node.Canonicalize() // Handle upgrade paths
+				node.Canonicalize() // Set the default node pool and eligibility
 				if err := restore.NodeRestore(node); err != nil {
 					return err
 				}

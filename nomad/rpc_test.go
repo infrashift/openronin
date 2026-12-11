@@ -509,7 +509,6 @@ func TestRPC_streamingRpcConn_goodMethod_TLS(t *testing.T) {
 	require.True(structs.IsErrUnknownAllocation(result.Error))
 }
 
-// COMPAT: Remove in 0.10
 // This is a very low level test to assert that the V2 handling works. It is
 // making manual RPC calls since no helpers exist at this point since we are
 // only implementing support for v2 but not using it yet. In the future we can

@@ -99,7 +99,6 @@ func TestStateStore_Blocking_MinQuery(t *testing.T) {
 	}
 }
 
-// COMPAT 0.11: Uses AllocUpdateRequest.Alloc
 // This test checks that:
 // 1) The job is denormalized
 // 2) Allocations are created

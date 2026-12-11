@@ -140,9 +140,8 @@ func (c *Client) applyNodeUpdatesFromDriver(name string, info *structs.DriverInf
 		}
 	}
 
-	// COMPAT Remove in Nomad 0.10
-	// We maintain the driver enabled attribute until all drivers expose
-	// their attributes as DriverInfo
+	// Set the attribute driver.<name> to 1 when the client detects the
+	// driver. Job constraints can use this attribute.
 	driverName := fmt.Sprintf("driver.%s", name)
 	if info.Detected {
 		node.Attributes[driverName] = "1"

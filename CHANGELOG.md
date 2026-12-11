@@ -159,6 +159,8 @@ change it.
 - The client metrics `client.allocated.network` and
   `client.unallocated.network`. They showed bandwidth that the scheduler did
   not use.
+- The method `NetworkResource.Canonicalize` of the Go `api` package. It did
+  nothing.
 - The scheduler does not accept a `driver.<name>` node attribute without the
   driver information of the node. Nodes have sent driver information since
   Nomad 0.8.
