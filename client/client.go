@@ -3028,14 +3028,6 @@ func (c *Client) setGaugeForAllocationStats(nodeID string, baseLabels []metrics.
 	metrics.SetGaugeWithLabels([]string{"client", "allocated", "disk"}, float32(allocated.Shared.DiskMB), baseLabels)
 	metrics.SetGaugeWithLabels([]string{"client", "allocated", "cpu"}, float32(allocated.Flattened.Cpu.CpuShares), baseLabels)
 
-	for _, n := range allocated.Flattened.Networks {
-		labels := append(baseLabels, metrics.Label{ //nolint:gocritic
-			Name:  "device",
-			Value: n.Device,
-		})
-		metrics.SetGaugeWithLabels([]string{"client", "allocated", "network"}, float32(n.MBits), labels)
-	}
-
 	// Emit unallocated
 	unallocatedMem := total.Memory.MemoryMB - res.Memory.MemoryMB - allocated.Flattened.Memory.MemoryMB
 	unallocatedDisk := total.Disk.DiskMB - res.Disk.DiskMB - allocated.Shared.DiskMB
@@ -3044,23 +3036,6 @@ func (c *Client) setGaugeForAllocationStats(nodeID string, baseLabels []metrics.
 	metrics.SetGaugeWithLabels([]string{"client", "unallocated", "memory"}, float32(unallocatedMem), baseLabels)
 	metrics.SetGaugeWithLabels([]string{"client", "unallocated", "disk"}, float32(unallocatedDisk), baseLabels)
 	metrics.SetGaugeWithLabels([]string{"client", "unallocated", "cpu"}, float32(unallocatedCpu), baseLabels)
-
-	totalComparable := total.Comparable()
-	for _, n := range totalComparable.Flattened.Networks {
-		// Determined the used resources
-		var usedMbits int
-		totalIdx := allocated.Flattened.Networks.NetIndex(n)
-		if totalIdx != -1 {
-			usedMbits = allocated.Flattened.Networks[totalIdx].MBits
-		}
-
-		unallocatedMbits := n.MBits - usedMbits
-		labels := append(baseLabels, metrics.Label{ //nolint:gocritic
-			Name:  "device",
-			Value: n.Device,
-		})
-		metrics.SetGaugeWithLabels([]string{"client", "unallocated", "network"}, float32(unallocatedMbits), labels)
-	}
 }
 
 // No labels are required so we emit with only a key/value syntax
@@ -3125,8 +3100,8 @@ func (c *Client) labels() []metrics.Label {
 }
 
 // getAllocatedResources returns the sum of the resources of the allocations
-// that are not terminal. The flattened sum has no networks, so the client
-// does not send bandwidth metrics for the allocations.
+// that are not terminal. The flattened sum has no networks: the client sends
+// no bandwidth metrics.
 func (c *Client) getAllocatedResources() *structs.ComparableResources {
 	var allocated structs.ComparableResources
 	for _, ar := range c.getAllocRunners() {

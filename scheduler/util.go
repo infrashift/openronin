@@ -450,10 +450,6 @@ func networkUpdated(netA, netB []*structs.NetworkResource) comparison {
 			return difference("network mode", an.Mode, bn.Mode)
 		}
 
-		if an.MBits != bn.MBits {
-			return difference("network mbits", an.MBits, bn.MBits)
-		}
-
 		if an.Hostname != bn.Hostname {
 			return difference("network hostname", an.Hostname, bn.Hostname)
 		}

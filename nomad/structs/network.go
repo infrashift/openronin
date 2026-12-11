@@ -9,7 +9,6 @@ import (
 	"net"
 	"sync"
 
-	"golang.org/x/exp/maps"
 	"golang.org/x/exp/slices"
 )
 
@@ -64,10 +63,6 @@ type NetworkIndex struct {
 	// }
 	UsedPorts map[string]Bitmap
 
-	// Deprecated bandwidth fields
-	AvailBandwidth map[string]int // Bandwidth by device
-	UsedBandwidth  map[string]int // Bandwidth by device
-
 	MinDynamicPort int // The smallest dynamic port generated
 	MaxDynamicPort int // The largest dynamic port generated
 }
@@ -77,8 +72,6 @@ func NewNetworkIndex() *NetworkIndex {
 	return &NetworkIndex{
 		HostNetworks:   make(map[string][]NodeNetworkAddress),
 		UsedPorts:      make(map[string]Bitmap),
-		AvailBandwidth: make(map[string]int),
-		UsedBandwidth:  make(map[string]int),
 		MinDynamicPort: DefaultMinDynamicPort,
 		MaxDynamicPort: DefaultMaxDynamicPort,
 	}
@@ -111,21 +104,11 @@ func (idx *NetworkIndex) Copy() *NetworkIndex {
 	c.TaskNetworks = copyNetworkResources(idx.TaskNetworks)
 	c.GroupNetworks = copyNodeNetworks(idx.GroupNetworks)
 	c.HostNetworks = copyAvailAddresses(idx.HostNetworks)
-	if idx.AvailBandwidth != nil && len(idx.AvailBandwidth) == 0 {
-		c.AvailBandwidth = make(map[string]int)
-	} else {
-		c.AvailBandwidth = maps.Clone(idx.AvailBandwidth)
-	}
 	if len(idx.UsedPorts) > 0 {
 		c.UsedPorts = make(map[string]Bitmap, len(idx.UsedPorts))
 		for k, v := range idx.UsedPorts {
 			c.UsedPorts[k], _ = v.Copy()
 		}
-	}
-	if idx.UsedBandwidth != nil && len(idx.UsedBandwidth) == 0 {
-		c.UsedBandwidth = make(map[string]int)
-	} else {
-		c.UsedBandwidth = maps.Clone(idx.UsedBandwidth)
 	}
 
 	return c
@@ -181,18 +164,6 @@ func (idx *NetworkIndex) Release() {
 	for _, b := range idx.UsedPorts {
 		bitmapPool.Put(b)
 	}
-}
-
-// Overcommitted checks if the network is overcommitted
-func (idx *NetworkIndex) Overcommitted() bool {
-	// TODO remove since bandwidth is deprecated
-	/*for device, used := range idx.UsedBandwidth {
-		avail := idx.AvailBandwidth[device]
-		if used > avail {
-			return true
-		}
-	}*/
-	return false
 }
 
 // SetNode is used to initialize a node's network index with available IPs,
@@ -253,7 +224,6 @@ func (idx *NetworkIndex) SetNode(node *Node) error {
 	for _, n := range taskNetworks {
 		if n.Device != "" {
 			idx.TaskNetworks = append(idx.TaskNetworks, n)
-			idx.AvailBandwidth[n.Device] = n.MBits
 
 			// Reserve ports
 			used := idx.getUsedPortsFor(n.IP)
@@ -373,8 +343,6 @@ func (idx *NetworkIndex) AddReserved(n *NetworkResource) (collide bool, reasons 
 		}
 	}
 
-	// Add the bandwidth
-	idx.UsedBandwidth[n.Device] += n.MBits
 	return
 }
 

@@ -1527,6 +1527,15 @@ func TestTaskGroupNetwork_Validate(t *testing.T) {
 	}{
 		{
 			TG: &TaskGroup{
+				Name: "group-mbits-refused",
+				Networks: Networks{
+					&NetworkResource{MBits: 100},
+				},
+			},
+			ErrContains: "mbits is not supported",
+		},
+		{
+			TG: &TaskGroup{
 				Name: "group-static-value-ok",
 				Networks: Networks{
 					&NetworkResource{

@@ -202,6 +202,7 @@ func (iter *BinPackIterator) SetSchedulerConfiguration(schedConfig *structs.Sche
 
 func (iter *BinPackIterator) Next() *RankedNode {
 OUTER:
+	// semscope: allow(NASA-P10-02) The loop ends when the source iterator has no more nodes. The list of nodes is finite.
 	for {
 		// Get the next potential option
 		option := iter.source.Next()
@@ -317,7 +318,7 @@ OUTER:
 				// Look for preemptible allocations to satisfy the network resource for this task
 				preemptor.SetCandidates(proposed)
 
-				netPreemptions := preemptor.PreemptForNetwork(ask, netIdx)
+				netPreemptions := preemptor.PreemptForNetwork(ask)
 				if netPreemptions == nil {
 					iter.ctx.Logger().Named("binpack").Debug("preemption not possible ", "network_resource", ask)
 					netIdx.Release()

@@ -6600,6 +6600,10 @@ func (tg *TaskGroup) validateNetworks() error {
 	staticPortsIndex := make(map[string]map[int]string)
 
 	for _, net := range tg.Networks {
+		// The scheduler does not track bandwidth.
+		if net.MBits != 0 {
+			mErr.Errors = append(mErr.Errors, errors.New("mbits is not supported: remove mbits from the network block"))
+		}
 		for _, port := range append(net.ReservedPorts, net.DynamicPorts...) {
 			if other, ok := portLabels[port.Label]; ok {
 				mErr.Errors = append(mErr.Errors, fmt.Errorf("Port label %s already in use by %s", port.Label, other))
@@ -6830,11 +6834,6 @@ func (tg *TaskGroup) Warnings(j *Job) error {
 				fmt.Errorf("Update max parallel count is greater than task group count (%d > %d). "+
 					"A destructive change would result in the simultaneous replacement of all allocations.", u.MaxParallel, tg.Count))
 		}
-	}
-
-	// Check for mbits network field
-	if len(tg.Networks) > 0 && tg.Networks[0].MBits > 0 {
-		mErr.Errors = append(mErr.Errors, fmt.Errorf("mbits has been deprecated as of Nomad 0.12.0. Please remove mbits from the network block"))
 	}
 
 	for _, t := range tg.Tasks {

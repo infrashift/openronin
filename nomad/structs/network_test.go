@@ -122,50 +122,6 @@ func TestNetworkIndex_Copy(t *testing.T) {
 	require.NotEqual(t, netIdx, netIdxCopy)
 }
 
-func TestNetworkIndex_Overcommitted(t *testing.T) {
-	t.Skip()
-	ci.Parallel(t)
-	idx := NewNetworkIndex()
-
-	// Consume some network
-	reserved := &NetworkResource{
-		Device:        "eth0",
-		IP:            "192.168.0.100",
-		MBits:         505,
-		ReservedPorts: []Port{{"one", 8000, 0, ""}, {"two", 9000, 0, ""}},
-	}
-	collide, reasons := idx.AddReserved(reserved)
-	if collide || len(reasons) != 0 {
-		t.Fatalf("bad")
-	}
-	if !idx.Overcommitted() {
-		t.Fatalf("have no resources")
-	}
-
-	// Add resources
-	n := &Node{
-		NodeResources: &NodeResources{
-			Networks: []*NetworkResource{
-				{
-					Device: "eth0",
-					CIDR:   "192.168.0.100/32",
-					MBits:  1000,
-				},
-			},
-		},
-	}
-	idx.SetNode(n)
-	if idx.Overcommitted() {
-		t.Fatalf("have resources")
-	}
-
-	// Double up our usage
-	idx.AddReserved(reserved)
-	if !idx.Overcommitted() {
-		t.Fatalf("should be overcommitted")
-	}
-}
-
 func TestNetworkIndex_SetNode(t *testing.T) {
 	ci.Parallel(t)
 
@@ -189,7 +145,6 @@ func TestNetworkIndex_SetNode(t *testing.T) {
 	}
 	require.NoError(t, idx.SetNode(n))
 	require.Len(t, idx.TaskNetworks, 1)
-	require.Equal(t, 1000, idx.AvailBandwidth["eth0"])
 	require.True(t, idx.UsedPorts["192.168.0.100"].Check(22))
 }
 
@@ -294,9 +249,6 @@ func TestNetworkIndex_AddReserved(t *testing.T) {
 		t.Fatalf("bad")
 	}
 
-	if idx.UsedBandwidth["eth0"] != 20 {
-		t.Fatalf("Bad")
-	}
 	if !idx.UsedPorts["192.168.0.100"].Check(8000) {
 		t.Fatalf("Bad")
 	}

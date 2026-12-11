@@ -153,6 +153,12 @@ change it.
   allocation are in `AllocatedResources.Shared.Ports`.
 - The `Addresses` column of the task resources table of `alloc status`. The
   "Allocation Addresses" table shows the ports of the allocation.
+- Bandwidth as a resource of the scheduler. The agent refuses a job that sets
+  `mbits` in a `network` block of a group. Nomad 0.12 deprecated `mbits`, and
+  Nomad 1.6.1 did not use bandwidth to place an allocation.
+- The client metrics `client.allocated.network` and
+  `client.unallocated.network`. They showed bandwidth that the scheduler did
+  not use.
 - The scheduler does not accept a `driver.<name>` node attribute without the
   driver information of the node. Nodes have sent driver information since
   Nomad 0.8.
