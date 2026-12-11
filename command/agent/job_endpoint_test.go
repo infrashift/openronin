@@ -4,6 +4,8 @@
 package agent
 
 import (
+	"context"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"reflect"
@@ -2514,25 +2516,6 @@ func TestJobs_ApiJobToStructsJob(t *testing.T) {
 						Resources: &api.Resources{
 							CPU:      pointer.Of(100),
 							MemoryMB: pointer.Of(10),
-							Networks: []*api.NetworkResource{
-								{
-									IP:       "10.10.11.1",
-									MBits:    pointer.Of(10),
-									Hostname: "foobar",
-									ReservedPorts: []api.Port{
-										{
-											Label: "http",
-											Value: 80,
-										},
-									},
-									DynamicPorts: []api.Port{
-										{
-											Label: "ssh",
-											Value: 2000,
-										},
-									},
-								},
-							},
 							Devices: []*api.RequestedDevice{
 								{
 									Name:  "nvidia/gpu",
@@ -2920,25 +2903,6 @@ func TestJobs_ApiJobToStructsJob(t *testing.T) {
 						Resources: &structs.Resources{
 							CPU:      100,
 							MemoryMB: 10,
-							Networks: []*structs.NetworkResource{
-								{
-									IP:       "10.10.11.1",
-									MBits:    10,
-									Hostname: "foobar",
-									ReservedPorts: []structs.Port{
-										{
-											Label: "http",
-											Value: 80,
-										},
-									},
-									DynamicPorts: []structs.Port{
-										{
-											Label: "ssh",
-											Value: 2000,
-										},
-									},
-								},
-							},
 							Devices: []*structs.RequestedDevice{
 								{
 									Name:  "nvidia/gpu",
@@ -3105,24 +3069,6 @@ func TestJobs_ApiJobToStructsJob(t *testing.T) {
 						Resources: &api.Resources{
 							CPU:      pointer.Of(100),
 							MemoryMB: pointer.Of(10),
-							Networks: []*api.NetworkResource{
-								{
-									IP:    "10.10.11.1",
-									MBits: pointer.Of(10),
-									ReservedPorts: []api.Port{
-										{
-											Label: "http",
-											Value: 80,
-										},
-									},
-									DynamicPorts: []api.Port{
-										{
-											Label: "ssh",
-											Value: 2000,
-										},
-									},
-								},
-							},
 						},
 						Meta: map[string]string{
 							"lol": "code",
@@ -3226,24 +3172,6 @@ func TestJobs_ApiJobToStructsJob(t *testing.T) {
 						Resources: &structs.Resources{
 							CPU:      100,
 							MemoryMB: 10,
-							Networks: []*structs.NetworkResource{
-								{
-									IP:    "10.10.11.1",
-									MBits: 10,
-									ReservedPorts: []structs.Port{
-										{
-											Label: "http",
-											Value: 80,
-										},
-									},
-									DynamicPorts: []structs.Port{
-										{
-											Label: "ssh",
-											Value: 2000,
-										},
-									},
-								},
-							},
 						},
 						RestartPolicy: &structs.RestartPolicy{
 							Interval: 1 * time.Second,
@@ -3828,5 +3756,38 @@ func TestConversion_ApiConsulConnectToStructs(t *testing.T) {
 		}, ApiConsulConnectToStructs(&api.ConsulConnect{
 			Native: true,
 		}))
+	})
+}
+
+// TestHTTP_Jobs_TaskNetworkRefused asserts that the register, plan and job
+// check endpoints refuse a job with a network block in task resources.
+func TestHTTP_Jobs_TaskNetworkRefused(t *testing.T) {
+	ci.Parallel(t)
+	httpTest(t, nil, func(s *TestAgent) {
+		job := MockJob()
+		job.TaskGroups[0].Tasks[0].Resources.Networks = []*api.NetworkResource{{
+			DynamicPorts: []api.Port{{Label: "http"}},
+		}}
+
+		requests := []struct {
+			path string
+			body interface{}
+			call func(http.ResponseWriter, *http.Request) (interface{}, error)
+		}{
+			{"/v1/jobs", api.JobRegisterRequest{Job: job}, s.Server.JobsRequest},
+			{"/v1/job/" + *job.ID + "/plan", api.JobPlanRequest{Job: job}, s.Server.JobSpecificRequest},
+			{"/v1/validate/job", api.JobValidateRequest{Job: job}, s.Server.ValidateJobRequest},
+		}
+		for _, r := range requests {
+			req, err := http.NewRequestWithContext(context.Background(), http.MethodPut, r.path, encodeReq(r.body))
+			must.NoError(t, err)
+
+			_, err = r.call(httptest.NewRecorder(), req)
+			must.ErrorContains(t, err, "move the network block to the group", must.Sprint(r.path))
+
+			var codedErr HTTPCodedError
+			must.True(t, errors.As(err, &codedErr), must.Sprint(r.path))
+			must.Eq(t, http.StatusBadRequest, codedErr.Code(), must.Sprint(r.path))
+		}
 	})
 }

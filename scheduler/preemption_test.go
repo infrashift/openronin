@@ -156,6 +156,7 @@ func TestPreemption(t *testing.T) {
 		nodeReservedCapacity *structs.NodeReservedResources
 		nodeCapacity         *structs.NodeResources
 		resourceAsk          *structs.Resources
+		networkAsk           *structs.NetworkResource
 		jobPriority          int
 		currentPreemptions   []*structs.Allocation
 		preemptedAllocIDs    map[string]struct{}
@@ -279,6 +280,19 @@ func TestPreemption(t *testing.T) {
 		},
 	}
 
+	// hostNetworkNodeResources has a host network, so that the scheduler can
+	// give group network ports on the node.
+	hostNetworkNodeResources := defaultNodeResources.Copy()
+	hostNetworkNodeResources.NodeNetworks = []*structs.NodeNetworkResource{{
+		Mode:   "host",
+		Device: "eth0",
+		Addresses: []structs.NodeNetworkAddress{{
+			Family:  structs.NodeNetworkAF_IPv4,
+			Alias:   "default",
+			Address: "192.168.0.100",
+		}},
+	}}
+
 	reservedNodeResources := &structs.NodeReservedResources{
 		Cpu: structs.NodeReservedCpuResources{
 			CpuShares: 100,
@@ -292,701 +306,6 @@ func TestPreemption(t *testing.T) {
 	}
 
 	testCases := []testCase{
-		{
-			desc: "No preemption because existing allocs are not low priority",
-			currentAllocations: []*structs.Allocation{
-				createAlloc(allocIDs[0], highPrioJob, &structs.Resources{
-					CPU:      3200,
-					MemoryMB: 7256,
-					DiskMB:   4 * 1024,
-					Networks: []*structs.NetworkResource{
-						{
-							Device: "eth0",
-							IP:     "192.168.0.100",
-							MBits:  50,
-						},
-					},
-				})},
-			nodeReservedCapacity: reservedNodeResources,
-			nodeCapacity:         defaultNodeResources,
-			jobPriority:          100,
-			resourceAsk: &structs.Resources{
-				CPU:      2000,
-				MemoryMB: 256,
-				DiskMB:   4 * 1024,
-				Networks: []*structs.NetworkResource{
-					{
-						Device:        "eth0",
-						IP:            "192.168.0.100",
-						ReservedPorts: []structs.Port{{Label: "ssh", Value: 22}},
-						MBits:         1,
-					},
-				},
-			},
-		},
-		{
-			desc: "Preempting low priority allocs not enough to meet resource ask",
-			currentAllocations: []*structs.Allocation{
-				createAlloc(allocIDs[0], lowPrioJob, &structs.Resources{
-					CPU:      3200,
-					MemoryMB: 7256,
-					DiskMB:   4 * 1024,
-					Networks: []*structs.NetworkResource{
-						{
-							Device: "eth0",
-							IP:     "192.168.0.100",
-							MBits:  50,
-						},
-					},
-				})},
-			nodeReservedCapacity: reservedNodeResources,
-			nodeCapacity:         defaultNodeResources,
-			jobPriority:          100,
-			resourceAsk: &structs.Resources{
-				CPU:      4000,
-				MemoryMB: 8192,
-				DiskMB:   4 * 1024,
-				Networks: []*structs.NetworkResource{
-					{
-						Device:        "eth0",
-						IP:            "192.168.0.100",
-						ReservedPorts: []structs.Port{{Label: "ssh", Value: 22}},
-						MBits:         1,
-					},
-				},
-			},
-		},
-		{
-			desc: "preemption impossible - static port needed is used by higher priority alloc",
-			currentAllocations: []*structs.Allocation{
-				createAlloc(allocIDs[0], highPrioJob, &structs.Resources{
-					CPU:      1200,
-					MemoryMB: 2256,
-					DiskMB:   4 * 1024,
-					Networks: []*structs.NetworkResource{
-						{
-							Device: "eth0",
-							IP:     "192.168.0.100",
-							MBits:  150,
-						},
-					},
-				}),
-				createAlloc(allocIDs[1], highPrioJob, &structs.Resources{
-					CPU:      200,
-					MemoryMB: 256,
-					DiskMB:   4 * 1024,
-					Networks: []*structs.NetworkResource{
-						{
-							Device: "eth0",
-							IP:     "192.168.0.200",
-							MBits:  600,
-							ReservedPorts: []structs.Port{
-								{
-									Label: "db",
-									Value: 88,
-								},
-							},
-						},
-					},
-				}),
-			},
-			nodeReservedCapacity: reservedNodeResources,
-			nodeCapacity:         defaultNodeResources,
-			jobPriority:          100,
-			resourceAsk: &structs.Resources{
-				CPU:      600,
-				MemoryMB: 1000,
-				DiskMB:   25 * 1024,
-				Networks: []*structs.NetworkResource{
-					{
-						Device: "eth0",
-						IP:     "192.168.0.100",
-						MBits:  700,
-						ReservedPorts: []structs.Port{
-							{
-								Label: "db",
-								Value: 88,
-							},
-						},
-					},
-				},
-			},
-		},
-		{
-			desc: "preempt only from device that has allocation with unused reserved port",
-			currentAllocations: []*structs.Allocation{
-				createAlloc(allocIDs[0], highPrioJob, &structs.Resources{
-					CPU:      1200,
-					MemoryMB: 2256,
-					DiskMB:   4 * 1024,
-					Networks: []*structs.NetworkResource{
-						{
-							Device: "eth0",
-							IP:     "192.168.0.100",
-							MBits:  150,
-						},
-					},
-				}),
-				createAlloc(allocIDs[1], highPrioJob, &structs.Resources{
-					CPU:      200,
-					MemoryMB: 256,
-					DiskMB:   4 * 1024,
-					Networks: []*structs.NetworkResource{
-						{
-							Device: "eth1",
-							IP:     "192.168.0.200",
-							MBits:  600,
-							ReservedPorts: []structs.Port{
-								{
-									Label: "db",
-									Value: 88,
-								},
-							},
-						},
-					},
-				}),
-				createAlloc(allocIDs[2], lowPrioJob, &structs.Resources{
-					CPU:      200,
-					MemoryMB: 256,
-					DiskMB:   4 * 1024,
-					Networks: []*structs.NetworkResource{
-						{
-							Device: "eth0",
-							IP:     "192.168.0.200",
-							MBits:  600,
-						},
-					},
-				}),
-			},
-			nodeReservedCapacity: reservedNodeResources,
-			// This test sets up a node with two NICs
-			nodeCapacity: &structs.NodeResources{
-				Cpu: structs.NodeCpuResources{
-					CpuShares: 4000,
-				},
-				Memory: structs.NodeMemoryResources{
-					MemoryMB: 8192,
-				},
-				Disk: structs.NodeDiskResources{
-					DiskMB: 100 * 1024,
-				},
-				Networks: []*structs.NetworkResource{
-					{
-						Device: "eth0",
-						CIDR:   "192.168.0.100/32",
-						MBits:  1000,
-					},
-					{
-						Device: "eth1",
-						CIDR:   "192.168.1.100/32",
-						MBits:  1000,
-					},
-				},
-			},
-			jobPriority: 100,
-			resourceAsk: &structs.Resources{
-				CPU:      600,
-				MemoryMB: 1000,
-				DiskMB:   25 * 1024,
-				Networks: []*structs.NetworkResource{
-					{
-						IP:    "192.168.0.100",
-						MBits: 700,
-						ReservedPorts: []structs.Port{
-							{
-								Label: "db",
-								Value: 88,
-							},
-						},
-					},
-				},
-			},
-			preemptedAllocIDs: map[string]struct{}{
-				allocIDs[2]: {},
-			},
-		},
-		{
-			desc: "Combination of high/low priority allocs, without static ports",
-			currentAllocations: []*structs.Allocation{
-				createAlloc(allocIDs[0], highPrioJob, &structs.Resources{
-					CPU:      2800,
-					MemoryMB: 2256,
-					DiskMB:   4 * 1024,
-					Networks: []*structs.NetworkResource{
-						{
-							Device: "eth0",
-							IP:     "192.168.0.100",
-							MBits:  150,
-						},
-					},
-				}),
-				createAllocWithTaskgroupNetwork(allocIDs[1], lowPrioJob, &structs.Resources{
-					CPU:      200,
-					MemoryMB: 256,
-					DiskMB:   4 * 1024,
-					Networks: []*structs.NetworkResource{
-						{
-							Device: "eth0",
-							IP:     "192.168.0.200",
-							MBits:  200,
-						},
-					},
-				}, &structs.NetworkResource{
-					Device: "eth0",
-					IP:     "192.168.0.201",
-					MBits:  300,
-				}),
-				createAlloc(allocIDs[2], lowPrioJob, &structs.Resources{
-					CPU:      200,
-					MemoryMB: 256,
-					DiskMB:   4 * 1024,
-					Networks: []*structs.NetworkResource{
-						{
-							Device: "eth0",
-							IP:     "192.168.0.100",
-							MBits:  300,
-						},
-					},
-				}),
-				createAlloc(allocIDs[3], lowPrioJob, &structs.Resources{
-					CPU:      700,
-					MemoryMB: 256,
-					DiskMB:   4 * 1024,
-				}),
-			},
-			nodeReservedCapacity: reservedNodeResources,
-			nodeCapacity:         defaultNodeResources,
-			jobPriority:          100,
-			resourceAsk: &structs.Resources{
-				CPU:      1100,
-				MemoryMB: 1000,
-				DiskMB:   25 * 1024,
-				Networks: []*structs.NetworkResource{
-					{
-						Device: "eth0",
-						IP:     "192.168.0.100",
-						MBits:  840,
-					},
-				},
-			},
-			preemptedAllocIDs: map[string]struct{}{
-				allocIDs[1]: {},
-				allocIDs[2]: {},
-				allocIDs[3]: {},
-			},
-		},
-		{
-			desc: "preempt allocs with network devices",
-			currentAllocations: []*structs.Allocation{
-				createAlloc(allocIDs[0], lowPrioJob, &structs.Resources{
-					CPU:      2800,
-					MemoryMB: 2256,
-					DiskMB:   4 * 1024,
-				}),
-				createAlloc(allocIDs[1], lowPrioJob, &structs.Resources{
-					CPU:      200,
-					MemoryMB: 256,
-					DiskMB:   4 * 1024,
-					Networks: []*structs.NetworkResource{
-						{
-							Device: "eth0",
-							IP:     "192.168.0.200",
-							MBits:  800,
-						},
-					},
-				}),
-			},
-			nodeReservedCapacity: reservedNodeResources,
-			nodeCapacity:         defaultNodeResources,
-			jobPriority:          100,
-			resourceAsk: &structs.Resources{
-				CPU:      1100,
-				MemoryMB: 1000,
-				DiskMB:   25 * 1024,
-				Networks: []*structs.NetworkResource{
-					{
-						Device: "eth0",
-						IP:     "192.168.0.100",
-						MBits:  840,
-					},
-				},
-			},
-			preemptedAllocIDs: map[string]struct{}{
-				allocIDs[1]: {},
-			},
-		},
-		{
-			desc: "ignore allocs with close enough priority for network devices",
-			currentAllocations: []*structs.Allocation{
-				createAlloc(allocIDs[0], lowPrioJob, &structs.Resources{
-					CPU:      2800,
-					MemoryMB: 2256,
-					DiskMB:   4 * 1024,
-				}),
-				createAlloc(allocIDs[1], lowPrioJob, &structs.Resources{
-					CPU:      200,
-					MemoryMB: 256,
-					DiskMB:   4 * 1024,
-					Networks: []*structs.NetworkResource{
-						{
-							Device: "eth0",
-							IP:     "192.168.0.200",
-							MBits:  800,
-						},
-					},
-				}),
-			},
-			nodeReservedCapacity: reservedNodeResources,
-			nodeCapacity:         defaultNodeResources,
-			jobPriority:          lowPrioJob.Priority + 5,
-			resourceAsk: &structs.Resources{
-				CPU:      1100,
-				MemoryMB: 1000,
-				DiskMB:   25 * 1024,
-				Networks: []*structs.NetworkResource{
-					{
-						Device: "eth0",
-						IP:     "192.168.0.100",
-						MBits:  840,
-					},
-				},
-			},
-			preemptedAllocIDs: nil,
-		},
-		{
-			desc: "Preemption needed for all resources except network",
-			currentAllocations: []*structs.Allocation{
-				createAlloc(allocIDs[0], highPrioJob, &structs.Resources{
-					CPU:      2800,
-					MemoryMB: 2256,
-					DiskMB:   40 * 1024,
-					Networks: []*structs.NetworkResource{
-						{
-							Device: "eth0",
-							IP:     "192.168.0.100",
-							MBits:  150,
-						},
-					},
-				}),
-				createAlloc(allocIDs[1], lowPrioJob, &structs.Resources{
-					CPU:      200,
-					MemoryMB: 256,
-					DiskMB:   4 * 1024,
-					Networks: []*structs.NetworkResource{
-						{
-							Device: "eth0",
-							IP:     "192.168.0.200",
-							MBits:  50,
-						},
-					},
-				}),
-				createAlloc(allocIDs[2], lowPrioJob, &structs.Resources{
-					CPU:      200,
-					MemoryMB: 512,
-					DiskMB:   25 * 1024,
-				}),
-				createAlloc(allocIDs[3], lowPrioJob, &structs.Resources{
-					CPU:      700,
-					MemoryMB: 276,
-					DiskMB:   20 * 1024,
-				}),
-			},
-			nodeReservedCapacity: reservedNodeResources,
-			nodeCapacity:         defaultNodeResources,
-			jobPriority:          100,
-			resourceAsk: &structs.Resources{
-				CPU:      1000,
-				MemoryMB: 3000,
-				DiskMB:   50 * 1024,
-				Networks: []*structs.NetworkResource{
-					{
-						Device: "eth0",
-						IP:     "192.168.0.100",
-						MBits:  50,
-					},
-				},
-			},
-			preemptedAllocIDs: map[string]struct{}{
-				allocIDs[1]: {},
-				allocIDs[2]: {},
-				allocIDs[3]: {},
-			},
-		},
-		{
-			desc: "Only one low priority alloc needs to be preempted",
-			currentAllocations: []*structs.Allocation{
-				createAlloc(allocIDs[0], highPrioJob, &structs.Resources{
-					CPU:      1200,
-					MemoryMB: 2256,
-					DiskMB:   4 * 1024,
-					Networks: []*structs.NetworkResource{
-						{
-							Device: "eth0",
-							IP:     "192.168.0.100",
-							MBits:  150,
-						},
-					},
-				}),
-				createAlloc(allocIDs[1], lowPrioJob, &structs.Resources{
-					CPU:      200,
-					MemoryMB: 256,
-					DiskMB:   4 * 1024,
-					Networks: []*structs.NetworkResource{
-						{
-							Device: "eth0",
-							IP:     "192.168.0.100",
-							MBits:  500,
-						},
-					},
-				}),
-				createAlloc(allocIDs[2], lowPrioJob, &structs.Resources{
-					CPU:      200,
-					MemoryMB: 256,
-					DiskMB:   4 * 1024,
-					Networks: []*structs.NetworkResource{
-						{
-							Device: "eth0",
-							IP:     "192.168.0.200",
-							MBits:  320,
-						},
-					},
-				}),
-			},
-			nodeReservedCapacity: reservedNodeResources,
-			nodeCapacity:         defaultNodeResources,
-			jobPriority:          100,
-			resourceAsk: &structs.Resources{
-				CPU:      300,
-				MemoryMB: 500,
-				DiskMB:   5 * 1024,
-				Networks: []*structs.NetworkResource{
-					{
-						Device: "eth0",
-						IP:     "192.168.0.100",
-						MBits:  320,
-					},
-				},
-			},
-			preemptedAllocIDs: map[string]struct{}{
-				allocIDs[2]: {},
-			},
-		},
-		{
-			desc: "one alloc meets static port need, another meets remaining mbits needed",
-			currentAllocations: []*structs.Allocation{
-				createAlloc(allocIDs[0], highPrioJob, &structs.Resources{
-					CPU:      1200,
-					MemoryMB: 2256,
-					DiskMB:   4 * 1024,
-					Networks: []*structs.NetworkResource{
-						{
-							Device: "eth0",
-							IP:     "192.168.0.100",
-							MBits:  150,
-						},
-					},
-				}),
-				createAlloc(allocIDs[1], lowPrioJob, &structs.Resources{
-					CPU:      200,
-					MemoryMB: 256,
-					DiskMB:   4 * 1024,
-					Networks: []*structs.NetworkResource{
-						{
-							Device: "eth0",
-							IP:     "192.168.0.200",
-							MBits:  500,
-							ReservedPorts: []structs.Port{
-								{
-									Label: "db",
-									Value: 88,
-								},
-							},
-						},
-					},
-				}),
-				createAlloc(allocIDs[2], lowPrioJob, &structs.Resources{
-					CPU:      200,
-					MemoryMB: 256,
-					DiskMB:   4 * 1024,
-					Networks: []*structs.NetworkResource{
-						{
-							Device: "eth0",
-							IP:     "192.168.0.100",
-							MBits:  200,
-						},
-					},
-				}),
-			},
-			nodeReservedCapacity: reservedNodeResources,
-			nodeCapacity:         defaultNodeResources,
-			jobPriority:          100,
-			resourceAsk: &structs.Resources{
-				CPU:      2700,
-				MemoryMB: 1000,
-				DiskMB:   25 * 1024,
-				Networks: []*structs.NetworkResource{
-					{
-						Device: "eth0",
-						IP:     "192.168.0.100",
-						MBits:  800,
-						ReservedPorts: []structs.Port{
-							{
-								Label: "db",
-								Value: 88,
-							},
-						},
-					},
-				},
-			},
-			preemptedAllocIDs: map[string]struct{}{
-				allocIDs[1]: {},
-				allocIDs[2]: {},
-			},
-		},
-		{
-			desc: "alloc that meets static port need also meets other needs",
-			currentAllocations: []*structs.Allocation{
-				createAlloc(allocIDs[0], highPrioJob, &structs.Resources{
-					CPU:      1200,
-					MemoryMB: 2256,
-					DiskMB:   4 * 1024,
-					Networks: []*structs.NetworkResource{
-						{
-							Device: "eth0",
-							IP:     "192.168.0.100",
-							MBits:  150,
-						},
-					},
-				}),
-				createAlloc(allocIDs[1], lowPrioJob, &structs.Resources{
-					CPU:      200,
-					MemoryMB: 256,
-					DiskMB:   4 * 1024,
-					Networks: []*structs.NetworkResource{
-						{
-							Device: "eth0",
-							IP:     "192.168.0.200",
-							MBits:  600,
-							ReservedPorts: []structs.Port{
-								{
-									Label: "db",
-									Value: 88,
-								},
-							},
-						},
-					},
-				}),
-				createAlloc(allocIDs[2], lowPrioJob, &structs.Resources{
-					CPU:      200,
-					MemoryMB: 256,
-					DiskMB:   4 * 1024,
-					Networks: []*structs.NetworkResource{
-						{
-							Device: "eth0",
-							IP:     "192.168.0.100",
-							MBits:  100,
-						},
-					},
-				}),
-			},
-			nodeReservedCapacity: reservedNodeResources,
-			nodeCapacity:         defaultNodeResources,
-			jobPriority:          100,
-			resourceAsk: &structs.Resources{
-				CPU:      600,
-				MemoryMB: 1000,
-				DiskMB:   25 * 1024,
-				Networks: []*structs.NetworkResource{
-					{
-						Device: "eth0",
-						IP:     "192.168.0.100",
-						MBits:  700,
-						ReservedPorts: []structs.Port{
-							{
-								Label: "db",
-								Value: 88,
-							},
-						},
-					},
-				},
-			},
-			preemptedAllocIDs: map[string]struct{}{
-				allocIDs[1]: {},
-			},
-		},
-		{
-			desc: "alloc from job that has existing evictions not chosen for preemption",
-			currentAllocations: []*structs.Allocation{
-				createAlloc(allocIDs[0], highPrioJob, &structs.Resources{
-					CPU:      1200,
-					MemoryMB: 2256,
-					DiskMB:   4 * 1024,
-					Networks: []*structs.NetworkResource{
-						{
-							Device: "eth0",
-							IP:     "192.168.0.100",
-							MBits:  150,
-						},
-					},
-				}),
-				createAlloc(allocIDs[1], lowPrioJob, &structs.Resources{
-					CPU:      200,
-					MemoryMB: 256,
-					DiskMB:   4 * 1024,
-					Networks: []*structs.NetworkResource{
-						{
-							Device: "eth0",
-							IP:     "192.168.0.200",
-							MBits:  500,
-						},
-					},
-				}),
-				createAlloc(allocIDs[2], lowPrioJob2, &structs.Resources{
-					CPU:      200,
-					MemoryMB: 256,
-					DiskMB:   4 * 1024,
-					Networks: []*structs.NetworkResource{
-						{
-							Device: "eth0",
-							IP:     "192.168.0.100",
-							MBits:  300,
-						},
-					},
-				}),
-			},
-			nodeReservedCapacity: reservedNodeResources,
-			nodeCapacity:         defaultNodeResources,
-			jobPriority:          100,
-			resourceAsk: &structs.Resources{
-				CPU:      300,
-				MemoryMB: 500,
-				DiskMB:   5 * 1024,
-				Networks: []*structs.NetworkResource{
-					{
-						Device: "eth0",
-						IP:     "192.168.0.100",
-						MBits:  320,
-					},
-				},
-			},
-			currentPreemptions: []*structs.Allocation{
-				createAlloc(allocIDs[4], lowPrioJob2, &structs.Resources{
-					CPU:      200,
-					MemoryMB: 256,
-					DiskMB:   4 * 1024,
-					Networks: []*structs.NetworkResource{
-						{
-							Device: "eth0",
-							IP:     "192.168.0.100",
-							MBits:  300,
-						},
-					},
-				}),
-			},
-			preemptedAllocIDs: map[string]struct{}{
-				allocIDs[1]: {},
-			},
-		},
 		{
 			desc: "Preemption with one device instance per alloc",
 			// Add allocations that use two device instances
@@ -1272,43 +591,60 @@ func TestPreemption(t *testing.T) {
 		// This test case exercises the code path for a final filtering step that tries to
 		// minimize the number of preemptible allocations
 		{
+			desc: "Preemption needed for all resources",
+			currentAllocations: []*structs.Allocation{
+				createAlloc(allocIDs[0], highPrioJob, &structs.Resources{
+					CPU:      2800,
+					MemoryMB: 2256,
+					DiskMB:   40 * 1024,
+				}),
+				createAlloc(allocIDs[1], lowPrioJob, &structs.Resources{
+					CPU:      200,
+					MemoryMB: 256,
+					DiskMB:   4 * 1024,
+				}),
+				createAlloc(allocIDs[2], lowPrioJob, &structs.Resources{
+					CPU:      200,
+					MemoryMB: 512,
+					DiskMB:   25 * 1024,
+				}),
+				createAlloc(allocIDs[3], lowPrioJob, &structs.Resources{
+					CPU:      700,
+					MemoryMB: 276,
+					DiskMB:   20 * 1024,
+				}),
+			},
+			nodeReservedCapacity: reservedNodeResources,
+			nodeCapacity:         defaultNodeResources,
+			jobPriority:          100,
+			resourceAsk: &structs.Resources{
+				CPU:      1000,
+				MemoryMB: 3000,
+				DiskMB:   50 * 1024,
+			},
+			preemptedAllocIDs: map[string]struct{}{
+				allocIDs[1]: {},
+				allocIDs[2]: {},
+				allocIDs[3]: {},
+			},
+		},
+		{
 			desc: "Filter out allocs whose resource usage superset is also in the preemption list",
 			currentAllocations: []*structs.Allocation{
 				createAlloc(allocIDs[0], highPrioJob, &structs.Resources{
 					CPU:      1800,
 					MemoryMB: 2256,
 					DiskMB:   4 * 1024,
-					Networks: []*structs.NetworkResource{
-						{
-							Device: "eth0",
-							IP:     "192.168.0.100",
-							MBits:  150,
-						},
-					},
 				}),
 				createAlloc(allocIDs[1], lowPrioJob, &structs.Resources{
 					CPU:      1500,
 					MemoryMB: 256,
 					DiskMB:   5 * 1024,
-					Networks: []*structs.NetworkResource{
-						{
-							Device: "eth0",
-							IP:     "192.168.0.100",
-							MBits:  100,
-						},
-					},
 				}),
 				createAlloc(allocIDs[2], lowPrioJob, &structs.Resources{
 					CPU:      600,
 					MemoryMB: 256,
 					DiskMB:   5 * 1024,
-					Networks: []*structs.NetworkResource{
-						{
-							Device: "eth0",
-							IP:     "192.168.0.200",
-							MBits:  300,
-						},
-					},
 				}),
 			},
 			nodeReservedCapacity: reservedNodeResources,
@@ -1318,17 +654,84 @@ func TestPreemption(t *testing.T) {
 				CPU:      1000,
 				MemoryMB: 256,
 				DiskMB:   5 * 1024,
-				Networks: []*structs.NetworkResource{
-					{
-						Device: "eth0",
-						IP:     "192.168.0.100",
-						MBits:  50,
-					},
-				},
 			},
 			preemptedAllocIDs: map[string]struct{}{
 				allocIDs[1]: {},
 			},
+		},
+		{
+			desc:         "group reserved port held by a low priority alloc is preempted",
+			jobPriority:  100,
+			nodeCapacity: hostNetworkNodeResources,
+			currentAllocations: []*structs.Allocation{
+				createAllocWithTaskgroupNetwork(allocIDs[0], lowPrioJob, &structs.Resources{
+					CPU:      1000,
+					MemoryMB: 512,
+				}, &structs.NetworkResource{
+					Device:        "eth0",
+					IP:            "192.168.0.100",
+					ReservedPorts: []structs.Port{{Label: "web", Value: 80, HostNetwork: "default"}},
+				}),
+				createAlloc(allocIDs[1], lowPrioJob, &structs.Resources{
+					CPU:      1000,
+					MemoryMB: 512,
+				}),
+			},
+			resourceAsk: &structs.Resources{
+				CPU:      500,
+				MemoryMB: 256,
+			},
+			networkAsk: &structs.NetworkResource{
+				ReservedPorts: []structs.Port{{Label: "web", Value: 80, HostNetwork: "default"}},
+			},
+			preemptedAllocIDs: map[string]struct{}{
+				allocIDs[0]: {},
+			},
+		},
+		{
+			desc:         "group reserved port held by a high priority alloc is not preempted",
+			jobPriority:  100,
+			nodeCapacity: hostNetworkNodeResources,
+			currentAllocations: []*structs.Allocation{
+				createAllocWithTaskgroupNetwork(allocIDs[0], highPrioJob, &structs.Resources{
+					CPU:      1000,
+					MemoryMB: 512,
+				}, &structs.NetworkResource{
+					Device:        "eth0",
+					IP:            "192.168.0.100",
+					ReservedPorts: []structs.Port{{Label: "web", Value: 80, HostNetwork: "default"}},
+				}),
+			},
+			resourceAsk: &structs.Resources{
+				CPU:      500,
+				MemoryMB: 256,
+			},
+			networkAsk: &structs.NetworkResource{
+				ReservedPorts: []structs.Port{{Label: "web", Value: 80, HostNetwork: "default"}},
+			},
+		},
+		{
+			desc:         "group dynamic port needs no preemption",
+			jobPriority:  100,
+			nodeCapacity: hostNetworkNodeResources,
+			currentAllocations: []*structs.Allocation{
+				createAllocWithTaskgroupNetwork(allocIDs[0], lowPrioJob, &structs.Resources{
+					CPU:      1000,
+					MemoryMB: 512,
+				}, &structs.NetworkResource{
+					Device:        "eth0",
+					IP:            "192.168.0.100",
+					ReservedPorts: []structs.Port{{Label: "web", Value: 80, HostNetwork: "default"}},
+				}),
+			},
+			resourceAsk: &structs.Resources{
+				CPU:      500,
+				MemoryMB: 256,
+			},
+			networkAsk: &structs.NetworkResource{
+				DynamicPorts: []structs.Port{{Label: "http", HostNetwork: "default"}},
+			},
+			preemptedAllocIDs: map[string]struct{}{},
 		},
 	}
 
@@ -1378,6 +781,9 @@ func TestPreemption(t *testing.T) {
 						Resources: tc.resourceAsk,
 					},
 				},
+			}
+			if tc.networkAsk != nil {
+				taskGroup.Networks = []*structs.NetworkResource{tc.networkAsk}
 			}
 
 			binPackIter.SetTaskGroup(taskGroup)
@@ -1470,7 +876,6 @@ func TestPreemptionMultiple(t *testing.T) {
 	lowPrioJob.TaskGroups[0].Count = 4
 	lowPrioJob.TaskGroups[0].Networks = nil
 	lowPrioJob.TaskGroups[0].Tasks[0].Services = nil
-	lowPrioJob.TaskGroups[0].Tasks[0].Resources.Networks = nil
 	lowPrioJob.TaskGroups[0].Tasks[0].Resources.Devices = structs.ResourceDevices{{
 		Name:  "gpu",
 		Count: 1,
@@ -1499,7 +904,6 @@ func TestPreemptionMultiple(t *testing.T) {
 	highPrioJob.TaskGroups[0].Count = 2
 	highPrioJob.TaskGroups[0].Networks = nil
 	highPrioJob.TaskGroups[0].Tasks[0].Services = nil
-	highPrioJob.TaskGroups[0].Tasks[0].Resources.Networks = nil
 	highPrioJob.TaskGroups[0].Tasks[0].Resources.Devices = structs.ResourceDevices{{
 		Name:  "gpu",
 		Count: 2,
@@ -1573,7 +977,6 @@ func createAllocInner(id string, job *structs.Job, resource *structs.Resources, 
 					Memory: structs.AllocatedMemoryResources{
 						MemoryMB: int64(resource.MemoryMB),
 					},
-					Networks: resource.Networks,
 				},
 			},
 		},

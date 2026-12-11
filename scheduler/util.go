@@ -296,11 +296,6 @@ func tasksUpdated(jobA, jobB *structs.Job, taskGroup string) comparison {
 			return difference("task meta", metaA, metaB)
 		}
 
-		// Inspect the network to see if the dynamic ports are different
-		if c := networkUpdated(at.Resources.Networks, bt.Resources.Networks); c.modified {
-			return c
-		}
-
 		if c := nonNetworkResourcesUpdated(at.Resources, bt.Resources); c.modified {
 			return c
 		}

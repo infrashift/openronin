@@ -47,14 +47,8 @@ func newNetworkManager(alloc *structs.Allocation, driverManager drivermanager.Ma
 	// to do extra work
 	driverCaps := make(map[string]struct{})
 	for _, task := range tg.Tasks {
-		// the task's netmode defaults to the the task group but can be overridden
-		taskNetMode := tgNetMode
-		if len(task.Resources.Networks) > 0 && task.Resources.Networks[0].Mode != "" {
-			taskNetMode = task.Resources.Networks[0].Mode
-		}
-
 		// The host network mode operates with all drivers.
-		if taskNetMode == "host" {
+		if tgNetMode == "host" {
 			continue
 		}
 
@@ -75,9 +69,9 @@ func newNetworkManager(alloc *structs.Allocation, driverManager drivermanager.Ma
 		}
 
 		// check that the driver supports the requested network isolation mode
-		netIsolationMode := netModeToIsolationMode(taskNetMode)
+		netIsolationMode := netModeToIsolationMode(tgNetMode)
 		if !caps.HasNetIsolationMode(netIsolationMode) {
-			return nil, fmt.Errorf("task %s does not support %q networking mode", task.Name, taskNetMode)
+			return nil, fmt.Errorf("task %s does not support %q networking mode", task.Name, tgNetMode)
 		}
 
 		// check if the driver needs to create the network and if a different

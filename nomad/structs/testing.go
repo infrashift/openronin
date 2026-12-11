@@ -133,6 +133,12 @@ func MockNvidiaNode() *Node {
 	return n
 }
 
+// The port labels of the group network of MockJob.
+const (
+	mockPortHTTP  = "http"
+	mockPortAdmin = "admin"
+)
+
 func MockJob() *Job {
 	job := &Job{
 		Region:      "global",
@@ -170,6 +176,14 @@ func MockJob() *Job {
 					DelayFunction: "constant",
 				},
 				Migrate: DefaultMigrateStrategy(),
+				Networks: []*NetworkResource{
+					{
+						DynamicPorts: []Port{
+							{Label: mockPortHTTP},
+							{Label: mockPortAdmin},
+						},
+					},
+				},
 				Tasks: []*Task{
 					{
 						Name:   "web",
@@ -205,15 +219,6 @@ func MockJob() *Job {
 						Resources: &Resources{
 							CPU:      500,
 							MemoryMB: 256,
-							Networks: []*NetworkResource{
-								{
-									MBits: 50,
-									DynamicPorts: []Port{
-										{Label: "http"},
-										{Label: "admin"},
-									},
-								},
-							},
 						},
 						Meta: map[string]string{
 							"foo": "bar",

@@ -139,6 +139,10 @@ change it.
 - The upgrade of client state databases from Nomad 0.8 and later. A client
   does not start with a state database from another layout version. Stop the
   agent and remove the client state directory.
+- Task networks: a `network` block in the `resources` block of a task. The
+  agent refuses a job that has one (HTTP 400). Move the block to the `network`
+  block of the group. Nomad 0.12 deprecated task networks.
+- The `iops` setting of task resources. Nomad 0.9 deprecated it.
 - The scheduler does not accept a `driver.<name>` node attribute without the
   driver information of the node. Nodes have sent driver information since
   Nomad 0.8.

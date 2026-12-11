@@ -1271,61 +1271,6 @@ func TestTaskGroup_Validate(t *testing.T) {
 			jobType: JobTypeService,
 		},
 		{
-			name: "two tasks using same port",
-			tg: &TaskGroup{
-				Tasks: []*Task{
-					{
-						Name: "task-a",
-						Resources: &Resources{
-							Networks: []*NetworkResource{
-								{
-									ReservedPorts: []Port{{Label: "foo", Value: 123}},
-								},
-							},
-						},
-					},
-					{
-						Name: "task-b",
-						Resources: &Resources{
-							Networks: []*NetworkResource{
-								{
-									ReservedPorts: []Port{{Label: "foo", Value: 123}},
-								},
-							},
-						},
-					},
-				},
-			},
-			expErr: []string{
-				"Static port 123 already reserved by task-a:foo",
-			},
-			jobType: JobTypeService,
-		},
-		{
-			name: "one task using same port twice",
-			tg: &TaskGroup{
-				Tasks: []*Task{
-					{
-						Name: "task-a",
-						Resources: &Resources{
-							Networks: []*NetworkResource{
-								{
-									ReservedPorts: []Port{
-										{Label: "foo", Value: 123},
-										{Label: "bar", Value: 123},
-									},
-								},
-							},
-						},
-					},
-				},
-			},
-			expErr: []string{
-				"Static port 123 already reserved by task-a:foo",
-			},
-			jobType: JobTypeService,
-		},
-		{
 			name: "multiple leaders defined and one empty task",
 			tg: &TaskGroup{
 				Name:  "web",
@@ -1392,31 +1337,6 @@ func TestTaskGroup_Validate(t *testing.T) {
 				"System jobs should not have a reschedule policy",
 			},
 			jobType: JobTypeSystem,
-		},
-		{
-			name: "duplicated por label",
-			tg: &TaskGroup{
-				Networks: []*NetworkResource{
-					{
-						DynamicPorts: []Port{{"http", 0, 80, ""}},
-					},
-				},
-				Tasks: []*Task{
-					{
-						Resources: &Resources{
-							Networks: []*NetworkResource{
-								{
-									DynamicPorts: []Port{{"http", 0, 80, ""}},
-								},
-							},
-						},
-					},
-				},
-			},
-			expErr: []string{
-				"Port label http already in use",
-			},
-			jobType: JobTypeService,
 		},
 		{
 			name: "invalid volume type",
@@ -1752,72 +1672,6 @@ func TestTaskGroupNetwork_Validate(t *testing.T) {
 		},
 		{
 			TG: &TaskGroup{
-				Name: "mixing-group-task-ports",
-				Networks: Networks{
-					&NetworkResource{
-						ReservedPorts: []Port{
-							{
-								Label: "group_http",
-								Value: 80,
-							},
-						},
-					},
-				},
-				Tasks: []*Task{
-					{
-						Name: "task1",
-						Resources: &Resources{
-							Networks: Networks{
-								&NetworkResource{
-									ReservedPorts: []Port{
-										{
-											Label: "task_http",
-											Value: 80,
-										},
-									},
-								},
-							},
-						},
-					},
-				},
-			},
-			ErrContains: "already reserved by",
-		},
-		{
-			TG: &TaskGroup{
-				Name: "mixing-group-task-ports-with-host_network",
-				Networks: Networks{
-					&NetworkResource{
-						ReservedPorts: []Port{
-							{
-								Label:       "group_http",
-								Value:       80,
-								HostNetwork: "net1",
-							},
-						},
-					},
-				},
-				Tasks: []*Task{
-					{
-						Name: "task1",
-						Resources: &Resources{
-							Networks: Networks{
-								&NetworkResource{
-									ReservedPorts: []Port{
-										{
-											Label: "task_http",
-											Value: 80,
-										},
-									},
-								},
-							},
-						},
-					},
-				},
-			},
-		},
-		{
-			TG: &TaskGroup{
 				Tasks: []*Task{
 					{Driver: "docker"},
 				},
@@ -1932,37 +1786,6 @@ func TestTask_Validate_Resources(t *testing.T) {
 				CPU:         1000,
 				MemoryMB:    1000,
 				MemoryMaxMB: 2000,
-				IOPS:        1000,
-				Networks: []*NetworkResource{
-					{
-						Mode:   "host",
-						Device: "localhost",
-						CIDR:   "127.0.0.0/8",
-						IP:     "127.0.0.1",
-						MBits:  1000,
-						DNS: &DNSConfig{
-							Servers:  []string{"localhost"},
-							Searches: []string{"localdomain"},
-							Options:  []string{"ndots:5"},
-						},
-						ReservedPorts: []Port{
-							{
-								Label:       "reserved",
-								Value:       1234,
-								To:          1234,
-								HostNetwork: "loopback",
-							},
-						},
-						DynamicPorts: []Port{
-							{
-								Label:       "dynamic",
-								Value:       5678,
-								To:          5678,
-								HostNetwork: "loopback",
-							},
-						},
-					},
-				},
 			},
 		},
 		{
@@ -2655,17 +2478,6 @@ func TestTask_Validate_ConnectProxyKind(t *testing.T) {
 			LogConfig: DefaultLogConfig(),
 			Kind:      kind,
 			Leader:    leader,
-		}
-		task.Resources.Networks = []*NetworkResource{
-			{
-				MBits: 10,
-				DynamicPorts: []Port{
-					{
-						Label: "http",
-						Value: 80,
-					},
-				},
-			},
 		}
 		return task
 	}

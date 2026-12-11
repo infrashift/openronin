@@ -4723,12 +4723,6 @@ func TestTaskDiff(t *testing.T) {
 							},
 							{
 								Type: DiffTypeNone,
-								Name: "IOPS",
-								Old:  "0",
-								New:  "0",
-							},
-							{
-								Type: DiffTypeNone,
 								Name: "MemoryMB",
 								Old:  "100",
 								New:  "100",
@@ -4826,12 +4820,6 @@ func TestTaskDiff(t *testing.T) {
 							},
 							{
 								Type: DiffTypeNone,
-								Name: "IOPS",
-								Old:  "0",
-								New:  "0",
-							},
-							{
-								Type: DiffTypeNone,
 								Name: "MemoryMB",
 								Old:  "100",
 								New:  "100",
@@ -4841,180 +4829,6 @@ func TestTaskDiff(t *testing.T) {
 								Name: "MemoryMaxMB",
 								Old:  "200",
 								New:  "300",
-							},
-						},
-					},
-				},
-			},
-		},
-		{
-			Name: "Network Resources edited",
-			Old: &Task{
-				Resources: &Resources{
-					Networks: []*NetworkResource{
-						{
-							Device: "foo",
-							CIDR:   "foo",
-							IP:     "foo",
-							MBits:  100,
-							ReservedPorts: []Port{
-								{
-									Label: "foo",
-									Value: 80,
-								},
-							},
-							DynamicPorts: []Port{
-								{
-									Label: "bar",
-									To:    8080,
-								},
-							},
-						},
-					},
-				},
-			},
-			New: &Task{
-				Resources: &Resources{
-					Networks: []*NetworkResource{
-						{
-							Device: "bar",
-							CIDR:   "bar",
-							IP:     "bar",
-							MBits:  200,
-							ReservedPorts: []Port{
-								{
-									Label: "foo",
-									Value: 81,
-								},
-							},
-							DynamicPorts: []Port{
-								{
-									Label: "baz",
-									To:    8081,
-								},
-							},
-						},
-					},
-				},
-			},
-			Expected: &TaskDiff{
-				Type: DiffTypeEdited,
-				Objects: []*ObjectDiff{
-					{
-						Type: DiffTypeEdited,
-						Name: "Resources",
-						Objects: []*ObjectDiff{
-							{
-								Type: DiffTypeAdded,
-								Name: "Network",
-								Fields: []*FieldDiff{
-									{
-										Type: DiffTypeAdded,
-										Name: "MBits",
-										Old:  "",
-										New:  "200",
-									},
-								},
-								Objects: []*ObjectDiff{
-									{
-										Type: DiffTypeAdded,
-										Name: "Static Port",
-										Fields: []*FieldDiff{
-											{
-												Type: DiffTypeAdded,
-												Name: "Label",
-												Old:  "",
-												New:  "foo",
-											},
-											{
-												Type: DiffTypeAdded,
-												Name: "To",
-												Old:  "",
-												New:  "0",
-											},
-											{
-												Type: DiffTypeAdded,
-												Name: "Value",
-												Old:  "",
-												New:  "81",
-											},
-										},
-									},
-									{
-										Type: DiffTypeAdded,
-										Name: "Dynamic Port",
-										Fields: []*FieldDiff{
-											{
-												Type: DiffTypeAdded,
-												Name: "Label",
-												Old:  "",
-												New:  "baz",
-											},
-											{
-												Type: DiffTypeAdded,
-												Name: "To",
-												Old:  "",
-												New:  "8081",
-											},
-										},
-									},
-								},
-							},
-							{
-								Type: DiffTypeDeleted,
-								Name: "Network",
-								Fields: []*FieldDiff{
-									{
-										Type: DiffTypeDeleted,
-										Name: "MBits",
-										Old:  "100",
-										New:  "",
-									},
-								},
-								Objects: []*ObjectDiff{
-									{
-										Type: DiffTypeDeleted,
-										Name: "Static Port",
-										Fields: []*FieldDiff{
-											{
-												Type: DiffTypeDeleted,
-												Name: "Label",
-												Old:  "foo",
-												New:  "",
-											},
-											{
-												Type: DiffTypeDeleted,
-												Name: "To",
-												Old:  "0",
-												New:  "",
-											},
-											{
-												Type: DiffTypeDeleted,
-												Name: "Value",
-												Old:  "80",
-												New:  "",
-											},
-										},
-									},
-									{
-										Type: DiffTypeDeleted,
-										Name: "Dynamic Port",
-										Fields: []*FieldDiff{
-											{
-												Type: DiffTypeDeleted,
-												Name: "Label",
-												Old:  "bar",
-												New:  "",
-											},
-											{
-												Type: DiffTypeDeleted,
-												Name: "To",
-												Old:  "8080",
-												New:  "",
-											},
-										},
-									},
-								},
 							},
 						},
 					},
@@ -5188,12 +5002,6 @@ func TestTaskDiff(t *testing.T) {
 								Name: "DiskMB",
 								Old:  "100",
 								New:  "100",
-							},
-							{
-								Type: DiffTypeNone,
-								Name: "IOPS",
-								Old:  "0",
-								New:  "0",
 							},
 							{
 								Type: DiffTypeNone,

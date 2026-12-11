@@ -1475,14 +1475,15 @@ func TestSysBatch_Preemption(t *testing.T) {
 	job1.TaskGroups[0].Tasks[0].Resources = &structs.Resources{
 		CPU:      512,
 		MemoryMB: 1024,
-		Networks: []*structs.NetworkResource{{
-			MBits: 200,
-			ReservedPorts: []structs.Port{{
-				Label: "web",
-				Value: 80,
-			}},
-		}},
 	}
+	job1.TaskGroups[0].Networks = []*structs.NetworkResource{{
+		MBits: 200,
+		ReservedPorts: []structs.Port{{
+			Label:       "web",
+			Value:       80,
+			HostNetwork: "default",
+		}},
+	}}
 
 	alloc1 := mock.Alloc()
 	alloc1.Job = job1
@@ -1512,8 +1513,8 @@ func TestSysBatch_Preemption(t *testing.T) {
 	job2.TaskGroups[0].Tasks[0].Resources = &structs.Resources{
 		CPU:      512,
 		MemoryMB: 1024,
-		Networks: []*structs.NetworkResource{{MBits: 200}},
 	}
+	job2.TaskGroups[0].Networks = []*structs.NetworkResource{{MBits: 200}}
 
 	alloc2 := mock.Alloc()
 	alloc2.Job = job2
@@ -1543,11 +1544,11 @@ func TestSysBatch_Preemption(t *testing.T) {
 	job3.TaskGroups[0].Tasks[0].Resources = &structs.Resources{
 		CPU:      1024,
 		MemoryMB: 2048,
-		Networks: []*structs.NetworkResource{{
-			Device: "eth0",
-			MBits:  400,
-		}},
 	}
+	job3.TaskGroups[0].Networks = []*structs.NetworkResource{{
+		Device: "eth0",
+		MBits:  400,
+	}}
 
 	alloc3 := mock.Alloc()
 	alloc3.Job = job3
@@ -1580,8 +1581,8 @@ func TestSysBatch_Preemption(t *testing.T) {
 	job4.TaskGroups[0].Tasks[0].Resources = &structs.Resources{
 		CPU:      1024,
 		MemoryMB: 2048,
-		Networks: []*structs.NetworkResource{{MBits: 100}},
 	}
+	job4.TaskGroups[0].Networks = []*structs.NetworkResource{{MBits: 100}}
 
 	alloc4 := mock.Alloc()
 	alloc4.Job = job4
@@ -1621,11 +1622,11 @@ func TestSysBatch_Preemption(t *testing.T) {
 	job.TaskGroups[0].Tasks[0].Resources = &structs.Resources{
 		CPU:      1948,
 		MemoryMB: 256,
-		Networks: []*structs.NetworkResource{{
-			MBits:        800,
-			DynamicPorts: []structs.Port{{Label: "http"}},
-		}},
 	}
+	job.TaskGroups[0].Networks = []*structs.NetworkResource{{
+		MBits:        800,
+		DynamicPorts: []structs.Port{{Label: "http", HostNetwork: "default"}},
+	}}
 	require.NoError(t, h.State.UpsertJob(structs.MsgTypeTestSetup, h.NextIndex(), nil, job))
 
 	// Create a mock evaluation to register the job

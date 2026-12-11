@@ -214,7 +214,8 @@ func BatchConnectJob() *structs.Job {
 			Count:         1,
 			EphemeralDisk: &structs.EphemeralDisk{SizeMB: 150},
 			Networks: []*structs.NetworkResource{{
-				Mode: "bridge",
+				Mode:         "bridge",
+				DynamicPorts: []structs.Port{{Label: "port1"}},
 			}},
 			Tasks: []*structs.Task{{
 				Name:   "connect-proxy-testconnect",
@@ -227,10 +228,6 @@ func BatchConnectJob() *structs.Job {
 				Resources: &structs.Resources{
 					CPU:      500,
 					MemoryMB: 256,
-					Networks: []*structs.NetworkResource{{
-						MBits:        50,
-						DynamicPorts: []structs.Port{{Label: "port1"}},
-					}},
 				},
 			}},
 			Services: []*structs.Service{{

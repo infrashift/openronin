@@ -160,6 +160,9 @@ func (s *HTTPServer) jobPlan(resp http.ResponseWriter, req *http.Request,
 	if jobName != "" && *args.Job.ID != jobName {
 		return nil, CodedError(400, "Job ID does not match")
 	}
+	if err := checkTaskNetworks(args.Job); err != nil {
+		return nil, CodedError(400, err.Error())
+	}
 
 	sJob, writeReq := s.apiJobAndRequestToStructs(args.Job, req, args.WriteRequest)
 	planReq := structs.JobPlanRequest{
@@ -189,6 +192,9 @@ func (s *HTTPServer) ValidateJobRequest(resp http.ResponseWriter, req *http.Requ
 	}
 	if validateRequest.Job == nil {
 		return nil, CodedError(400, "Job must be specified")
+	}
+	if err := checkTaskNetworks(validateRequest.Job); err != nil {
+		return nil, CodedError(400, err.Error())
 	}
 
 	job := ApiJobToStructJob(validateRequest.Job)
@@ -441,6 +447,9 @@ func (s *HTTPServer) jobUpdate(resp http.ResponseWriter, req *http.Request, jobI
 		if err := validateEvalPriorityOpt(args.EvalPriority); err != nil {
 			return nil, err
 		}
+	}
+	if err := checkTaskNetworks(args.Job); err != nil {
+		return nil, CodedError(400, err.Error())
 	}
 
 	sJob, writeReq := s.apiJobAndRequestToStructs(args.Job, req, args.WriteRequest)
@@ -787,6 +796,24 @@ func apiJobSubmissionToStructs(submission *api.JobSubmission) *structs.JobSubmis
 		VariableFlags: submission.VariableFlags,
 		Variables:     submission.Variables,
 	}
+}
+
+// checkTaskNetworks returns an error if a task of the job has a network block
+// in its resources. The server has no task networks. A job sets its networks
+// in the network block of the group.
+func checkTaskNetworks(job *api.Job) error {
+	for _, tg := range job.TaskGroups {
+		if tg == nil {
+			continue
+		}
+		for _, task := range tg.Tasks {
+			if task == nil || task.Resources == nil || len(task.Resources.Networks) == 0 {
+				continue
+			}
+			return fmt.Errorf("task %q has a network block in its resources: move the network block to the group", task.Name)
+		}
+	}
+	return nil
 }
 
 // apiJobAndRequestToStructs parses the query params from the incoming
@@ -1242,15 +1269,6 @@ func ApiResourcesToStructs(in *api.Resources) *structs.Resources {
 
 	if in.MemoryMaxMB != nil {
 		out.MemoryMaxMB = *in.MemoryMaxMB
-	}
-
-	// COMPAT(0.10): Only being used to issue warnings
-	if in.IOPS != nil {
-		out.IOPS = *in.IOPS
-	}
-
-	if len(in.Networks) != 0 {
-		out.Networks = ApiNetworkResourceToStructs(in.Networks)
 	}
 
 	if len(in.Devices) > 0 {

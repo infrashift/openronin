@@ -2342,8 +2342,6 @@ type Resources struct {
 	MemoryMB    int
 	MemoryMaxMB int
 	DiskMB      int
-	IOPS        int // COMPAT(0.10): Only being used to issue warnings
-	Networks    Networks
 	Devices     ResourceDevices
 }
 
@@ -2428,9 +2426,6 @@ func (r *Resources) Merge(other *Resources) {
 	if other.DiskMB != 0 {
 		r.DiskMB = other.DiskMB
 	}
-	if len(other.Networks) != 0 {
-		r.Networks = other.Networks
-	}
 	if len(other.Devices) != 0 {
 		r.Devices = other.Devices
 	}
@@ -2451,8 +2446,6 @@ func (r *Resources) Equal(o *Resources) bool {
 		r.MemoryMB == o.MemoryMB &&
 		r.MemoryMaxMB == o.MemoryMaxMB &&
 		r.DiskMB == o.DiskMB &&
-		r.IOPS == o.IOPS &&
-		r.Networks.Equal(&o.Networks) &&
 		r.Devices.Equal(&o.Devices)
 }
 
@@ -2493,15 +2486,8 @@ func (d *ResourceDevices) Equal(o *ResourceDevices) bool {
 func (r *Resources) Canonicalize() {
 	// Ensure that an empty and nil slices are treated the same to avoid scheduling
 	// problems since we use reflect DeepEquals.
-	if len(r.Networks) == 0 {
-		r.Networks = nil
-	}
 	if len(r.Devices) == 0 {
 		r.Devices = nil
-	}
-
-	for _, n := range r.Networks {
-		n.Canonicalize()
 	}
 }
 
@@ -2528,9 +2514,6 @@ func (r *Resources) Copy() *Resources {
 	}
 	newR := new(Resources)
 	*newR = *r
-
-	// Copy the network objects
-	newR.Networks = r.Networks.Copy()
 
 	// Copy the devices
 	if r.Devices != nil {
@@ -6710,41 +6693,6 @@ func (tg *TaskGroup) validateNetworks() error {
 		}
 	}
 
-	// Check for duplicate tasks or port labels, and no duplicated static ports
-	for _, task := range tg.Tasks {
-		if task.Resources == nil {
-			continue
-		}
-
-		for _, net := range task.Resources.Networks {
-			for _, port := range append(net.ReservedPorts, net.DynamicPorts...) {
-				if other, ok := portLabels[port.Label]; ok {
-					mErr.Errors = append(mErr.Errors, fmt.Errorf("Port label %s already in use by %s", port.Label, other))
-				}
-
-				if port.Value != 0 {
-					hostNetwork := port.HostNetwork
-					if hostNetwork == "" {
-						hostNetwork = "default"
-					}
-					staticPorts, ok := staticPortsIndex[hostNetwork]
-					if !ok {
-						staticPorts = make(map[int]string)
-					}
-					if other, ok := staticPorts[port.Value]; ok {
-						err := fmt.Errorf("Static port %d already reserved by %s", port.Value, other)
-						mErr.Errors = append(mErr.Errors, err)
-					} else if port.Value > math.MaxUint16 {
-						err := fmt.Errorf("Port %s (%d) cannot be greater than %d", port.Label, port.Value, math.MaxUint16)
-						mErr.Errors = append(mErr.Errors, err)
-					} else {
-						staticPorts[port.Value] = fmt.Sprintf("%s:%s", task.Name, port.Label)
-						staticPortsIndex[hostNetwork] = staticPorts
-					}
-				}
-			}
-		}
-	}
 	return mErr.ErrorOrNil()
 }
 
@@ -7611,18 +7559,6 @@ func validateServices(t *Task, tgNetworks Networks) error {
 		}
 	}
 
-	// COMPAT(0.13)
-	// Append the set of task port labels. (Note that network resources on the
-	// task resources are deprecated, but we must let them continue working; a
-	// warning will be emitted on job submission).
-	if t.Resources != nil {
-		for _, network := range t.Resources.Networks {
-			for portLabel := range network.PortLabels() {
-				portLabels[portLabel] = struct{}{}
-			}
-		}
-	}
-
 	// Iterate over a sorted list of keys to make error listings stable
 	keys := make([]string, 0, len(servicePorts))
 	for p := range servicePorts {
@@ -7654,15 +7590,6 @@ func validateServices(t *Task, tgNetworks Networks) error {
 
 func (t *Task) Warnings() error {
 	var mErr multierror.Error
-
-	// Validate the resources
-	if t.Resources != nil && t.Resources.IOPS != 0 {
-		mErr.Errors = append(mErr.Errors, fmt.Errorf("IOPS has been deprecated as of Nomad 0.9.0. Please remove IOPS from resource block."))
-	}
-
-	if t.Resources != nil && len(t.Resources.Networks) != 0 {
-		mErr.Errors = append(mErr.Errors, fmt.Errorf("task network resources have been deprecated as of Nomad 0.12.0. Please configure networking via group network block."))
-	}
 
 	return mErr.ErrorOrNil()
 }
