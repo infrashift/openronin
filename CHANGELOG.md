@@ -197,6 +197,7 @@ change it.
 
 ### Fixed
 
+- A template with `change_mode = "signal"` that renders again during a restart of the task no longer kills the task. The task reads the new template when it starts. Upstream reference: GH-27960.
 - A large backlog of capacity changes for blocked evaluations no longer stops Raft applies on the leader. The leader merges the changes for each node class and quota. Upstream reference: GH-27184.
 - The agent no longer panics when an `alloc exec` stream closes while the task writes output. Upstream reference: GH-19932.
 - The client waits for a previous allocation on a different node and migrates its data. It now stops at a permanent server error, for example "Permission denied". Before, it tried again with no end. Upstream reference: GH-28191.
