@@ -197,6 +197,7 @@ change it.
 
 ### Fixed
 
+- `alloc logs -f` with no stream or size option follows stdout and stderr. It no longer panics on an empty log frame, and it stops when both streams close. Upstream reference: GH-17815.
 - An auto revert of a deployment no longer changes the stable job version in the state store of the leader.
 - Two stopped copies of one allocation in a plan no longer overwrite the last allocation state of each other.
 - An event of `Job.Scale` no longer changes the stored scale events of the job in place. Before, older state snapshots saw the change, and a server could crash when it read the events at the same time.
