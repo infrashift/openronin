@@ -220,6 +220,8 @@ change it.
 
 ### Security
 
+- With ACLs, the secret ID of a client node no longer works as a management token. Before, endpoints read its empty ACL as "ACLs off". A node can still drain itself.
+- With ACLs, `Node.UpdateStatus`, `Node.UpdateAlloc` and `Node.EmitEvents` accept only the node itself or a management token, and `Alloc.GetAllocs` accepts only a node or a management token. Before, a caller with no token could mark a node down or change its allocations.
 - Each process that the universal executor starts as a `user` (`raw_exec` with `user`, `alloc exec`) got the root group (GID 0) as a supplementary group. Now it gets only the groups of the user.
 - Update runc to 1.1.12 for CVE-2024-21626. The executor of the exec driver
   uses runc.

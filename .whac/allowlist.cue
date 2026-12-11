@@ -53,3 +53,5 @@ allowlist: fingerprints: "whac1:ff09e4571ba7524a32c606f17c09b841494a272ae14a393e
 allowlist: fingerprints: "whac1:4e98a045c577b07e213db8b471e308b9f253d29176cc941b58b70c2fa56211d0": "Name, not a value, in nomad/state/schema.go:23: a Raft message type constant or a state table name. gofmt aligned the line again after Phase 2 removed entries."
 
 allowlist: fingerprints: "whac1:36a4aef999024fbbce5ecd35cfa7a845fb279889980cdbffe5b539e657f87e87": "Field name, not a value, in nomad/stream/event_broker_test.go (CVE-2025-0937 regression test): the line gives the random test token ID to SubscribeRequest.Token."
+
+allowlist: fingerprints: "whac1:7dd903cb01314ffc2e065d58e9963fbe4f396b2451ca8e4bcd95a85d2d676cfd": "Field name, not a value, in nomad/node_identity_acl_test.go (node secret ID regression test): the line gives the random test node secret ID to QueryOptions.AuthToken."

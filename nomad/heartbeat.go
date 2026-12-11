@@ -164,6 +164,9 @@ func (h *nodeHeartbeater) invalidateHeartbeat(id string) {
 		NodeEvent: structs.NewNodeEvent().SetSubsystem(structs.NodeEventSubsystemCluster).SetMessage(NodeHeartbeatEventMissed),
 		WriteRequest: structs.WriteRequest{
 			Region: h.config.Region,
+			// The leader ACL token is a management token. With ACLs,
+			// Node.UpdateStatus refuses other callers than the node.
+			AuthToken: h.getLeaderAcl(),
 		},
 	}
 

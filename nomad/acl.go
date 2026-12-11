@@ -165,7 +165,68 @@ func (s *Server) ResolveACL(args structs.RequestWithIdentity) (*acl.ACL, error) 
 	if claims != nil {
 		return s.ResolveClaims(claims)
 	}
-	return nil, nil
+
+	// The identity has no token and no claims. This is a node that
+	// authenticated with its secret ID. Give it an ACL that allows nothing.
+	// Callers read a nil ACL as "the operator turned ACLs off" and allow all.
+	// Endpoints that clients call use ResolveClientOrACL or AuthorizeNode.
+	return acl.NewACL(false, nil)
+}
+
+// AuthorizeNode returns nil when the caller can do an RPC for the node with
+// the ID nodeID. These callers can do it: all callers when ACLs are off, the
+// node itself (with its secret ID), and a management token. The leader uses
+// a management token for its own calls.
+func (s *Server) AuthorizeNode(args structs.RequestWithIdentity, nodeID string) error {
+	if !s.config.ACLEnabled {
+		return nil
+	}
+	if nodeID == "" {
+		return structs.ErrPermissionDenied
+	}
+	identity := args.GetIdentity()
+	if identity == nil {
+		return structs.ErrPermissionDenied
+	}
+	if identity.ClientID != "" {
+		if identity.ClientID == nodeID {
+			return nil
+		}
+		return structs.ErrPermissionDenied
+	}
+	return authorizeManagement(identity)
+}
+
+// AuthorizeAnyNode returns nil when the caller is a node, when the caller has
+// a management token, or when ACLs are off.
+func (s *Server) AuthorizeAnyNode(args structs.RequestWithIdentity) error {
+	if !s.config.ACLEnabled {
+		return nil
+	}
+	identity := args.GetIdentity()
+	if identity == nil {
+		return structs.ErrPermissionDenied
+	}
+	if identity.ClientID != "" {
+		return nil
+	}
+	return authorizeManagement(identity)
+}
+
+// authorizeManagement returns nil only when the identity has a management
+// token.
+func authorizeManagement(identity *structs.AuthenticatedIdentity) error {
+	mgmt := identity.GetACLToken()
+	if mgmt != nil && mgmt.Type == structs.ACLManagementToken {
+		return nil
+	}
+	return structs.ErrPermissionDenied
+}
+
+// identityIsNode returns true when the identity is the node with the ID
+// nodeID, from the secret ID of the node.
+func identityIsNode(identity *structs.AuthenticatedIdentity, nodeID string) bool {
+	return identity != nil && nodeID != "" && identity.ClientID == nodeID
 }
 
 // ResolveACLForToken resolves an ACL from a token only. It should be used only
