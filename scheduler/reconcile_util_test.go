@@ -97,12 +97,11 @@ func TestAllocSet_filterByTainted(t *testing.T) {
 	}
 
 	type testCase struct {
-		name                        string
-		all                         allocSet
-		taintedNodes                map[string]*structs.Node
-		supportsDisconnectedClients bool
-		skipNilNodeTest             bool
-		now                         time.Time
+		name            string
+		all             allocSet
+		taintedNodes    map[string]*structs.Node
+		skipNilNodeTest bool
+		now             time.Time
 		// expected results
 		untainted     allocSet
 		migrate       allocSet
@@ -115,11 +114,10 @@ func TestAllocSet_filterByTainted(t *testing.T) {
 	testCases := []testCase{
 		// These two cases test that we maintain parity with pre-disconnected-clients behavior.
 		{
-			name:                        "lost-client",
-			supportsDisconnectedClients: false,
-			now:                         time.Now(),
-			taintedNodes:                nodes,
-			skipNilNodeTest:             false,
+			name:            "lost-client",
+			now:             time.Now(),
+			taintedNodes:    nodes,
+			skipNilNodeTest: false,
 			all: allocSet{
 				"untainted1": {
 					ID:           "untainted1",
@@ -218,10 +216,9 @@ func TestAllocSet_filterByTainted(t *testing.T) {
 			lost:          allocSet{},
 		},
 		{
-			name:                        "lost-client-only-tainted-nodes",
-			supportsDisconnectedClients: false,
-			now:                         time.Now(),
-			taintedNodes:                nodes,
+			name:         "lost-client-only-tainted-nodes",
+			now:          time.Now(),
+			taintedNodes: nodes,
 			// The logic associated with this test case can only trigger if there
 			// is a tainted node. Therefore, testing with a nil node set produces
 			// false failures, so don't perform that test if in this case.
@@ -266,11 +263,10 @@ func TestAllocSet_filterByTainted(t *testing.T) {
 		},
 
 		{
-			name:                        "disco-client-disconnect-unset-max-disconnect",
-			supportsDisconnectedClients: true,
-			now:                         time.Now(),
-			taintedNodes:                nodes,
-			skipNilNodeTest:             true,
+			name:            "disco-client-disconnect-unset-max-disconnect",
+			now:             time.Now(),
+			taintedNodes:    nodes,
+			skipNilNodeTest: true,
 			all: allocSet{
 				// Non-terminal allocs on disconnected nodes w/o max-disconnect are lost
 				"lost-running": {
@@ -303,11 +299,10 @@ func TestAllocSet_filterByTainted(t *testing.T) {
 
 		// Everything below this line tests the disconnected client mode.
 		{
-			name:                        "disco-client-untainted-reconnect-failed-and-replaced",
-			supportsDisconnectedClients: true,
-			now:                         time.Now(),
-			taintedNodes:                nodes,
-			skipNilNodeTest:             false,
+			name:            "disco-client-untainted-reconnect-failed-and-replaced",
+			now:             time.Now(),
+			taintedNodes:    nodes,
+			skipNilNodeTest: false,
 			all: allocSet{
 				"running-replacement": {
 					ID:                 "running-replacement",
@@ -363,11 +358,10 @@ func TestAllocSet_filterByTainted(t *testing.T) {
 			lost:   allocSet{},
 		},
 		{
-			name:                        "disco-client-reconnecting-running-no-replacement",
-			supportsDisconnectedClients: true,
-			now:                         time.Now(),
-			taintedNodes:                nodes,
-			skipNilNodeTest:             false,
+			name:            "disco-client-reconnecting-running-no-replacement",
+			now:             time.Now(),
+			taintedNodes:    nodes,
+			skipNilNodeTest: false,
 			all: allocSet{
 				// Running allocs on reconnected nodes with no replacement are reconnecting.
 				// Node.UpdateStatus has already handled syncing client state so this
@@ -402,11 +396,10 @@ func TestAllocSet_filterByTainted(t *testing.T) {
 			lost:   allocSet{},
 		},
 		{
-			name:                        "disco-client-terminal",
-			supportsDisconnectedClients: true,
-			now:                         time.Now(),
-			taintedNodes:                nodes,
-			skipNilNodeTest:             false,
+			name:            "disco-client-terminal",
+			now:             time.Now(),
+			taintedNodes:    nodes,
+			skipNilNodeTest: false,
 			all: allocSet{
 				// Allocs on reconnected nodes that are complete are untainted
 				"untainted-reconnect-complete": {
@@ -550,11 +543,10 @@ func TestAllocSet_filterByTainted(t *testing.T) {
 			lost:   allocSet{},
 		},
 		{
-			name:                        "disco-client-disconnect",
-			supportsDisconnectedClients: true,
-			now:                         time.Now(),
-			taintedNodes:                nodes,
-			skipNilNodeTest:             true,
+			name:            "disco-client-disconnect",
+			now:             time.Now(),
+			taintedNodes:    nodes,
+			skipNilNodeTest: true,
 			all: allocSet{
 				// Non-terminal allocs on disconnected nodes are disconnecting
 				"disconnect-running": {
@@ -692,11 +684,10 @@ func TestAllocSet_filterByTainted(t *testing.T) {
 			},
 		},
 		{
-			name:                        "disco-client-reconnect",
-			supportsDisconnectedClients: true,
-			now:                         time.Now(),
-			taintedNodes:                nodes,
-			skipNilNodeTest:             false,
+			name:            "disco-client-reconnect",
+			now:             time.Now(),
+			taintedNodes:    nodes,
+			skipNilNodeTest: false,
 			all: allocSet{
 				// Expired allocs on reconnected clients are lost
 				"lost-expired-reconnect": {
@@ -729,11 +720,10 @@ func TestAllocSet_filterByTainted(t *testing.T) {
 			},
 		},
 		{
-			name:                        "disco-client-running-reconnecting-and-replacement-untainted",
-			supportsDisconnectedClients: true,
-			now:                         time.Now(),
-			taintedNodes:                nodes,
-			skipNilNodeTest:             false,
+			name:            "disco-client-running-reconnecting-and-replacement-untainted",
+			now:             time.Now(),
+			taintedNodes:    nodes,
+			skipNilNodeTest: false,
 			all: allocSet{
 				"running-replacement": {
 					ID:                 "running-replacement",
@@ -790,11 +780,10 @@ func TestAllocSet_filterByTainted(t *testing.T) {
 			// After an alloc is reconnected, it should be considered
 			// "untainted" instead of "reconnecting" to allow changes such as
 			// job updates to be applied properly.
-			name:                        "disco-client-reconnected-alloc-untainted",
-			supportsDisconnectedClients: true,
-			now:                         time.Now(),
-			taintedNodes:                nodes,
-			skipNilNodeTest:             false,
+			name:            "disco-client-reconnected-alloc-untainted",
+			now:             time.Now(),
+			taintedNodes:    nodes,
+			skipNilNodeTest: false,
 			all: allocSet{
 				"running-reconnected": {
 					ID:            "running-reconnected",
@@ -830,7 +819,9 @@ func TestAllocSet_filterByTainted(t *testing.T) {
 	for _, tc := range testCases {
 		t.Run(tc.name, func(t *testing.T) {
 			// With tainted nodes
-			untainted, migrate, lost, disconnecting, reconnecting, ignore := tc.all.filterByTainted(tc.taintedNodes, tc.supportsDisconnectedClients, tc.now)
+			sets := tc.all.filterByTainted(tc.taintedNodes, tc.now)
+			untainted, migrate, lost := sets.untainted, sets.migrate, sets.lost
+			disconnecting, reconnecting, ignore := sets.disconnecting, sets.reconnecting, sets.ignore
 			assert.Equal(t, tc.untainted, untainted, "with-nodes: %s", "untainted")
 			assert.Equal(t, tc.migrate, migrate, "with-nodes: %s", "migrate")
 			assert.Equal(t, tc.lost, lost, "with-nodes: %s", "lost")
@@ -843,7 +834,9 @@ func TestAllocSet_filterByTainted(t *testing.T) {
 			}
 
 			// Now again with nodes nil
-			untainted, migrate, lost, disconnecting, reconnecting, ignore = tc.all.filterByTainted(nil, tc.supportsDisconnectedClients, tc.now)
+			sets = tc.all.filterByTainted(nil, tc.now)
+			untainted, migrate, lost = sets.untainted, sets.migrate, sets.lost
+			disconnecting, reconnecting, ignore = sets.disconnecting, sets.reconnecting, sets.ignore
 			assert.Equal(t, tc.untainted, untainted, "nodes-nil: %s", "untainted")
 			assert.Equal(t, tc.migrate, migrate, "nodes-nil: %s", "migrate")
 			assert.Equal(t, tc.lost, lost, "nodes-nil: %s", "lost")
