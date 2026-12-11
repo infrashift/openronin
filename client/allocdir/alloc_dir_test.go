@@ -339,7 +339,7 @@ func TestAllocDir_ReadAt_SecretDir(t *testing.T) {
 
 	// ReadAt of a file in the task secrets dir should fail
 	_, err = d.ReadAt(target, 0)
-	require.EqualError(t, err, "Reading secret file prohibited: web/secrets/test_file")
+	require.EqualError(t, err, "reading secret file prohibited: web/secrets/test_file")
 }
 
 func TestAllocDir_SplitPath(t *testing.T) {

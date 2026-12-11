@@ -272,5 +272,10 @@ change it.
   host files. The check found only a link to a parent directory of the
   allocation. Now the API refuses each link that resolves outside the
   allocation directory.
+- The Alloc FS API read a file in the `secrets` or `private` directory of a
+  task through a symbolic link in the allocation directory. It also listed
+  these directories. Now the API refuses these directories and the links to
+  them. The error messages of the Alloc FS API now start with a lowercase
+  letter.
 
 [Unreleased]: https://github.com/infrashift/openronin/compare/515895c...HEAD

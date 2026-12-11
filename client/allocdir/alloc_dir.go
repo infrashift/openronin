@@ -6,6 +6,7 @@ package allocdir
 import (
 	"archive/tar"
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -18,6 +19,7 @@ import (
 	hclog "github.com/hashicorp/go-hclog"
 	multierror "github.com/hashicorp/go-multierror"
 	cstructs "github.com/hashicorp/nomad/client/structs"
+	"github.com/hashicorp/nomad/helper/assert"
 	"github.com/hashicorp/nomad/helper/escapingfs"
 	"github.com/hashicorp/nomad/nomad/structs"
 	"github.com/hpcloud/tail/watch"
@@ -371,10 +373,8 @@ func (d *AllocDir) Build() error {
 
 // List returns the list of files at a path relative to the alloc dir
 func (d *AllocDir) List(path string) ([]*cstructs.AllocFileInfo, error) {
-	if escapes, err := escapingfs.PathEscapesAllocDir(d.AllocDir, "", path); err != nil {
-		return nil, fmt.Errorf("Failed to check if path escapes alloc directory: %v", err)
-	} else if escapes {
-		return nil, fmt.Errorf("Path escapes the alloc directory")
+	if err := d.checkFSPath(path); err != nil {
+		return nil, err
 	}
 
 	p := filepath.Join(d.AllocDir, path)
@@ -401,10 +401,8 @@ func (d *AllocDir) List(path string) ([]*cstructs.AllocFileInfo, error) {
 
 // Stat returns information about the file at a path relative to the alloc dir
 func (d *AllocDir) Stat(path string) (*cstructs.AllocFileInfo, error) {
-	if escapes, err := escapingfs.PathEscapesAllocDir(d.AllocDir, "", path); err != nil {
-		return nil, fmt.Errorf("Failed to check if path escapes alloc directory: %v", err)
-	} else if escapes {
-		return nil, fmt.Errorf("Path escapes the alloc directory")
+	if err := d.checkFSPath(path); err != nil {
+		return nil, err
 	}
 
 	p := filepath.Join(d.AllocDir, path)
@@ -451,27 +449,11 @@ func detectContentType(fileInfo os.FileInfo, path string) string {
 
 // ReadAt returns a reader for a file at the path relative to the alloc dir
 func (d *AllocDir) ReadAt(path string, offset int64) (io.ReadCloser, error) {
-	if escapes, err := escapingfs.PathEscapesAllocDir(d.AllocDir, "", path); err != nil {
-		return nil, fmt.Errorf("Failed to check if path escapes alloc directory: %v", err)
-	} else if escapes {
-		return nil, fmt.Errorf("Path escapes the alloc directory")
+	if err := d.checkFSPath(path); err != nil {
+		return nil, err
 	}
 
 	p := filepath.Join(d.AllocDir, path)
-
-	// Check if it is trying to read into a secret directory
-	d.mu.RLock()
-	for _, dir := range d.TaskDirs {
-		if filepath.HasPrefix(p, dir.SecretsDir) {
-			d.mu.RUnlock()
-			return nil, fmt.Errorf("Reading secret file prohibited: %s", path)
-		}
-		if filepath.HasPrefix(p, dir.PrivateDir) {
-			d.mu.RUnlock()
-			return nil, fmt.Errorf("Reading private file prohibited: %s", path)
-		}
-	}
-	d.mu.RUnlock()
 
 	f, err := os.Open(p)
 	if err != nil {
@@ -486,10 +468,8 @@ func (d *AllocDir) ReadAt(path string, offset int64) (io.ReadCloser, error) {
 // BlockUntilExists blocks until the passed file relative the allocation
 // directory exists. The block can be cancelled with the passed context.
 func (d *AllocDir) BlockUntilExists(ctx context.Context, path string) (chan error, error) {
-	if escapes, err := escapingfs.PathEscapesAllocDir(d.AllocDir, "", path); err != nil {
-		return nil, fmt.Errorf("Failed to check if path escapes alloc directory: %v", err)
-	} else if escapes {
-		return nil, fmt.Errorf("Path escapes the alloc directory")
+	if err := d.checkFSPath(path); err != nil {
+		return nil, err
 	}
 
 	// Get the path relative to the alloc directory
@@ -512,10 +492,8 @@ func (d *AllocDir) BlockUntilExists(ctx context.Context, path string) (chan erro
 // allocation directory. The offset should be the last read offset. The context is
 // used to clean up the watch.
 func (d *AllocDir) ChangeEvents(ctx context.Context, path string, curOffset int64) (*watch.FileChanges, error) {
-	if escapes, err := escapingfs.PathEscapesAllocDir(d.AllocDir, "", path); err != nil {
-		return nil, fmt.Errorf("Failed to check if path escapes alloc directory: %v", err)
-	} else if escapes {
-		return nil, fmt.Errorf("Path escapes the alloc directory")
+	if err := d.checkFSPath(path); err != nil {
+		return nil, err
 	}
 
 	t := &tomb.Tomb{}
@@ -693,4 +671,53 @@ func writeError(tw *tar.Writer, allocID string, err error) error {
 
 	_, err = tw.Write(contents)
 	return err
+}
+
+// checkFSPath returns an error if the Alloc FS API must not open path. The
+// path must stay in the allocation directory after the system resolves
+// symbolic links. It must not be in the secrets or private directory of a
+// task (GH-24125, GH-28468). The check compares real paths, so a link in the
+// allocation directory to a secrets directory does not open it.
+func (d *AllocDir) checkFSPath(path string) error {
+	if escapes, err := escapingfs.PathEscapesAllocDir(d.AllocDir, "", path); err != nil {
+		return fmt.Errorf("failed to check if path escapes alloc directory: %w", err)
+	} else if escapes {
+		return errors.New("path escapes the alloc directory")
+	}
+
+	p := filepath.Join(d.AllocDir, path)
+	assert.That(filepath.IsAbs(p), "a path joined to the allocation directory is absolute")
+	resolved, err := escapingfs.ResolveExisting(p)
+	if err != nil {
+		return fmt.Errorf("failed to resolve path %s: %w", path, err)
+	}
+	assert.That(filepath.IsAbs(resolved), "a resolved path is absolute")
+
+	d.mu.RLock()
+	defer d.mu.RUnlock()
+	for _, dir := range d.TaskDirs {
+		if protectedPath(dir.SecretsDir, p, resolved) {
+			return fmt.Errorf("reading secret file prohibited: %s", path)
+		}
+		if protectedPath(dir.PrivateDir, p, resolved) {
+			return fmt.Errorf("reading private file prohibited: %s", path)
+		}
+	}
+	return nil
+}
+
+// protectedPath reports whether the path p, or its resolved form resolved,
+// is in the directory dir. It compares p with dir as text, and resolved with
+// the resolved form of dir.
+func protectedPath(dir, p, resolved string) bool {
+	assert.That(filepath.IsAbs(dir), "a task directory path is absolute")
+	assert.That(filepath.IsAbs(p) && filepath.IsAbs(resolved), "the checked paths are absolute")
+	if escapingfs.IsWithin(dir, p) {
+		return true
+	}
+	realDir, err := filepath.EvalSymlinks(dir)
+	if err != nil {
+		realDir = filepath.Clean(dir)
+	}
+	return escapingfs.IsWithin(realDir, resolved)
 }
