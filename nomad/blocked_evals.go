@@ -14,11 +14,6 @@ import (
 )
 
 const (
-	// unblockBuffer is the buffer size for the unblock channel. The buffer
-	// should be large to ensure that the FSM doesn't block when calling Unblock
-	// as this would apply back-pressure on Raft.
-	unblockBuffer = 8096
-
 	// pruneInterval is the interval at which we prune objects from the
 	// BlockedEvals tracker
 	pruneInterval = 5 * time.Minute
@@ -53,8 +48,16 @@ type BlockedEvals struct {
 	// resource constraints.
 	system *systemEvals
 
-	// unblockCh is used to buffer unblocking of evaluations.
-	capacityChangeCh chan *capacityUpdate
+	// pendingUnblocks holds the capacity changes that the watcher did not
+	// process yet. It has one entry for each node class and quota, so it
+	// does not grow with the number of changes. The lock l guards it.
+	pendingUnblocks map[capacityUpdate]struct{}
+
+	// capacityChangeCh tells the watcher that pendingUnblocks has entries.
+	// It has a buffer of one, and a send to it never blocks. The FSM calls
+	// the Unblock functions while it applies a Raft log, so they must not
+	// block.
+	capacityChangeCh chan struct{}
 
 	// jobs is the map of blocked job and is used to ensure that only one
 	// blocked eval exists for each job. The value is the blocked evaluation ID.
@@ -84,11 +87,11 @@ type BlockedEvals struct {
 	stopCh chan struct{}
 }
 
-// capacityUpdate stores unblock data.
+// capacityUpdate identifies a capacity change: a computed node class, a
+// quota, or both.
 type capacityUpdate struct {
 	computedClass string
 	quotaChange   string
-	index         uint64
 }
 
 // wrappedEval captures both the evaluation and the optional token
@@ -108,7 +111,8 @@ func NewBlockedEvals(evalBroker *EvalBroker, logger hclog.Logger) *BlockedEvals 
 		system:           newSystemEvals(),
 		jobs:             make(map[structs.NamespacedID]string),
 		unblockIndexes:   make(map[string]uint64),
-		capacityChangeCh: make(chan *capacityUpdate, unblockBuffer),
+		pendingUnblocks:  make(map[capacityUpdate]struct{}),
+		capacityChangeCh: make(chan struct{}, 1),
 		duplicateCh:      make(chan struct{}, 1),
 		stopCh:           make(chan struct{}),
 		stats:            NewBlockedStats(),
@@ -416,19 +420,8 @@ func (b *BlockedEvals) Unblock(computedClass string, index uint64) {
 	// block calls in case the evaluation was in the scheduler when a trigger
 	// occurred.
 	b.unblockIndexes[computedClass] = index
-
-	// Capture chan in lock as Flush overwrites it
-	ch := b.capacityChangeCh
-	done := b.stopCh
+	b.addPendingUnblockLocked(capacityUpdate{computedClass: computedClass})
 	b.l.Unlock()
-
-	select {
-	case <-done:
-	case ch <- &capacityUpdate{
-		computedClass: computedClass,
-		index:         index,
-	}:
-	}
 }
 
 // UnblockQuota causes any evaluation that could potentially make progress on a
@@ -451,17 +444,8 @@ func (b *BlockedEvals) UnblockQuota(quota string, index uint64) {
 	// block calls in case the evaluation was in the scheduler when a trigger
 	// occurred.
 	b.unblockIndexes[quota] = index
-	ch := b.capacityChangeCh
-	done := b.stopCh
+	b.addPendingUnblockLocked(capacityUpdate{quotaChange: quota})
 	b.l.Unlock()
-
-	select {
-	case <-done:
-	case ch <- &capacityUpdate{
-		quotaChange: quota,
-		index:       index,
-	}:
-	}
 }
 
 // UnblockClassAndQuota causes any evaluation that could potentially make
@@ -483,20 +467,20 @@ func (b *BlockedEvals) UnblockClassAndQuota(class, quota string, index uint64) {
 		b.unblockIndexes[quota] = index
 	}
 	b.unblockIndexes[class] = index
-
-	// Capture chan inside the lock to prevent a race with it getting reset
-	// in Flush.
-	ch := b.capacityChangeCh
-	done := b.stopCh
+	b.addPendingUnblockLocked(capacityUpdate{computedClass: class, quotaChange: quota})
 	b.l.Unlock()
+}
 
+// addPendingUnblockLocked adds a capacity change for the watcher and wakes
+// the watcher. When the set has a change for the same class and quota, the
+// set keeps one entry: one pass of unblock handles both. The caller must hold the lock
+// l. The function never blocks.
+func (b *BlockedEvals) addPendingUnblockLocked(update capacityUpdate) {
+	b.pendingUnblocks[update] = struct{}{}
 	select {
-	case <-done:
-	case ch <- &capacityUpdate{
-		computedClass: class,
-		quotaChange:   quota,
-		index:         index,
-	}:
+	case b.capacityChangeCh <- struct{}{}:
+	default:
+		// The watcher has a wake signal already.
 	}
 }
 
@@ -523,18 +507,25 @@ func (b *BlockedEvals) UnblockNode(nodeID string, index uint64) {
 
 // watchCapacity is a long lived function that watches for capacity changes in
 // nodes and unblocks the correct set of evals.
-func (b *BlockedEvals) watchCapacity(stopCh <-chan struct{}, changeCh <-chan *capacityUpdate) {
+func (b *BlockedEvals) watchCapacity(stopCh, changeCh <-chan struct{}) {
+	// semscope: allow(NASA-P10-02) The watcher runs while this server is the leader. The loop ends when stopCh closes.
 	for {
 		select {
 		case <-stopCh:
 			return
-		case update := <-changeCh:
-			b.unblock(update.computedClass, update.quotaChange, update.index)
+		case <-changeCh:
+			b.l.Lock()
+			pending := b.pendingUnblocks
+			b.pendingUnblocks = make(map[capacityUpdate]struct{}, len(pending))
+			b.l.Unlock()
+			for update := range pending {
+				b.unblock(update.computedClass, update.quotaChange)
+			}
 		}
 	}
 }
 
-func (b *BlockedEvals) unblock(computedClass, quota string, index uint64) {
+func (b *BlockedEvals) unblock(computedClass, quota string) {
 	b.l.Lock()
 	defer b.l.Unlock()
 
@@ -543,29 +534,56 @@ func (b *BlockedEvals) unblock(computedClass, quota string, index uint64) {
 		return
 	}
 
+	unblocked := make(map[*structs.Evaluation]string, helper.Max(len(b.escaped), 4))
+	numQuotaLimit := 0
+
 	// Every eval that has escaped computed node class has to be unblocked
 	// because any node could potentially be feasible.
-	numEscaped := len(b.escaped)
+	if len(b.escaped) != 0 && computedClass != "" {
+		numQuotaLimit += b.takeEscapedLocked(unblocked)
+	}
+	numQuotaLimit += b.takeCapturedLocked(computedClass, quota, unblocked)
+
+	if len(unblocked) != 0 {
+		// Update the counters
+		b.stats.TotalEscaped = 0
+		b.stats.TotalQuotaLimit -= numQuotaLimit
+		for eval := range unblocked {
+			b.stats.Unblock(eval)
+		}
+
+		// Enqueue all the unblocked evals into the broker.
+		b.evalBroker.EnqueueAll(unblocked)
+	}
+}
+
+// takeEscapedLocked moves every escaped evaluation into unblocked. It returns
+// the number of these evaluations that reached a quota limit. The caller must
+// hold the lock l.
+func (b *BlockedEvals) takeEscapedLocked(unblocked map[*structs.Evaluation]string) int {
 	numQuotaLimit := 0
-	unblocked := make(map[*structs.Evaluation]string, helper.Max(numEscaped, 4))
+	for id, wrapped := range b.escaped {
+		unblocked[wrapped.eval] = wrapped.token
+		delete(b.escaped, id)
+		delete(b.jobs, structs.NewNamespacedID(wrapped.eval.JobID, wrapped.eval.Namespace))
 
-	if numEscaped != 0 && computedClass != "" {
-		for id, wrapped := range b.escaped {
-			unblocked[wrapped.eval] = wrapped.token
-			delete(b.escaped, id)
-			delete(b.jobs, structs.NewNamespacedID(wrapped.eval.JobID, wrapped.eval.Namespace))
-
-			if wrapped.eval.QuotaLimitReached != "" {
-				numQuotaLimit++
-			}
+		if wrapped.eval.QuotaLimitReached != "" {
+			numQuotaLimit++
 		}
 	}
+	return numQuotaLimit
+}
 
-	// We unblock any eval that is explicitly eligible for the computed class
-	// and also any eval that is not eligible or uneligible. This signifies that
-	// when the evaluation was originally run through the scheduler, that it
-	// never saw a node with the given computed class and thus needs to be
-	// unblocked for correctness.
+// takeCapturedLocked moves into unblocked each captured evaluation that the
+// capacity change can help. It returns the number of these evaluations that
+// reached a quota limit. The caller must hold the lock l.
+//
+// The function takes an evaluation that is eligible for the computed class.
+// It also takes an evaluation that has no eligibility value for the class.
+// The scheduler did not see a node of that class when it ran the evaluation,
+// so the evaluation can now find a node.
+func (b *BlockedEvals) takeCapturedLocked(computedClass, quota string, unblocked map[*structs.Evaluation]string) int {
+	numQuotaLimit := 0
 	for id, wrapped := range b.captured {
 		if quota != "" && wrapped.eval.QuotaLimitReached != quota {
 			// We are unblocking based on quota and this eval doesn't match
@@ -586,18 +604,7 @@ func (b *BlockedEvals) unblock(computedClass, quota string, index uint64) {
 			numQuotaLimit++
 		}
 	}
-
-	if len(unblocked) != 0 {
-		// Update the counters
-		b.stats.TotalEscaped = 0
-		b.stats.TotalQuotaLimit -= numQuotaLimit
-		for eval := range unblocked {
-			b.stats.Unblock(eval)
-		}
-
-		// Enqueue all the unblocked evals into the broker.
-		b.evalBroker.EnqueueAll(unblocked)
-	}
+	return numQuotaLimit
 }
 
 // UnblockFailed unblocks all blocked evaluation that were due to scheduler
@@ -699,7 +706,8 @@ func (b *BlockedEvals) Flush() {
 	b.unblockIndexes = make(map[string]uint64)
 	b.timetable = nil
 	b.duplicates = nil
-	b.capacityChangeCh = make(chan *capacityUpdate, unblockBuffer)
+	b.pendingUnblocks = make(map[capacityUpdate]struct{})
+	b.capacityChangeCh = make(chan struct{}, 1)
 	b.stopCh = make(chan struct{})
 	b.duplicateCh = make(chan struct{}, 1)
 	b.system = newSystemEvals()

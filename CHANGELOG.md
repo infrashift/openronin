@@ -197,6 +197,7 @@ change it.
 
 ### Fixed
 
+- A large backlog of capacity changes for blocked evaluations no longer stops Raft applies on the leader. The leader merges the changes for each node class and quota. Upstream reference: GH-27184.
 - The agent no longer panics when an `alloc exec` stream closes while the task writes output. Upstream reference: GH-19932.
 - The client waits for a previous allocation on a different node and migrates its data. It now stops at a permanent server error, for example "Permission denied". Before, it tried again with no end. Upstream reference: GH-28191.
 - After a client restart, the executor and logmon processes no longer stop with SIGPIPE when they write to standard output or standard error. Tasks still start with the default action for SIGPIPE. Upstream reference: GH-27825.
