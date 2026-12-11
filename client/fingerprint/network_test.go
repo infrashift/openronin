@@ -496,7 +496,9 @@ func TestNetworkFingerPrint_MultipleAliases(t *testing.T) {
 			aliases = append(aliases, address.Alias)
 		}
 	}
-	expected := []string{}
+	// The network_interface (eth3) also gets the "default" alias.
+	expected := make([]string, 0, 1+len(cfg.HostNetworks))
+	expected = append(expected, "default")
 	for alias := range cfg.HostNetworks {
 		expected = append(expected, alias)
 	}
@@ -537,7 +539,8 @@ func TestNetworkFingerPrint_HostNetworkReservedPorts(t *testing.T) {
 					CIDR:      "100.64.0.11/10",
 				},
 			},
-			expected: []string{"", "", ""},
+			// The fourth address is the "default" alias of eth3.
+			expected: []string{"", "", "", ""},
 		},
 		{
 			name: "reserved ports in some aliases",
@@ -560,7 +563,8 @@ func TestNetworkFingerPrint_HostNetworkReservedPorts(t *testing.T) {
 					CIDR:      "100.64.0.11/10",
 				},
 			},
-			expected: []string{"22", "80,3000-4000", ""},
+			// The fourth address is the "default" alias of eth3.
+			expected: []string{"22", "80,3000-4000", "", ""},
 		},
 	}
 

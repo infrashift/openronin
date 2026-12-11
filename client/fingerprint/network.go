@@ -13,6 +13,7 @@ import (
 	"github.com/hashicorp/go-sockaddr/template"
 	"github.com/hashicorp/nomad/client/config"
 	"github.com/hashicorp/nomad/nomad/structs"
+	"golang.org/x/exp/slices"
 )
 
 const (
@@ -242,15 +243,21 @@ func deriveAddressAliases(iface net.Interface, addr net.IP, config *config.Confi
 		}
 	}
 
+	// The interface in network_interface always gets the "default" alias,
+	// also when a host network matches the address. Ports without a host
+	// network use the "default" alias.
+	if config.NetworkInterface != "" {
+		if config.NetworkInterface == iface.Name && !slices.Contains(aliases, "default") {
+			aliases = append(aliases, "default")
+		}
+		return aliases
+	}
+
 	if len(aliases) > 0 {
 		return
 	}
 
-	if config.NetworkInterface != "" {
-		if config.NetworkInterface == iface.Name {
-			return []string{"default"}
-		}
-	} else if ri, err := sockaddr.NewRouteInfo(); err == nil {
+	if ri, err := sockaddr.NewRouteInfo(); err == nil {
 		defaultIface, err := ri.GetDefaultInterfaceName()
 		if err == nil && iface.Name == defaultIface {
 			return []string{"default"}

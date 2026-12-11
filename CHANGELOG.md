@@ -197,6 +197,7 @@ change it.
 
 ### Fixed
 
+- The interface in `network_interface` now gets the `default` network alias also when a `host_network` matches it. Before, ports without a `host_network` had no address on that interface. Upstream reference: GH-18096.
 - A client no longer stops its allocations because of an old allocation list from a stale server. The client ignores a list with an index below the index it saw before. Upstream reference: GH-18269.
 - A device constraint on `${device.ids}` now limits which device instances a task gets. Before, the scheduler used the constraint only to select the device group and then gave any free instance. Upstream reference: GH-18141.
 - A template with `change_mode = "signal"` that renders again during a restart of the task no longer kills the task. The task reads the new template when it starts. Upstream reference: GH-27960.
