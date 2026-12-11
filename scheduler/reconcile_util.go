@@ -682,6 +682,38 @@ func bitmapFrom(input allocSet, minSize uint) structs.Bitmap {
 	return bitmap
 }
 
+// namesExcept returns the names of the allocations in set that are not in
+// skip.
+func namesExcept(set allocSet, skip []*structs.Allocation) map[string]struct{} {
+	skipIDs := make(map[string]struct{}, len(skip))
+	for _, alloc := range skip {
+		skipIDs[alloc.ID] = struct{}{}
+	}
+	names := make(map[string]struct{}, len(set))
+	for id, alloc := range set {
+		if _, ok := skipIDs[id]; !ok {
+			names[alloc.Name] = struct{}{}
+		}
+	}
+	return names
+}
+
+// uniqueName returns name when used does not have it. Otherwise it returns a
+// free name from nameIndex. When nameIndex has no free name that is not in
+// used, it returns name.
+func uniqueName(name string, used map[string]struct{}, nameIndex *allocNameIndex) string {
+	if _, dup := used[name]; !dup {
+		return name
+	}
+	next := nameIndex.Next(1)
+	if len(next) == 1 {
+		if _, dup := used[next[0]]; !dup {
+			return next[0]
+		}
+	}
+	return name
+}
+
 // Highest removes and returns the highest n used names. The returned set
 // can be less than n if there aren't n names set in the index
 func (a *allocNameIndex) Highest(n uint) map[string]struct{} {

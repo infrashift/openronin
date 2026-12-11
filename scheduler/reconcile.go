@@ -510,7 +510,8 @@ func (a *allocReconciler) computeGroup(groupName string, all allocSet) bool {
 	underProvisionedBy = a.computeReplacements(deploymentPlaceReady, desiredChanges, place, rescheduleNow, lost, underProvisionedBy)
 
 	if deploymentPlaceReady {
-		a.computeDestructiveUpdates(destructive, underProvisionedBy, desiredChanges, tg)
+		a.computeDestructiveUpdates(destructive, underProvisionedBy, desiredChanges, tg,
+			nameIndex, untainted.union(migrate))
 	} else {
 		desiredChanges.Ignore += uint64(len(destructive))
 	}
@@ -776,6 +777,7 @@ func (a *allocReconciler) computeReplacements(deploymentPlaceReady bool, desired
 	// If the deployment is place ready, apply all placements and return
 	if deploymentPlaceReady {
 		desiredChanges.Place += uint64(len(place))
+
 		// This relies on the computePlacements having built this set, which in
 		// turn relies on len(lostLater) == 0.
 		a.result.place = append(a.result.place, place...)
@@ -832,16 +834,27 @@ func (a *allocReconciler) computeReplacements(deploymentPlaceReady bool, desired
 	return underProvisionedBy
 }
 
+// computeDestructiveUpdates replaces the allocations of destructive, at most
+// underProvisionedBy of them. keep holds the allocations of the group that
+// keep their names. A new allocation gets the name of the old allocation. If
+// an allocation in keep or an earlier new allocation has that name, the new
+// allocation gets a free name from nameIndex. So a job update removes
+// duplicate allocation indexes.
 func (a *allocReconciler) computeDestructiveUpdates(destructive allocSet, underProvisionedBy int,
-	desiredChanges *structs.DesiredUpdates, tg *structs.TaskGroup) {
-
+	desiredChanges *structs.DesiredUpdates, tg *structs.TaskGroup,
+	nameIndex *allocNameIndex, keep allocSet,
+) {
 	// Do all destructive updates
 	min := helper.Min(len(destructive), underProvisionedBy)
 	desiredChanges.DestructiveUpdate += uint64(min)
 	desiredChanges.Ignore += uint64(len(destructive) - min)
-	for _, alloc := range destructive.nameOrder()[:min] {
+	batch := destructive.nameOrder()[:min]
+	used := namesExcept(keep, batch)
+	for _, alloc := range batch {
+		name := uniqueName(alloc.Name, used, nameIndex)
+		used[name] = struct{}{}
 		a.result.destructiveUpdate = append(a.result.destructiveUpdate, allocDestructiveResult{
-			placeName:             alloc.Name,
+			placeName:             name,
 			placeTaskGroup:        tg,
 			stopAlloc:             alloc,
 			stopStatusDescription: allocUpdating,

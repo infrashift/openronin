@@ -197,6 +197,7 @@ change it.
 
 ### Fixed
 
+- A job update now gives unique allocation indexes to a task group that has two allocations with the same index. Before, the update kept the duplicate, and no allocation got the free index. Upstream reference: GH-18873.
 - A task no longer starts without its prestart hooks when the server stops its allocation while the task waits to start. Upstream reference: GH-18662.
 - The interface in `network_interface` now gets the `default` network alias also when a `host_network` matches it. Before, ports without a `host_network` had no address on that interface. Upstream reference: GH-18096.
 - A client no longer stops its allocations because of an old allocation list from a stale server. The client ignores a list with an index below the index it saw before. Upstream reference: GH-18269.
