@@ -20,7 +20,7 @@ import (
 // process. It's recommended to avoid any other `init()` or inline any necessary calls
 // here. See eeaa95d commit message for more details.
 func init() {
-	if len(os.Args) > 1 && os.Args[1] == "executor" {
+	if len(os.Args) > 1 && os.Args[1] == executorSubcommand {
 		if len(os.Args) != 3 {
 			hclog.L().Error("json configuration not provided")
 			os.Exit(1)
