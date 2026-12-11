@@ -44,6 +44,22 @@ func newHCLDecoder() *gohcl.Decoder {
 func decodeDuration(expr hcl.Expression, ctx *hcl.EvalContext, val interface{}) hcl.Diagnostics {
 	srcVal, diags := expr.Value(ctx)
 
+	// A null duration is the same as a duration that is not set, so keep
+	// the value. AsString panics on a null value.
+	if srcVal.IsNull() {
+		return diags
+	}
+	if !srcVal.IsKnown() {
+		diags = append(diags, &hcl.Diagnostic{
+			Severity: hcl.DiagError,
+			Summary:  "Unknown duration value",
+			Detail:   "The duration value is not known.",
+			Subject:  expr.StartRange().Ptr(),
+			Context:  expr.Range().Ptr(),
+		})
+		return diags
+	}
+
 	if srcVal.Type() == cty.String {
 		dur, err := time.ParseDuration(srcVal.AsString())
 		if err != nil {
