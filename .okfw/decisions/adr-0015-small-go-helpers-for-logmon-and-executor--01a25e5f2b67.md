@@ -53,6 +53,15 @@ The [memory concept](/metrics/per-task-helper-process-memory--01a25e54f024.md) s
 - Removed: the `logmon` subcommand, the logmon go-plugin and gRPC protocol, and `client/logmon/proto`.
 - A dev agent test: the helper used 3.9 MB RSS. It continued to copy the logs while the agent did not run, and the new agent found the same helper again. A job stop stopped the helper.
 
-## Next: the executor
+## Step 3: measure the executor (done 2026-12-11)
 
-- Do the same for the `executor` process. It includes libcontainer for the `exec` driver, so measure how much memory it saves first.
+- A prototype with the standard library uses 1.3 MB USS. With libcontainer, it uses 1.5 MB USS. The `nomad executor` plugin process uses 16.3 MB USS. See [Per-task helper process memory](/metrics/per-task-helper-process-memory--01a25e54f024.md). So Phase 2d continues with the executor.
+- A small program that uses the current `drivers/shared/executor` package uses 8.1 MB USS. The imports of that package cause most of the cost, not go-plugin.
+- So the new helper cannot import the current package. The code that starts and watches the task must move to packages with few imports. These packages must not import `nomad/structs`, `plugins/drivers`, gopsutil, gRPC or consul-template.
+
+## Next: step 4, the agent uses ronin-executor
+
+- Build `ronin-executor` with the same model as `ronin-logmon`. The agent writes the configuration as JSON to the standard input. The helper writes a `ready` line. Each signal goes through a pidfd. The reattach checks the start time and the command line.
+- The driver talks to the helper through a Unix socket in the task directory. The helper accepts a connection only from the user of the agent (`SO_PEERCRED`).
+- Add a measure test, as for the log helper.
+- The Phase 2b regression tests for CVE-2026-107347 must pass on the new helper.

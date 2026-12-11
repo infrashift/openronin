@@ -20,7 +20,7 @@ description: "The phases of the OpenRonin fork and the clean-room features after
 | 2 | Done. Feature removals: UI, Java, Docker (Podman replaces it), HCL1 job files, Variables, native service discovery, CSI ([ADR-0022](/decisions/adr-0022-remove-csi--01a260e235f0.md)), external plugins, compatibility code |
 | 2b | Done. CVE fixes. See [CVE register](/security/cve-register--01a25e197df7.md) |
 | 2c | Done. Bug fixes of priority 1 to 3. Priorities 4 to 6 continue beside the later phases. See [Bug register](/bugs/bug-register--01a25e197e00.md) |
-| 2d | Small Go helpers for `logmon` and `executor`. Step 1 (prototype and measure) and step 2 (the agent uses `ronin-logmon`) are done. Next: the executor. See [ADR-0015](/decisions/adr-0015-small-go-helpers-for-logmon-and-executor--01a25e5f2b67.md) |
+| 2d | Small Go helpers for `logmon` and `executor`. Step 1 (prototype and measure) and step 2 (the agent uses `ronin-logmon`) are done. Step 3 measured the executor: 1.5 MB in place of 16.3 MB of private memory. Next: step 4, `ronin-executor`. See [ADR-0015](/decisions/adr-0015-small-go-helpers-for-logmon-and-executor--01a25e5f2b67.md) |
 | 2e | Rootful Podman puts each container in its own user namespace (`userns = "auto"` by default), with ID-mapped mounts for the task files. See [ADR-0024](/decisions/adr-0024-rootful-podman-with-a-user-namespace-for-each-container--01a260e40d7b.md) |
 | 3 | Rename to OpenRonin. Set the version to v0.1.0. See [ADR-0017](/decisions/adr-0017-first-release-is-v0-1-0--01a25e85a325.md) |
 | 3b | Release only tar.gz archives for amd64 and arm64, with a checksum file. Delete `.release/`. See [ADR-0025](/decisions/adr-0025-release-only-tar-gz-archives--01a261022583.md) |
