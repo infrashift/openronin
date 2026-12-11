@@ -846,11 +846,22 @@ func (s *GenericScheduler) findPreferredNode(place placementResult) (*structs.No
 			return nil, err
 		}
 
-		if preferredNode != nil && preferredNode.Ready() {
+		if preferredNode != nil && preferredNode.Ready() && nodeServesJob(preferredNode, s.job) {
 			return preferredNode, nil
 		}
 	}
 	return nil, nil
+}
+
+// nodeServesJob returns true when the node is in the node pool and in one of
+// the datacenters of the job. The previous node of an allocation can be
+// outside them after a job update.
+func nodeServesJob(node *structs.Node, job *structs.Job) bool {
+	pool := job.NodePool
+	if pool != "" && pool != structs.NodePoolAll && node.NodePool != pool {
+		return false
+	}
+	return node.IsInAnyDC(job.Datacenters)
 }
 
 // selectNextOption calls the stack to get a node for placement
