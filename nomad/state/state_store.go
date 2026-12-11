@@ -3677,6 +3677,16 @@ func (s *StateStore) updateDeploymentStatusImpl(index uint64, u *structs.Deploym
 	copy.StatusDescription = u.StatusDescription
 	copy.ModifyIndex = index
 
+	// A resume gives each group a new progress deadline. A promote does too.
+	// The old deadline can be in the past after the pause.
+	if deployment.Status == structs.DeploymentStatusPaused && u.Status == structs.DeploymentStatusRunning {
+		for _, status := range copy.TaskGroups {
+			if status.ProgressDeadline > 0 && !status.RequireProgressBy.IsZero() {
+				status.RequireProgressBy = time.Now().Add(status.ProgressDeadline)
+			}
+		}
+	}
+
 	// Insert the deployment
 	if err := txn.Insert("deployment", copy); err != nil {
 		return err

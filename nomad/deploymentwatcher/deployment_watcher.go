@@ -665,6 +665,12 @@ func (w *deploymentWatcher) shouldFail() (fail, rollback bool, err error) {
 		return false, false, fmt.Errorf("deployment id not found: %q", w.deploymentID)
 	}
 
+	// A paused deployment makes no progress on purpose, so its progress
+	// deadline does not apply. A resume gives the groups a new deadline.
+	if d.Status == structs.DeploymentStatusPaused {
+		return false, false, nil
+	}
+
 	fail = false
 	for tg, dstate := range d.TaskGroups {
 		// If we are in a canary state we fail if there aren't enough healthy
