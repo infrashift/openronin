@@ -26,6 +26,25 @@ This register lists the upstream bugs that can apply to Nomad 1.6.1. Phase 2c fi
 - A bug is valid only when a regression test shows the bug on the trunk.
 - Priorities: 1 data loss, 2 scheduler correctness, 3 crash or deadlock, 4 resource leak, 5 wrong output, 6 cosmetic.
 
+## Phase 2c triage of the upstream changelog
+
+The "BUG FIXES" lines of the upstream changelog for 1.6.2 to 2.1.1 have 498 unique lines. The file [upstream-changelog-triage.tsv](upstream-changelog-triage.tsv) has one row for each line, with the verdict, the priority and the evidence in this tree.
+
+- A script closed 150 lines: this fork removed the component, or the line is for Enterprise only. A person checked the matches.
+- Four read-only agents triaged the other 348 lines. They read only the changelog text and this tree, and no upstream code, pull request or issue (ADR-0001).
+
+| Verdict | Lines |
+|---|---|
+| applies | 158 |
+| not-in-1.6.1 | 116 |
+| removed | 141 |
+| not-applicable (Enterprise only) | 22 |
+| unclear | 42 |
+| not-a-bug | 11 |
+| upgrade | 8 |
+
+An agent verdict is not a proof. A row in the register below is a valid bug only when a regression test shows the bug on the trunk. The rows of priority 1 to 3 are in the register. The rows of priority 4 to 6 stay in the data file until Phase 2c gets to them.
+
 ## Register
 
 | Reference | Component | Priority | Group | State |
@@ -73,3 +92,47 @@ This register lists the upstream bugs that can apply to Nomad 1.6.1. Phase 2c fi
 | Local: `TestSearch_PrefixSearch` (`api`) failed once and passed on rerun. The test server did not start in time (`server.go:314`) (Phase 2b) | `api` test harness | 6 | to triage | open |
 | Local: `TestWatcher_FailDeployment_Running` failed once and passed on rerun: `watchersCount` was 0, not 1, right after `FailDeployment`. The watcher can stop the deployment before the check (Phase 2b) | `nomad/deploymentwatcher` test | 6 | to triage | open |
 | Local: `TestOperator_MetricsSummary` (`api`) failed once and passed on rerun. It expects a gauge right after the test server starts, but the metrics interval can still be empty (Phase 2b) | `api` test | 6 | to triage | open |
+| Upstream 1.6.3: `cli: Fixed an unexpected behavior of the 'nomad acl token update' command that could cause a management token to be downgraded to client on update GH-18689` | cli | 1 | to fix | suspected: write the test. The triage points to `command/acl_token_update.go:73` |
+| Upstream 1.7.3: `acl: Fixed auth method hashing which meant changing some fields would be silently ignored GH-19677` | acl | 1 | to fix | suspected: write the test. The triage points to `nomad/structs/acl.go:774` |
+| Upstream 1.7.3: `core: Ensure job HCL submission data is persisted and restored during the FSM snapshot process GH-19605` | core | 1 | to fix | suspected: write the test. The triage points to `nomad/fsm.go:1899` |
+| Upstream 1.8.3: `scaling: Fixed a bug where state store corruption could occur when writing scaling events GH-23673` | scaling | 1 | to fix | suspected: write the test. The triage points to `nomad/state/state_store.go:803` |
+| Upstream 1.10.9: `state: Fixed a potential state store corruption bug in the service/batch scheduler and deployment watcher GH-27548` | state | 1 | to fix | suspected: write the test. The triage points to `nomad/deploymentwatcher/deployment_watcher.go:206` |
+| Upstream 1.10.17: `namespaces: Fixed a bug where an invalid replication token could delete namespaces in a federated follower region GH-28552` | namespaces | 1 | to fix | suspected: write the test. The triage points to `nomad/leader.go:443` |
+| Upstream 1.10.17: `node pools: Fixed a bug where an invalid replication token could delete node pools in a federated follower region GH-28552` | node pools | 1 | to fix | suspected: write the test. The triage points to `nomad/leader.go:604` |
+| Upstream 1.6.2: `client: Ignore stale server updates to prevent GCing allocations that should be running GH-18269` | client | 2 | to fix | suspected: write the test. The triage points to `client/client.go:2319` |
+| Upstream 1.6.2: `fingerprint: fix 'default' alias not being added to interface specified by network_interface GH-18096` | fingerprint | 2 | to fix | suspected: write the test. The triage points to `client/fingerprint/network.go:245` |
+| Upstream 1.6.2: `scheduler: Fixed a bug where device IDs were not correctly filtered in constraints GH-18141` | scheduler | 2 | to fix | suspected: write the test. The triage points to `scheduler/device.go:117` |
+| Upstream 1.6.3: `client: prevent tasks from starting without the prestart hooks running GH-18662` | client | 2 | to fix | suspected: write the test. The triage points to `client/allocrunner/taskrunner/task_runner_hooks.go:183` |
+| Upstream 1.6.3: `scheduler: Ensure duplicate allocation indexes are tracked and fixed when performing job updates GH-18873` | scheduler | 2 | to fix | suspected: write the test. The triage points to `scheduler/reconcile_util.go:622` |
+| Upstream 1.8.1: `scheduler: Fixed a bug where rescheduled allocations that could not be placed would later ignore their reschedule policy limits GH-12319` | scheduler | 2 | to fix | suspected: write the test. The triage points to `scheduler/reconcile.go:783` |
+| Upstream 1.8.3: `networking: The same static port can now be used more than once on host networks with multiple IPs GH-23693` | networking | 2 | to fix | suspected: write the test. The triage points to `nomad/structs/network.go:391` |
+| Upstream 1.9.1: `scheduler: fixes reconnecting allocations not getting picked correctly when replacements failed GH-24165` | scheduler | 2 | to fix | suspected: write the test. The triage points to `scheduler/reconcile.go:1146` |
+| Upstream 1.9.2: `scheduler: fixed a bug where resource calculation did not account correctly for poststart tasks GH-24297` | scheduler | 2 | to fix | suspected: write the test. The triage points to `nomad/structs/structs.go:3633` |
+| Upstream 1.9.4: `scheduler: take all assigned cpu cores into account instead of only those part of the largest lifecycle GH-24304` | scheduler | 2 | to fix | suspected: write the test. The triage points to `nomad/structs/structs.go:3844` |
+| Upstream 1.10.0: `scheduler: Fixed a bug that made affinity and spread updates destructive GH-25109` | scheduler | 2 | to fix | suspected: write the test. The triage points to `scheduler/util.go:236` |
+| Upstream 1.10.1: `scheduler: Fixed a bug where draining a node with canaries could result in a stuck deployment GH-25726` | scheduler | 2 | to fix | suspected: write the test. The triage points to `nomad/deploymentwatcher/deployment_watcher.go:301` |
+| Upstream 1.10.2: `client: Fixed a bug where disconnect.stop_on_client_after timeouts were extended or ignored GH-25946` | client | 2 | to fix | suspected: write the test. The triage points to `client/heartbeatstop.go:94` |
+| Upstream 1.10.2: `disconnect: Fixed a bug where pending evals for reconnected allocs were not cancelled GH-25923` | disconnect | 2 | to fix | suspected: write the test. The triage points to `scheduler/reconcile.go:1047` |
+| Upstream 1.10.2: `scheduler: Fixed a bug where a node with no affinity could be selected over a node with low affinity GH-25800` | scheduler | 2 | to fix | suspected: write the test. The triage points to `scheduler/rank.go:708` |
+| Upstream 1.10.5: `dispatch: Fixed a bug where evaluations were not created atomically with dispatched jobs, which could prevent dispatch jobs from creating allocations GH-26710` | dispatch | 2 | to fix | suspected: write the test. The triage points to `nomad/job_endpoint.go:2037` |
+| Upstream 1.10.6: `scheduler: fixes a bug selecting nodes for updated jobs with ephemeral disks when nodepool changes GH-26662` | scheduler | 2 | to fix | suspected: write the test. The triage points to `scheduler/generic_sched.go:849` |
+| Upstream 1.10.11: `deployments: reset ProgressDeadline after pausing and do not fail while paused GH-27804` | deployments | 2 | to fix | suspected: write the test. The triage points to `nomad/deploymentwatcher/deployment_watcher.go:433` |
+| Upstream 1.10.11: `scheduler: Fixed a bug where preemption of allocations by tasks that require devices could incorrectly fail placement GH-27880` | scheduler | 2 | to fix | suspected: write the test. The triage points to `scheduler/rank.go:400` |
+| Upstream 1.10.15: `scheduler: Ensure deployment IDs are not written to an evaluation when the generated deployment is not persisted to state due to plan apply retries GH-28307` | scheduler | 2 | to fix | suspected: write the test. The triage points to `scheduler/generic_sched.go:194` |
+| Upstream 1.10.16: `scheduler: Fixed a bug where task groups with  volumes could skip real feasibility checks for allocs after the first placement failure in the same task group GH-28422` | scheduler | 2 | to fix | suspected: write the test. The triage points to `scheduler/stack.go:254` |
+| Upstream 1.10.17: `core: Fixed a bug where re-submitting an otherwise unchanged job with a different ACL token created a new job version and deployment GH-26810` | core | 2 | to fix | suspected: write the test. The triage points to `nomad/structs/structs.go:4759` |
+| Upstream 2.1.0: `heartbeat: Fix bug allowing node heartbeats to be sent from other nodes GH-28598` | heartbeat | 2 | to fix | suspected: write the test. The triage points to `nomad/node_endpoint.go:585` |
+| Upstream 1.6.2: `cli: Fix panic in 'alloc logs' command when receiving empty stdout or stderr log frames GH-17815` | cli | 3 | to fix | suspected: write the test. The triage points to `command/alloc_logs.go:400` |
+| Upstream 1.7.0: `api: Fix panic in 'Allocation.Stub' method when 'Job' is unset GH-19115` | api | 3 | to fix | suspected: write the test. The triage points to `api/allocations.go:286` |
+| Upstream 1.7.0: `cli: Fixed a bug where the 'operator client-state' command would crash if it reads an allocation without a task state GH-18996` | cli | 3 | to fix | suspected: write the test. The triage points to `command/operator_client_state.go:83` |
+| Upstream 1.7.5: `exec: Fixed a bug in 'alloc exec' where closing websocket streams could cause a panic GH-19932` | exec | 3 | to fix | suspected: write the test. The triage points to `command/agent/alloc_endpoint.go:564` |
+| Upstream 1.7.6: `client: Fixed a bug where corrupt client state could panic the client GH-19972` | client | 3 | to fix | suspected: write the test. The triage points to `client/state/db_bolt.go:218` |
+| Upstream 1.8.2: `server: Fixed a bug where expiring heartbeats for garbage collected nodes could panic the server GH-23383` | server | 3 | to fix | suspected: write the test. The triage points to `nomad/heartbeat.go:188` |
+| Upstream 1.8.15: `encrypter: Fixes a bug where waiting for the active keyset wouldn't return correctly` | encrypter | 3 | to fix | suspected: write the test. The triage points to `nomad/encrypter.go:127` |
+| Upstream 1.9.4: `executor: validate executor on reattach to avoid possibility of killing non-Nomad processes GH-24538` | executor | 3 | to fix | suspected: write the test. The triage points to `drivers/shared/executor/utils.go:77` |
+| Upstream 1.9.5: `drivers: validate logmon plugin during reattach GH-24798` | drivers | 3 | to fix | suspected: write the test. The triage points to `client/logmon/plugin.go:47` |
+| Upstream 1.9.7: `hcl: Avoid panics by checking null values on durations GH-25294` | hcl | 3 | to fix | suspected: write the test. The triage points to `jobspec2/hcl_conversions.go:48` |
+| Upstream 1.10.7: `server: Fixed a bug where a large backlog of unblocking evals could cause backpressure on Raft writes GH-27184` | server | 3 | to fix | suspected: write the test. The triage points to `nomad/blocked_evals.go:427` |
+| Upstream 1.10.10: `drivers: handle SIGPIPE in executor to handle possible write errors after client restart GH-27825` | drivers | 3 | to fix | suspected: write the test. The triage points to `drivers/shared/executor/z_executor_cmd.go:50` |
+| Upstream 1.10.13: `client: Fixed a bug where tasks could accidentally get killed mid-restart on template re-render GH-27960` | client | 3 | to fix | suspected: write the test. The triage points to `client/allocrunner/taskrunner/template/template.go:509` |
+| Upstream 1.10.15: `client: Fixed a bug where the previous allocation watcher would retry forever when the server returned a permanent error during data migration GH-28191` | client | 3 | to fix | suspected: write the test. The triage points to `client/allocwatcher/alloc_watcher.go:379` |
