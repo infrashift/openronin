@@ -100,8 +100,11 @@ func testTaskRunnerConfig(t *testing.T, alloc *structs.Allocation, taskName stri
 	// Compute the name of the v2 cgroup in case we need it in creation, configuration, and cleanup
 	cgroup := filepath.Join(cgutil.CgroupRoot, "testing.slice", cgutil.CgroupScope(alloc.ID, taskName))
 
-	// Create the cgroup if we are in v2 mode
-	if cgutil.UseV2 {
+	// Create the cgroup if we are in v2 mode. Only root can make it. The
+	// tests that need the cgroup need root for other steps too, and they
+	// skip or fail without root. The other tests run without it.
+	makeCgroup := cgutil.UseV2 && os.Geteuid() == 0
+	if makeCgroup {
 		if err := os.MkdirAll(cgroup, 0755); err != nil {
 			t.Fatalf("failed to setup v2 cgroup for test: %v:", err)
 		}
@@ -112,8 +115,8 @@ func testTaskRunnerConfig(t *testing.T, alloc *structs.Allocation, taskName stri
 			t.Logf("error destroying alloc dir: %v", err)
 		}
 
-		// Cleanup the cgroup if we are in v2 mode
-		if cgutil.UseV2 {
+		// Cleanup the cgroup if we made it
+		if makeCgroup {
 			_ = os.RemoveAll(cgroup)
 		}
 
@@ -1974,6 +1977,8 @@ func TestTaskRunner_Download_Retries(t *testing.T) {
 // used in services and checks.
 func TestTaskRunner_DriverNetwork(t *testing.T) {
 	ci.Parallel(t)
+	// The task waits for its cgroup, and only root can make it.
+	ci.SkipTestWithoutRootAccess(t)
 
 	alloc := mock.Alloc()
 	task := alloc.Job.TaskGroups[0].Tasks[0]
