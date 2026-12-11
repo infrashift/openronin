@@ -197,6 +197,7 @@ change it.
 
 ### Fixed
 
+- After a client restart, the client no longer kills a process that has the PID of an old logmon. The client first checks that the process is a logmon that accepts connections on the stored socket. Upstream reference: GH-24798.
 - After a client restart, the `exec`, `raw_exec` and `qemu` drivers no longer kill a process that has the PID of an old executor. The driver first checks that the process is the executor of the task. Upstream reference: GH-24538.
 - A server that waits for the active key of the keyring now signs the workload identity when the key arrives. Before, it waited 5 seconds and gave an empty identity with no error.
 - The leader no longer panics when the heartbeat timer of a node fires after the garbage collector removed the node. Upstream reference: GH-23383.

@@ -5,6 +5,7 @@ package logmon
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"os/exec"
 
@@ -44,6 +45,9 @@ func LaunchLogMon(logger hclog.Logger, reattachConfig *plugin.ReattachConfig) (L
 	if reattachConfig == nil {
 		conf.Cmd = exec.Command(bin, "logmon")
 	} else {
+		if err := checkLogmonProcess(reattachConfig); err != nil {
+			return nil, nil, fmt.Errorf("process %d is not the logmon of this task: %w", reattachConfig.Pid, err)
+		}
 		conf.Reattach = reattachConfig
 	}
 
