@@ -301,5 +301,9 @@ change it.
   ChaCha20. An agent configuration with a CBC suite or a suite with static RSA
   key exchange (`TLS_RSA_*`) does not load. These suites have no forward
   secrecy or are weak.
+- The error responses of the HTTP API had no Content-Type, so a browser could
+  detect the type from the body. Some error messages repeat request input.
+  Now each error response has `text/plain; charset=utf-8`, and each API
+  response has `X-Content-Type-Options: nosniff`.
 
 [Unreleased]: https://github.com/infrashift/openronin/compare/515895c...HEAD
