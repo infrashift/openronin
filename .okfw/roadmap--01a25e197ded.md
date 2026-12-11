@@ -15,10 +15,10 @@ description: "The phases of the OpenRonin fork and the clean-room features after
 
 | Phase | Work |
 |---|---|
-| 0 | Branch, wiki, toolchain, quality gates |
-| 1 | Low-risk removals: peripheral files, codecgen, non-Linux code, Enterprise stubs |
-| 2 | Feature removals: UI, Java, Docker (Podman replaces it), HCL1 job files, Variables, native service discovery, CSI ([ADR-0022](/decisions/adr-0022-remove-csi--01a260e235f0.md)), external plugins, compatibility code |
-| 2b | CVE fixes. See [CVE register](/security/cve-register--01a25e197df7.md) |
+| 0 | Done. Branch, wiki, toolchain, quality gates |
+| 1 | Done. Low-risk removals: peripheral files, codecgen, non-Linux code, Enterprise stubs |
+| 2 | Done. Feature removals: UI, Java, Docker (Podman replaces it), HCL1 job files, Variables, native service discovery, CSI ([ADR-0022](/decisions/adr-0022-remove-csi--01a260e235f0.md)), external plugins, compatibility code |
+| 2b | Done. CVE fixes. See [CVE register](/security/cve-register--01a25e197df7.md) |
 | 2c | Bug fixes. See [Bug register](/bugs/bug-register--01a25e197e00.md) |
 | 2d | Small Go helpers for `logmon` and `executor`. Step 1: make a prototype and measure it. See [ADR-0015](/decisions/adr-0015-small-go-helpers-for-logmon-and-executor--01a25e5f2b67.md) |
 | 2e | Rootful Podman puts each container in its own user namespace (`userns = "auto"` by default), with ID-mapped mounts for the task files. See [ADR-0024](/decisions/adr-0024-rootful-podman-with-a-user-namespace-for-each-container--01a260e40d7b.md) |

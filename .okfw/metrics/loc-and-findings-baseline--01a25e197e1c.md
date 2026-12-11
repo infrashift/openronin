@@ -25,6 +25,7 @@ Run `scripts/loc-report.sh`. It counts the lines of the files that git tracks.
 | Phase 2, after the CSI removal | the CSI commit | 229,813 | 255,373 | 9,846 | 15,436 | 21 | 1,699 |
 | Phase 2, after the external plugin removal | the dead code commit | 225,743 | 253,160 | 8,134 | 15,140 | 21 | 1,672 |
 | End of Phase 2 | `b10c5f6` | 223,116 | 249,779 | 8,134 | 15,275 | 17 | 1,665 |
+| End of Phase 2b (the CVE fixes add 566 lines) | `e78cd44` | 223,682 | 250,881 | 8,134 | 15,376 | 17 | 1,679 |
 
 Phase 1 removed 18,553 lines of handwritten Go (6.6%), 255,584 generated lines (codecgen) and 1,976 files.
 
@@ -51,6 +52,7 @@ Run: `semscope scan -r nasa-p10 -r .semscope --fail-level none .` on commit `515
 | Phase | Main module | `api` | `tools` |
 |---|---|---|---|
 | Start, Go 1.27.5 | 40 (17 modules) | 1 | 0 |
+| End of Phase 2b | 32 | 0 | 0 |
 
 ## whac (secret findings in the work tree)
 
