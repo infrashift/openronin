@@ -197,6 +197,7 @@ change it.
 
 ### Fixed
 
+- The scheduler can now preempt allocations for the devices of more than one task in a group. Before, the scheduler could not place the allocation, or two tasks could get the same device. Upstream reference: GH-27880.
 - A paused deployment no longer fails when its `progress_deadline` passes, and a resume gives it a new deadline. Upstream reference: GH-27804.
 - A job with a `sticky` or `migrate` ephemeral disk now moves to its new node pool or datacenters after a job update. Before, the scheduler could keep a new allocation on its previous node outside them. Upstream reference: GH-26662.
 - `job dispatch` now writes the dispatched job and its eval in one Raft entry. Before, a server failure between two entries could leave a dispatched job with no eval, and the job did not run. Upstream reference: GH-26710.

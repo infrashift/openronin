@@ -396,9 +396,12 @@ OUTER:
 					// First subtract out preempted allocations
 					proposed = structs.RemoveAllocs(proposed, allocsToPreempt)
 
-					// Reset the device allocator with new set of proposed allocs
-					devAllocator := newDeviceAllocator(iter.ctx, option.Node)
+					// Make a new device allocator without the preempted
+					// allocations. Keep it for the next device requests, and
+					// give it the devices that the earlier requests got.
+					devAllocator = newDeviceAllocator(iter.ctx, option.Node)
 					devAllocator.AddAllocs(proposed)
+					reserveOffers(devAllocator, total, taskResources)
 
 					// Try offer again
 					offer, sumAffinities, err = devAllocator.AssignDevice(req)
@@ -711,6 +714,19 @@ func (iter *NodeAffinityIterator) Next() *RankedNode {
 	option.Scores = append(option.Scores, normScore)
 	iter.ctx.Metrics().ScoreNode(option.Node, "node-affinity", normScore)
 	return option
+}
+
+// reserveOffers adds the device offers of the tasks in total and of the
+// current task to devAllocator.
+func reserveOffers(devAllocator *deviceAllocator, total *structs.AllocatedResources, current *structs.AllocatedTaskResources) {
+	for _, tr := range total.Tasks {
+		for _, offer := range tr.Devices {
+			devAllocator.AddReserved(offer)
+		}
+	}
+	for _, offer := range current.Devices {
+		devAllocator.AddReserved(offer)
+	}
 }
 
 func matchesAffinity(ctx Context, affinity *structs.Affinity, option *structs.Node) bool {
