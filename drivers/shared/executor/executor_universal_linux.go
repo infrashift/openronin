@@ -35,7 +35,10 @@ func setCmdUser(cmd *exec.Cmd, userid string) error {
 		return fmt.Errorf("unable to lookup user's group membership: %v", err)
 	}
 
-	gids := make([]uint32, len(gidStrings))
+	// Make the list with length zero. A list with length len(gidStrings)
+	// starts with zeros, and append adds after them. The process then gets
+	// the root group (GID 0).
+	gids := make([]uint32, 0, len(gidStrings))
 	for _, gidString := range gidStrings {
 		u, err := strconv.ParseUint(gidString, 10, 32)
 		if err != nil {

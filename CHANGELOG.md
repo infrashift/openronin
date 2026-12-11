@@ -220,6 +220,7 @@ change it.
 
 ### Security
 
+- Each process that the universal executor starts as a `user` (`raw_exec` with `user`, `alloc exec`) got the root group (GID 0) as a supplementary group. Now it gets only the groups of the user.
 - Update runc to 1.1.12 for CVE-2024-21626. The executor of the exec driver
   uses runc.
 - Podman driver: the plugin configuration can disable volumes. Then a task
