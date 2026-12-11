@@ -11,7 +11,6 @@ import (
 	"github.com/hashicorp/go-hclog"
 	trstate "github.com/hashicorp/nomad/client/allocrunner/taskrunner/state"
 	"github.com/hashicorp/nomad/client/state"
-	"github.com/hashicorp/nomad/nomad/structs"
 	"github.com/posener/complete"
 )
 
@@ -72,15 +71,12 @@ func (c *OperatorClientStateCommand) Run(args []string) int {
 		}
 
 		tasks := map[string]*taskState{}
-		var tg *structs.TaskGroup
-		if alloc.Job != nil {
-			tg = alloc.Job.LookupTaskGroup(alloc.TaskGroup)
-		}
-		if tg == nil {
+		if alloc.Job == nil || alloc.Job.LookupTaskGroup(alloc.TaskGroup) == nil {
 			c.Ui.Warn(fmt.Sprintf("allocation %s has no job or task group", allocID))
 			data[allocID] = &clientStateAlloc{Alloc: alloc, DeployStatus: deployState, Tasks: tasks}
 			continue
 		}
+		tg := alloc.Job.LookupTaskGroup(alloc.TaskGroup)
 		for _, jt := range tg.Tasks {
 			ls, rs, err := db.GetTaskRunnerState(allocID, jt.Name)
 			if err != nil {
