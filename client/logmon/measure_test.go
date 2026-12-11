@@ -11,6 +11,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/hashicorp/nomad/client/lib/helperproc"
+	"github.com/hashicorp/nomad/client/logmon/helper"
 	"github.com/hashicorp/nomad/helper/testlog"
 	"github.com/shoenig/test/must"
 )
@@ -50,7 +52,7 @@ func TestMeasure_HelperMemory(t *testing.T) {
 // returns its process ID.
 func measureHelper(t *testing.T, path string) int {
 	cfg := testConfig(t)
-	h, err := start(path, cfg, testlog.HCLogger(t))
+	h, err := helperproc.Start(path, helper.Name, cfg, testlog.HCLogger(t))
 	must.NoError(t, err)
 	t.Cleanup(func() { must.NoError(t, h.Stop()) })
 	startWriters(t, cfg)

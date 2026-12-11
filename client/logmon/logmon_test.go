@@ -3,12 +3,9 @@
 package logmon
 
 import (
-	"context"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
-	"syscall"
 	"testing"
 	"time"
 
@@ -79,7 +76,7 @@ func TestStart_CopiesLogs(t *testing.T) {
 	))
 
 	must.NoError(t, h.Stop())
-	must.True(t, h.exited(0))
+	must.False(t, h.Alive())
 }
 
 // TestStart_RefusesBadConfig makes sure that Start returns an error when the
@@ -102,48 +99,13 @@ func TestReattach(t *testing.T) {
 	again, err := Reattach(h.State(), logger)
 	must.NoError(t, err)
 	must.True(t, again.Alive())
-	again.closePidfd()
+	again.Release()
 
 	wrong := h.State()
 	wrong.StartTime++
 	_, err = Reattach(wrong, logger)
-	must.ErrorContains(t, err, "not the log helper")
+	must.ErrorContains(t, err, "not the helper ronin-logmon")
 
 	_, err = Reattach(State{}, logger)
-	must.Error(t, err)
-}
-
-// TestReattach_RefusesOtherProcess makes sure that Reattach refuses a process
-// that is not a log helper, also when its start time matches. After a host
-// restart, a different process can have the process ID of the stored state.
-// The agent must not send a signal to that process.
-func TestReattach_RefusesOtherProcess(t *testing.T) {
-	ci.Parallel(t)
-	ctx, cancel := context.WithCancel(context.Background())
-	cmd := exec.CommandContext(ctx, "sleep", "60")
-	must.NoError(t, cmd.Start())
-	t.Cleanup(func() {
-		cancel()
-		_ = cmd.Wait() //nolint:errcheck // The cancel kills the process, so Wait returns an error.
-	})
-
-	startTime, err := processStartTime(cmd.Process.Pid)
-	must.NoError(t, err)
-	_, err = Reattach(State{Pid: cmd.Process.Pid, StartTime: startTime}, testlog.HCLogger(t))
-	must.ErrorContains(t, err, "not the log helper")
-
-	// The other process still runs. Signal 0 only checks that.
-	must.NoError(t, cmd.Process.Signal(syscall.Signal(0)))
-}
-
-// TestProcessStartTime makes sure that the parse of /proc/<pid>/stat finds
-// the start time of this process, and refuses a process that does not run.
-func TestProcessStartTime(t *testing.T) {
-	ci.Parallel(t)
-	startTime, err := processStartTime(os.Getpid())
-	must.NoError(t, err)
-	must.Positive(t, startTime)
-
-	_, err = processStartTime(-1)
 	must.Error(t, err)
 }

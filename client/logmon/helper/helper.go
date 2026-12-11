@@ -29,6 +29,7 @@ import (
 	"time"
 
 	hclog "github.com/hashicorp/go-hclog"
+	"github.com/hashicorp/nomad/client/lib/helperproc"
 	"github.com/hashicorp/nomad/client/logmon/tasklog"
 	"github.com/hashicorp/nomad/helper/assert"
 )
@@ -39,7 +40,7 @@ const (
 
 	// ReadyLine is the line that the helper writes to its standard output
 	// when both FIFOs exist.
-	ReadyLine = "ready"
+	ReadyLine = helperproc.ReadyLine
 
 	// maxConfigBytes is the largest configuration that the helper reads.
 	maxConfigBytes = 64 * 1024
