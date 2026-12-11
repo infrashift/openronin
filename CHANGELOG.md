@@ -283,5 +283,12 @@ change it.
   a template can never call these three functions.
 - The default `function_denylist` of the client now has `executeTemplate`. A
   template that calls itself with this function has no limit on its depth.
+- The default `env.denylist` of the client now has more names of credentials:
+  `CONSUL_HTTP_AUTH`, `BAO_TOKEN`, `NOMAD_TOKEN`, `AWS_SECURITY_TOKEN`,
+  `GOOGLE_CREDENTIALS`, `GOOGLE_OAUTH_ACCESS_TOKEN`, `AZURE_CLIENT_SECRET`,
+  `ARM_CLIENT_SECRET`, `ARM_ACCESS_KEY`, `GITHUB_TOKEN`, `GH_TOKEN` and
+  `GITLAB_TOKEN`. A task without file system isolation (`raw_exec`) does not
+  get these variables from the environment of the agent. The debug bundle
+  redacts them.
 
 [Unreleased]: https://github.com/infrashift/openronin/compare/515895c...HEAD
