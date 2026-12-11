@@ -43,6 +43,7 @@ Compatibility with Nomad 1.6.1 Raft logs, snapshots and clients keeps a large qu
   - the old code that removes one node in each request, and the old plan format. The server used them only when an old server was present.
 - The servers now always use the newest behaviour. Before this change, an OpenRonin version such as 0.1.0 failed every gate.
 - The scheduler had a flag for disconnected clients, and the call sites always gave `true`. Step 8 removed the flag. An allocation reconnects when its task group sets `max_client_disconnect`. The change also split `filterByTainted` into small functions. The order of its checks did not change.
+- Step 9 removed the deprecated server settings `start_join`, `retry_join`, `retry_max`, `retry_interval` and `protocol_version`. The `server_join` block holds the join settings. The `-join` and `-retry-*` flags already wrote to `server_join`.
 - Step 2 removed the `COMPAT` blocks that only read data or settings from old Nomad versions:
   - the FSM cases for the event sink types of the Nomad 1.0 beta, and the repair of leaked deployments after a snapshot restore
   - the `vsn` Serf tag for servers older than Nomad 1.3

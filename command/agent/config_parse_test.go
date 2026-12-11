@@ -115,12 +115,7 @@ var basicConfig = &Config{
 		MaxHeartbeatsPerSecond:  11.0,
 		FailoverHeartbeatTTL:    330 * time.Second,
 		FailoverHeartbeatTTLHCL: "330s",
-		RetryJoin:               []string{"1.1.1.1", "2.2.2.2"},
-		StartJoin:               []string{"1.1.1.1", "2.2.2.2"},
-		RetryInterval:           15 * time.Second,
-		RetryIntervalHCL:        "15s",
 		RejoinAfterLeave:        true,
-		RetryMaxAttempts:        3,
 		NonVotingServer:         true,
 		RedundancyZone:          "foo",
 		UpgradeVersion:          "0.8.0",
@@ -575,8 +570,8 @@ func TestConfig_ParseSliceExtra(t *testing.T) {
 	require.EqualValues(t, env, c.Client.ChrootEnv)
 	require.EqualValues(t, srv, c.Client.Servers)
 	require.EqualValues(t, srv, c.Server.EnabledSchedulers)
-	require.EqualValues(t, srv, c.Server.StartJoin)
-	require.EqualValues(t, srv, c.Server.RetryJoin)
+	require.EqualValues(t, srv, c.Server.ServerJoin.StartJoin)
+	require.EqualValues(t, srv, c.Server.ServerJoin.RetryJoin)
 
 	// the alt format is also accepted by hcl as valid config data
 	c, err = ParseConfigFile("./testdata/config-slices-alt.json")
@@ -587,8 +582,8 @@ func TestConfig_ParseSliceExtra(t *testing.T) {
 	require.EqualValues(t, env, c.Client.ChrootEnv)
 	require.EqualValues(t, srv, c.Client.Servers)
 	require.EqualValues(t, srv, c.Server.EnabledSchedulers)
-	require.EqualValues(t, srv, c.Server.StartJoin)
-	require.EqualValues(t, srv, c.Server.RetryJoin)
+	require.EqualValues(t, srv, c.Server.ServerJoin.StartJoin)
+	require.EqualValues(t, srv, c.Server.ServerJoin.RetryJoin)
 
 	// small files keep more extra keys than large ones
 	_, err = ParseConfigFile("./testdata/obj-len-one-server.json")
@@ -610,9 +605,8 @@ var sample0 = &Config{
 	Server: &ServerConfig{
 		Enabled:         true,
 		BootstrapExpect: 3,
-		RetryJoin:       []string{"10.0.0.101", "10.0.0.102", "10.0.0.103"},
 		EncryptKey:      "sHck3WL6cxuhuY7Mso9BHA==",
-		ServerJoin:      &ServerJoin{},
+		ServerJoin:      &ServerJoin{RetryJoin: []string{"10.0.0.101", "10.0.0.102", "10.0.0.103"}},
 		PlanRejectionTracker: &PlanRejectionTracker{
 			NodeThreshold: 100,
 			NodeWindow:    31 * time.Minute,
@@ -705,9 +699,8 @@ var sample1 = &Config{
 	Server: &ServerConfig{
 		Enabled:         true,
 		BootstrapExpect: 3,
-		RetryJoin:       []string{"10.0.0.101", "10.0.0.102", "10.0.0.103"},
 		EncryptKey:      "sHck3WL6cxuhuY7Mso9BHA==",
-		ServerJoin:      &ServerJoin{},
+		ServerJoin:      &ServerJoin{RetryJoin: []string{"10.0.0.101", "10.0.0.102", "10.0.0.103"}},
 		PlanRejectionTracker: &PlanRejectionTracker{
 			NodeThreshold: 100,
 			NodeWindow:    31 * time.Minute,
@@ -792,8 +785,6 @@ func TestConfig_ParseDir(t *testing.T) {
 	c.Client.Meta = nil
 	require.Empty(t, c.Client.ChrootEnv)
 	c.Client.ChrootEnv = nil
-	require.Empty(t, c.Server.StartJoin)
-	c.Server.StartJoin = nil
 	require.Empty(t, c.HTTPAPIResponseHeaders)
 	c.HTTPAPIResponseHeaders = nil
 

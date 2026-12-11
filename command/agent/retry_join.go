@@ -62,23 +62,9 @@ type retryJoiner struct {
 // will be displayed to the operator, otherwise nil.
 func (r *retryJoiner) Validate(config *Config) error {
 
-	// If retry_join is defined for the server, ensure that deprecated
-	// fields and the server_join block are not both set
+	// The server_join block of a server cannot set both retry_join and
+	// start_join.
 	if config.Server != nil && config.Server.ServerJoin != nil && len(config.Server.ServerJoin.RetryJoin) != 0 {
-		if len(config.Server.RetryJoin) != 0 {
-			return fmt.Errorf("server_join and retry_join cannot both be defined; prefer setting the server_join block")
-		}
-		if len(config.Server.StartJoin) != 0 {
-			return fmt.Errorf("server_join and start_join cannot both be defined; prefer setting the server_join block")
-		}
-		if config.Server.RetryMaxAttempts != 0 {
-			return fmt.Errorf("server_join and retry_max cannot both be defined; prefer setting the server_join block")
-		}
-
-		if config.Server.RetryInterval != 0 {
-			return fmt.Errorf("server_join and retry_interval cannot both be defined; prefer setting the server_join block")
-		}
-
 		if len(config.Server.ServerJoin.StartJoin) != 0 {
 			return fmt.Errorf("retry_join and start_join cannot both be defined")
 		}

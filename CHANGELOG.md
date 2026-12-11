@@ -161,6 +161,11 @@ change it.
   not use.
 - The method `NetworkResource.Canonicalize` of the Go `api` package. It did
   nothing.
+- The server settings `start_join`, `retry_join`, `retry_max` and
+  `retry_interval`. Nomad 0.10 deprecated them. Use the same settings in the
+  `server_join` block. The agent does not start with a configuration that
+  uses the old settings.
+- The server setting `protocol_version`. Nomad did not use it.
 - The scheduler does not accept a `driver.<name>` node attribute without the
   driver information of the node. Nodes have sent driver information since
   Nomad 0.8.
