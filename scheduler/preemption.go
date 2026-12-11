@@ -364,7 +364,12 @@ func (p *Preemptor) PreemptForDevice(ask *structs.RequestedDevice, devAlloc *dev
 					deviceToAllocs[deviceIdTuple] = allocDeviceGrp
 				}
 				allocDeviceGrp.allocs = append(allocDeviceGrp.allocs, alloc)
-				allocDeviceGrp.deviceInstances[alloc.ID] += len(device.DeviceIDs)
+				// Count only the instances that the ask can use.
+				for _, instID := range device.DeviceIDs {
+					if deviceInstanceAllowed(p.ctx, devInst.Device, instID, ask) {
+						allocDeviceGrp.deviceInstances[alloc.ID]++
+					}
+				}
 			}
 		}
 	}

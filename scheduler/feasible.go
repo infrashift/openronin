@@ -1100,8 +1100,9 @@ OUTER:
 				continue
 			}
 
-			// Check the constraints
-			if nodeDeviceMatches(c.ctx, d, req) {
+			// Check the constraints, and that enough instances pass the
+			// "${device.ids}" constraints.
+			if nodeDeviceMatches(c.ctx, d, req) && allowedHealthyInstances(c.ctx, d, req) >= desiredCount {
 				// Consume the instances
 				available[d] -= desiredCount
 
@@ -1131,6 +1132,12 @@ func nodeDeviceMatches(ctx Context, d *structs.NodeDeviceResource, req *structs.
 	}
 
 	for _, c := range req.Constraints {
+		// A "${device.ids}" constraint selects instances, not the group.
+		// deviceInstanceAllowed checks it for each instance.
+		if c.LTarget == deviceIDsTarget {
+			continue
+		}
+
 		// Resolve the targets
 		lVal, lOk := resolveDeviceTarget(c.LTarget, d)
 		rVal, rOk := resolveDeviceTarget(c.RTarget, d)
@@ -1144,6 +1151,56 @@ func nodeDeviceMatches(ctx Context, d *structs.NodeDeviceResource, req *structs.
 	return true
 }
 
+// deviceIDsTarget is the constraint target for the instance IDs of a device.
+const deviceIDsTarget = "${device.ids}"
+
+// deviceInstanceAllowed returns true when the device instance id passes each
+// "${device.ids}" constraint of req. For the set operators, the id must be in
+// the list of the constraint. For the other operators, the function checks
+// the constraint with the id as the value of "${device.ids}".
+func deviceInstanceAllowed(ctx Context, d *structs.NodeDeviceResource, id string, req *structs.RequestedDevice) bool {
+	for _, c := range req.Constraints {
+		if c.LTarget != deviceIDsTarget {
+			continue
+		}
+		switch c.Operand {
+		case structs.ConstraintSetContains, structs.ConstraintSetContainsAll, structs.ConstraintSetContainsAny:
+			if !deviceIDInList(id, c.RTarget) {
+				return false
+			}
+		default:
+			rVal, rOk := resolveDeviceTarget(c.RTarget, d)
+			if !checkAttributeConstraint(ctx, c.Operand, psstructs.NewStringAttribute(id), rVal, true, rOk) {
+				return false
+			}
+		}
+	}
+	return true
+}
+
+// deviceIDInList returns true when id is in list, a list of IDs with commas
+// between them.
+func deviceIDInList(id, list string) bool {
+	for _, item := range strings.Split(list, ",") {
+		if strings.TrimSpace(item) == id {
+			return true
+		}
+	}
+	return false
+}
+
+// allowedHealthyInstances returns the number of healthy instances of d that
+// pass the "${device.ids}" constraints of req.
+func allowedHealthyInstances(ctx Context, d *structs.NodeDeviceResource, req *structs.RequestedDevice) uint64 {
+	var n uint64
+	for _, instance := range d.Instances {
+		if instance.Healthy && deviceInstanceAllowed(ctx, d, instance.ID, req) {
+			n++
+		}
+	}
+	return n
+}
+
 // resolveDeviceTarget is used to resolve the LTarget and RTarget of a Constraint
 // when used on a device
 func resolveDeviceTarget(target string, d *structs.NodeDeviceResource) (*psstructs.Attribute, bool) {
@@ -1154,7 +1211,7 @@ func resolveDeviceTarget(target string, d *structs.NodeDeviceResource) (*psstruc
 
 	// Handle the interpolations
 	switch {
-	case "${device.ids}" == target:
+	case deviceIDsTarget == target:
 		ids := make([]string, len(d.Instances))
 		for i, device := range d.Instances {
 			ids[i] = device.ID

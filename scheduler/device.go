@@ -49,10 +49,11 @@ func (d *deviceAllocator) AssignDevice(ask *structs.RequestedDevice) (out *struc
 	// Determine the devices that are feasible based on availability and
 	// constraints
 	for id, devInst := range d.Devices {
-		// Check if we have enough unused instances to use this
+		// Check if we have enough unused instances to use this. Count only
+		// the instances that pass the "${device.ids}" constraints.
 		assignable := uint64(0)
-		for _, v := range devInst.Instances {
-			if v == 0 {
+		for instID, v := range devInst.Instances {
+			if v == 0 && deviceInstanceAllowed(d.ctx, devInst.Device, instID, ask) {
 				assignable++
 			}
 		}
@@ -115,7 +116,7 @@ func (d *deviceAllocator) AssignDevice(ask *structs.RequestedDevice) (out *struc
 
 		assigned := uint64(0)
 		for id, v := range devInst.Instances {
-			if v == 0 && assigned < ask.Count {
+			if v == 0 && assigned < ask.Count && deviceInstanceAllowed(d.ctx, devInst.Device, id, ask) {
 				assigned++
 				offer.DeviceIDs = append(offer.DeviceIDs, id)
 				if assigned == ask.Count {
