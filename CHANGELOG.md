@@ -197,6 +197,9 @@ change it.
 
 ### Fixed
 
+- The event broker read its list of subscriptions without the lock, while a
+  client could stop a subscription at the same time. Go can stop the server
+  process for this race.
 - Scheduler: when the scheduler preempted allocations for a network ask, it
   added bandwidth to the node in the memory of the server. The bandwidth
   that later placements saw on that node increased each time.
@@ -229,5 +232,10 @@ change it.
 - Fix CVE-2025-4922 (HCSEC-2025-12). The server found the ACL policies of a
   job by the start of the job ID. A workload of the job `web` got the policies
   of the job `web-admin` too. The server now uses the exact job ID.
+- Fix CVE-2025-0937 (HCSEC-2025-02). An event stream request for all
+  namespaces (`namespace=*`) passed the ACL check when the token could read
+  jobs in one namespace. Then the stream sent the events of all namespaces.
+  Now the stream sends only the events of the namespaces in which the token
+  can read jobs. A change of the policies of the token changes the filter.
 
 [Unreleased]: https://github.com/infrashift/openronin/compare/515895c...HEAD

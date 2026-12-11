@@ -124,6 +124,7 @@ func (e *EventBroker) SubscribeWithACLCheck(req *SubscribeRequest) (*Subscriptio
 	if err != nil {
 		return nil, nil, err
 	}
+	sub.setNamespaceACL(aclObj)
 	return sub, expiryTime, nil
 }
 
@@ -186,6 +187,7 @@ func (e *EventBroker) handleUpdates(ctx context.Context) {
 }
 
 func (e *EventBroker) handleACLUpdates(ctx context.Context) {
+	// semscope: allow(NASA-P10-02) The loop ends when the context of the broker ends.
 	for {
 		select {
 		case <-ctx.Done():
@@ -220,7 +222,7 @@ func (e *EventBroker) handleACLUpdates(ctx context.Context) {
 				}
 
 				e.subscriptions.closeSubscriptionFunc(tokenSecretID, func(sub *Subscription) bool {
-					return !aclAllowsSubscription(aclObj, sub.req)
+					return !sub.recheckACL(aclObj)
 				})
 
 			case *structs.ACLPolicyEvent, *structs.ACLRoleStreamEvent:
@@ -248,7 +250,7 @@ func (e *EventBroker) checkSubscriptionsAgainstACLChange() {
 	}
 
 	aclSnapshot := e.aclDelegate.TokenProvider()
-	for tokenSecretID := range e.subscriptions.byToken {
+	for _, tokenSecretID := range e.subscriptions.tokens() {
 		// if tokenSecretID is empty ACLs were disabled at time of subscribing
 		if tokenSecretID == "" {
 			continue
@@ -268,7 +270,7 @@ func (e *EventBroker) checkSubscriptionsAgainstACLChange() {
 		}
 
 		e.subscriptions.closeSubscriptionFunc(tokenSecretID, func(sub *Subscription) bool {
-			return !aclAllowsSubscription(aclObj, sub.req)
+			return !sub.recheckACL(aclObj)
 		})
 	}
 }
@@ -424,6 +426,20 @@ func (s *subscriptions) closeSubscriptionsForTokens(tokenSecretIDs []string) {
 			}
 		}
 	}
+}
+
+// tokens returns the secret IDs of the tokens that have subscriptions. It
+// holds the lock while it reads the map: Unsubscribe can change the map at
+// the same time.
+func (s *subscriptions) tokens() []string {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+
+	ids := make([]string, 0, len(s.byToken))
+	for id := range s.byToken {
+		ids = append(ids, id)
+	}
+	return ids
 }
 
 func (s *subscriptions) closeSubscriptionFunc(tokenSecretID string, fn func(*Subscription) bool) {
