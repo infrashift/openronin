@@ -197,6 +197,7 @@ change it.
 
 ### Fixed
 
+- `job dispatch` now writes the dispatched job and its eval in one Raft entry. Before, a server failure between two entries could leave a dispatched job with no eval, and the job did not run. Upstream reference: GH-26710.
 - The scheduler now gives a node that matches no `affinity` an affinity score of zero. Before, such a node could rank above a node with a low affinity. Upstream reference: GH-25800.
 - An allocation that reconnects after a client disconnect now reschedules when it fails later. Before, it kept the follow-up eval of its disconnect, and the scheduler did not reschedule it. Upstream reference: GH-25923.
 - A client that loses contact with the servers now stops all allocations with `stop_after_client_disconnect` on time. Before, two or more such allocations blocked the client, and new allocations moved the stop later. Upstream reference: GH-25946.
