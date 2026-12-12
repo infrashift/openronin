@@ -10,8 +10,8 @@ import (
 	"slices"
 	"time"
 
-	"github.com/armon/go-metrics"
 	"github.com/hashicorp/cap/jwt"
+	"github.com/hashicorp/go-metrics"
 
 	"github.com/infrashift/openronin/helper"
 	"github.com/infrashift/openronin/nomad/structs"

@@ -18,8 +18,8 @@ import (
 	"github.com/infrashift/openronin/helper/useragent"
 	tomb "gopkg.in/tomb.v2"
 
-	metrics "github.com/armon/go-metrics"
 	log "github.com/hashicorp/go-hclog"
+	metrics "github.com/hashicorp/go-metrics"
 	multierror "github.com/hashicorp/go-multierror"
 	vapi "github.com/hashicorp/vault/api"
 	"github.com/infrashift/openronin/nomad/structs"

@@ -4,7 +4,7 @@
 package nomad
 
 import (
-	"github.com/armon/go-metrics"
+	"github.com/hashicorp/go-metrics"
 
 	"github.com/infrashift/openronin/nomad/structs"
 )

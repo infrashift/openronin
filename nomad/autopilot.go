@@ -8,7 +8,7 @@ import (
 	"fmt"
 	"strconv"
 
-	metrics "github.com/armon/go-metrics"
+	metrics "github.com/hashicorp/go-metrics"
 	"github.com/hashicorp/raft"
 	autopilot "github.com/hashicorp/raft-autopilot"
 	"github.com/hashicorp/serf/serf"
@@ -226,6 +226,11 @@ func (s *Server) autopilotServerFromMetadata(srv *serverParts) (*autopilot.Serve
 		Address:     raft.ServerAddress(srv.Addr.String()),
 		Version:     srv.Build.String(),
 		RaftVersion: srv.RaftVersion,
+		// The default promoter makes each server a voter. raft-autopilot
+		// counts only the servers with the voter type as potential voters
+		// when it removes failed servers. Non-voting servers come with the
+		// server operations on the roadmap.
+		NodeType: autopilot.NodeVoter,
 	}
 
 	switch srv.Status {

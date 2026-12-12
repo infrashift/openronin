@@ -62,6 +62,11 @@ change it.
 
 ### Changed
 
+- Raft, raft-boltdb, raft-autopilot, Serf, memberlist and yamux are at their
+  current versions (Phase 4). The metrics come from `hashicorp/go-metrics`, the new
+  name of `armon/go-metrics`. The names of the metrics do not change.
+  Each server reports the voter type to autopilot, so autopilot can remove a
+  failed server with the new version.
 - OpenRonin now uses the Go 1.27 language version (Phase 4). This changes the
   defaults of the Go runtime settings (GODEBUG). One change is visible: the HTTP
   API redirects a path with an empty segment, for example `/v1/job//scale`, and
@@ -358,6 +363,8 @@ change it.
 
 ### Security
 
+- memberlist v0.7.0 fixes CVE-2026-14362 (a peer can use all the memory), and
+  go-retryablehttp v0.7.7 fixes CVE-2024-6104 (credentials in the log).
 - With ACLs, the secret ID of a client node no longer works as a management token. Before, endpoints read its empty ACL as "ACLs off". A node can still drain itself.
 - With ACLs, `Node.UpdateStatus`, `Node.UpdateAlloc` and `Node.EmitEvents` accept only the node itself or a management token, and `Alloc.GetAllocs` accepts only a node or a management token. Before, a caller with no token could mark a node down or change its allocations.
 - Each process that the universal executor starts as a `user` (`raw_exec` with `user`, `alloc exec`) got the root group (GID 0) as a supplementary group. Now it gets only the groups of the user.

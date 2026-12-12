@@ -14,8 +14,8 @@ import (
 	"testing"
 	"time"
 
-	metrics "github.com/armon/go-metrics"
 	"github.com/hashicorp/go-hclog"
+	metrics "github.com/hashicorp/go-metrics"
 	"github.com/infrashift/openronin/api"
 	"github.com/infrashift/openronin/ci"
 	client "github.com/infrashift/openronin/client/config"

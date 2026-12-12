@@ -18,8 +18,8 @@ import (
 	"github.com/infrashift/openronin/helper/pointer"
 	"github.com/infrashift/openronin/nomad/structs"
 
-	metrics "github.com/armon/go-metrics"
 	log "github.com/hashicorp/go-hclog"
+	metrics "github.com/hashicorp/go-metrics"
 
 	sframer "github.com/infrashift/openronin/client/lib/streamframer"
 	cstructs "github.com/infrashift/openronin/client/structs"

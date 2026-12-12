@@ -229,6 +229,26 @@ func TestAutopilot_MultiRegion(t *testing.T) {
 
 }
 
+// TestAutopilot_KnownServersAreVoters checks that each known server has the
+// voter node type. raft-autopilot v0.2.0 and later count only the servers
+// with this type as potential voters. With no type, autopilot counts zero
+// voters and does not remove a failed server.
+func TestAutopilot_KnownServersAreVoters(t *testing.T) {
+	ci.Parallel(t)
+
+	s1, cleanupS1 := TestServer(t, func(c *Config) {
+		c.NumSchedulers = 0 // reduces test log noise
+	})
+	defer cleanupS1()
+	testutil.WaitForLeader(t, s1.RPC)
+
+	known := (&AutopilotDelegate{s1}).KnownServers()
+	must.MapLen(t, 1, known)
+	for _, srv := range known {
+		must.Eq(t, autopilot.NodeVoter, srv.NodeType)
+	}
+}
+
 func TestAutopilot_CleanupStaleRaftServer(t *testing.T) {
 	ci.Parallel(t)
 
