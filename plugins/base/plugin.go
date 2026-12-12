@@ -8,7 +8,6 @@ import (
 	"reflect"
 
 	"github.com/hashicorp/go-msgpack/codec"
-	plugin "github.com/hashicorp/go-plugin"
 )
 
 const (
@@ -20,19 +19,6 @@ const (
 
 	// PluginTypeDevice implements the device plugin interface
 	PluginTypeDevice = "device"
-)
-
-var (
-	// Handshake is the go-plugin handshake of the logmon and executor
-	// processes.
-	Handshake = plugin.HandshakeConfig{
-		// ProtocolVersion for the executor protocol.
-		// Version 1: pre 0.9 netrpc based executor
-		// Version 2: 0.9+ grpc based executor
-		ProtocolVersion:  2,
-		MagicCookieKey:   "NOMAD_PLUGIN_MAGIC_COOKIE",
-		MagicCookieValue: "e4327c2e01eabfd75a8a67adb114fb34a757d57eee7728d857a8cec6e91a7255",
-	}
 )
 
 // MsgpackHandle is a shared handle for encoding/decoding of structs

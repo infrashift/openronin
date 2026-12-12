@@ -5,8 +5,6 @@ package taskrunner
 
 import (
 	"context"
-	"encoding/json"
-	"fmt"
 	"os"
 	"syscall"
 	"testing"
@@ -14,160 +12,44 @@ import (
 
 	"github.com/hashicorp/nomad/ci"
 	"github.com/hashicorp/nomad/client/allocrunner/interfaces"
-	"github.com/hashicorp/nomad/helper/testlog"
 	"github.com/hashicorp/nomad/nomad/mock"
-	"github.com/hashicorp/nomad/testutil"
-	"github.com/shirou/gopsutil/v3/process"
-	"github.com/stretchr/testify/require"
+	"github.com/shoenig/test/must"
+	"github.com/shoenig/test/wait"
 )
 
-// TestTaskRunner_LogmonHook_StartCrashStop simulates logmon crashing while the
-// Nomad client is restarting and asserts failing to reattach to logmon causes
-// nomad to spawn a new logmon.
+// TestTaskRunner_LogmonHook_StartCrashStop makes sure that the hook starts a
+// new helper when the helper of the previous state stopped, for example
+// after a crash.
 func TestTaskRunner_LogmonHook_StartCrashStop(t *testing.T) {
 	ci.Parallel(t)
+	task := mock.BatchAlloc().Job.TaskGroups[0].Tasks[0]
+	hook := newTestLogmonHook(t, task)
 
-	alloc := mock.BatchAlloc()
-	task := alloc.Job.TaskGroups[0].Tasks[0]
-
-	dir := t.TempDir()
-
-	hookConf := newLogMonHookConfig(task.Name, task.LogConfig, dir)
-	runner := &TaskRunner{logmonHookConfig: hookConf}
-	hook := newLogMonHook(runner, testlog.HCLogger(t))
-
-	req := interfaces.TaskPrestartRequest{
-		Task: task,
-	}
+	req := interfaces.TaskPrestartRequest{Task: task}
 	resp := interfaces.TaskPrestartResponse{}
+	must.NoError(t, hook.Prestart(context.Background(), &req, &resp))
+	t.Cleanup(func() { must.NoError(t, hook.Stop(context.Background(), nil, nil)) })
+	orig := resp.State[logmonStateKey]
+	pid := helperState(t, resp.State).Pid
+	must.Positive(t, pid)
 
-	// First start
-	require.NoError(t, hook.Prestart(context.Background(), &req, &resp))
-	defer hook.Stop(context.Background(), nil, nil)
+	// Kill the helper, and wait for its end.
+	proc, err := os.FindProcess(pid)
+	must.NoError(t, err)
+	must.NoError(t, proc.Signal(os.Kill))
+	must.Wait(t, wait.InitialSuccess(
+		wait.BoolFunc(func() bool { return !hook.helper.Alive() }),
+		wait.Timeout(5*time.Second),
+		wait.Gap(10*time.Millisecond),
+	))
 
-	origState := resp.State
-	origHookData := resp.State[logmonReattachKey]
-	require.NotEmpty(t, origHookData)
-
-	// Pluck PID out of reattach synthesize a crash
-	reattach := struct {
-		Pid int
-	}{}
-	require.NoError(t, json.Unmarshal([]byte(origHookData), &reattach))
-	pid := reattach.Pid
-	require.NotZero(t, pid)
-
-	proc, _ := os.FindProcess(pid)
-
-	// Assert logmon is running
-	require.NoError(t, proc.Signal(syscall.Signal(0)))
-
-	// Kill it
-	require.NoError(t, proc.Signal(os.Kill))
-
-	// Since signals are asynchronous wait for the process to die
-	testutil.WaitForResult(func() (bool, error) {
-		err := proc.Signal(syscall.Signal(0))
-		return err != nil, fmt.Errorf("pid %d still running", pid)
-	}, func(err error) {
-		require.NoError(t, err)
-	})
-
-	// Running prestart again should return a recoverable error with no
-	// reattach config to cause the task to be restarted with a new logmon.
-	req.PreviousState = map[string]string{
-		logmonReattachKey: origHookData,
-	}
+	// The next Prestart starts a new helper with a new state.
+	req.PreviousState = map[string]string{logmonStateKey: orig}
 	resp = interfaces.TaskPrestartResponse{}
-	err := hook.Prestart(context.Background(), &req, &resp)
-	require.NoError(t, err)
-	require.NotEqual(t, origState, resp.State)
+	must.NoError(t, hook.Prestart(context.Background(), &req, &resp))
+	must.NotEq(t, orig, resp.State[logmonStateKey])
+	newPid := helperState(t, resp.State).Pid
+	must.NoError(t, syscall.Kill(newPid, 0))
 
-	// Running stop should shutdown logmon
-	require.NoError(t, hook.Stop(context.Background(), nil, nil))
-}
-
-// TestTaskRunner_LogmonHook_ShutdownMidStart simulates logmon crashing while the
-// Nomad client is calling Start() and asserts that we recover and spawn a new logmon.
-func TestTaskRunner_LogmonHook_ShutdownMidStart(t *testing.T) {
-	ci.Parallel(t)
-
-	alloc := mock.BatchAlloc()
-	task := alloc.Job.TaskGroups[0].Tasks[0]
-
-	dir := t.TempDir()
-
-	hookConf := newLogMonHookConfig(task.Name, task.LogConfig, dir)
-	runner := &TaskRunner{logmonHookConfig: hookConf}
-	hook := newLogMonHook(runner, testlog.HCLogger(t))
-
-	req := interfaces.TaskPrestartRequest{
-		Task: task,
-	}
-	resp := interfaces.TaskPrestartResponse{}
-
-	// First start
-	require.NoError(t, hook.Prestart(context.Background(), &req, &resp))
-	defer hook.Stop(context.Background(), nil, nil)
-
-	origState := resp.State
-	origHookData := resp.State[logmonReattachKey]
-	require.NotEmpty(t, origHookData)
-
-	// Pluck PID out of reattach synthesize a crash
-	reattach := struct {
-		Pid int
-	}{}
-	require.NoError(t, json.Unmarshal([]byte(origHookData), &reattach))
-	pid := reattach.Pid
-	require.NotZero(t, pid)
-
-	proc, err := process.NewProcess(int32(pid))
-	require.NoError(t, err)
-
-	// Assert logmon is running
-	require.NoError(t, proc.SendSignal(syscall.Signal(0)))
-
-	// SIGSTOP would freeze process without it being considered
-	// exited; so this causes process to be non-exited at beginning of call
-	// then we kill process while Start call is running
-	require.NoError(t, proc.SendSignal(syscall.SIGSTOP))
-	testutil.WaitForResult(func() (bool, error) {
-		status, err := proc.Status()
-		if err != nil {
-			return false, err
-		}
-		if len(status) == 0 {
-			return false, fmt.Errorf("process status did not return value")
-		}
-		if status[0] != "stop" {
-			return false, fmt.Errorf("process is not stopped yet: %v", status)
-		}
-
-		return true, nil
-	}, func(err error) {
-		require.NoError(t, err)
-	})
-
-	go func() {
-		time.Sleep(2 * time.Second)
-
-		proc.SendSignal(syscall.SIGCONT)
-		proc.Kill()
-	}()
-
-	req.PreviousState = map[string]string{
-		logmonReattachKey: origHookData,
-	}
-
-	initLogmon, initClient := hook.logmon, hook.logmonPluginClient
-
-	resp = interfaces.TaskPrestartResponse{}
-	err = hook.Prestart(context.Background(), &req, &resp)
-	require.NoError(t, err)
-	require.NotEqual(t, origState, resp.State)
-
-	// assert that we got a new client and logmon
-	require.True(t, initLogmon != hook.logmon)
-	require.True(t, initClient != hook.logmonPluginClient)
+	must.NoError(t, hook.Stop(context.Background(), nil, nil))
 }

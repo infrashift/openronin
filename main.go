@@ -38,7 +38,6 @@ var (
 		"debug",
 		"eval-status",
 		"executor",
-		"logmon",
 		"node-drain",
 		"node-status",
 		"server-force-leave",

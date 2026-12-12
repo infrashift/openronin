@@ -10061,6 +10061,22 @@ func (a *Allocation) copyImpl(job bool) *Allocation {
 
 // TerminalStatus returns if the desired or actual status is terminal and
 // will no longer transition.
+// ReservedCores returns the reserved CPU cores of each task, by task name.
+// It returns an empty map when the allocation has no allocated resources.
+func (a *Allocation) ReservedCores() map[string][]uint16 {
+	if a == nil || a.AllocatedResources == nil {
+		return map[string][]uint16{}
+	}
+	cores := make(map[string][]uint16, len(a.AllocatedResources.Tasks))
+	for name, task := range a.AllocatedResources.Tasks {
+		if task == nil {
+			continue
+		}
+		cores[name] = task.Cpu.ReservedCores
+	}
+	return cores
+}
+
 func (a *Allocation) TerminalStatus() bool {
 	// First check the desired state and if that isn't terminal, check client
 	// state.

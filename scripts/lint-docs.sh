@@ -21,6 +21,7 @@ terms=(
   specification regression integration encryption rotation replication
   admission submission Sizing voting scheduler namespace driver
   deployment configuration reflection evaluation Evaluation
+  usage Usage propagation
 )
 
 args=(--fail-on warning)

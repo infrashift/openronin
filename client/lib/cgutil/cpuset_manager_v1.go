@@ -14,9 +14,7 @@ import (
 	"time"
 
 	"github.com/hashicorp/go-hclog"
-	"github.com/hashicorp/nomad/helper"
 	"github.com/hashicorp/nomad/lib/cpuset"
-	"github.com/hashicorp/nomad/nomad/structs"
 	"github.com/opencontainers/runc/libcontainer/cgroups"
 	"github.com/opencontainers/runc/libcontainer/cgroups/fs"
 	"github.com/opencontainers/runc/libcontainer/configs"
@@ -103,13 +101,13 @@ type cpusetManagerV1 struct {
 	logger   hclog.Logger
 }
 
-func (c *cpusetManagerV1) AddAlloc(alloc *structs.Allocation) {
-	if alloc == nil || alloc.AllocatedResources == nil {
+func (c *cpusetManagerV1) AddAlloc(alloc *AllocCores) {
+	if alloc == nil {
 		return
 	}
 	allocInfo := allocTaskCgroupInfo{}
-	for task, resources := range alloc.AllocatedResources.Tasks {
-		taskCpuset := cpuset.New(resources.Cpu.ReservedCores...)
+	for task, cores := range alloc.Tasks {
+		taskCpuset := cpuset.New(cores...)
 		cgroupPath := filepath.Join(c.cgroupParentPath, SharedCpusetCgroupName)
 		relativeCgroupPath := filepath.Join(c.cgroupParent, SharedCpusetCgroupName)
 		if taskCpuset.Size() > 0 {
@@ -149,8 +147,8 @@ func (c *cpusetManagerV1) CgroupPathFor(allocID, task string) CgroupPathGetter {
 			return "", fmt.Errorf("task %q not found", task)
 		}
 
-		timer, stop := helper.NewSafeTimer(0)
-		defer stop()
+		timer := time.NewTimer(0)
+		defer timer.Stop()
 
 		for {
 

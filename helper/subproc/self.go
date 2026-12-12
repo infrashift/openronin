@@ -10,28 +10,22 @@ import (
 	"strings"
 )
 
-var (
-	// executable is the executable of this process
-	executable string
-)
-
-func init() {
+// Self returns the path to the executable of this process. A test binary does
+// not run the subcommands, so in a test binary Self returns the path of the
+// nomad binary on PATH. Recompile that binary after a change.
+//
+// Self finds the path at each call, not in an init function. A test binary
+// can run as the log helper with an empty environment, and an init function
+// that fails there stops the helper.
+func Self() (string, error) {
 	s, err := os.Executable()
 	if err != nil {
-		panic(fmt.Sprintf("failed to detect executable: %v", err))
+		return "", fmt.Errorf("failed to detect executable: %w", err)
 	}
-
-	// when running tests, we need to use the real nomad binary,
-	// and make sure you recompile between changes!
 	if strings.HasSuffix(s, ".test") {
 		if s, err = exec.LookPath("nomad"); err != nil {
-			panic(fmt.Sprintf("failed to find nomad binary: %v", err))
+			return "", fmt.Errorf("failed to find nomad binary: %w", err)
 		}
 	}
-	executable = s
-}
-
-// Self returns the path to the executable of this process.
-func Self() string {
-	return executable
+	return s, nil
 }

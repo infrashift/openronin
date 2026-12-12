@@ -187,12 +187,15 @@ func TestClient_Fingerprint_Periodic(t *testing.T) {
 	ci.Parallel(t)
 
 	c1, cleanup := TestClient(t, func(c *config.Config) {
+		// The first node update waits for the first fingerprint of all
+		// drivers, and the Podman fingerprint can take more than one
+		// second. The mock driver must stay detected until then.
 		confs := []*nconfig.PluginConfig{
 			{
 				Name: "mock_driver",
 				Config: map[string]interface{}{
 					"shutdown_periodic_after":    true,
-					"shutdown_periodic_duration": time.Second,
+					"shutdown_periodic_duration": 5 * time.Second,
 				},
 			},
 		}

@@ -6,17 +6,15 @@ package taskrunner
 import (
 	"context"
 	"encoding/json"
-	"net"
 	"testing"
 
-	plugin "github.com/hashicorp/go-plugin"
 	"github.com/hashicorp/nomad/ci"
 	"github.com/hashicorp/nomad/client/allocrunner/interfaces"
+	"github.com/hashicorp/nomad/client/logmon"
 	"github.com/hashicorp/nomad/helper/testlog"
 	"github.com/hashicorp/nomad/nomad/mock"
-	pstructs "github.com/hashicorp/nomad/plugins/shared/structs"
+	"github.com/hashicorp/nomad/nomad/structs"
 	"github.com/shoenig/test/must"
-	"github.com/stretchr/testify/require"
 	"golang.org/x/exp/maps"
 )
 
@@ -24,132 +22,99 @@ import (
 var _ interfaces.TaskPrestartHook = (*logmonHook)(nil)
 var _ interfaces.TaskStopHook = (*logmonHook)(nil)
 
-// TestTaskRunner_LogmonHook_LoadReattach unit tests loading logmon reattach
-// config from persisted hook state.
-func TestTaskRunner_LogmonHook_LoadReattach(t *testing.T) {
-	ci.Parallel(t)
-
-	// No hook data should return nothing
-	cfg, err := reattachConfigFromHookData(nil)
-	require.Nil(t, cfg)
-	require.NoError(t, err)
-
-	// Hook data without the appropriate key should return nothing
-	cfg, err = reattachConfigFromHookData(map[string]string{"foo": "bar"})
-	require.Nil(t, cfg)
-	require.NoError(t, err)
-
-	// Create a realistic reattach config and roundtrip it
-	addr, err := net.ResolveTCPAddr("tcp", "127.0.0.1:0")
-	require.NoError(t, err)
-
-	orig := &plugin.ReattachConfig{
-		Protocol: plugin.ProtocolGRPC,
-		Addr:     addr,
-		Pid:      4,
-	}
-	origJSON, err := json.Marshal(pstructs.ReattachConfigFromGoPlugin(orig))
-	require.NoError(t, err)
-
-	cfg, err = reattachConfigFromHookData(map[string]string{
-		logmonReattachKey: string(origJSON),
-	})
-	require.NoError(t, err)
-
-	require.Equal(t, orig, cfg)
+// newTestLogmonHook returns a logmon hook for task with logs in a new
+// directory.
+func newTestLogmonHook(t *testing.T, task *structs.Task) *logmonHook {
+	t.Helper()
+	hookConf := newLogMonHookConfig(task.Name, task.LogConfig, t.TempDir())
+	runner := &TaskRunner{logmonHookConfig: hookConf}
+	return newLogMonHook(runner, testlog.HCLogger(t))
 }
 
-// TestTaskRunner_LogmonHook_StartStop asserts that a new logmon is created the
-// first time Prestart is called, reattached to on subsequent restarts, and
-// killed on Stop.
+// helperState decodes the log helper state of hook data.
+func helperState(t *testing.T, data map[string]string) logmon.State {
+	t.Helper()
+	var st logmon.State
+	must.NoError(t, json.Unmarshal([]byte(data[logmonStateKey]), &st))
+	return st
+}
+
+// TestTaskRunner_LogmonHook_Reattach makes sure that the hook ignores a hook
+// state that is empty or not valid. It also ignores the state of a process
+// that is not a helper.
+func TestTaskRunner_LogmonHook_Reattach(t *testing.T) {
+	ci.Parallel(t)
+	task := mock.BatchAlloc().Job.TaskGroups[0].Tasks[0]
+	hook := newTestLogmonHook(t, task)
+
+	must.Nil(t, hook.reattach(nil))
+	must.Nil(t, hook.reattach(map[string]string{"foo": "bar"}))
+	must.Nil(t, hook.reattach(map[string]string{logmonStateKey: "not json"}))
+	must.Nil(t, hook.reattach(map[string]string{logmonStateKey: `{"Pid":1,"StartTime":1}`}))
+}
+
+// TestTaskRunner_LogmonHook_StartStop makes sure that the first Prestart
+// starts a helper, that a later Prestart uses the same helper, and that Stop
+// stops it.
 func TestTaskRunner_LogmonHook_StartStop(t *testing.T) {
 	ci.Parallel(t)
-
-	alloc := mock.BatchAlloc()
-	task := alloc.Job.TaskGroups[0].Tasks[0]
-
-	dir := t.TempDir()
-
-	hookConf := newLogMonHookConfig(task.Name, task.LogConfig, dir)
-	runner := &TaskRunner{logmonHookConfig: hookConf}
-	hook := newLogMonHook(runner, testlog.HCLogger(t))
-
-	req := interfaces.TaskPrestartRequest{
-		Task: task,
-	}
-	resp := interfaces.TaskPrestartResponse{}
-
-	// First prestart should set reattach key but never be Done as it needs
-	// to rerun on agent restarts to reattach.
-	require.NoError(t, hook.Prestart(context.Background(), &req, &resp))
-	defer hook.Stop(context.Background(), nil, nil)
-
-	require.False(t, resp.Done)
-	origHookData := resp.State[logmonReattachKey]
-	require.NotEmpty(t, origHookData)
-
-	// Running prestart again should effectively noop as it reattaches to
-	// the running logmon.
-	req.PreviousState = map[string]string{
-		logmonReattachKey: origHookData,
-	}
-	require.NoError(t, hook.Prestart(context.Background(), &req, &resp))
-	require.False(t, resp.Done)
-	origHookData = resp.State[logmonReattachKey]
-	require.Equal(t, origHookData, req.PreviousState[logmonReattachKey])
-
-	// Running stop should shutdown logmon
-	stopReq := interfaces.TaskStopRequest{
-		ExistingState: maps.Clone(resp.State),
-	}
-	require.NoError(t, hook.Stop(context.Background(), &stopReq, nil))
-}
-
-// TestTaskRunner_LogmonHook_Disabled asserts that no logmon running or expected
-// by any of the lifecycle hooks.
-func TestTaskRunner_LogmonHook_Disabled(t *testing.T) {
-	ci.Parallel(t)
-
-	alloc := mock.BatchAlloc()
-	task := alloc.Job.TaskGroups[0].Tasks[0]
-	task.LogConfig.Disabled = true
-
-	dir := t.TempDir()
-
-	hookConf := newLogMonHookConfig(task.Name, task.LogConfig, dir)
-	runner := &TaskRunner{logmonHookConfig: hookConf}
-	hook := newLogMonHook(runner, testlog.HCLogger(t))
+	task := mock.BatchAlloc().Job.TaskGroups[0].Tasks[0]
+	hook := newTestLogmonHook(t, task)
 
 	req := interfaces.TaskPrestartRequest{Task: task}
 	resp := interfaces.TaskPrestartResponse{}
 
-	// First prestart should not set reattach key and never be Done.
+	// The hook is never done: it must run again after an agent restart.
 	must.NoError(t, hook.Prestart(context.Background(), &req, &resp))
-	t.Cleanup(func() { hook.Stop(context.Background(), nil, nil) })
-
+	t.Cleanup(func() { must.NoError(t, hook.Stop(context.Background(), nil, nil)) })
 	must.False(t, resp.Done)
-	hookData, ok := resp.State[logmonReattachKey]
-	must.False(t, ok)
-	must.Eq(t, "", hookData)
+	orig := resp.State[logmonStateKey]
+	must.NotEq(t, "", orig)
 
-	// Running prestart again should still be a noop
-	req.PreviousState = map[string]string{}
+	// A Prestart with the previous state keeps the same helper.
+	req.PreviousState = map[string]string{logmonStateKey: orig}
 	must.NoError(t, hook.Prestart(context.Background(), &req, &resp))
-
 	must.False(t, resp.Done)
-	hookData, ok = resp.State[logmonReattachKey]
-	must.False(t, ok)
-	must.Eq(t, "", hookData)
+	must.Eq(t, orig, resp.State[logmonStateKey])
 
-	// PreviousState should always be initialized by the caller, but just
-	// belt-and-suspenders for this test to ensure we can't panic on this code
-	// path
+	// A new hook, as after an agent restart, finds the same helper.
+	restarted := newTestLogmonHook(t, task)
+	restarted.config = hook.config
+	resp2 := interfaces.TaskPrestartResponse{}
+	must.NoError(t, restarted.Prestart(context.Background(), &req, &resp2))
+	must.Eq(t, orig, resp2.State[logmonStateKey])
+
+	// Stop with the state stops the helper.
+	helper := restarted.helper
+	stopReq := interfaces.TaskStopRequest{ExistingState: maps.Clone(resp.State)}
+	must.NoError(t, restarted.Stop(context.Background(), &stopReq, nil))
+	_, err := logmon.Reattach(helperState(t, resp.State), testlog.HCLogger(t))
+	must.Error(t, err)
+	must.Nil(t, restarted.helper)
+	must.NotNil(t, helper)
+}
+
+// TestTaskRunner_LogmonHook_Disabled makes sure that the hook starts no
+// helper and keeps no state when the task disables log collection.
+func TestTaskRunner_LogmonHook_Disabled(t *testing.T) {
+	ci.Parallel(t)
+	task := mock.BatchAlloc().Job.TaskGroups[0].Tasks[0]
+	task.LogConfig.Disabled = true
+	hook := newTestLogmonHook(t, task)
+
+	req := interfaces.TaskPrestartRequest{Task: task}
+	resp := interfaces.TaskPrestartResponse{}
+	must.NoError(t, hook.Prestart(context.Background(), &req, &resp))
+	t.Cleanup(func() { must.NoError(t, hook.Stop(context.Background(), nil, nil)) })
+	must.False(t, resp.Done)
+	_, ok := resp.State[logmonStateKey]
+	must.False(t, ok)
+	must.Nil(t, hook.helper)
+
+	// A nil previous state must not cause a panic.
 	req.PreviousState = nil
 	must.NoError(t, hook.Prestart(context.Background(), &req, &resp))
 
-	// Running stop should not error even with no running logmon
-	stopReq := interfaces.TaskStopRequest{
-		ExistingState: maps.Clone(resp.State),
-	}
+	stopReq := interfaces.TaskStopRequest{ExistingState: maps.Clone(resp.State)}
 	must.NoError(t, hook.Stop(context.Background(), &stopReq, nil))
 }

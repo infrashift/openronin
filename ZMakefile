@@ -122,9 +122,11 @@ HELP_FILE := Makefile
 @proto:
     buf --config tools/buf/buf.yaml --template tools/buf/buf.gen.yaml generate
 
-## dev: build bin/nomad for this machine
+## dev: build bin/nomad and the helpers bin/ronin-logmon and bin/ronin-executor for this machine
 @dev:
     CGO_ENABLED=$(CGO_ENABLED) $(GO) build -trimpath -ldflags "$(GO_LDFLAGS)" -tags "$(GO_TAGS)" -o bin/nomad .
+    CGO_ENABLED=0 $(GO) build -trimpath -ldflags "$(GO_LDFLAGS)" -o bin/ronin-logmon ./cmd/ronin-logmon
+    CGO_ENABLED=$(CGO_ENABLED) $(GO) build -trimpath -ldflags "$(GO_LDFLAGS)" -o bin/ronin-executor ./cmd/ronin-executor
 
 ## test: run the unit tests of the GOTEST_GROUP package groups
 @test: dev
@@ -167,3 +169,12 @@ HELP_FILE := Makefile
 # pkg/linux_ARCH/nomad builds a release binary for Linux on ARCH.
 pkg/linux_%/nomad:
     CGO_ENABLED=$(CGO_ENABLED) GOOS=linux GOARCH=$* $(GO) build -trimpath -ldflags "$(GO_LDFLAGS)" -tags "$(GO_TAGS)" -o $@ .
+
+# pkg/linux_ARCH/ronin-logmon builds the log helper for Linux on ARCH (ADR-0015).
+pkg/linux_%/ronin-logmon:
+    CGO_ENABLED=0 GOOS=linux GOARCH=$* $(GO) build -trimpath -ldflags "$(GO_LDFLAGS)" -o $@ ./cmd/ronin-logmon
+
+# pkg/linux_ARCH/ronin-executor builds the executor helper for Linux on ARCH (ADR-0015).
+# libcontainer needs cgo.
+pkg/linux_%/ronin-executor:
+    CGO_ENABLED=$(CGO_ENABLED) GOOS=linux GOARCH=$* $(GO) build -trimpath -ldflags "$(GO_LDFLAGS)" -o $@ ./cmd/ronin-executor

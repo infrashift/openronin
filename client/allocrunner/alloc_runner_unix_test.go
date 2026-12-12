@@ -5,6 +5,7 @@ package allocrunner
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"syscall"
@@ -12,6 +13,7 @@ import (
 	"time"
 
 	"github.com/hashicorp/nomad/ci"
+	"github.com/hashicorp/nomad/client/logmon"
 	regMock "github.com/hashicorp/nomad/client/serviceregistration/mock"
 	"github.com/hashicorp/nomad/client/state"
 	"github.com/hashicorp/nomad/nomad/mock"
@@ -78,20 +80,18 @@ func TestAllocRunner_Restore_RunningTerminal(t *testing.T) {
 		require.Fail(t, "AR took too long to exit")
 	}
 
-	// Assert logmon is still running. This is a super ugly hack that pulls
-	// logmon's PID out of its reattach config, but it does properly ensure
-	// logmon gets cleaned up.
+	// Make sure that the log helper still runs. The test reads its process
+	// ID from the hook state, so it can check later that the helper stops.
 	ls, _, err := conf.StateDB.GetTaskRunnerState(alloc.ID, task.Name)
 	require.NoError(t, err)
 	require.NotNil(t, ls)
 
-	logmonReattach := struct {
-		Pid int
-	}{}
-	err = json.Unmarshal([]byte(ls.Hooks["logmon"].Data["reattach_config"]), &logmonReattach)
+	var helperState logmon.State
+	err = json.Unmarshal([]byte(ls.Hooks["logmon"].Data["helper"]), &helperState)
 	require.NoError(t, err)
 
-	logmonProc, _ := os.FindProcess(logmonReattach.Pid)
+	logmonProc, err := os.FindProcess(helperState.Pid)
+	require.NoError(t, err)
 	require.NoError(t, logmonProc.Signal(syscall.Signal(0)))
 
 	// Fake alloc terminal during Restore()
@@ -121,8 +121,15 @@ func TestAllocRunner_Restore_RunningTerminal(t *testing.T) {
 	case <-time.After(30 * time.Second):
 	}
 
-	// Assert logmon was cleaned up
-	require.Error(t, logmonProc.Signal(syscall.Signal(0)))
+	// Make sure that the log helper stops. The test process started it, so
+	// a goroutine of this process reaps it after it stops. Until the reap,
+	// the dead helper accepts signal 0.
+	testutil.WaitForResultUntil(10*time.Second, func() (bool, error) {
+		err := logmonProc.Signal(syscall.Signal(0))
+		return err != nil, errors.New("the log helper still runs")
+	}, func(err error) {
+		require.NoError(t, err)
+	})
 
 	// Assert consul was cleaned up:
 	//   1 removal during prekill
