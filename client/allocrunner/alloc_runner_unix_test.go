@@ -5,6 +5,7 @@ package allocrunner
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"syscall"
@@ -120,8 +121,15 @@ func TestAllocRunner_Restore_RunningTerminal(t *testing.T) {
 	case <-time.After(30 * time.Second):
 	}
 
-	// Assert logmon was cleaned up
-	require.Error(t, logmonProc.Signal(syscall.Signal(0)))
+	// Make sure that the log helper stops. The test process started it, so
+	// a goroutine of this process reaps it after it stops. Until the reap,
+	// the dead helper accepts signal 0.
+	testutil.WaitForResultUntil(10*time.Second, func() (bool, error) {
+		err := logmonProc.Signal(syscall.Signal(0))
+		return err != nil, errors.New("the log helper still runs")
+	}, func(err error) {
+		require.NoError(t, err)
+	})
 
 	// Assert consul was cleaned up:
 	//   1 removal during prekill
