@@ -40,6 +40,10 @@ change it.
 
 ### Added
 
+- Podman driver: the plugin option `default_userns` (default `auto`). With
+  rootful Podman, a task without `userns` gets this value (ADR-0024).
+- Podman driver: the node attribute `driver.podman.userns_auto`. It is true
+  when rootful Podman has ID ranges for the `containers` user.
 - Podman driver: the task options `ipc_mode`, `oom_score_adj` and
   `security_opt` (from `nomad-driver-podman` #515, #425 and #382). Some
   values need `allow_privileged = true` (ADR-0020).
@@ -50,6 +54,19 @@ change it.
   the tasks.
 
 ### Changed
+
+- Podman driver: with rootful Podman, each container gets its own user
+  namespace (`userns = "auto"`) by default. Root in the container is then not
+  root on the host. Each node needs ranges for the `containers` user in
+  `/etc/subuid` and `/etc/subgid` (ADR-0024).
+- Podman driver: in an `auto` user namespace, the binds of `alloc`, `local`,
+  `secrets` and the host volumes are ID-mapped mounts (`idmap`). The node
+  needs crun and kernel support for them.
+- Podman driver: with rootful Podman, `userns = "host"` needs
+  `allow_privileged = true`. The driver refuses `keep-id` and `nomap`, which
+  work only with rootless Podman.
+- Podman driver: rootless Podman refuses a task in the network namespace of
+  its group (bridge network or Consul Connect). Use rootful Podman for them.
 
 - The agent copies the logs of each task with the small `ronin-logmon` helper
   program. Install `ronin-logmon` in the same directory as the agent binary.

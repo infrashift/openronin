@@ -37,6 +37,12 @@ var (
 			hclspec.NewAttr("allow_caps", "list(string)", false),
 			hclspec.NewLiteral(caps.HCLSpecLiteral),
 		),
+		// OpenRonin: the user namespace of a rootful container when the
+		// task does not set userns (ADR-0024).
+		"default_userns": hclspec.NewDefault(
+			hclspec.NewAttr("default_userns", "string", false),
+			hclspec.NewLiteral(`"auto"`),
+		),
 		// garbage collection options
 		// default needed for both if the gc {...} block is not set and
 		// if the default fields are missing
@@ -165,6 +171,7 @@ type PluginConfig struct {
 	ExtraLabels          []string         `codec:"extra_labels"`
 	AllowPrivileged      bool             `codec:"allow_privileged"`
 	AllowCaps            []string         `codec:"allow_caps"`
+	DefaultUserNS        string           `codec:"default_userns"`
 }
 
 // LogWarnings will emit logs about known problematic configurations

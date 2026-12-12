@@ -33,6 +33,7 @@ description: "Source, version and local changes of the in-tree Podman driver, im
 ## Local changes after the import
 
 - [ADR-0020](/decisions/adr-0020-podman-privilege-gates--01a26017d481.md): `allow_privileged` and `allow_caps` in the plugin configuration, and volumes disabled by default.
+- [ADR-0024](/decisions/adr-0024-rootful-podman-with-a-user-namespace-for-each-container--01a260e40d7b.md) (Phase 2e): `default_userns`, the `userns` rules for rootful Podman, ID-mapped binds and the refusal of group networks on rootless Podman. The code is in `drivers/podman/userns_policy.go`.
 
 ## Ported changes
 

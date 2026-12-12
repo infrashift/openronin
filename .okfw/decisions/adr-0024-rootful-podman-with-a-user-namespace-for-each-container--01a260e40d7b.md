@@ -41,3 +41,19 @@ Phase 2e makes these changes:
 - ID-mapped mounts need crun and kernel support for each file system type. The `secrets` directory is tmpfs, and an ID-mapped tmpfs mount needs Linux 6.3 or later.
 - Phase 2e must test that a Connect sidecar in an automatic user namespace can join the network namespace of the group.
 - The driver tests for this phase need root, as the `client` and `drivers` test groups do.
+
+## Implementation (Phase 2e, 2026-12-11)
+
+- `drivers/podman/userns_policy.go` has the rules. `TestResolveUserNS`, `TestAddIDMapOptions`, `TestCheckSubIDRanges` and `TestCheckRootlessNetwork` cover them without root.
+- The plugin option `default_userns` has the default `auto`. The agent refuses `keep-id` and `nomap` as the default.
+- The driver parses the `userns` value before it checks the ID ranges. Then a syntax error in the task gets a syntax error message.
+- Before a task in an `auto` user namespace starts, the driver reads `/etc/subuid` and `/etc/subgid`. It refuses the task with a clear error when the `containers` user has no range. The fingerprint reports the same check as `driver.podman.userns_auto`.
+- The driver adds `idmap` after it makes the mounts. Only the binds of the task directories and of the host volumes get it. The binds of the `volumes` task option do not get it.
+- When the operator sets `default_userns = "host"`, a task gets the host user namespace without `allow_privileged`. That is the choice of the operator.
+
+## Not verified (needs root)
+
+- A rootful task in an `auto` user namespace with ID-mapped binds. This host has only rootless Podman and no password-free sudo.
+- A Consul Connect sidecar in an `auto` user namespace that joins the network namespace of the group.
+- Run these checks with `sudo -E` on a node with crun, Linux 6.3 or later and `containers` ranges, before the first release.
+

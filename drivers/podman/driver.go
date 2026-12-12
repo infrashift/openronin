@@ -191,6 +191,11 @@ func (d *Driver) SetConfig(cfg *base.Config) error {
 		}
 	}
 
+	if pluginConfig.DefaultUserNS != "" {
+		if err := validateDefaultUserNS(pluginConfig.DefaultUserNS); err != nil {
+			return err
+		}
+	}
 	d.config = &pluginConfig
 	if cfg.AgentConfig != nil {
 		d.nomadConfig = cfg.AgentConfig.Driver
@@ -322,6 +327,11 @@ func (d *Driver) buildFingerprint() *drivers.Fingerprint {
 	attrs["driver.podman"] = pstructs.NewBoolAttribute(true)
 	attrs["driver.podman.version"] = pstructs.NewStringAttribute(apiVersion)
 	attrs["driver.podman.rootless"] = pstructs.NewBoolAttribute(d.systemInfo.Host.Security.Rootless)
+	if !d.systemInfo.Host.Security.Rootless {
+		// OpenRonin: report if rootful Podman can make "auto" user
+		// namespaces (ADR-0024).
+		attrs["driver.podman.userns_auto"] = pstructs.NewBoolAttribute(checkSubIDRanges(subUIDFile, subGIDFile) == nil)
+	}
 	attrs["driver.podman.cgroupVersion"] = pstructs.NewStringAttribute(d.systemInfo.Host.CGroupsVersion)
 
 	return &drivers.Fingerprint{
@@ -626,14 +636,21 @@ func (d *Driver) StartTask(cfg *drivers.TaskConfig) (*drivers.TaskHandle, *drive
 		return nil, nil, ipcErr
 	}
 
-	// Populate --userns mode only if configured
-	if driverConfig.UserNS != "" {
-		userns, mappings, nsErr := parseUserNSConfig(driverConfig.UserNS)
-		if nsErr != nil {
-			return nil, nil, fmt.Errorf("failed to parse userns configuration: %w", nsErr)
-		}
-		createOpts.UserNS = userns
-		createOpts.IDMappings = mappings
+	// OpenRonin: rootful Podman gives each container its own user namespace
+	// by default, with ID-mapped binds (ADR-0024).
+	userns, usernsErr := d.resolveTaskUserNS(&driverConfig, rootless)
+	if usernsErr != nil {
+		return nil, nil, usernsErr
+	}
+	if userns.value != "" {
+		createOpts.UserNS = userns.ns
+		createOpts.IDMappings = userns.mappings
+	}
+	if needsIDMap(userns.value) {
+		addIDMapOptions(createOpts.Mounts, cfg)
+	}
+	if netErr := checkRootlessNetwork(rootless, cfg); netErr != nil {
+		return nil, nil, netErr
 	}
 
 	// Network config options
