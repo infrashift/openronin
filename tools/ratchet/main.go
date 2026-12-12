@@ -233,7 +233,10 @@ func collectChanges(base string, imports []string) (changes, error) {
 func changesSince(base, pathspec string) (changes, error) {
 	assert.That(base != "", "the base commit must be set")
 	assert.That(strings.HasPrefix(pathspec, ":/"), "the pathspec must start at the repository root")
-	diff, err := gitOutput("diff", "-U0", "--no-color", "--no-ext-diff", "--diff-filter=AMR", base, "--", pathspec)
+	// -M -l0 finds renamed files with no limit on the number of files. Above
+	// diff.renameLimit, git does not pair a renamed and changed file, and all
+	// of its lines then count as new.
+	diff, err := gitOutput("diff", "-U0", "--no-color", "--no-ext-diff", "-M", "-l0", "--diff-filter=AMR", base, "--", pathspec)
 	if err != nil {
 		return nil, err
 	}
