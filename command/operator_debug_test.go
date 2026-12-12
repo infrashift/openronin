@@ -4,8 +4,10 @@
 package command
 
 import (
+	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -49,6 +51,7 @@ func runTestCases(t *testing.T, cases testCases) {
 
 			code := cmd.Run(c.args)
 			out := ui.OutputWriter.String()
+			removeDebugArchive(t, out)
 			outerr := ui.ErrorWriter.String()
 
 			assert.Equalf(t, c.expectedCode, code, "did not get expected exit code")
@@ -528,6 +531,7 @@ func TestDebug_Fail_Pprof(t *testing.T) {
 	code := cmd.Run([]string{"-address", url, "-duration", "250ms", "-interval", "250ms", "-server-id", "all"})
 
 	assert.Equal(t, 0, code) // Pprof failure isn't fatal
+	removeDebugArchive(t, ui.OutputWriter.String())
 	require.Contains(t, ui.OutputWriter.String(), "Starting debugger")
 	require.Contains(t, ui.ErrorWriter.String(), "Failed to retrieve pprof") // Should report pprof failure
 	require.Contains(t, ui.ErrorWriter.String(), "Permission denied")        // Specifically permission denied
@@ -976,8 +980,25 @@ func TestDebug_EventStream(t *testing.T) {
 	archive := extractArchiveName(testOut.output)
 	require.NotEmpty(t, archive)
 	fmt.Println(archive)
+	removeDebugArchive(t, testOut.output)
 
 	// TODO dmay: verify evenstream.json output file contains expected content
+}
+
+// removeDebugArchive removes the debug archive that the output of the command
+// names. The command writes the archive in the current directory, which is the
+// package directory in a test. Two tests that run in the same second write the
+// same archive, so it is not an error when the file is gone.
+func removeDebugArchive(t *testing.T, output string) {
+	t.Helper()
+	archive := extractArchiveName(output)
+	if archive == "" {
+		return
+	}
+	err := os.Remove(archive)
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("remove debug archive %s: %v", archive, err)
+	}
 }
 
 // extractArchiveName searches string s for the archive filename
