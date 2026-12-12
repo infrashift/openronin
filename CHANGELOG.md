@@ -62,6 +62,11 @@ change it.
 
 ### Changed
 
+- OpenRonin uses runc 1.6.0 and the `opencontainers/cgroups` module in place of
+  runc 1.1.12 for the `exec` driver and the task cgroups.
+- The `exec` driver finds the task user in `etc/passwd` and `etc/group` of the
+  task directory before the task starts. If a link in the task directory
+  points out of it, the task does not start.
 - OpenRonin uses the OpenBao client module in place of the Vault client module
   (ADR-0026). It works with OpenBao and with Vault servers.
 - The agent ignores the `BAO_*` and `VAULT_*` client variables, such as

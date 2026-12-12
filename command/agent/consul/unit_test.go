@@ -423,9 +423,14 @@ func TestConsul_ShutdownBlocked(t *testing.T) {
 		},
 	}
 	require.NoError(ctx.ServiceClient.RegisterAgent("client", agentServices))
-	require.Eventually(ctx.ServiceClient.hasSeen, time.Second, 10*time.Millisecond)
-	require.Len(ctx.FakeConsul.services["default"], 1, "expected agent service to be registered")
-	require.Len(ctx.FakeConsul.checks["default"], 1, "expected agent check to be registered")
+	// hasSeen is true at the first contact with Consul, before the sync
+	// registers the service. Wait for the registration itself, under the lock
+	// of the fake.
+	require.Eventually(func() bool {
+		ctx.FakeConsul.mu.Lock()
+		defer ctx.FakeConsul.mu.Unlock()
+		return len(ctx.FakeConsul.services["default"]) == 1 && len(ctx.FakeConsul.checks["default"]) == 1
+	}, time.Second, 10*time.Millisecond, "expected agent service and check to be registered")
 
 	// prevent normal shutdown by blocking Consul. the shutdown should wait
 	// until agent deregistration has finished

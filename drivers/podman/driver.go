@@ -592,7 +592,7 @@ func (d *Driver) StartTask(cfg *drivers.TaskConfig) (*drivers.TaskHandle, *drive
 	// set PidsLimit only if configured.
 	if driverConfig.PidsLimit > 0 {
 		createOpts.ContainerResourceConfig.ResourceLimits.Pids = &spec.LinuxPids{
-			Limit: driverConfig.PidsLimit,
+			Limit: &driverConfig.PidsLimit,
 		}
 	}
 

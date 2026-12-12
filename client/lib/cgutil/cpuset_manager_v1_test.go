@@ -13,7 +13,7 @@ import (
 	"github.com/infrashift/openronin/helper/uuid"
 	"github.com/infrashift/openronin/lib/cpuset"
 	"github.com/infrashift/openronin/nomad/mock"
-	"github.com/opencontainers/runc/libcontainer/cgroups"
+	"github.com/opencontainers/cgroups"
 	"github.com/stretchr/testify/require"
 )
 
