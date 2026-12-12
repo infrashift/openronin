@@ -126,7 +126,7 @@ func environment(taskDir string, inherit string) []string {
 }
 
 func (s *Sandbox) runCmd(env *parameters) error {
-	// find the nomad process
+	// find the ronin binary
 	bin, err := subproc.Self()
 	if err != nil {
 		return &Error{URL: env.Source, Err: err, Recoverable: false}
