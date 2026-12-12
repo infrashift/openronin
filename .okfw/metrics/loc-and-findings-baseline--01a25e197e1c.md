@@ -28,6 +28,7 @@ Run `scripts/loc-report.sh`. It counts the lines of the files that git tracks.
 | End of Phase 2b (the CVE fixes add 566 lines) | `e78cd44` | 223,682 | 250,881 | 8,134 | 15,376 | 17 | 1,679 |
 | End of Phase 2c (the bug fixes add 852 lines) | `bdde576` | 224,534 | 254,075 | 8,134 | 16,002 | 17 | 1,731 |
 | End of Phase 2d (the two helpers add 725 lines; the executor protobuf code goes) | `e4faedf` | 225,259 | 254,692 | 6,403 | 15,975 | 17 | 1,734 |
+| End of Phase 2e (the user namespace rules add 267 lines) | `bb98b80` | 225,526 | 254,892 | 6,403 | 16,018 | 17 | 1,736 |
 
 Phase 1 removed 18,553 lines of handwritten Go (6.6%), 255,584 generated lines (codecgen) and 1,976 files.
 

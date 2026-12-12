@@ -5,7 +5,9 @@ package mock
 
 import (
 	"context"
+	"io"
 	"os"
+	"path/filepath"
 	"sync"
 	"testing"
 	"time"
@@ -16,6 +18,7 @@ import (
 
 	"github.com/hashicorp/nomad/ci"
 	"github.com/hashicorp/nomad/client/allocdir"
+	"github.com/hashicorp/nomad/client/lib/fifo"
 	"github.com/hashicorp/nomad/client/taskenv"
 	"github.com/hashicorp/nomad/helper/testlog"
 	"github.com/hashicorp/nomad/helper/testtask"
@@ -144,9 +147,10 @@ func mkTestAllocDir(t *testing.T, h *dtestutil.DriverHarness, logger hclog.Logge
 		Env:  tc.Env,
 	}
 
-	// no logging
-	tc.StdoutPath = os.DevNull
-	tc.StderrPath = os.DevNull
+	// The driver writes only to a FIFO (CVE-2026-6959), so the test makes two
+	// FIFOs and reads them, as logmon does.
+	tc.StdoutPath = testFIFO(t, filepath.Join(dir, "stdout.fifo"))
+	tc.StderrPath = testFIFO(t, filepath.Join(dir, "stderr.fifo"))
 
 	// Create the mock allocation
 	alloc := mock.Alloc()
@@ -171,5 +175,34 @@ func mkTestAllocDir(t *testing.T, h *dtestutil.DriverHarness, logger hclog.Logge
 
 	return func() {
 		allocDir.Destroy()
+	}
+}
+
+// testFIFO makes a FIFO at path and returns path. A goroutine reads the FIFO
+// and discards the data. The test keeps its own write end open until the
+// cleanup, as ronin-logmon does. Then the reader stays when a task closes
+// its write end, and a recovered task finds the reader.
+func testFIFO(t *testing.T, path string) string {
+	t.Helper()
+	open, err := fifo.CreateAndRead(path)
+	must.NoError(t, err)
+	go drainFIFO(open)
+	w, err := fifo.OpenWriter(path)
+	must.NoError(t, err)
+	t.Cleanup(func() { must.NoError(t, w.Close()) })
+	return path
+}
+
+// drainFIFO opens a FIFO with open, reads it to the end and closes it.
+func drainFIFO(open func() (io.ReadCloser, error)) {
+	r, err := open()
+	if err != nil {
+		return
+	}
+	if _, err := io.Copy(io.Discard, r); err != nil {
+		return
+	}
+	if err := r.Close(); err != nil {
+		return
 	}
 }
