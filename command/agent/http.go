@@ -767,7 +767,7 @@ func decodeBody(req *http.Request, out interface{}) error {
 
 // setIndex is used to set the index response header
 func setIndex(resp http.ResponseWriter, index uint64) {
-	resp.Header().Set("X-Nomad-Index", strconv.FormatUint(index, 10))
+	resp.Header().Set("X-Ronin-Index", strconv.FormatUint(index, 10))
 }
 
 // setKnownLeader is used to set the known leader header
@@ -776,19 +776,19 @@ func setKnownLeader(resp http.ResponseWriter, known bool) {
 	if !known {
 		s = "false"
 	}
-	resp.Header().Set("X-Nomad-KnownLeader", s)
+	resp.Header().Set("X-Ronin-KnownLeader", s)
 }
 
 // setLastContact is used to set the last contact header
 func setLastContact(resp http.ResponseWriter, last time.Duration) {
 	lastMsec := uint64(last / time.Millisecond)
-	resp.Header().Set("X-Nomad-LastContact", strconv.FormatUint(lastMsec, 10))
+	resp.Header().Set("X-Ronin-LastContact", strconv.FormatUint(lastMsec, 10))
 }
 
 // setNextToken is used to set the next token header for pagination
 func setNextToken(resp http.ResponseWriter, nextToken string) {
 	if nextToken != "" {
-		resp.Header().Set("X-Nomad-NextToken", nextToken)
+		resp.Header().Set("X-Ronin-NextToken", nextToken)
 	}
 }
 
@@ -913,9 +913,9 @@ func parseInt(req *http.Request, field string) (*int, error) {
 	return nil, nil
 }
 
-// parseToken is used to parse the X-Nomad-Token param
+// parseToken reads the ACL token from the X-Ronin-Token header or from the Bearer token in the HTTP header for authentication.
 func (s *HTTPServer) parseToken(req *http.Request, token *string) {
-	if other := req.Header.Get("X-Nomad-Token"); other != "" {
+	if other := req.Header.Get("X-Ronin-Token"); other != "" {
 		*token = strings.TrimSpace(other)
 		return
 	}

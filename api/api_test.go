@@ -291,7 +291,7 @@ func TestRequestToHTTP(t *testing.T) {
 	if req.URL.RequestURI() != "/v1/jobs/foo?namespace=bar&region=foo" {
 		t.Fatalf("bad: %v", req)
 	}
-	if req.Header.Get("X-Nomad-Token") != "foobar" {
+	if req.Header.Get("X-Ronin-Token") != "foobar" {
 		t.Fatalf("bad: %v", req)
 	}
 }
@@ -301,9 +301,9 @@ func TestParseQueryMeta(t *testing.T) {
 	resp := &http.Response{
 		Header: make(map[string][]string),
 	}
-	resp.Header.Set("X-Nomad-Index", "12345")
-	resp.Header.Set("X-Nomad-LastContact", "80")
-	resp.Header.Set("X-Nomad-KnownLeader", "true")
+	resp.Header.Set("X-Ronin-Index", "12345")
+	resp.Header.Set("X-Ronin-LastContact", "80")
+	resp.Header.Set("X-Ronin-KnownLeader", "true")
 
 	qm := &QueryMeta{}
 	if err := parseQueryMeta(resp, qm); err != nil {
@@ -326,7 +326,7 @@ func TestParseWriteMeta(t *testing.T) {
 	resp := &http.Response{
 		Header: make(map[string][]string),
 	}
-	resp.Header.Set("X-Nomad-Index", "12345")
+	resp.Header.Set("X-Ronin-Index", "12345")
 
 	wm := &WriteMeta{}
 	if err := parseWriteMeta(resp, wm); err != nil {

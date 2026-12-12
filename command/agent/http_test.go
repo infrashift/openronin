@@ -158,12 +158,12 @@ func TestSetIndex(t *testing.T) {
 	ci.Parallel(t)
 	resp := httptest.NewRecorder()
 	setIndex(resp, 1000)
-	header := resp.Header().Get("X-Nomad-Index")
+	header := resp.Header().Get("X-Ronin-Index")
 	if header != "1000" {
 		t.Fatalf("Bad: %v", header)
 	}
 	setIndex(resp, 2000)
-	if v := resp.Header()["X-Nomad-Index"]; len(v) != 1 {
+	if v := resp.Header()["X-Ronin-Index"]; len(v) != 1 {
 		t.Fatalf("bad: %#v", v)
 	}
 }
@@ -172,13 +172,13 @@ func TestSetKnownLeader(t *testing.T) {
 	ci.Parallel(t)
 	resp := httptest.NewRecorder()
 	setKnownLeader(resp, true)
-	header := resp.Header().Get("X-Nomad-KnownLeader")
+	header := resp.Header().Get("X-Ronin-KnownLeader")
 	if header != "true" {
 		t.Fatalf("Bad: %v", header)
 	}
 	resp = httptest.NewRecorder()
 	setKnownLeader(resp, false)
-	header = resp.Header().Get("X-Nomad-KnownLeader")
+	header = resp.Header().Get("X-Ronin-KnownLeader")
 	if header != "false" {
 		t.Fatalf("Bad: %v", header)
 	}
@@ -188,7 +188,7 @@ func TestSetLastContact(t *testing.T) {
 	ci.Parallel(t)
 	resp := httptest.NewRecorder()
 	setLastContact(resp, 123456*time.Microsecond)
-	header := resp.Header().Get("X-Nomad-LastContact")
+	header := resp.Header().Get("X-Ronin-LastContact")
 	if header != "123" {
 		t.Fatalf("Bad: %v", header)
 	}
@@ -203,15 +203,15 @@ func TestSetMeta(t *testing.T) {
 	}
 	resp := httptest.NewRecorder()
 	setMeta(resp, &meta)
-	header := resp.Header().Get("X-Nomad-Index")
+	header := resp.Header().Get("X-Ronin-Index")
 	if header != "1000" {
 		t.Fatalf("Bad: %v", header)
 	}
-	header = resp.Header().Get("X-Nomad-KnownLeader")
+	header = resp.Header().Get("X-Ronin-KnownLeader")
 	if header != "true" {
 		t.Fatalf("Bad: %v", header)
 	}
-	header = resp.Header().Get("X-Nomad-LastContact")
+	header = resp.Header().Get("X-Ronin-LastContact")
 	if header != "123" {
 		t.Fatalf("Bad: %v", header)
 	}
@@ -553,8 +553,8 @@ func TestParseToken(t *testing.T) {
 		ExpectedToken string
 	}{
 		{
-			Name:          "Parses token from X-Nomad-Token",
-			HeaderKey:     "X-Nomad-Token",
+			Name:          "Parses token from X-Ronin-Token",
+			HeaderKey:     "X-Ronin-Token",
 			HeaderValue:   " foobar",
 			ExpectedToken: "foobar",
 		},
@@ -1577,7 +1577,7 @@ func httpACLTest(t testing.TB, cb func(c *Config), f func(srv *TestAgent)) {
 }
 
 func setToken(req *http.Request, token *structs.ACLToken) {
-	req.Header.Set("X-Nomad-Token", token.SecretID)
+	req.Header.Set("X-Ronin-Token", token.SecretID)
 }
 
 func setNamespace(req *http.Request, ns string) {

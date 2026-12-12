@@ -55,6 +55,8 @@ change it.
 
 ### Changed
 
+- Each `X-Nomad-*` HTTP header is now `X-Ronin-*`, for example
+  `X-Ronin-Token` and `X-Ronin-Index` (ADR-0028).
 - Each `NOMAD_*` environment variable is now `RONIN_*` (ADR-0028). This
   applies to the command line, for example `RONIN_ADDR` and `RONIN_TOKEN`. It
   also applies to the task environment, for example `RONIN_ALLOC_DIR`, to

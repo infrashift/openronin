@@ -716,7 +716,7 @@ func (r *request) toHTTP() (*http.Request, error) {
 
 	req.Header.Add("Accept-Encoding", "gzip")
 	if r.token != "" {
-		req.Header.Set("X-Nomad-Token", r.token)
+		req.Header.Set("X-Ronin-Token", r.token)
 	}
 
 	req.URL.Host = r.url.Host
@@ -1073,23 +1073,23 @@ func (c *Client) delete(endpoint string, in, out any, q *WriteOptions) (*WriteMe
 func parseQueryMeta(resp *http.Response, q *QueryMeta) error {
 	header := resp.Header
 
-	// Parse the X-Nomad-Index
-	index, err := strconv.ParseUint(header.Get("X-Nomad-Index"), 10, 64)
+	// Parse the X-Ronin-Index
+	index, err := strconv.ParseUint(header.Get("X-Ronin-Index"), 10, 64)
 	if err != nil {
-		return fmt.Errorf("Failed to parse X-Nomad-Index: %v", err)
+		return fmt.Errorf("Failed to parse X-Ronin-Index: %v", err)
 	}
 	q.LastIndex = index
 
-	// Parse the X-Nomad-LastContact
-	last, err := strconv.ParseUint(header.Get("X-Nomad-LastContact"), 10, 64)
+	// Parse the X-Ronin-LastContact
+	last, err := strconv.ParseUint(header.Get("X-Ronin-LastContact"), 10, 64)
 	if err != nil {
-		return fmt.Errorf("Failed to parse X-Nomad-LastContact: %v", err)
+		return fmt.Errorf("Failed to parse X-Ronin-LastContact: %v", err)
 	}
 	q.LastContact = time.Duration(last) * time.Millisecond
-	q.NextToken = header.Get("X-Nomad-NextToken")
+	q.NextToken = header.Get("X-Ronin-NextToken")
 
-	// Parse the X-Nomad-KnownLeader
-	switch header.Get("X-Nomad-KnownLeader") {
+	// Parse the X-Ronin-KnownLeader
+	switch header.Get("X-Ronin-KnownLeader") {
 	case "true":
 		q.KnownLeader = true
 	default:
@@ -1102,10 +1102,10 @@ func parseQueryMeta(resp *http.Response, q *QueryMeta) error {
 func parseWriteMeta(resp *http.Response, q *WriteMeta) error {
 	header := resp.Header
 
-	// Parse the X-Nomad-Index
-	index, err := strconv.ParseUint(header.Get("X-Nomad-Index"), 10, 64)
+	// Parse the X-Ronin-Index
+	index, err := strconv.ParseUint(header.Get("X-Ronin-Index"), 10, 64)
 	if err != nil {
-		return fmt.Errorf("Failed to parse X-Nomad-Index: %v", err)
+		return fmt.Errorf("Failed to parse X-Ronin-Index: %v", err)
 	}
 	q.LastIndex = index
 	return nil

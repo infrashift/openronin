@@ -107,7 +107,7 @@ func TestOperatorAPICommand_Curl(t *testing.T) {
 	expected := `curl \
   -X POST \
   -H 'Some-Other-Header: ok' \
-  -H 'X-Nomad-Token: acl-token' \
+  -H 'X-Ronin-Token: acl-token' \
   http://127.0.0.1:1/url?filter=this+%3D%3D+%22that%22+or+this+%21%3D+%22foo%22&region=not+even+a+valid+region
 `
 	require.Equal(t, expected, buf.String())

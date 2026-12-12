@@ -73,7 +73,7 @@ Operator API Specific Options:
   -H <Header>
     Adds an additional HTTP header to the request. May be specified more than
     once. These headers take precedence over automatically set ones such as
-    X-Nomad-Token.
+    X-Ronin-Token.
 
   -verbose
     Output extra information to stderr similar to curl's --verbose flag.
@@ -226,8 +226,8 @@ func (c *OperatorAPICommand) Run(args []string) int {
 	req.Header = headerFlags.headers
 
 	// Add token header if it doesn't already exist and is set
-	if req.Header.Get("X-Nomad-Token") == "" && config.SecretID != "" {
-		req.Header.Set("X-Nomad-Token", config.SecretID)
+	if req.Header.Get("X-Ronin-Token") == "" && config.SecretID != "" {
+		req.Header.Set("X-Ronin-Token", config.SecretID)
 	}
 
 	// Configure HTTP basic authentication if set
@@ -354,11 +354,11 @@ func (c *OperatorAPICommand) apiToCurl(config *api.Config, headers http.Header, 
 	// Write RONIN_TOKEN to stdout only if the user gave -token.
 	// Otherwise output a static string that references the ACL token
 	// environment variable.
-	if headers.Get("X-Nomad-Token") == "" {
+	if headers.Get("X-Ronin-Token") == "" {
 		if c.Meta.token != "" {
-			parts = append(parts, fmt.Sprintf(`-H 'X-Nomad-Token: %s'`, c.Meta.token))
+			parts = append(parts, fmt.Sprintf(`-H 'X-Ronin-Token: %s'`, c.token))
 		} else if v := os.Getenv("RONIN_TOKEN"); v != "" {
-			parts = append(parts, `-H "X-Nomad-Token: ${RONIN_TOKEN}"`)
+			parts = append(parts, `-H "X-Ronin-Token: ${RONIN_TOKEN}"`)
 		}
 	}
 

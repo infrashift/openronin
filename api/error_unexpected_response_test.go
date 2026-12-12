@@ -165,9 +165,9 @@ func mockserver(t *testing.T) string {
 // addMockHeaders sets the common Nomad headers to values sufficient to be
 // parsed into api.QueryMeta
 func addMockHeaders(h http.Header) {
-	h.Add("X-Nomad-Knownleader", "true")
-	h.Add("X-Nomad-Lastcontact", "0")
-	h.Add("X-Nomad-Index", "1")
+	h.Add("X-Ronin-Knownleader", "true")
+	h.Add("X-Ronin-Lastcontact", "0")
+	h.Add("X-Ronin-Index", "1")
 	h.Add("Content-Type", "application/json")
 }
 
