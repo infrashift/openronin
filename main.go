@@ -91,7 +91,7 @@ func Run(args []string) int {
 
 	commands := command.Commands(metaPtr, agentUi)
 	cli := &cli.CLI{
-		Name:                       "nomad",
+		Name:                       "ronin",
 		Version:                    version.GetVersion().FullVersionNumber(true),
 		Args:                       args,
 		Commands:                   commands,
@@ -99,7 +99,7 @@ func Run(args []string) int {
 		Autocomplete:               true,
 		AutocompleteNoDefaultFlags: true,
 		HelpFunc: groupedHelpFunc(
-			cli.BasicHelpFunc("nomad"),
+			cli.BasicHelpFunc("ronin"),
 		),
 		HelpWriter: os.Stdout,
 	}
@@ -116,10 +116,11 @@ func Run(args []string) int {
 func groupedHelpFunc(f cli.HelpFunc) cli.HelpFunc {
 	return func(commands map[string]cli.CommandFactory) string {
 		var b bytes.Buffer
+		// The two first lines have no tabs, so they go before the output of
+		// the tab writer.
+		b.WriteString("Usage: ronin [-version] [-help] [-autocomplete-(un)install] <command> [args]\n\n")
+		b.WriteString("Common commands:\n")
 		tw := tabwriter.NewWriter(&b, 0, 2, 6, ' ', 0)
-
-		fmt.Fprintf(tw, "Usage: nomad [-version] [-help] [-autocomplete-(un)install] <command> [args]\n\n")
-		fmt.Fprintf(tw, "Common commands:\n")
 		for _, v := range commonCommands {
 			printCommand(tw, v, commands[v])
 		}

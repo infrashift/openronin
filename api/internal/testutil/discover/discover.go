@@ -14,7 +14,7 @@ import (
 // Checks the current executable, then $GOPATH/bin, and finally the CWD, in that
 // order. If it can't be found, an error is returned.
 func NomadExecutable() (string, error) {
-	nomadExe := "nomad"
+	nomadExe := "ronin"
 
 	// Check the current executable.
 	bin, err := os.Executable()

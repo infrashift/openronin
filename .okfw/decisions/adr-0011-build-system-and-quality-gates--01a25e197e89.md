@@ -27,7 +27,7 @@ OpenRonin uses the infrashift toolchain: zmake, semscope, lexiscope, whac, okfw 
 - The quality gates are `lint-code` (semscope, NASA Power of 10), `lint-docs` (lexiscope, ASD-STE100), `lint-go` (strict golangci-lint), `secrets` (whac), `vuln` (govulncheck) and `wiki` (okfw).
 - The gates apply to the files that changed after commit `515895c`, and to the packages in `.lint-clean`. This is the ratchet.
 
-- The `test` and `test-quick` tasks build `bin/nomad` first. `scripts/test.sh` puts `bin/` and the pinned Consul and Vault test servers first on `PATH`.
+- The `test` and `test-quick` tasks build `bin/ronin` first. `scripts/test.sh` puts `bin/` and the pinned Consul and Vault test servers first on `PATH`.
 - `verify` runs `missing`, which fails when a package with tests is in no group of `ci/test-core.json`. Before Phase 2, `verify` did not run it, and the `jobspec2` tests ran in no gate.
 - The `api` module has its own `go.mod`, so no package group can hold it. The `test-api` task (`scripts/test-api.sh`) runs its tests, and `verify` runs `test-api`. Before Phase 2, no gate ran the `api` tests.
 - The `tools` module also has its own `go.mod`. The `test-tools` task runs its tests, and `verify` runs `test-tools`. Before, no gate ran the `tools` tests, so a ratchet test that failed stayed in the tree.

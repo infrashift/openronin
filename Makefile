@@ -125,9 +125,9 @@ generate:
 proto:
 	buf --config tools/buf/buf.yaml --template tools/buf/buf.gen.yaml generate
 
-## dev: build bin/nomad and the helpers bin/ronin-logmon and bin/ronin-executor for this machine
+## dev: build bin/ronin and the helpers bin/ronin-logmon and bin/ronin-executor for this machine
 dev:
-	CGO_ENABLED=$(CGO_ENABLED) $(GO) build -trimpath -ldflags "$(GO_LDFLAGS)" -tags "$(GO_TAGS)" -o bin/nomad .
+	CGO_ENABLED=$(CGO_ENABLED) $(GO) build -trimpath -ldflags "$(GO_LDFLAGS)" -tags "$(GO_TAGS)" -o bin/ronin .
 	CGO_ENABLED=0 $(GO) build -trimpath -ldflags "$(GO_LDFLAGS)" -o bin/ronin-logmon ./cmd/ronin-logmon
 	CGO_ENABLED=$(CGO_ENABLED) $(GO) build -trimpath -ldflags "$(GO_LDFLAGS)" -o bin/ronin-executor ./cmd/ronin-executor
 
@@ -169,8 +169,8 @@ verify: tools parity shellcheck fmt vet lint-go lint-code lint-docs secrets wiki
 ## ci: the CI workflow: every quality gate and the vulnerability report (run tools-install first)
 ci: verify vuln
 
-# pkg/linux_ARCH/nomad builds a release binary for Linux on ARCH.
-pkg/linux_%/nomad:
+# pkg/linux_ARCH/ronin builds a release binary for Linux on ARCH.
+pkg/linux_%/ronin:
 	CGO_ENABLED=$(CGO_ENABLED) GOOS=linux GOARCH=$* $(GO) build -trimpath -ldflags "$(GO_LDFLAGS)" -tags "$(GO_TAGS)" -o $@ .
 
 # pkg/linux_ARCH/ronin-logmon builds the log helper for Linux on ARCH (ADR-0015).

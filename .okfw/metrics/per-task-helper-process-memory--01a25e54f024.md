@@ -38,7 +38,7 @@ For each `raw_exec` or `exec` task, the two helper processes use about 30 MB of 
 
 - Date: 2026-12-11. Branch `phase-2d-helpers`, Go 1.27.5, Linux amd64.
 - Setup: `TestMeasure_HelperMemory` in `client/logmon` starts 10 `nomad logmon` processes through `LaunchLogMon`, as the client does, and 10 `ronin-logmon` prototypes. Each process gets one line each 50 ms on stdout and on stderr. The test reads `/proc/<pid>/smaps_rollup` after 15 seconds.
-- Run it with `LOGMON_MEASURE_NOMAD=bin/nomad LOGMON_MEASURE_HELPER=bin/ronin-logmon go test -v -run TestMeasure_HelperMemory ./client/logmon/`. Without these variables, the test skips.
+- Run it with `LOGMON_MEASURE_NOMAD=bin/ronin LOGMON_MEASURE_HELPER=bin/ronin-logmon go test -v -run TestMeasure_HelperMemory ./client/logmon/`. Without these variables, the test skips.
 
 | Process | Binary size | RSS (average) | PSS (average) | USS (average) | Threads |
 |---|---|---|---|---|---|

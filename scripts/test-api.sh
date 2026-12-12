@@ -9,9 +9,9 @@ cd "$root"
 
 gotestsum_cmd="${GOTESTSUM:-${TOOLS:-$root/.tools}/bin/gotestsum}"
 
-# The api tests start "nomad" from PATH. Put the binary of this tree and the
+# The api tests start "ronin" from PATH. Put the binary of this tree and the
 # pinned test servers first, so that the tests never run a different build.
-[[ -x bin/nomad ]] || { echo "bin/nomad is missing: run 'zmake dev' first" >&2; exit 2; }
+[[ -x bin/ronin ]] || { echo "bin/ronin is missing: run 'zmake dev' first" >&2; exit 2; }
 export PATH="$root/bin:${TOOLS:-$root/.tools}/bin:$PATH"
 export CI="${CI:-true}"
 

@@ -55,6 +55,8 @@ change it.
 
 ### Changed
 
+- The binary of the agent and the command line is `ronin`. The tests look for
+  `ronin`, not `nomad` (ADR-0028).
 - The Go module path is `github.com/infrashift/openronin`. The `api` module is
   `github.com/infrashift/openronin/api` (ADR-0028).
 
