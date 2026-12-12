@@ -183,6 +183,77 @@ func TestRun_StopsWithoutWriters(t *testing.T) {
 	must.Less(t, time.Second, time.Since(start))
 }
 
+// TestRun_StopsWhenLogDirGone makes sure that the helper stops when its log
+// directory is gone or is a different directory. Then the allocation
+// directory is gone, and no agent can stop the helper.
+func TestRun_StopsWhenLogDirGone(t *testing.T) {
+	ci.Parallel(t)
+
+	for name, change := range map[string]func(t *testing.T, dir string){
+		"removed": func(t *testing.T, dir string) {
+			must.NoError(t, os.RemoveAll(dir))
+		},
+		"replaced": func(t *testing.T, dir string) {
+			must.NoError(t, os.RemoveAll(dir))
+			must.NoError(t, os.Mkdir(dir, 0o700))
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			cfg := testConfig(t)
+			cfg.LogDir = filepath.Join(cfg.LogDir, "logs")
+			must.NoError(t, os.Mkdir(cfg.LogDir, 0o700))
+			cfg.StdoutFifo = filepath.Join(cfg.LogDir, "stdout.fifo")
+			cfg.StderrFifo = filepath.Join(cfg.LogDir, "stderr.fifo")
+			data, err := json.Marshal(cfg)
+			must.NoError(t, err)
+
+			ctx, cancel := context.WithCancel(context.Background())
+			t.Cleanup(cancel)
+			ready := &syncBuffer{}
+			done := make(chan error, 1)
+			go func() {
+				done <- run(ctx, bytes.NewReader(data), ready, testlog.HCLogger(t), 20*time.Millisecond)
+			}()
+			must.Wait(t, wait.InitialSuccess(
+				wait.BoolFunc(func() bool { return ready.String() == ReadyLine+"\n" }),
+				wait.Timeout(5*time.Second),
+				wait.Gap(10*time.Millisecond),
+			))
+
+			change(t, cfg.LogDir)
+			select {
+			case err := <-done:
+				must.NoError(t, err)
+			case <-time.After(5 * time.Second):
+				t.Fatal("Run did not stop after the log directory changed")
+			}
+		})
+	}
+}
+
+// TestRun_ContinuesWithLogDir makes sure that the helper continues while its
+// log directory stays. An agent restart must find the helper again.
+func TestRun_ContinuesWithLogDir(t *testing.T) {
+	ci.Parallel(t)
+	cfg := testConfig(t)
+	data, err := json.Marshal(cfg)
+	must.NoError(t, err)
+
+	ctx, cancel := context.WithCancel(context.Background())
+	ready := &syncBuffer{}
+	done := make(chan error, 1)
+	go func() {
+		done <- run(ctx, bytes.NewReader(data), ready, testlog.HCLogger(t), 20*time.Millisecond)
+	}()
+	select {
+	case err := <-done:
+		t.Fatalf("Run stopped with the log directory in place: %v", err)
+	case <-time.After(300 * time.Millisecond):
+	}
+	cancel()
+	must.NoError(t, <-done)
+}
+
 // TestReadConfig makes sure that ReadConfig refuses a configuration that is
 // not complete, too large or has unknown fields.
 func TestReadConfig(t *testing.T) {

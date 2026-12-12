@@ -13,6 +13,11 @@
 // the copy. The write end of the new task process connects to the same
 // reader, and the copy continues into the same files. If a read fails, the
 // helper opens the FIFO again.
+//
+// The helper also stops when its log directory is gone or is a different
+// directory. Then the allocation directory is gone, and no agent can send
+// SIGTERM to the helper. While the log directory stays, the helper continues,
+// so a new agent can find it again after a restart.
 package helper
 
 import (
@@ -48,6 +53,10 @@ const (
 	// retryDelay is the minimum time between two opens of the same FIFO.
 	// It stops a fast loop when the open of a FIFO fails at once.
 	retryDelay = time.Second
+
+	// logDirCheckInterval is the time between two checks of the log
+	// directory.
+	logDirCheckInterval = 5 * time.Second
 )
 
 // Main runs the helper and returns its exit code.
@@ -69,13 +78,25 @@ func Main() int {
 	return 0
 }
 
-// Run reads the configuration from in, writes ReadyLine to ready when both
-// FIFOs exist, and copies the FIFOs until ctx ends.
+// Run reads the configuration from in and writes ReadyLine to ready when both
+// FIFOs exist. Then it copies the FIFOs until ctx ends or the log directory
+// is gone.
 func Run(ctx context.Context, in io.Reader, ready io.Writer, logger hclog.Logger) error {
+	return run(ctx, in, ready, logger, logDirCheckInterval)
+}
+
+// run does the work of Run. It checks the log directory after each interval.
+func run(ctx context.Context, in io.Reader, ready io.Writer, logger hclog.Logger, interval time.Duration) error {
 	assert.That(logger != nil, "Run needs a logger")
+	assert.That(interval > 0, "the check interval must be positive")
 	cfg, err := ReadConfig(in)
 	if err != nil {
 		return err
+	}
+
+	logDir, err := os.Stat(cfg.LogDir)
+	if err != nil {
+		return fmt.Errorf("read the log directory: %w", err)
 	}
 
 	stdout, err := tasklog.NewStream(cfg.Stdout(), logger)
@@ -91,8 +112,15 @@ func Run(ctx context.Context, in io.Reader, ready io.Writer, logger hclog.Logger
 		logger.Warn("failed to write the ready line", "error", err)
 	}
 
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+
 	var wg sync.WaitGroup
-	wg.Add(2)
+	wg.Add(3)
+	go func() {
+		defer wg.Done()
+		watchLogDir(ctx, cancel, cfg.LogDir, logDir, interval, logger)
+	}()
 	go func() {
 		defer wg.Done()
 		follow(ctx, stdout, cfg.Stdout(), logger)
@@ -136,6 +164,42 @@ func follow(ctx context.Context, s *tasklog.Stream, cfg tasklog.StreamConfig, lo
 		if time.Since(started) < retryDelay && !sleep(ctx, retryDelay) {
 			return
 		}
+	}
+}
+
+// watchLogDir calls cancel when the directory at path is gone or is not the
+// directory start any more. It returns when ctx ends.
+func watchLogDir(ctx context.Context, cancel context.CancelFunc, path string, start os.FileInfo, interval time.Duration, logger hclog.Logger) {
+	assert.That(start != nil, "watchLogDir needs the start directory")
+	t := time.NewTicker(interval)
+	defer t.Stop()
+	// semscope: allow(NASA-P10-02) the check continues for the life of the task; ctx ends it.
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+		}
+		if logDirGone(path, start, logger) {
+			logger.Info("the log directory is gone; the helper stops", "dir", path)
+			cancel()
+			return
+		}
+	}
+}
+
+// logDirGone reports whether the directory at path is gone or is not the
+// directory start. Other errors of Stat do not stop the helper.
+func logDirGone(path string, start os.FileInfo, logger hclog.Logger) bool {
+	now, err := os.Stat(path)
+	switch {
+	case err == nil:
+		return !os.SameFile(start, now)
+	case errors.Is(err, os.ErrNotExist):
+		return true
+	default:
+		logger.Debug("failed to read the log directory", "dir", path, "error", err)
+		return false
 	}
 }
 

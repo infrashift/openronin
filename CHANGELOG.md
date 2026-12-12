@@ -149,7 +149,8 @@ change it.
 - The agent copies the logs of each task with the small `ronin-logmon` helper
   program. Install `ronin-logmon` in the same directory as the agent binary.
   Each helper uses about 1.2 MB of private memory, not about 11 MB. Without
-  `ronin-logmon`, the agent binary runs as the helper (ADR-0015).
+  `ronin-logmon`, the agent binary runs as the helper (ADR-0015). A helper
+  stops when the directory of its allocation is gone.
 - The exec, raw_exec and qemu drivers start and watch each task with the small
   `ronin-executor` helper program. Install `ronin-executor` in the same
   directory as the agent binary. Each helper uses about 4.3 MB of private
