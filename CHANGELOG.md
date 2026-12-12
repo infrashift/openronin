@@ -62,6 +62,10 @@ change it.
 
 ### Changed
 
+- OpenRonin now uses the Go 1.27 language version (Phase 4). This changes the
+  defaults of the Go runtime settings (GODEBUG). One change is visible: the HTTP
+  API redirects a path with an empty segment, for example `/v1/job//scale`, and
+  keeps the method of the request. Before, the redirect changed the method to GET.
 - The version is now 0.1.0-dev, the version of the first OpenRonin release
   (ADR-0017). `ronin version` shows `OpenRonin v0.1.0-dev`, not `Nomad v1.6.1`.
 - The README now describes OpenRonin, its differences from Nomad 1.6.1 and
@@ -277,6 +281,10 @@ change it.
 
 ### Fixed
 
+- A failed seek in an allocation file showed the offset as a quoted character,
+  for example `'A'` for 65. It now shows the number.
+- The Podman driver used the error text of a container as a format string. A `%`
+  in that text changed the error message.
 - cgroup v2: the raw_exec and qemu drivers used the wrong cgroup for some
   tasks. The problem occurred when the task name started with one of the
   letters of `NOMAD_TASK_NAME`, for example `Agent`.

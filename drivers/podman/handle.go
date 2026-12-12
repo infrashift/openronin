@@ -196,6 +196,7 @@ func (h *TaskHandle) runContainerMonitor() {
 	timer := time.NewTimer(0)
 	h.logger.Debug("Monitoring container", "container", h.containerID)
 
+	// semscope: allow(NASA-P10-02) The monitor runs while the container runs. It ends when the container stops or the driver stops.
 	for {
 		select {
 		case <-h.driver.ctx.Done():
@@ -226,7 +227,7 @@ func (h *TaskHandle) runContainerMonitor() {
 				} else {
 					h.exitResult.ExitCode = int(inspectData.State.ExitCode)
 					if len(inspectData.State.Error) > 0 {
-						h.exitResult.Err = fmt.Errorf(inspectData.State.Error)
+						h.exitResult.Err = errors.New(inspectData.State.Error)
 						h.logger.Error("Container error", "container", h.containerID, "error", h.exitResult.Err)
 					}
 					h.completedAt = inspectData.State.FinishedAt
