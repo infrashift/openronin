@@ -4,8 +4,10 @@
 package command
 
 import (
+	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -17,12 +19,12 @@ import (
 
 	consulapi "github.com/hashicorp/consul/api"
 	consultest "github.com/hashicorp/consul/sdk/testutil"
-	"github.com/hashicorp/nomad/api"
-	"github.com/hashicorp/nomad/ci"
-	clienttest "github.com/hashicorp/nomad/client/testutil"
-	"github.com/hashicorp/nomad/command/agent"
-	"github.com/hashicorp/nomad/helper/pointer"
-	"github.com/hashicorp/nomad/testutil"
+	"github.com/infrashift/openronin/api"
+	"github.com/infrashift/openronin/ci"
+	clienttest "github.com/infrashift/openronin/client/testutil"
+	"github.com/infrashift/openronin/command/agent"
+	"github.com/infrashift/openronin/helper/pointer"
+	"github.com/infrashift/openronin/testutil"
 	"github.com/mitchellh/cli"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -49,6 +51,7 @@ func runTestCases(t *testing.T, cases testCases) {
 
 			code := cmd.Run(c.args)
 			out := ui.OutputWriter.String()
+			removeDebugArchive(t, out)
 			outerr := ui.ErrorWriter.String()
 
 			assert.Equalf(t, c.expectedCode, code, "did not get expected exit code")
@@ -497,7 +500,7 @@ func TestDebug_ExistingOutput(t *testing.T) {
 
 	// Fails existing output
 	format := "2006-01-02-150405Z"
-	stamped := "nomad-debug-" + time.Now().UTC().Format(format)
+	stamped := "ronin-debug-" + time.Now().UTC().Format(format)
 	tempDir := t.TempDir()
 	path := filepath.Join(tempDir, stamped)
 	os.MkdirAll(path, 0755)
@@ -528,6 +531,7 @@ func TestDebug_Fail_Pprof(t *testing.T) {
 	code := cmd.Run([]string{"-address", url, "-duration", "250ms", "-interval", "250ms", "-server-id", "all"})
 
 	assert.Equal(t, 0, code) // Pprof failure isn't fatal
+	removeDebugArchive(t, ui.OutputWriter.String())
 	require.Contains(t, ui.OutputWriter.String(), "Starting debugger")
 	require.Contains(t, ui.ErrorWriter.String(), "Failed to retrieve pprof") // Should report pprof failure
 	require.Contains(t, ui.ErrorWriter.String(), "Permission denied")        // Specifically permission denied
@@ -925,7 +929,7 @@ func TestDebug_EventStream(t *testing.T) {
 	timeout := duration + 5*time.Second
 
 	// Run debug in a goroutine so we can start the capture before we run the test job
-	t.Logf("%s: Starting nomad operator debug in goroutine\n", time.Since(start))
+	t.Logf("%s: Starting ronin operator debug in goroutine\n", time.Since(start))
 	go func() {
 		code := cmd.Run([]string{"-address", url, "-duration", duration.String(), "-interval", "5s", "-event-topic", "Job:*"})
 		assert.Equal(t, 0, code)
@@ -976,8 +980,25 @@ func TestDebug_EventStream(t *testing.T) {
 	archive := extractArchiveName(testOut.output)
 	require.NotEmpty(t, archive)
 	fmt.Println(archive)
+	removeDebugArchive(t, testOut.output)
 
 	// TODO dmay: verify evenstream.json output file contains expected content
+}
+
+// removeDebugArchive removes the debug archive that the output of the command
+// names. The command writes the archive in the current directory, which is the
+// package directory in a test. Two tests that run in the same second write the
+// same archive, so it is not an error when the file is gone.
+func removeDebugArchive(t *testing.T, output string) {
+	t.Helper()
+	archive := extractArchiveName(output)
+	if archive == "" {
+		return
+	}
+	err := os.Remove(archive)
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("remove debug archive %s: %v", archive, err)
+	}
 }
 
 // extractArchiveName searches string s for the archive filename

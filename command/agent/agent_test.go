@@ -16,14 +16,14 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/hashicorp/nomad/ci"
-	cstructs "github.com/hashicorp/nomad/client/structs"
-	"github.com/hashicorp/nomad/helper/pointer"
-	"github.com/hashicorp/nomad/helper/testlog"
-	"github.com/hashicorp/nomad/nomad/structs"
-	"github.com/hashicorp/nomad/nomad/structs/config"
-	"github.com/hashicorp/nomad/testutil"
 	"github.com/hashicorp/raft"
+	"github.com/infrashift/openronin/ci"
+	cstructs "github.com/infrashift/openronin/client/structs"
+	"github.com/infrashift/openronin/helper/pointer"
+	"github.com/infrashift/openronin/helper/testlog"
+	"github.com/infrashift/openronin/nomad/structs"
+	"github.com/infrashift/openronin/nomad/structs/config"
+	"github.com/infrashift/openronin/testutil"
 )
 
 func TestAgent_RPC_Ping(t *testing.T) {
@@ -880,7 +880,7 @@ func TestAgent_HTTPCheckPath(t *testing.T) {
 	// Assert server check uses /v1/agent/health?type=server
 	isServer := true
 	check := a.agentHTTPCheck(isServer)
-	if expected := "Nomad Server HTTP Check"; check.Name != expected {
+	if expected := "OpenRonin Server HTTP Check"; check.Name != expected {
 		t.Errorf("expected server check name to be %q but found %q", expected, check.Name)
 	}
 	if expected := "/v1/agent/health?type=server"; check.Path != expected {
@@ -890,7 +890,7 @@ func TestAgent_HTTPCheckPath(t *testing.T) {
 	// Assert client check uses /v1/agent/health?type=client
 	isServer = false
 	check = a.agentHTTPCheck(isServer)
-	if expected := "Nomad Client HTTP Check"; check.Name != expected {
+	if expected := "OpenRonin Client HTTP Check"; check.Name != expected {
 		t.Errorf("expected client check name to be %q but found %q", expected, check.Name)
 	}
 	if expected := "/v1/agent/health?type=client"; check.Path != expected {
@@ -932,9 +932,9 @@ func TestServer_Reload_TLS_Shared_Keyloader(t *testing.T) {
 		badca         = "../../helper/tlsutil/testdata/bad-agent-ca.pem"
 		badcert       = "../../helper/tlsutil/testdata/badRegion-client-bad.pem"
 		badkey        = "../../helper/tlsutil/testdata/badRegion-client-bad-key.pem"
-		foocafile     = "../../helper/tlsutil/testdata/nomad-agent-ca.pem"
-		fooclientcert = "../../helper/tlsutil/testdata/regionFoo-client-nomad.pem"
-		fooclientkey  = "../../helper/tlsutil/testdata/regionFoo-client-nomad-key.pem"
+		foocafile     = "../../helper/tlsutil/testdata/ronin-agent-ca.pem"
+		fooclientcert = "../../helper/tlsutil/testdata/regionFoo-client-ronin.pem"
+		fooclientkey  = "../../helper/tlsutil/testdata/regionFoo-client-ronin-key.pem"
 	)
 
 	agent := NewTestAgent(t, t.Name(), func(c *Config) {
@@ -997,12 +997,12 @@ func TestServer_Reload_TLS_Certificate(t *testing.T) {
 	assert := assert.New(t)
 
 	const (
-		badca         = "../../helper/tlsutil/testdata/nomad-agent-ca.pem"
-		badcert       = "../../helper/tlsutil/testdata/regionFoo-client-nomad.pem"
-		badkey        = "../../helper/tlsutil/testdata/regionFoo-client-nomad-key.pem"
-		cafile        = "../../helper/tlsutil/testdata/nomad-agent-ca.pem"
-		fooclientcert = "../../helper/tlsutil/testdata/regionFoo-client-nomad.pem"
-		fooclientkey  = "../../helper/tlsutil/testdata/regionFoo-client-nomad-key.pem"
+		badca         = "../../helper/tlsutil/testdata/ronin-agent-ca.pem"
+		badcert       = "../../helper/tlsutil/testdata/regionFoo-client-ronin.pem"
+		badkey        = "../../helper/tlsutil/testdata/regionFoo-client-ronin-key.pem"
+		cafile        = "../../helper/tlsutil/testdata/ronin-agent-ca.pem"
+		fooclientcert = "../../helper/tlsutil/testdata/regionFoo-client-ronin.pem"
+		fooclientkey  = "../../helper/tlsutil/testdata/regionFoo-client-ronin-key.pem"
 	)
 
 	agentConfig := &Config{
@@ -1047,7 +1047,7 @@ func TestServer_Reload_TLS_Certificate_Invalid(t *testing.T) {
 	assert := assert.New(t)
 
 	const (
-		badca      = "../../helper/tlsutil/testdata/nomad-agent-ca.pem"
+		badca      = "../../helper/tlsutil/testdata/ronin-agent-ca.pem"
 		badcert    = "../../helper/tlsutil/testdata/badRegion-client-bad.pem"
 		badkey     = "../../helper/tlsutil/testdata/badRegion-client-bad-key.pem"
 		newfoocert = "invalid_cert_path"
@@ -1133,9 +1133,9 @@ func TestServer_Reload_TLS_UpgradeToTLS(t *testing.T) {
 	assert := assert.New(t)
 
 	const (
-		cafile  = "../../helper/tlsutil/testdata/nomad-agent-ca.pem"
-		foocert = "../../helper/tlsutil/testdata/regionFoo-client-nomad.pem"
-		fookey  = "../../helper/tlsutil/testdata/regionFoo-client-nomad-key.pem"
+		cafile  = "../../helper/tlsutil/testdata/ronin-agent-ca.pem"
+		foocert = "../../helper/tlsutil/testdata/regionFoo-client-ronin.pem"
+		fookey  = "../../helper/tlsutil/testdata/regionFoo-client-ronin-key.pem"
 	)
 
 	logger := testlog.HCLogger(t)
@@ -1174,9 +1174,9 @@ func TestServer_Reload_TLS_DowngradeFromTLS(t *testing.T) {
 	assert := assert.New(t)
 
 	const (
-		cafile  = "../../helper/tlsutil/testdata/nomad-agent-ca.pem"
-		foocert = "../../helper/tlsutil/testdata/regionFoo-client-nomad.pem"
-		fookey  = "../../helper/tlsutil/testdata/regionFoo-client-nomad-key.pem"
+		cafile  = "../../helper/tlsutil/testdata/ronin-agent-ca.pem"
+		foocert = "../../helper/tlsutil/testdata/regionFoo-client-ronin.pem"
+		fookey  = "../../helper/tlsutil/testdata/regionFoo-client-ronin-key.pem"
 	)
 
 	logger := testlog.HCLogger(t)
@@ -1248,9 +1248,9 @@ func TestServer_ShouldReload_ReturnFalseForNoChanges(t *testing.T) {
 	assert := assert.New(t)
 
 	const (
-		cafile  = "../../helper/tlsutil/testdata/nomad-agent-ca.pem"
-		foocert = "../../helper/tlsutil/testdata/regionFoo-client-nomad.pem"
-		fookey  = "../../helper/tlsutil/testdata/regionFoo-client-nomad-key.pem"
+		cafile  = "../../helper/tlsutil/testdata/ronin-agent-ca.pem"
+		foocert = "../../helper/tlsutil/testdata/regionFoo-client-ronin.pem"
+		fookey  = "../../helper/tlsutil/testdata/regionFoo-client-ronin-key.pem"
 	)
 
 	sameAgentConfig := &Config{
@@ -1286,9 +1286,9 @@ func TestServer_ShouldReload_ReturnTrueForOnlyHTTPChanges(t *testing.T) {
 	require := require.New(t)
 
 	const (
-		cafile  = "../../helper/tlsutil/testdata/nomad-agent-ca.pem"
-		foocert = "../../helper/tlsutil/testdata/regionFoo-client-nomad.pem"
-		fookey  = "../../helper/tlsutil/testdata/regionFoo-client-nomad-key.pem"
+		cafile  = "../../helper/tlsutil/testdata/ronin-agent-ca.pem"
+		foocert = "../../helper/tlsutil/testdata/regionFoo-client-ronin.pem"
+		fookey  = "../../helper/tlsutil/testdata/regionFoo-client-ronin-key.pem"
 	)
 
 	sameAgentConfig := &Config{
@@ -1324,9 +1324,9 @@ func TestServer_ShouldReload_ReturnTrueForOnlyRPCChanges(t *testing.T) {
 	assert := assert.New(t)
 
 	const (
-		cafile  = "../../helper/tlsutil/testdata/nomad-agent-ca.pem"
-		foocert = "../../helper/tlsutil/testdata/regionFoo-client-nomad.pem"
-		fookey  = "../../helper/tlsutil/testdata/regionFoo-client-nomad-key.pem"
+		cafile  = "../../helper/tlsutil/testdata/ronin-agent-ca.pem"
+		foocert = "../../helper/tlsutil/testdata/regionFoo-client-ronin.pem"
+		fookey  = "../../helper/tlsutil/testdata/regionFoo-client-ronin-key.pem"
 	)
 
 	sameAgentConfig := &Config{
@@ -1362,9 +1362,9 @@ func TestServer_ShouldReload_ReturnTrueForConfigChanges(t *testing.T) {
 	assert := assert.New(t)
 
 	const (
-		cafile  = "../../helper/tlsutil/testdata/nomad-agent-ca.pem"
-		foocert = "../../helper/tlsutil/testdata/regionFoo-client-nomad.pem"
-		fookey  = "../../helper/tlsutil/testdata/regionFoo-client-nomad-key.pem"
+		cafile  = "../../helper/tlsutil/testdata/ronin-agent-ca.pem"
+		foocert = "../../helper/tlsutil/testdata/regionFoo-client-ronin.pem"
+		fookey  = "../../helper/tlsutil/testdata/regionFoo-client-ronin-key.pem"
 		badcert = "../../helper/tlsutil/testdata/badRegion-client-bad.pem"
 		badkey  = "../../helper/tlsutil/testdata/badRegion-client-bad-key.pem"
 	)
@@ -1429,8 +1429,8 @@ func TestServer_ShouldReload_ReturnTrueForFileChanges(t *testing.T) {
 	require.Nil(err)
 
 	const (
-		cafile = "../../helper/tlsutil/testdata/nomad-agent-ca.pem"
-		key    = "../../helper/tlsutil/testdata/regionFoo-client-nomad-key.pem"
+		cafile = "../../helper/tlsutil/testdata/ronin-agent-ca.pem"
+		key    = "../../helper/tlsutil/testdata/regionFoo-client-ronin-key.pem"
 	)
 
 	logger := testlog.HCLogger(t)
@@ -1501,9 +1501,9 @@ func TestServer_ShouldReload_ShouldHandleMultipleChanges(t *testing.T) {
 	require := require.New(t)
 
 	const (
-		cafile  = "../../helper/tlsutil/testdata/nomad-agent-ca.pem"
-		foocert = "../../helper/tlsutil/testdata/regionFoo-client-nomad.pem"
-		fookey  = "../../helper/tlsutil/testdata/regionFoo-client-nomad-key.pem"
+		cafile  = "../../helper/tlsutil/testdata/ronin-agent-ca.pem"
+		foocert = "../../helper/tlsutil/testdata/regionFoo-client-ronin.pem"
+		fookey  = "../../helper/tlsutil/testdata/regionFoo-client-ronin-key.pem"
 		badcert = "../../helper/tlsutil/testdata/badRegion-client-bad.pem"
 		badkey  = "../../helper/tlsutil/testdata/badRegion-client-bad-key.pem"
 	)

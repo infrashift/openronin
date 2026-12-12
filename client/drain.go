@@ -8,9 +8,9 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/hashicorp/nomad/client/config"
-	"github.com/hashicorp/nomad/helper"
-	"github.com/hashicorp/nomad/nomad/structs"
+	"github.com/infrashift/openronin/client/config"
+	"github.com/infrashift/openronin/helper"
+	"github.com/infrashift/openronin/nomad/structs"
 )
 
 func (c *Client) DrainSelf() error {

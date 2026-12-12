@@ -11,11 +11,11 @@ import (
 
 	"github.com/hashicorp/go-hclog"
 	"github.com/hashicorp/go-version"
-	ifs "github.com/hashicorp/nomad/client/allocrunner/interfaces"
-	"github.com/hashicorp/nomad/client/consul"
-	"github.com/hashicorp/nomad/client/taskenv"
-	"github.com/hashicorp/nomad/helper/envoy"
-	"github.com/hashicorp/nomad/nomad/structs"
+	ifs "github.com/infrashift/openronin/client/allocrunner/interfaces"
+	"github.com/infrashift/openronin/client/consul"
+	"github.com/infrashift/openronin/client/taskenv"
+	"github.com/infrashift/openronin/helper/envoy"
+	"github.com/infrashift/openronin/nomad/structs"
 )
 
 const (
@@ -39,7 +39,7 @@ func newEnvoyVersionHookConfig(alloc *structs.Allocation, proxiesClient consul.S
 
 // envoyVersionHook is used to determine and set the Docker image used for Consul
 // Connect sidecar proxy tasks. It will query Consul for a set of preferred Envoy
-// versions if the task image is unset or references ${NOMAD_envoy_version}. If
+// versions if the task image is unset or references ${RONIN_envoy_version}. If
 // Consul does not report its supported envoy versions then the hood will fail.
 type envoyVersionHook struct {
 	// alloc is the allocation with the envoy task being rewritten.
@@ -67,14 +67,14 @@ func (_ *envoyVersionHook) Name() string {
 
 func (h *envoyVersionHook) Prestart(_ context.Context, request *ifs.TaskPrestartRequest, _ *ifs.TaskPrestartResponse) error {
 	// First interpolation of the task image. Typically this turns the default
-	// ${meta.connect.sidecar_task} into docker.io/envoyproxy/envoy:v${NOMAD_envoy_version}
+	// ${meta.connect.sidecar_task} into docker.io/envoyproxy/envoy:v${RONIN_envoy_version}
 	// but could be a no-op or some other value if so configured.
 	h.interpolateImage(request.Task, request.TaskEnv)
 
 	// Detect whether this hook needs to run and return early if not. Only run if:
 	// - task uses docker driver
 	// - task is a connect sidecar or gateway
-	// - task image needs ${NOMAD_envoy_version} resolved
+	// - task image needs ${RONIN_envoy_version} resolved
 	if h.skip(request) {
 		return nil
 	}
@@ -88,7 +88,7 @@ func (h *envoyVersionHook) Prestart(_ context.Context, request *ifs.TaskPrestart
 
 	// Second [pseudo] interpolation of task image. This determines the concrete
 	// Envoy image identifier by applying version string substitution of
-	// ${NOMAD_envoy_version} acquired from Consul.
+	// ${RONIN_envoy_version} acquired from Consul.
 	image, err := h.tweakImage(h.taskImage(request.Task.Config), proxies)
 	if err != nil {
 		return fmt.Errorf("error interpreting desired Envoy version from Consul: %w", err)
@@ -103,7 +103,7 @@ func (h *envoyVersionHook) Prestart(_ context.Context, request *ifs.TaskPrestart
 // interpolateImage applies the first pass of interpolation on the task's
 // config.image value. This is where ${meta.connect.sidecar_image} or
 // ${meta.connect.gateway_image} becomes something that might include the
-// ${NOMAD_envoy_version} pseudo variable for further resolution.
+// ${RONIN_envoy_version} pseudo variable. A later step replaces it.
 func (_ *envoyVersionHook) interpolateImage(task *structs.Task, env *taskenv.TaskEnv) {
 	value, exists := task.Config["image"]
 	if !exists {
@@ -148,9 +148,9 @@ func (h *envoyVersionHook) taskImage(config map[string]interface{}) string {
 	return image
 }
 
-// needsVersion returns true if the docker.config.image is making use of the
-// ${NOMAD_envoy_version} faux environment variable, or
-// Nomad does not need to query Consul to get the preferred Envoy version, etc.)
+// needsVersion returns true if the image of the task uses the
+// ${RONIN_envoy_version} pseudo variable. Then the client asks Consul for the
+// Envoy version that it prefers.
 func (h *envoyVersionHook) needsVersion(config map[string]interface{}) bool {
 	if len(config) == 0 {
 		return false

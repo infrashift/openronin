@@ -8,10 +8,10 @@ import (
 	"time"
 
 	"github.com/hashicorp/consul/api"
-	"github.com/hashicorp/nomad/ci"
-	"github.com/hashicorp/nomad/helper/pointer"
-	"github.com/hashicorp/nomad/helper/uuid"
-	"github.com/hashicorp/nomad/nomad/structs"
+	"github.com/infrashift/openronin/ci"
+	"github.com/infrashift/openronin/helper/pointer"
+	"github.com/infrashift/openronin/helper/uuid"
+	"github.com/infrashift/openronin/nomad/structs"
 	"github.com/shoenig/test/must"
 	"github.com/stretchr/testify/require"
 )
@@ -77,7 +77,7 @@ func TestConnect_newConnect(t *testing.T) {
 				Config: map[string]interface{}{
 					"bind_address":     "0.0.0.0",
 					"bind_port":        3000,
-					"envoy_stats_tags": []string{"nomad.alloc_id=" + allocID},
+					"envoy_stats_tags": []string{"ronin.alloc_id=" + allocID},
 				},
 			},
 			Checks: api.AgentServiceChecks{
@@ -112,7 +112,7 @@ func TestConnect_newConnect(t *testing.T) {
 				Config: map[string]interface{}{
 					"bind_address":     "0.0.0.0",
 					"bind_port":        3000,
-					"envoy_stats_tags": []string{"nomad.alloc_id=" + allocID},
+					"envoy_stats_tags": []string{"ronin.alloc_id=" + allocID},
 				},
 			},
 			Checks: api.AgentServiceChecks{
@@ -175,7 +175,7 @@ func TestConnect_connectSidecarRegistration(t *testing.T) {
 				Config: map[string]interface{}{
 					"bind_address":     "0.0.0.0",
 					"bind_port":        3000,
-					"envoy_stats_tags": []string{"nomad.alloc_id=" + allocID},
+					"envoy_stats_tags": []string{"ronin.alloc_id=" + allocID},
 				},
 			},
 			Checks: api.AgentServiceChecks{
@@ -214,7 +214,7 @@ func TestConnect_connectProxy(t *testing.T) {
 			Config: map[string]interface{}{
 				"bind_address":     "0.0.0.0",
 				"bind_port":        2000,
-				"envoy_stats_tags": []string{"nomad.alloc_id=" + allocID},
+				"envoy_stats_tags": []string{"ronin.alloc_id=" + allocID},
 			},
 		}, proxy)
 	})
@@ -265,7 +265,7 @@ func TestConnect_connectProxy(t *testing.T) {
 			Config: map[string]interface{}{
 				"bind_address":     "0.0.0.0",
 				"bind_port":        2000,
-				"envoy_stats_tags": []string{"nomad.alloc_id=" + allocID},
+				"envoy_stats_tags": []string{"ronin.alloc_id=" + allocID},
 			},
 		}, proxy)
 	})
@@ -402,7 +402,7 @@ func TestConnect_connectProxyConfig(t *testing.T) {
 		require.Equal(t, map[string]interface{}{
 			"bind_address":     "0.0.0.0",
 			"bind_port":        42,
-			"envoy_stats_tags": []string{"nomad.alloc_id=test_alloc1"},
+			"envoy_stats_tags": []string{"ronin.alloc_id=test_alloc1"},
 		}, connectProxyConfig(nil, 42, structs.AllocInfo{AllocID: "test_alloc1"}))
 	})
 
@@ -411,7 +411,7 @@ func TestConnect_connectProxyConfig(t *testing.T) {
 			"bind_address":     "0.0.0.0",
 			"bind_port":        42,
 			"foo":              "bar",
-			"envoy_stats_tags": []string{"nomad.alloc_id=test_alloc2"},
+			"envoy_stats_tags": []string{"ronin.alloc_id=test_alloc2"},
 		}, connectProxyConfig(map[string]interface{}{
 			"foo": "bar",
 		}, 42, structs.AllocInfo{AllocID: "test_alloc2"}))
@@ -614,13 +614,13 @@ func Test_injectNomadInfo(t *testing.T) {
 
 	info1 := func() map[string]string {
 		return map[string]string{
-			"nomad.alloc_id=": "abc123",
+			"ronin.alloc_id=": "abc123",
 		}
 	}
 	info2 := func() map[string]string {
 		return map[string]string{
-			"nomad.alloc_id=":  "abc123",
-			"nomad.namespace=": "testns",
+			"ronin.alloc_id=":  "abc123",
+			"ronin.namespace=": "testns",
 		}
 	}
 
@@ -639,7 +639,7 @@ func Test_injectNomadInfo(t *testing.T) {
 		info1(),
 		make(map[string]interface{}),
 		map[string]interface{}{
-			"envoy_stats_tags": []string{"nomad.alloc_id=abc123"},
+			"envoy_stats_tags": []string{"ronin.alloc_id=abc123"},
 		},
 	)
 
@@ -649,7 +649,7 @@ func Test_injectNomadInfo(t *testing.T) {
 		map[string]interface{}{"foo": "bar"},
 		map[string]interface{}{
 			"foo":              "bar",
-			"envoy_stats_tags": []string{"nomad.alloc_id=abc123"},
+			"envoy_stats_tags": []string{"ronin.alloc_id=abc123"},
 		},
 	)
 
@@ -662,7 +662,7 @@ func Test_injectNomadInfo(t *testing.T) {
 		},
 		map[string]interface{}{
 			"foo":              "bar",
-			"envoy_stats_tags": []string{"k1=v1", "k2=v2", "nomad.alloc_id=abc123"},
+			"envoy_stats_tags": []string{"k1=v1", "k2=v2", "ronin.alloc_id=abc123"},
 		},
 	)
 
@@ -671,11 +671,11 @@ func Test_injectNomadInfo(t *testing.T) {
 		info2(),
 		map[string]interface{}{
 			"foo":              "bar",
-			"envoy_stats_tags": []string{"k1=v1", "k2=v2", "nomad.alloc_id=xyz789"},
+			"envoy_stats_tags": []string{"k1=v1", "k2=v2", "ronin.alloc_id=xyz789"},
 		},
 		map[string]interface{}{
 			"foo":              "bar",
-			"envoy_stats_tags": []string{"k1=v1", "k2=v2", "nomad.alloc_id=xyz789", "nomad.namespace=testns"},
+			"envoy_stats_tags": []string{"k1=v1", "k2=v2", "ronin.alloc_id=xyz789", "ronin.namespace=testns"},
 		},
 	)
 
@@ -686,7 +686,7 @@ func Test_injectNomadInfo(t *testing.T) {
 			"envoy_stats_tags": "not a slice of string",
 		},
 		map[string]interface{}{
-			"envoy_stats_tags": []string{"nomad.alloc_id=abc123"},
+			"envoy_stats_tags": []string{"ronin.alloc_id=abc123"},
 		},
 	)
 }

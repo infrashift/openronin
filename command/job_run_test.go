@@ -12,8 +12,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/hashicorp/nomad/ci"
-	"github.com/hashicorp/nomad/testutil"
+	"github.com/infrashift/openronin/ci"
+	"github.com/infrashift/openronin/testutil"
 	"github.com/mitchellh/cli"
 	"github.com/stretchr/testify/require"
 )
@@ -229,7 +229,7 @@ func TestRunCommand_JSON(t *testing.T) {
 		cmd := &JobRunCommand{
 			Meta: Meta{Ui: ui},
 		}
-		t.Logf("run: nomad job run %s", strings.Join(args, " "))
+		t.Logf("run: ronin job run %s", strings.Join(args, " "))
 		code = cmd.Run(args)
 		return ui.OutputWriter.String(), ui.ErrorWriter.String(), code
 	}

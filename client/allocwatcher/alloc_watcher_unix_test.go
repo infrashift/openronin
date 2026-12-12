@@ -14,9 +14,9 @@ import (
 	"syscall"
 	"testing"
 
-	"github.com/hashicorp/nomad/ci"
-	ctestutil "github.com/hashicorp/nomad/client/testutil"
-	"github.com/hashicorp/nomad/helper/testlog"
+	"github.com/infrashift/openronin/ci"
+	ctestutil "github.com/infrashift/openronin/client/testutil"
+	"github.com/infrashift/openronin/helper/testlog"
 )
 
 // TestPrevAlloc_StreamAllocDir_Ok asserts that streaming a tar to an alloc dir

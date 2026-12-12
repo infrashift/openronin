@@ -6,7 +6,7 @@ package command
 import (
 	"strings"
 
-	"github.com/hashicorp/nomad/api/contexts"
+	"github.com/infrashift/openronin/api/contexts"
 	"github.com/mitchellh/cli"
 	"github.com/posener/complete"
 )
@@ -17,7 +17,7 @@ type NamespaceCommand struct {
 
 func (f *NamespaceCommand) Help() string {
 	helpText := `
-Usage: nomad namespace <subcommand> [options] [args]
+Usage: ronin namespace <subcommand> [options] [args]
 
   This command groups subcommands for interacting with namespaces. Namespaces
   allow jobs and their associated objects to be segmented from each other and
@@ -26,15 +26,15 @@ Usage: nomad namespace <subcommand> [options] [args]
 
   Create or update a namespace:
 
-      $ nomad namespace apply -description "My new namespace" <name> 
+      $ ronin namespace apply -description "My new namespace" <name> 
 
   List namespaces:
 
-      $ nomad namespace list
+      $ ronin namespace list
 
   View the status of a namespace:
 
-      $ nomad namespace status <name>
+      $ ronin namespace status <name>
 
   Please see the individual subcommand help for detailed usage information.
 `

@@ -10,7 +10,7 @@ import (
 	"time"
 
 	log "github.com/hashicorp/go-hclog"
-	"github.com/hashicorp/nomad/ci"
+	"github.com/infrashift/openronin/ci"
 	"github.com/stretchr/testify/require"
 )
 

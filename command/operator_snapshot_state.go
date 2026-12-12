@@ -9,9 +9,9 @@ import (
 	"os"
 	"strings"
 
-	flaghelper "github.com/hashicorp/nomad/helper/flags"
-	"github.com/hashicorp/nomad/helper/raftutil"
-	"github.com/hashicorp/nomad/nomad"
+	flaghelper "github.com/infrashift/openronin/helper/flags"
+	"github.com/infrashift/openronin/helper/raftutil"
+	"github.com/infrashift/openronin/nomad"
 	"github.com/posener/complete"
 )
 
@@ -21,13 +21,13 @@ type OperatorSnapshotStateCommand struct {
 
 func (c *OperatorSnapshotStateCommand) Help() string {
 	helpText := `
-Usage: nomad operator snapshot state [options] <file>
+Usage: ronin operator snapshot state [options] <file>
 
   Displays a JSON representation of state in the snapshot.
 
   To inspect the file "backup.snap":
 
-    $ nomad operator snapshot state backup.snap
+    $ ronin operator snapshot state backup.snap
 
 Snapshot State Options:
 
@@ -47,7 +47,7 @@ func (c *OperatorSnapshotStateCommand) AutocompleteArgs() complete.Predictor {
 }
 
 func (c *OperatorSnapshotStateCommand) Synopsis() string {
-	return "Displays information about a Nomad snapshot file"
+	return "Displays information about an OpenRonin snapshot file"
 }
 
 func (c *OperatorSnapshotStateCommand) Name() string { return "operator snapshot state" }

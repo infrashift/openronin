@@ -8,7 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/hashicorp/nomad/lib/cpuset"
+	"github.com/infrashift/openronin/lib/cpuset"
 )
 
 const (

@@ -4,7 +4,7 @@
 package base
 
 import (
-	"github.com/hashicorp/nomad/plugins/shared/hclspec"
+	"github.com/infrashift/openronin/plugins/shared/hclspec"
 )
 
 var (

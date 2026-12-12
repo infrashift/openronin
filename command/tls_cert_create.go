@@ -12,9 +12,9 @@ import (
 
 	"github.com/posener/complete"
 
-	"github.com/hashicorp/nomad/helper/flags"
-	"github.com/hashicorp/nomad/helper/tlsutil"
-	"github.com/hashicorp/nomad/lib/file"
+	"github.com/infrashift/openronin/helper/flags"
+	"github.com/infrashift/openronin/helper/tlsutil"
+	"github.com/infrashift/openronin/lib/file"
 )
 
 type TLSCertCreateCommand struct {
@@ -56,9 +56,9 @@ type TLSCertCreateCommand struct {
 
 func (c *TLSCertCreateCommand) Help() string {
 	helpText := `
-Usage: nomad tls cert create [options]
+Usage: ronin tls cert create [options]
 
-  Create a new TLS certificate to use within the Nomad cluster TLS
+  Create a new TLS certificate to use within the OpenRonin cluster TLS
   configuration. You should use the -client, -server or -cli options to create
   certificates for these roles.
 
@@ -77,7 +77,7 @@ Certificate Create Options:
     #DOMAIN#-agent-ca.pem.
 
   -cli
-    Generate a certificate for use with the Nomad CLI.
+    Generate a certificate for use with the OpenRonin CLI.
 
   -client
     Generate a client certificate.
@@ -144,7 +144,7 @@ func (c *TLSCertCreateCommand) Run(args []string) int {
 	// cluster region will be deprecated in the next version
 	flagSet.StringVar(&c.cluster_region, "cluster-region", "", "")
 	flagSet.IntVar(&c.days, "days", 365, "")
-	flagSet.StringVar(&c.domain, "domain", "nomad", "")
+	flagSet.StringVar(&c.domain, "domain", tlsutil.Domain, "")
 	flagSet.StringVar(&c.key, "key", "#DOMAIN#-agent-ca-key.pem", "")
 	flagSet.BoolVar(&c.server, "server", false, "")
 	if err := flagSet.Parse(args); err != nil {
@@ -314,22 +314,22 @@ func recordPreparation(certType string, regionName string, domain string, dnsNam
 	}
 	// prefix is used to generate the filename for the certificate before writing to disk.
 	prefix = fmt.Sprintf("%s-%s-%s", regionName, certType, domain)
-	regionUrl = fmt.Sprintf("%s.%s.nomad", certType, regionName)
+	regionUrl = fmt.Sprintf("%s.%s.%s", certType, regionName, tlsutil.Domain)
 	name = fmt.Sprintf("%s.%s.%s", certType, regionName, domain)
 
-	if regionName != "global" && domain != "nomad" {
-		dnsNames = append(dnsNames, name, regionUrl, fmt.Sprintf("%s.global.nomad", certType), "localhost")
+	if regionName != "global" && domain != tlsutil.Domain {
+		dnsNames = append(dnsNames, name, regionUrl, fmt.Sprintf("%s.global.%s", certType, tlsutil.Domain), "localhost")
 	}
 
-	if regionName != "global" && domain == "nomad" {
-		dnsNames = append(dnsNames, regionUrl, fmt.Sprintf("%s.global.nomad", certType), "localhost")
+	if regionName != "global" && domain == tlsutil.Domain {
+		dnsNames = append(dnsNames, regionUrl, fmt.Sprintf("%s.global.%s", certType, tlsutil.Domain), "localhost")
 	}
 
-	if regionName == "global" && domain != "nomad" {
+	if regionName == "global" && domain != tlsutil.Domain {
 		dnsNames = append(dnsNames, regionUrl, fmt.Sprintf("%s.%s.%s", certType, regionName, domain), "localhost")
 	}
 
-	if regionName == "global" && domain == "nomad" {
+	if regionName == "global" && domain == tlsutil.Domain {
 		dnsNames = append(dnsNames, name, "localhost")
 	}
 	return ipAddresses, dnsNames, name, extKeyUsage, prefix

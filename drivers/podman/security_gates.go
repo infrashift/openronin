@@ -7,9 +7,9 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/hashicorp/nomad/drivers/podman/api"
-	caps "github.com/hashicorp/nomad/drivers/shared/capabilities"
-	"github.com/hashicorp/nomad/helper/assert"
+	"github.com/infrashift/openronin/drivers/podman/api"
+	caps "github.com/infrashift/openronin/drivers/shared/capabilities"
+	"github.com/infrashift/openronin/helper/assert"
 )
 
 // msgPrivilegedDisabled is the error text for a privileged task when the

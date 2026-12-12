@@ -9,8 +9,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/hashicorp/nomad/nomad/structs"
-	"github.com/hashicorp/nomad/plugins/drivers"
+	"github.com/infrashift/openronin/nomad/structs"
+	"github.com/infrashift/openronin/plugins/drivers"
 )
 
 const (

@@ -8,9 +8,9 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/hashicorp/nomad/helper"
-	"github.com/hashicorp/nomad/nomad/structs"
 	vapi "github.com/hashicorp/vault/api"
+	"github.com/infrashift/openronin/helper"
+	"github.com/infrashift/openronin/nomad/structs"
 	"golang.org/x/exp/slices"
 )
 

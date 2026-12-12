@@ -10,11 +10,11 @@ import (
 
 	consulapi "github.com/hashicorp/consul/api"
 	"github.com/hashicorp/consul/sdk/testutil"
-	"github.com/hashicorp/nomad/ci"
-	"github.com/hashicorp/nomad/client/serviceregistration"
-	"github.com/hashicorp/nomad/helper/testlog"
-	"github.com/hashicorp/nomad/nomad/mock"
-	"github.com/hashicorp/nomad/nomad/structs"
+	"github.com/infrashift/openronin/ci"
+	"github.com/infrashift/openronin/client/serviceregistration"
+	"github.com/infrashift/openronin/helper/testlog"
+	"github.com/infrashift/openronin/nomad/mock"
+	"github.com/infrashift/openronin/nomad/structs"
 	"github.com/stretchr/testify/require"
 )
 
@@ -73,7 +73,7 @@ func TestConsul_Connect(t *testing.T) {
 			Name:      "testconnect",
 			PortLabel: "9999",
 			Meta: map[string]string{
-				"alloc_id": "${NOMAD_ALLOC_ID}",
+				"alloc_id": "${RONIN_ALLOC_ID}",
 			},
 			Connect: &structs.ConsulConnect{
 				SidecarService: &structs.ConsulSidecarService{
@@ -130,7 +130,7 @@ func TestConsul_Connect(t *testing.T) {
 		require.Equal(t, connectService.Proxy.Config, map[string]interface{}{
 			"bind_address":     "0.0.0.0",
 			"bind_port":        float64(9998),
-			"envoy_stats_tags": []interface{}{"nomad.alloc_id=" + alloc.ID, "nomad.group=" + alloc.TaskGroup},
+			"envoy_stats_tags": []interface{}{"ronin.alloc_id=" + alloc.ID, "ronin.group=" + alloc.TaskGroup},
 		})
 		require.Equal(t, alloc.ID, agentService.Meta["alloc_id"])
 

@@ -10,7 +10,7 @@ import (
 	"strings"
 	"unicode"
 
-	"github.com/hashicorp/nomad/helper/pointer"
+	"github.com/infrashift/openronin/helper/pointer"
 )
 
 const (

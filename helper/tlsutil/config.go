@@ -14,8 +14,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/hashicorp/nomad/helper/assert"
-	"github.com/hashicorp/nomad/nomad/structs/config"
+	"github.com/infrashift/openronin/helper/assert"
+	"github.com/infrashift/openronin/nomad/structs/config"
 )
 
 // signatureAlgorithm is the string representation of a signing algorithm
@@ -260,7 +260,7 @@ func (c *Config) OutgoingTLSWrapper() (RegionWrapper, error) {
 	if c.VerifyServerHostname {
 		wrapper := func(region string, conn net.Conn) (net.Conn, error) {
 			conf := tlsConfig.Clone()
-			conf.ServerName = "server." + region + ".nomad"
+			conf.ServerName = ServerName(region)
 			return WrapTLSClient(conn, conf)
 		}
 		return wrapper, nil

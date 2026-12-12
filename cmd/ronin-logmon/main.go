@@ -8,7 +8,7 @@ package main
 import (
 	"os"
 
-	"github.com/hashicorp/nomad/client/logmon/helper"
+	"github.com/infrashift/openronin/client/logmon/helper"
 )
 
 func main() {

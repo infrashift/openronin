@@ -29,6 +29,8 @@ OpenRonin starts from Nomad 1.6.1. The binary reports its version in `version/ve
 - The build puts the CalVer number in the version as SemVer build metadata, for example `0.1.0+202612.1`. The `CALVER` variable of the build files sets it. The default is the CalVer tag on `HEAD`. Build metadata does not change the order of versions.
 - The version number starts at v0.1.0 for all components that OpenRonin releases: the `ronin` binary, the module `github.com/infrashift/openronin` and the module `github.com/infrashift/openronin/api`.
 - Set the version in the rename phase (Phase 3), after Phase 2 removes the version gates.
+- Between releases, the source has the version of the next release with the pre-release mark `dev`, for example `0.1.0-dev`. The release commit sets the empty mark. `Version` and `VersionPrerelease` in `version/version.go` are constants; the build sets only the commit, the build date and the CalVer metadata.
+- `ronin version` shows `OpenRonin v<version>`.
 
 ## Consequences
 
@@ -38,6 +40,8 @@ The code compares the version of a server or a node with Nomad version numbers. 
 - The constraint `${attr.nomad.version} >= 1.4.0` that `nomad/job_endpoint_hooks.go` added to groups with Nomad service checks. Phase 2 removed it with native service discovery.
 - The version check in `scheduler/generic_sched.go` (1.3.0) and the semver check in `scheduler/feasible.go`.
 - The version checks of Consul (`client/fingerprint/consul.go`, `command/agent/consul/version_checker.go`) compare Consul versions. They do not change.
+
+Done in Phase 3 step 6d: the version is `0.1.0-dev`. Phase 2 removed each Nomad version comparison outside the tests. `version/version_test.go` checks the version and the text.
 
 Test: after the version change, run the `quick` test group and the smoke test. A test that compares with a Nomad version must fail before the comparison goes.
 

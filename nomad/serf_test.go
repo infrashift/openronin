@@ -10,10 +10,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/hashicorp/nomad/ci"
-	"github.com/hashicorp/nomad/testutil"
 	"github.com/hashicorp/raft"
 	"github.com/hashicorp/serf/serf"
+	"github.com/infrashift/openronin/ci"
+	"github.com/infrashift/openronin/testutil"
 	"github.com/stretchr/testify/require"
 )
 

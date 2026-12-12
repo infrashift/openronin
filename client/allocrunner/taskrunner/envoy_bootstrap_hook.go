@@ -18,13 +18,13 @@ import (
 	"time"
 
 	"github.com/hashicorp/go-hclog"
-	"github.com/hashicorp/nomad/client/allocdir"
-	ifs "github.com/hashicorp/nomad/client/allocrunner/interfaces"
-	"github.com/hashicorp/nomad/client/serviceregistration"
-	"github.com/hashicorp/nomad/client/taskenv"
-	"github.com/hashicorp/nomad/helper"
-	"github.com/hashicorp/nomad/nomad/structs"
-	"github.com/hashicorp/nomad/nomad/structs/config"
+	"github.com/infrashift/openronin/client/allocdir"
+	ifs "github.com/infrashift/openronin/client/allocrunner/interfaces"
+	"github.com/infrashift/openronin/client/serviceregistration"
+	"github.com/infrashift/openronin/client/taskenv"
+	"github.com/infrashift/openronin/helper"
+	"github.com/infrashift/openronin/nomad/structs"
+	"github.com/infrashift/openronin/nomad/structs/config"
 	"oss.indeed.com/go/libtime/decay"
 )
 
@@ -106,8 +106,8 @@ func newEnvoyBootstrapHookConfig(alloc *structs.Allocation, consul *config.Consu
 const (
 	envoyBaseAdminPort      = 19000 // Consul default (bridge only)
 	envoyBaseReadyPort      = 19100 // Consul default (bridge only)
-	envoyAdminBindEnvPrefix = "NOMAD_ENVOY_ADMIN_ADDR_"
-	envoyReadyBindEnvPrefix = "NOMAD_ENVOY_READY_ADDR_"
+	envoyAdminBindEnvPrefix = "RONIN_ENVOY_ADMIN_ADDR_"
+	envoyReadyBindEnvPrefix = "RONIN_ENVOY_READY_ADDR_"
 )
 
 const (

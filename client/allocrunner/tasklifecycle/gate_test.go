@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/hashicorp/nomad/ci"
-	"github.com/hashicorp/nomad/helper"
+	"github.com/infrashift/openronin/ci"
+	"github.com/infrashift/openronin/helper"
 )
 
 func TestGate(t *testing.T) {

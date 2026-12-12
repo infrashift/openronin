@@ -10,9 +10,9 @@ import (
 )
 
 const (
-	ipKey     = "NOMAD_IP"
+	ipKey     = "RONIN_IP"
 	ipVal     = "127.0.0.1"
-	portKey   = "NOMAD_PORT_WEB"
+	portKey   = "RONIN_PORT_WEB"
 	portVal   = ":80"
 	periodKey = "NOMAD.PERIOD"
 	periodVal = "period"

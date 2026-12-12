@@ -225,7 +225,7 @@ func (c *Config) ClientConfig(region, address string, tlsEnabled bool) *Config {
 
 	// Update the tls server name for connecting to a client
 	if tlsEnabled && config.TLSConfig != nil {
-		config.TLSConfig.TLSServerName = fmt.Sprintf("client.%s.nomad", region)
+		config.TLSConfig.TLSServerName = fmt.Sprintf("client.%s.ronin", region)
 	}
 
 	return config
@@ -297,16 +297,16 @@ func DefaultConfig() *Config {
 		Address:   "http://127.0.0.1:4646",
 		TLSConfig: &TLSConfig{},
 	}
-	if addr := os.Getenv("NOMAD_ADDR"); addr != "" {
+	if addr := os.Getenv("RONIN_ADDR"); addr != "" {
 		config.Address = addr
 	}
-	if v := os.Getenv("NOMAD_REGION"); v != "" {
+	if v := os.Getenv("RONIN_REGION"); v != "" {
 		config.Region = v
 	}
-	if v := os.Getenv("NOMAD_NAMESPACE"); v != "" {
+	if v := os.Getenv("RONIN_NAMESPACE"); v != "" {
 		config.Namespace = v
 	}
-	if auth := os.Getenv("NOMAD_HTTP_AUTH"); auth != "" {
+	if auth := os.Getenv("RONIN_HTTP_AUTH"); auth != "" {
 		var username, password string
 		if strings.Contains(auth, ":") {
 			split := strings.SplitN(auth, ":", 2)
@@ -323,27 +323,27 @@ func DefaultConfig() *Config {
 	}
 
 	// Read TLS specific env vars
-	if v := os.Getenv("NOMAD_CACERT"); v != "" {
+	if v := os.Getenv("RONIN_CACERT"); v != "" {
 		config.TLSConfig.CACert = v
 	}
-	if v := os.Getenv("NOMAD_CAPATH"); v != "" {
+	if v := os.Getenv("RONIN_CAPATH"); v != "" {
 		config.TLSConfig.CAPath = v
 	}
-	if v := os.Getenv("NOMAD_CLIENT_CERT"); v != "" {
+	if v := os.Getenv("RONIN_CLIENT_CERT"); v != "" {
 		config.TLSConfig.ClientCert = v
 	}
-	if v := os.Getenv("NOMAD_CLIENT_KEY"); v != "" {
+	if v := os.Getenv("RONIN_CLIENT_KEY"); v != "" {
 		config.TLSConfig.ClientKey = v
 	}
-	if v := os.Getenv("NOMAD_TLS_SERVER_NAME"); v != "" {
+	if v := os.Getenv("RONIN_TLS_SERVER_NAME"); v != "" {
 		config.TLSConfig.TLSServerName = v
 	}
-	if v := os.Getenv("NOMAD_SKIP_VERIFY"); v != "" {
+	if v := os.Getenv("RONIN_SKIP_VERIFY"); v != "" {
 		if insecure, err := strconv.ParseBool(v); err == nil {
 			config.TLSConfig.Insecure = insecure
 		}
 	}
-	if v := os.Getenv("NOMAD_TOKEN"); v != "" {
+	if v := os.Getenv("RONIN_TOKEN"); v != "" {
 		config.SecretID = v
 	}
 	return config
@@ -716,7 +716,7 @@ func (r *request) toHTTP() (*http.Request, error) {
 
 	req.Header.Add("Accept-Encoding", "gzip")
 	if r.token != "" {
-		req.Header.Set("X-Nomad-Token", r.token)
+		req.Header.Set("X-Ronin-Token", r.token)
 	}
 
 	req.URL.Host = r.url.Host
@@ -1073,23 +1073,23 @@ func (c *Client) delete(endpoint string, in, out any, q *WriteOptions) (*WriteMe
 func parseQueryMeta(resp *http.Response, q *QueryMeta) error {
 	header := resp.Header
 
-	// Parse the X-Nomad-Index
-	index, err := strconv.ParseUint(header.Get("X-Nomad-Index"), 10, 64)
+	// Parse the X-Ronin-Index
+	index, err := strconv.ParseUint(header.Get("X-Ronin-Index"), 10, 64)
 	if err != nil {
-		return fmt.Errorf("Failed to parse X-Nomad-Index: %v", err)
+		return fmt.Errorf("Failed to parse X-Ronin-Index: %v", err)
 	}
 	q.LastIndex = index
 
-	// Parse the X-Nomad-LastContact
-	last, err := strconv.ParseUint(header.Get("X-Nomad-LastContact"), 10, 64)
+	// Parse the X-Ronin-LastContact
+	last, err := strconv.ParseUint(header.Get("X-Ronin-LastContact"), 10, 64)
 	if err != nil {
-		return fmt.Errorf("Failed to parse X-Nomad-LastContact: %v", err)
+		return fmt.Errorf("Failed to parse X-Ronin-LastContact: %v", err)
 	}
 	q.LastContact = time.Duration(last) * time.Millisecond
-	q.NextToken = header.Get("X-Nomad-NextToken")
+	q.NextToken = header.Get("X-Ronin-NextToken")
 
-	// Parse the X-Nomad-KnownLeader
-	switch header.Get("X-Nomad-KnownLeader") {
+	// Parse the X-Ronin-KnownLeader
+	switch header.Get("X-Ronin-KnownLeader") {
 	case "true":
 		q.KnownLeader = true
 	default:
@@ -1102,10 +1102,10 @@ func parseQueryMeta(resp *http.Response, q *QueryMeta) error {
 func parseWriteMeta(resp *http.Response, q *WriteMeta) error {
 	header := resp.Header
 
-	// Parse the X-Nomad-Index
-	index, err := strconv.ParseUint(header.Get("X-Nomad-Index"), 10, 64)
+	// Parse the X-Ronin-Index
+	index, err := strconv.ParseUint(header.Get("X-Ronin-Index"), 10, 64)
 	if err != nil {
-		return fmt.Errorf("Failed to parse X-Nomad-Index: %v", err)
+		return fmt.Errorf("Failed to parse X-Ronin-Index: %v", err)
 	}
 	q.LastIndex = index
 	return nil

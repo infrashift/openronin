@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/hashicorp/nomad/ci"
+	"github.com/infrashift/openronin/ci"
 	"github.com/stretchr/testify/assert"
 )
 
@@ -19,40 +19,40 @@ func TestEvalList_ArgsWithoutPageToken(t *testing.T) {
 		expected string
 	}{
 		{
-			cli:      "nomad eval list -page-token=abcdef",
-			expected: "nomad eval list",
+			cli:      "ronin eval list -page-token=abcdef",
+			expected: "ronin eval list",
 		},
 		{
-			cli:      "nomad eval list -page-token abcdef",
-			expected: "nomad eval list",
+			cli:      "ronin eval list -page-token abcdef",
+			expected: "ronin eval list",
 		},
 		{
-			cli:      "nomad eval list -per-page 3 -page-token abcdef",
-			expected: "nomad eval list -per-page 3",
+			cli:      "ronin eval list -per-page 3 -page-token abcdef",
+			expected: "ronin eval list -per-page 3",
 		},
 		{
-			cli:      "nomad eval list -page-token abcdef -per-page 3",
-			expected: "nomad eval list -per-page 3",
+			cli:      "ronin eval list -page-token abcdef -per-page 3",
+			expected: "ronin eval list -per-page 3",
 		},
 		{
-			cli:      "nomad eval list -per-page=3 -page-token abcdef",
-			expected: "nomad eval list -per-page=3",
+			cli:      "ronin eval list -per-page=3 -page-token abcdef",
+			expected: "ronin eval list -per-page=3",
 		},
 		{
-			cli:      "nomad eval list -verbose -page-token abcdef",
-			expected: "nomad eval list -verbose",
+			cli:      "ronin eval list -verbose -page-token abcdef",
+			expected: "ronin eval list -verbose",
 		},
 		{
-			cli:      "nomad eval list -page-token abcdef -verbose",
-			expected: "nomad eval list -verbose",
+			cli:      "ronin eval list -page-token abcdef -verbose",
+			expected: "ronin eval list -verbose",
 		},
 		{
-			cli:      "nomad eval list -verbose -page-token abcdef -per-page 3",
-			expected: "nomad eval list -verbose -per-page 3",
+			cli:      "ronin eval list -verbose -page-token abcdef -per-page 3",
+			expected: "ronin eval list -verbose -per-page 3",
 		},
 		{
-			cli:      "nomad eval list -page-token abcdef -verbose -per-page 3",
-			expected: "nomad eval list -verbose -per-page 3",
+			cli:      "ronin eval list -page-token abcdef -verbose -per-page 3",
+			expected: "ronin eval list -verbose -per-page 3",
 		},
 	}
 

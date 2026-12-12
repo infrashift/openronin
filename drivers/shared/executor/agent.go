@@ -14,11 +14,11 @@ import (
 	"time"
 
 	hclog "github.com/hashicorp/go-hclog"
-	cstructs "github.com/hashicorp/nomad/client/structs"
-	"github.com/hashicorp/nomad/client/taskenv"
-	"github.com/hashicorp/nomad/drivers/shared/executor/taskexec"
-	"github.com/hashicorp/nomad/plugins/drivers"
-	dproto "github.com/hashicorp/nomad/plugins/drivers/proto"
+	cstructs "github.com/infrashift/openronin/client/structs"
+	"github.com/infrashift/openronin/client/taskenv"
+	"github.com/infrashift/openronin/drivers/shared/executor/taskexec"
+	"github.com/infrashift/openronin/plugins/drivers"
+	dproto "github.com/infrashift/openronin/plugins/drivers/proto"
 )
 
 const (

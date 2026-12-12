@@ -4,9 +4,9 @@
 package loader
 
 import (
-	"github.com/hashicorp/nomad/plugins/base"
-	"github.com/hashicorp/nomad/plugins/device"
-	"github.com/hashicorp/nomad/plugins/drivers"
+	"github.com/infrashift/openronin/plugins/base"
+	"github.com/infrashift/openronin/plugins/device"
+	"github.com/infrashift/openronin/plugins/drivers"
 )
 
 var (

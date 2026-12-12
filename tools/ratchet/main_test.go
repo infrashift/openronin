@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 )
@@ -169,5 +170,59 @@ func TestCollectChangesFromSubdirectory(t *testing.T) {
 		if _, ok := got[path]; !ok {
 			t.Fatalf("collectChanges did not find the untracked file %q: %v", path, got)
 		}
+	}
+}
+
+// TestCollectChangesFindsRenamesOverTheLimit makes sure that a renamed and
+// changed file gives only its changed lines, also when the diff has more files
+// than diff.renameLimit. Without -l0, git then skips the rename search, and the
+// whole renamed file counts as new.
+func TestCollectChangesFindsRenamesOverTheLimit(t *testing.T) {
+	root := t.TempDir()
+	run := func(args ...string) {
+		t.Helper()
+		// The arguments are constants of this test. No shell starts.
+		cmd := exec.CommandContext(t.Context(), "git", append([]string{"-c", "user.name=t", "-c", "user.email=t@t"}, args...)...) //nolint:gosec // G204: see the comment above.
+		cmd.Dir = root
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("git %v: %v: %s", args, err, out)
+		}
+	}
+	write := func(name, body string) {
+		t.Helper()
+		if err := os.WriteFile(filepath.Join(root, name), []byte(body), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	lines := "one\ntwo\nthree\nfour\nfive\nsix\nseven\neight\nnine\nten\n"
+	run("init", "-q")
+	write("old.go", lines)
+	write("gone1.txt", "a different file\n")
+	write("gone2.txt", "another different file\n")
+	run("add", ".")
+	run("commit", "-q", "-m", "base")
+
+	// Rename old.go and change one line. Replace the other files, so that the
+	// rename search has more files than the limit.
+	run("mv", "old.go", "new.go")
+	write("new.go", strings.Replace(lines, "five", "FIVE", 1))
+	run("rm", "-q", "gone1.txt", "gone2.txt")
+	write("added1.txt", "new content one\n")
+	write("added2.txt", "new content two\n")
+	run("add", ".")
+	run("commit", "-q", "-m", "rename")
+
+	t.Setenv("GIT_CONFIG_COUNT", "1")
+	t.Setenv("GIT_CONFIG_KEY_0", "diff.renameLimit")
+	t.Setenv("GIT_CONFIG_VALUE_0", "1")
+	t.Chdir(root)
+
+	got, err := collectChanges("HEAD~1", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []span{{start: 5, end: 5}}
+	if !reflect.DeepEqual(got["new.go"], want) {
+		t.Fatalf("collectChanges gave %v for new.go, want %v", got["new.go"], want)
 	}
 }

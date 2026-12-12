@@ -7,7 +7,7 @@ import (
 	"testing"
 
 	"github.com/hashicorp/go-msgpack/codec"
-	"github.com/hashicorp/nomad/ci"
+	"github.com/infrashift/openronin/ci"
 	"github.com/shoenig/test/must"
 )
 

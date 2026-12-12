@@ -6,10 +6,10 @@ package taskrunner
 import (
 	"testing"
 
-	"github.com/hashicorp/nomad/ci"
-	"github.com/hashicorp/nomad/client/taskenv"
-	"github.com/hashicorp/nomad/nomad/mock"
-	"github.com/hashicorp/nomad/nomad/structs"
+	"github.com/infrashift/openronin/ci"
+	"github.com/infrashift/openronin/client/taskenv"
+	"github.com/infrashift/openronin/nomad/mock"
+	"github.com/infrashift/openronin/nomad/structs"
 	"github.com/stretchr/testify/require"
 )
 
@@ -88,7 +88,7 @@ func TestVolumeHook_Interpolation(t *testing.T) {
 		},
 		{
 			Volume:          "foo",
-			Destination:     "/bar-${NOMAD_JOB_NAME}",
+			Destination:     "/bar-${RONIN_JOB_NAME}",
 			ReadOnly:        false,
 			PropagationMode: "bidirectional",
 		},

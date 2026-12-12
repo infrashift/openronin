@@ -9,11 +9,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/hashicorp/nomad/ci"
-	"github.com/hashicorp/nomad/helper/uuid"
-	"github.com/hashicorp/nomad/nomad/mock"
-	"github.com/hashicorp/nomad/nomad/structs"
-	psstructs "github.com/hashicorp/nomad/plugins/shared/structs"
+	"github.com/infrashift/openronin/ci"
+	"github.com/infrashift/openronin/helper/uuid"
+	"github.com/infrashift/openronin/nomad/mock"
+	"github.com/infrashift/openronin/nomad/structs"
+	psstructs "github.com/infrashift/openronin/plugins/shared/structs"
 	"github.com/shoenig/test/must"
 	"github.com/stretchr/testify/require"
 )
@@ -279,7 +279,7 @@ func TestNetworkChecker(t *testing.T) {
 				},
 			}
 		}
-		n.Attributes["nomad.version"] = "0.12.0" // mock version is 0.5.0
+		n.Attributes["ronin.version"] = "0.12.0" // mock version is 0.5.0
 		n.Meta["public_network"] = "public"
 		n.Meta["private_network"] = "private"
 		n.Meta["wrong_network"] = "empty"
@@ -413,7 +413,7 @@ func TestNetworkChecker_bridge_missing(t *testing.T) {
 
 	for _, v := range []string{"0.1.0", "0.11.0", "1.6.1"} {
 		node := mock.Node()
-		node.Attributes["nomad.version"] = v
+		node.Attributes["ronin.version"] = v
 
 		checker := NewNetworkChecker(ctx)
 		checker.SetNetwork(&structs.NetworkResource{Mode: "bridge"})

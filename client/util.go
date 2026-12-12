@@ -8,7 +8,7 @@ import (
 	"math/rand"
 	"time"
 
-	"github.com/hashicorp/nomad/nomad/structs"
+	"github.com/infrashift/openronin/nomad/structs"
 )
 
 // diffResult is used to return the sets that result from a diff

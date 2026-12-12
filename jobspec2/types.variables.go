@@ -15,7 +15,7 @@ import (
 	"github.com/hashicorp/hcl/v2/ext/typeexpr"
 	"github.com/hashicorp/hcl/v2/gohcl"
 	"github.com/hashicorp/hcl/v2/hclsyntax"
-	"github.com/hashicorp/nomad/jobspec2/addrs"
+	"github.com/infrashift/openronin/jobspec2/addrs"
 	"github.com/zclconf/go-cty/cty"
 	"github.com/zclconf/go-cty/cty/convert"
 )
@@ -493,7 +493,7 @@ func looksLikeSentences(s string) bool {
 
 // Prefix your environment variables with VarEnvPrefix so that Packer can see
 // them.
-const VarEnvPrefix = "NOMAD_VAR_"
+const VarEnvPrefix = "RONIN_VAR_"
 
 func (c *jobConfig) collectInputVariableValues(env []string, files []*hcl.File, argv map[string]string) hcl.Diagnostics {
 	var diags hcl.Diagnostics

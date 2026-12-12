@@ -12,9 +12,9 @@ import (
 	"github.com/hashicorp/go-msgpack/codec"
 	multierror "github.com/hashicorp/go-multierror"
 	msgpackrpc "github.com/hashicorp/net-rpc-msgpackrpc"
-	"github.com/hashicorp/nomad/helper/pool"
-	"github.com/hashicorp/nomad/nomad/structs"
 	"github.com/hashicorp/yamux"
+	"github.com/infrashift/openronin/helper/pool"
+	"github.com/infrashift/openronin/nomad/structs"
 )
 
 // nodeConnState is used to track connection information about a Nomad Client.

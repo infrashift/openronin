@@ -10,13 +10,13 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/hashicorp/nomad/ci"
-	"github.com/hashicorp/nomad/command/agent"
-	"github.com/hashicorp/nomad/nomad"
-	"github.com/hashicorp/nomad/nomad/mock"
-	"github.com/hashicorp/nomad/nomad/structs"
-	"github.com/hashicorp/nomad/nomad/structs/config"
-	"github.com/hashicorp/nomad/testutil"
+	"github.com/infrashift/openronin/ci"
+	"github.com/infrashift/openronin/command/agent"
+	"github.com/infrashift/openronin/nomad"
+	"github.com/infrashift/openronin/nomad/mock"
+	"github.com/infrashift/openronin/nomad/structs"
+	"github.com/infrashift/openronin/nomad/structs/config"
+	"github.com/infrashift/openronin/testutil"
 	"github.com/stretchr/testify/require"
 )
 
@@ -24,11 +24,11 @@ import (
 // work when TLS is enabled.
 func TestPrevAlloc_StreamAllocDir_TLS(t *testing.T) {
 	const (
-		caFn         = "../helper/tlsutil/testdata/nomad-agent-ca.pem"
-		serverCertFn = "../helper/tlsutil/testdata/global-server-nomad.pem"
-		serverKeyFn  = "../helper/tlsutil/testdata/global-server-nomad-key.pem"
-		clientCertFn = "../helper/tlsutil/testdata/global-client-nomad.pem"
-		clientKeyFn  = "../helper/tlsutil/testdata/global-client-nomad-key.pem"
+		caFn         = "../helper/tlsutil/testdata/ronin-agent-ca.pem"
+		serverCertFn = "../helper/tlsutil/testdata/global-server-ronin.pem"
+		serverKeyFn  = "../helper/tlsutil/testdata/global-server-ronin-key.pem"
+		clientCertFn = "../helper/tlsutil/testdata/global-client-ronin.pem"
+		clientKeyFn  = "../helper/tlsutil/testdata/global-client-ronin-key.pem"
 	)
 	ci.Parallel(t)
 	require := require.New(t)

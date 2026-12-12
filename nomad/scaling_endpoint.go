@@ -11,10 +11,10 @@ import (
 	"github.com/hashicorp/go-hclog"
 	"github.com/hashicorp/go-memdb"
 
-	"github.com/hashicorp/nomad/acl"
-	"github.com/hashicorp/nomad/helper"
-	"github.com/hashicorp/nomad/nomad/state"
-	"github.com/hashicorp/nomad/nomad/structs"
+	"github.com/infrashift/openronin/acl"
+	"github.com/infrashift/openronin/helper"
+	"github.com/infrashift/openronin/nomad/state"
+	"github.com/infrashift/openronin/nomad/structs"
 )
 
 // Scaling endpoint is used for listing and retrieving scaling policies

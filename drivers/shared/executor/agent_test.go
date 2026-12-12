@@ -13,12 +13,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/hashicorp/nomad/ci"
-	cstructs "github.com/hashicorp/nomad/client/structs"
-	"github.com/hashicorp/nomad/client/taskenv"
-	"github.com/hashicorp/nomad/helper/testlog"
-	"github.com/hashicorp/nomad/nomad/structs"
-	"github.com/hashicorp/nomad/plugins/drivers"
+	"github.com/infrashift/openronin/ci"
+	cstructs "github.com/infrashift/openronin/client/structs"
+	"github.com/infrashift/openronin/client/taskenv"
+	"github.com/infrashift/openronin/helper/testlog"
+	"github.com/infrashift/openronin/nomad/structs"
+	"github.com/infrashift/openronin/plugins/drivers"
 	"github.com/shoenig/test/must"
 	"github.com/shoenig/test/wait"
 )
@@ -33,16 +33,16 @@ func TestEnvValue(t *testing.T) {
 		"PATH=/bin",
 		taskenv.TaskName + "=Agent",
 		taskenv.AllocID + "=0f6c1a5e-8d49-4f5c-9d39-2a7a1f0c9e11",
-		taskenv.CgroupParent + "=nomad.slice",
+		taskenv.CgroupParent + "=ronin.slice",
 	}
 	must.Eq(t, "Agent", envValue(env, taskenv.TaskName))
 	must.Eq(t, "0f6c1a5e-8d49-4f5c-9d39-2a7a1f0c9e11", envValue(env, taskenv.AllocID))
-	must.Eq(t, "nomad.slice", envValue(env, taskenv.CgroupParent))
+	must.Eq(t, "ronin.slice", envValue(env, taskenv.CgroupParent))
 	must.Eq(t, "", envValue(env, "MISSING"))
 
 	cmd := taskCommand(&ExecCommand{Env: env})
 	must.Eq(t, "Agent", cmd.TaskName)
-	must.Eq(t, "nomad.slice", cmd.CgroupParent)
+	must.Eq(t, "ronin.slice", cmd.CgroupParent)
 }
 
 func TestTaskResources(t *testing.T) {

@@ -399,7 +399,7 @@ job "countdash" {
     #   config {
     #     image = "${meta.connect.sidecar_image}"
     #     args  = [
-    #      "-c", "${NOMAD_TASK_DIR}/bootstrap.json",
+    #      "-c", "${RONIN_TASK_DIR}/bootstrap.json",
     #      "-l", "${meta.connect.log_level}"
     #     ]
     #   }
@@ -467,7 +467,7 @@ job "countdash" {
       # environment variables to find the address of its upstream
       # service.
       env {
-        COUNTING_SERVICE_URL = "http://${NOMAD_UPSTREAM_ADDR_count_api}"
+        COUNTING_SERVICE_URL = "http://${RONIN_UPSTREAM_ADDR_count_api}"
       }
 
       config {

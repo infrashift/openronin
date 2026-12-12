@@ -7,10 +7,10 @@ import (
 	"sync"
 
 	"github.com/hashicorp/go-hclog"
-	arstate "github.com/hashicorp/nomad/client/allocrunner/state"
-	"github.com/hashicorp/nomad/client/allocrunner/taskrunner/state"
-	cstructs "github.com/hashicorp/nomad/client/structs"
-	"github.com/hashicorp/nomad/nomad/structs"
+	arstate "github.com/infrashift/openronin/client/allocrunner/state"
+	"github.com/infrashift/openronin/client/allocrunner/taskrunner/state"
+	cstructs "github.com/infrashift/openronin/client/structs"
+	"github.com/infrashift/openronin/nomad/structs"
 )
 
 // MemDB implements a StateDB that stores data in memory and should only be

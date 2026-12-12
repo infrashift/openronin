@@ -6,9 +6,9 @@ import (
 	"testing"
 
 	"github.com/hashicorp/go-hclog"
-	"github.com/hashicorp/nomad/ci"
-	"github.com/hashicorp/nomad/client/state"
-	"github.com/hashicorp/nomad/nomad/mock"
+	"github.com/infrashift/openronin/ci"
+	"github.com/infrashift/openronin/client/state"
+	"github.com/infrashift/openronin/nomad/mock"
 	"github.com/mitchellh/cli"
 	"github.com/shoenig/test/must"
 )

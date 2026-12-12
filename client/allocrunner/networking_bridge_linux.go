@@ -9,14 +9,14 @@ import (
 
 	"github.com/coreos/go-iptables/iptables"
 	hclog "github.com/hashicorp/go-hclog"
-	"github.com/hashicorp/nomad/nomad/structs"
-	"github.com/hashicorp/nomad/plugins/drivers"
+	"github.com/infrashift/openronin/nomad/structs"
+	"github.com/infrashift/openronin/plugins/drivers"
 )
 
 const (
 	// defaultNomadBridgeName is the name of the bridge to use when not set by
 	// the client
-	defaultNomadBridgeName = "nomad"
+	defaultNomadBridgeName = "ronin"
 
 	// bridgeNetworkAllocIfPrefix is the prefix that is used for the interface
 	// name created inside of the alloc network which is connected to the bridge
@@ -28,7 +28,7 @@ const (
 
 	// cniAdminChainName is the name of the admin iptables chain used to allow
 	// forwarding traffic to allocations
-	cniAdminChainName = "NOMAD-ADMIN"
+	cniAdminChainName = "RONIN-ADMIN"
 )
 
 // bridgeNetworkConfigurator is a NetworkConfigurator which adds the alloc to a
@@ -151,7 +151,7 @@ func buildNomadBridgeNetConfig(b bridgeNetworkConfigurator) []byte {
 // is modified.
 const nomadCNIConfigTemplate = `{
 	"cniVersion": "0.4.0",
-	"name": "nomad",
+	"name": "ronin",
 	"plugins": [
 		{
 			"type": "loopback"

@@ -12,10 +12,10 @@ import (
 
 	"github.com/hashicorp/consul/api"
 	"github.com/hashicorp/go-hclog"
-	"github.com/hashicorp/nomad/client/serviceregistration"
-	cstructs "github.com/hashicorp/nomad/client/structs"
-	"github.com/hashicorp/nomad/client/taskenv"
-	"github.com/hashicorp/nomad/nomad/structs"
+	"github.com/infrashift/openronin/client/serviceregistration"
+	cstructs "github.com/infrashift/openronin/client/structs"
+	"github.com/infrashift/openronin/client/taskenv"
+	"github.com/infrashift/openronin/nomad/structs"
 	"golang.org/x/exp/maps"
 )
 

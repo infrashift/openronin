@@ -9,12 +9,12 @@ import (
 	"sync"
 
 	log "github.com/hashicorp/go-hclog"
-	"github.com/hashicorp/nomad/client/allocrunner/interfaces"
-	ti "github.com/hashicorp/nomad/client/allocrunner/taskrunner/interfaces"
-	"github.com/hashicorp/nomad/client/allocrunner/taskrunner/template"
-	"github.com/hashicorp/nomad/client/config"
-	"github.com/hashicorp/nomad/client/taskenv"
-	"github.com/hashicorp/nomad/nomad/structs"
+	"github.com/infrashift/openronin/client/allocrunner/interfaces"
+	ti "github.com/infrashift/openronin/client/allocrunner/taskrunner/interfaces"
+	"github.com/infrashift/openronin/client/allocrunner/taskrunner/template"
+	"github.com/infrashift/openronin/client/config"
+	"github.com/infrashift/openronin/client/taskenv"
+	"github.com/infrashift/openronin/nomad/structs"
 )
 
 const (

@@ -10,9 +10,9 @@ import (
 	"github.com/shoenig/test/must"
 	"github.com/shoenig/test/wait"
 
-	"github.com/hashicorp/nomad/ci"
-	"github.com/hashicorp/nomad/client/config"
-	"github.com/hashicorp/nomad/testutil"
+	"github.com/infrashift/openronin/ci"
+	"github.com/infrashift/openronin/client/config"
+	"github.com/infrashift/openronin/testutil"
 )
 
 // TestClient_SelfDrain_ACL makes sure that a client can drain itself with its

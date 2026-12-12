@@ -7,8 +7,8 @@ import (
 	"sync"
 
 	log "github.com/hashicorp/go-hclog"
-	"github.com/hashicorp/nomad/helper/pluginutils/loader"
-	"github.com/hashicorp/nomad/plugins/base"
+	"github.com/infrashift/openronin/helper/pluginutils/loader"
+	"github.com/infrashift/openronin/plugins/base"
 )
 
 // SingletonLoader keeps one instance of each plugin.

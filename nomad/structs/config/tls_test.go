@@ -6,7 +6,7 @@ package config
 import (
 	"testing"
 
-	"github.com/hashicorp/nomad/ci"
+	"github.com/infrashift/openronin/ci"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -52,9 +52,9 @@ func TestTLS_CertificateInfoIsEqual_FalseWhenUnequal(t *testing.T) {
 
 	require := require.New(t)
 	const (
-		cafile  = "../../../helper/tlsutil/testdata/nomad-agent-ca.pem"
-		foocert = "../../../helper/tlsutil/testdata/regionFoo-client-nomad.pem"
-		fookey  = "../../../helper/tlsutil/testdata/regionFoo-client-nomad-key.pem"
+		cafile  = "../../../helper/tlsutil/testdata/ronin-agent-ca.pem"
+		foocert = "../../../helper/tlsutil/testdata/regionFoo-client-ronin.pem"
+		fookey  = "../../../helper/tlsutil/testdata/regionFoo-client-ronin-key.pem"
 		badcert = "../../../helper/tlsutil/testdata/badRegion-client-bad.pem"
 		badkey  = "../../../helper/tlsutil/testdata/badRegion-client-bad-key.pem"
 	)
@@ -157,9 +157,9 @@ func TestTLS_CertificateInfoIsEqual_TrueWhenEqual(t *testing.T) {
 
 	require := require.New(t)
 	const (
-		cafile  = "../../../helper/tlsutil/testdata/nomad-agent-ca.pem"
-		foocert = "../../../helper/tlsutil/testdata/regionFoo-client-nomad.pem"
-		fookey  = "../../../helper/tlsutil/testdata/regionFoo-client-nomad-key.pem"
+		cafile  = "../../../helper/tlsutil/testdata/ronin-agent-ca.pem"
+		foocert = "../../../helper/tlsutil/testdata/regionFoo-client-ronin.pem"
+		fookey  = "../../../helper/tlsutil/testdata/regionFoo-client-ronin-key.pem"
 	)
 	a := &TLSConfig{
 		CAFile:   cafile,
@@ -183,9 +183,9 @@ func TestTLS_Copy(t *testing.T) {
 
 	require := require.New(t)
 	const (
-		cafile  = "../../../helper/tlsutil/testdata/nomad-agent-ca.pem"
-		foocert = "../../../helper/tlsutil/testdata/regionFoo-client-nomad.pem"
-		fookey  = "../../../helper/tlsutil/testdata/regionFoo-client-nomad-key.pem"
+		cafile  = "../../../helper/tlsutil/testdata/ronin-agent-ca.pem"
+		foocert = "../../../helper/tlsutil/testdata/regionFoo-client-ronin.pem"
+		fookey  = "../../../helper/tlsutil/testdata/regionFoo-client-ronin-key.pem"
 	)
 	a := &TLSConfig{
 		CAFile:                      cafile,
@@ -216,9 +216,9 @@ func TestTLS_GetKeyloader(t *testing.T) {
 func TestTLS_SetChecksum(t *testing.T) {
 	require := require.New(t)
 	const (
-		cafile  = "../../../helper/tlsutil/testdata/nomad-agent-ca.pem"
-		foocert = "../../../helper/tlsutil/testdata/regionFoo-client-nomad.pem"
-		fookey  = "../../../helper/tlsutil/testdata/regionFoo-client-nomad-key.pem"
+		cafile  = "../../../helper/tlsutil/testdata/ronin-agent-ca.pem"
+		foocert = "../../../helper/tlsutil/testdata/regionFoo-client-ronin.pem"
+		fookey  = "../../../helper/tlsutil/testdata/regionFoo-client-ronin-key.pem"
 		badcert = "../../../helper/tlsutil/testdata/badRegion-client-bad.pem"
 		badkey  = "../../../helper/tlsutil/testdata/badRegion-client-bad-key.pem"
 	)

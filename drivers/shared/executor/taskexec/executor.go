@@ -18,9 +18,9 @@ import (
 	"github.com/armon/circbuf"
 	"github.com/creack/pty"
 	hclog "github.com/hashicorp/go-hclog"
-	"github.com/hashicorp/nomad/client/lib/fifo"
-	"github.com/hashicorp/nomad/client/lib/resources"
-	"github.com/hashicorp/nomad/helper/stats"
+	"github.com/infrashift/openronin/client/lib/fifo"
+	"github.com/infrashift/openronin/client/lib/resources"
+	"github.com/infrashift/openronin/helper/stats"
 	"golang.org/x/sys/unix"
 )
 

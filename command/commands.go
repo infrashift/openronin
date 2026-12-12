@@ -7,18 +7,18 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/hashicorp/nomad/command/agent"
-	"github.com/hashicorp/nomad/version"
+	"github.com/infrashift/openronin/command/agent"
+	"github.com/infrashift/openronin/version"
 	colorable "github.com/mattn/go-colorable"
 	"github.com/mitchellh/cli"
 )
 
 const (
 	// EnvNomadCLINoColor is an env var that toggles colored UI output.
-	EnvNomadCLINoColor = `NOMAD_CLI_NO_COLOR`
+	EnvNomadCLINoColor = `RONIN_CLI_NO_COLOR`
 
 	// EnvNomadCLIForceColor is an env var that forces colored UI output.
-	EnvNomadCLIForceColor = `NOMAD_CLI_FORCE_COLOR`
+	EnvNomadCLIForceColor = `RONIN_CLI_FORCE_COLOR`
 )
 
 // DeprecatedCommand is a command that wraps an existing command and prints a
@@ -46,7 +46,7 @@ func (c *DeprecatedCommand) Run(args []string) int {
 
 func (c *DeprecatedCommand) warn() {
 	c.Ui.Warn(wrapAtLength(fmt.Sprintf(
-		"WARNING! The \"nomad %s\" command is deprecated. Please use \"nomad %s\" "+
+		"WARNING! The \"ronin %s\" command is deprecated. Please use \"ronin %s\" "+
 			"instead. This command will be removed a later version of Nomad.",
 		c.Old,
 		c.New)))

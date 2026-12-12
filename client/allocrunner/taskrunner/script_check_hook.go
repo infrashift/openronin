@@ -11,12 +11,12 @@ import (
 
 	"github.com/hashicorp/consul/api"
 	log "github.com/hashicorp/go-hclog"
-	"github.com/hashicorp/nomad/client/allocrunner/interfaces"
-	tinterfaces "github.com/hashicorp/nomad/client/allocrunner/taskrunner/interfaces"
-	"github.com/hashicorp/nomad/client/serviceregistration"
-	"github.com/hashicorp/nomad/client/taskenv"
-	agentconsul "github.com/hashicorp/nomad/command/agent/consul"
-	"github.com/hashicorp/nomad/nomad/structs"
+	"github.com/infrashift/openronin/client/allocrunner/interfaces"
+	tinterfaces "github.com/infrashift/openronin/client/allocrunner/taskrunner/interfaces"
+	"github.com/infrashift/openronin/client/serviceregistration"
+	"github.com/infrashift/openronin/client/taskenv"
+	agentconsul "github.com/infrashift/openronin/command/agent/consul"
+	"github.com/infrashift/openronin/nomad/structs"
 )
 
 var _ interfaces.TaskPoststartHook = &scriptCheckHook{}

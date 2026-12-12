@@ -9,9 +9,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/hashicorp/nomad/api"
-	"github.com/hashicorp/nomad/ci"
-	"github.com/hashicorp/nomad/helper/pointer"
+	"github.com/infrashift/openronin/api"
+	"github.com/infrashift/openronin/ci"
+	"github.com/infrashift/openronin/helper/pointer"
 	"github.com/shoenig/test/must"
 	"github.com/stretchr/testify/require"
 )
@@ -107,8 +107,8 @@ job "example" {
 			Path: "input.hcl",
 			Body: []byte(hcl),
 			Envs: []string{
-				"NOMAD_VAR_dc_var=set_dc",
-				"NOMAD_VAR_region_var=set_region",
+				"RONIN_VAR_dc_var=set_dc",
+				"RONIN_VAR_region_var=set_region",
 			},
 			AllowFS: true,
 		})

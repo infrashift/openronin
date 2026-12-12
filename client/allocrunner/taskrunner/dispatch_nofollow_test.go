@@ -8,7 +8,7 @@ import (
 	"testing"
 
 	"github.com/golang/snappy"
-	"github.com/hashicorp/nomad/ci"
+	"github.com/infrashift/openronin/ci"
 	"github.com/shoenig/test/must"
 )
 

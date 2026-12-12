@@ -14,12 +14,12 @@ import (
 	"time"
 
 	"github.com/golang/snappy"
-	"github.com/hashicorp/nomad/acl"
-	api "github.com/hashicorp/nomad/api"
-	"github.com/hashicorp/nomad/ci"
-	"github.com/hashicorp/nomad/helper/pointer"
-	"github.com/hashicorp/nomad/nomad/mock"
-	"github.com/hashicorp/nomad/nomad/structs"
+	"github.com/infrashift/openronin/acl"
+	api "github.com/infrashift/openronin/api"
+	"github.com/infrashift/openronin/ci"
+	"github.com/infrashift/openronin/helper/pointer"
+	"github.com/infrashift/openronin/nomad/mock"
+	"github.com/infrashift/openronin/nomad/structs"
 	"github.com/shoenig/test/must"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -58,13 +58,13 @@ func TestHTTP_JobsList(t *testing.T) {
 		}
 
 		// Check for the index
-		if respW.Result().Header.Get("X-Nomad-Index") == "" {
+		if respW.Result().Header.Get("X-Ronin-Index") == "" {
 			t.Fatalf("missing index")
 		}
-		if respW.Result().Header.Get("X-Nomad-KnownLeader") != "true" {
+		if respW.Result().Header.Get("X-Ronin-KnownLeader") != "true" {
 			t.Fatalf("missing known leader")
 		}
-		if respW.Result().Header.Get("X-Nomad-LastContact") == "" {
+		if respW.Result().Header.Get("X-Ronin-LastContact") == "" {
 			t.Fatalf("missing last contact")
 		}
 
@@ -117,13 +117,13 @@ func TestHTTP_PrefixJobsList(t *testing.T) {
 		}
 
 		// Check for the index
-		if respW.Result().Header.Get("X-Nomad-Index") == "" {
+		if respW.Result().Header.Get("X-Ronin-Index") == "" {
 			t.Fatalf("missing index")
 		}
-		if respW.Result().Header.Get("X-Nomad-KnownLeader") != "true" {
+		if respW.Result().Header.Get("X-Ronin-KnownLeader") != "true" {
 			t.Fatalf("missing known leader")
 		}
-		if respW.Result().Header.Get("X-Nomad-LastContact") == "" {
+		if respW.Result().Header.Get("X-Ronin-LastContact") == "" {
 			t.Fatalf("missing last contact")
 		}
 
@@ -163,9 +163,9 @@ func TestHTTP_JobsList_AllNamespaces_OSS(t *testing.T) {
 		require.NoError(t, err)
 
 		// Check for the index
-		require.NotEmpty(t, respW.Result().Header.Get("X-Nomad-Index"), "missing index")
-		require.Equal(t, "true", respW.Result().Header.Get("X-Nomad-KnownLeader"), "missing known leader")
-		require.NotEmpty(t, respW.Result().Header.Get("X-Nomad-LastContact"), "missing last contact")
+		require.NotEmpty(t, respW.Result().Header.Get("X-Ronin-Index"), "missing index")
+		require.Equal(t, "true", respW.Result().Header.Get("X-Ronin-KnownLeader"), "missing known leader")
+		require.NotEmpty(t, respW.Result().Header.Get("X-Ronin-LastContact"), "missing last contact")
 
 		// Check the job
 		j := obj.([]*structs.JobListStub)
@@ -206,7 +206,7 @@ func TestHTTP_JobsRegister(t *testing.T) {
 		}
 
 		// Check for the index
-		if respW.Result().Header.Get("X-Nomad-Index") == "" {
+		if respW.Result().Header.Get("X-Ronin-Index") == "" {
 			t.Fatalf("missing index")
 		}
 
@@ -256,7 +256,7 @@ func TestHTTP_JobsRegister_IgnoresParentID(t *testing.T) {
 		require.NotEmpty(t, reg.EvalID)
 
 		// Check for the index
-		require.NotEmpty(t, respW.Result().Header.Get("X-Nomad-Index"))
+		require.NotEmpty(t, respW.Result().Header.Get("X-Ronin-Index"))
 
 		// Check the job is registered
 		getReq := structs.JobSpecificRequest{
@@ -357,7 +357,7 @@ func TestHTTP_JobsRegister_Defaulting(t *testing.T) {
 		}
 
 		// Check for the index
-		if respW.Result().Header.Get("X-Nomad-Index") == "" {
+		if respW.Result().Header.Get("X-Ronin-Index") == "" {
 			t.Fatalf("missing index")
 		}
 
@@ -582,13 +582,13 @@ func TestHTTP_JobQuery(t *testing.T) {
 		}
 
 		// Check for the index
-		if respW.Result().Header.Get("X-Nomad-Index") == "" {
+		if respW.Result().Header.Get("X-Ronin-Index") == "" {
 			t.Fatalf("missing index")
 		}
-		if respW.Result().Header.Get("X-Nomad-KnownLeader") != "true" {
+		if respW.Result().Header.Get("X-Ronin-KnownLeader") != "true" {
 			t.Fatalf("missing known leader")
 		}
-		if respW.Result().Header.Get("X-Nomad-LastContact") == "" {
+		if respW.Result().Header.Get("X-Ronin-LastContact") == "" {
 			t.Fatalf("missing last contact")
 		}
 
@@ -631,13 +631,13 @@ func TestHTTP_JobQuery_Payload(t *testing.T) {
 		}
 
 		// Check for the index
-		if respW.Result().Header.Get("X-Nomad-Index") == "" {
+		if respW.Result().Header.Get("X-Ronin-Index") == "" {
 			t.Fatalf("missing index")
 		}
-		if respW.Result().Header.Get("X-Nomad-KnownLeader") != "true" {
+		if respW.Result().Header.Get("X-Ronin-KnownLeader") != "true" {
 			t.Fatalf("missing known leader")
 		}
-		if respW.Result().Header.Get("X-Nomad-LastContact") == "" {
+		if respW.Result().Header.Get("X-Ronin-LastContact") == "" {
 			t.Fatalf("missing last contact")
 		}
 
@@ -718,7 +718,7 @@ func TestHTTP_JobUpdate(t *testing.T) {
 		}
 
 		// Check for the index
-		if respW.Result().Header.Get("X-Nomad-Index") == "" {
+		if respW.Result().Header.Get("X-Ronin-Index") == "" {
 			t.Fatalf("missing index")
 		}
 
@@ -803,7 +803,7 @@ func TestHTTP_JobUpdate_EvalPriority(t *testing.T) {
 				// Check the response
 				regResp := obj.(structs.JobRegisterResponse)
 				assert.NotEmpty(t, regResp.EvalID)
-				assert.NotEmpty(t, respW.Result().Header.Get("X-Nomad-Index"))
+				assert.NotEmpty(t, respW.Result().Header.Get("X-Ronin-Index"))
 
 				// Check the job is registered
 				getReq := structs.JobSpecificRequest{
@@ -915,7 +915,7 @@ func TestHTTP_JobUpdateRegion(t *testing.T) {
 				require.NotEmpty(t, dereg.EvalID)
 
 				// Check for the index
-				require.NotEmpty(t, respW.Result().Header.Get("X-Nomad-Index"), "missing index")
+				require.NotEmpty(t, respW.Result().Header.Get("X-Ronin-Index"), "missing index")
 
 				// Check the job is registered
 				getReq := structs.JobSpecificRequest{
@@ -972,7 +972,7 @@ func TestHTTP_JobDelete(t *testing.T) {
 		}
 
 		// Check for the index
-		if respW.Result().Header.Get("X-Nomad-Index") == "" {
+		if respW.Result().Header.Get("X-Ronin-Index") == "" {
 			t.Fatalf("missing index")
 		}
 
@@ -1015,7 +1015,7 @@ func TestHTTP_JobDelete(t *testing.T) {
 		}
 
 		// Check for the index
-		if respW.Result().Header.Get("X-Nomad-Index") == "" {
+		if respW.Result().Header.Get("X-Ronin-Index") == "" {
 			t.Fatalf("missing index")
 		}
 
@@ -1089,7 +1089,7 @@ func TestHTTP_JobDelete_EvalPriority(t *testing.T) {
 				// Check the response
 				regResp := obj.(structs.JobRegisterResponse)
 				assert.NotEmpty(t, regResp.EvalID)
-				assert.NotEmpty(t, respW.Result().Header.Get("X-Nomad-Index"))
+				assert.NotEmpty(t, respW.Result().Header.Get("X-Ronin-Index"))
 
 				// Check the job is registered
 				getReq := structs.JobSpecificRequest{
@@ -1127,7 +1127,7 @@ func TestHTTP_JobDelete_EvalPriority(t *testing.T) {
 				// Check the response
 				dereg := obj.(structs.JobDeregisterResponse)
 				assert.NotEmpty(t, dereg.EvalID)
-				assert.NotEmpty(t, respW.Result().Header.Get("X-Nomad-Index"))
+				assert.NotEmpty(t, respW.Result().Header.Get("X-Ronin-Index"))
 
 				// Check the evaluation that resulted from the job register.
 				evalInfoReq, err := http.NewRequest("GET", "/v1/evaluation/"+dereg.EvalID, nil)
@@ -1191,7 +1191,7 @@ func TestHTTP_Job_ScaleTaskGroup(t *testing.T) {
 		require.NotEmpty(resp.EvalID)
 
 		// Check for the index
-		require.NotEmpty(respW.Header().Get("X-Nomad-Index"))
+		require.NotEmpty(respW.Header().Get("X-Ronin-Index"))
 
 		// Check that the group count was changed
 		getReq := structs.JobSpecificRequest{
@@ -1244,7 +1244,7 @@ func TestHTTP_Job_ScaleStatus(t *testing.T) {
 		require.Equal(job.TaskGroups[0].Count, status.TaskGroups[job.TaskGroups[0].Name].Desired)
 
 		// Check for the index
-		require.NotEmpty(respW.Header().Get("X-Nomad-Index"))
+		require.NotEmpty(respW.Header().Get("X-Ronin-Index"))
 	})
 }
 
@@ -1285,7 +1285,7 @@ func TestHTTP_JobForceEvaluate(t *testing.T) {
 		}
 
 		// Check for the index
-		if respW.Result().Header.Get("X-Nomad-Index") == "" {
+		if respW.Result().Header.Get("X-Ronin-Index") == "" {
 			t.Fatalf("missing index")
 		}
 	})
@@ -1336,7 +1336,7 @@ func TestHTTP_JobEvaluate_ForceReschedule(t *testing.T) {
 		}
 
 		// Check for the index
-		if respW.Result().Header.Get("X-Nomad-Index") == "" {
+		if respW.Result().Header.Get("X-Ronin-Index") == "" {
 			t.Fatalf("missing index")
 		}
 	})
@@ -1381,13 +1381,13 @@ func TestHTTP_JobEvaluations(t *testing.T) {
 		}
 
 		// Check for the index
-		if respW.Result().Header.Get("X-Nomad-Index") == "" {
+		if respW.Result().Header.Get("X-Ronin-Index") == "" {
 			t.Fatalf("missing index")
 		}
-		if respW.Result().Header.Get("X-Nomad-KnownLeader") != "true" {
+		if respW.Result().Header.Get("X-Ronin-KnownLeader") != "true" {
 			t.Fatalf("missing known leader")
 		}
-		if respW.Result().Header.Get("X-Nomad-LastContact") == "" {
+		if respW.Result().Header.Get("X-Ronin-LastContact") == "" {
 			t.Fatalf("missing last contact")
 		}
 	})
@@ -1446,13 +1446,13 @@ func TestHTTP_JobAllocations(t *testing.T) {
 		assert.Equal(t, expectedDisplayMsg, displayMsg)
 
 		// Check for the index
-		if respW.Result().Header.Get("X-Nomad-Index") == "" {
+		if respW.Result().Header.Get("X-Ronin-Index") == "" {
 			t.Fatalf("missing index")
 		}
-		if respW.Result().Header.Get("X-Nomad-KnownLeader") != "true" {
+		if respW.Result().Header.Get("X-Ronin-KnownLeader") != "true" {
 			t.Fatalf("missing known leader")
 		}
-		if respW.Result().Header.Get("X-Nomad-LastContact") == "" {
+		if respW.Result().Header.Get("X-Ronin-LastContact") == "" {
 			t.Fatalf("missing last contact")
 		}
 	})
@@ -1496,9 +1496,9 @@ func TestHTTP_JobDeployments(t *testing.T) {
 		assert.Len(deploys, 1, "deployments")
 		assert.Equal(d.ID, deploys[0].ID, "deployment id")
 
-		assert.NotZero(respW.Result().Header.Get("X-Nomad-Index"), "missing index")
-		assert.Equal("true", respW.Result().Header.Get("X-Nomad-KnownLeader"), "missing known leader")
-		assert.NotZero(respW.Result().Header.Get("X-Nomad-LastContact"), "missing last contact")
+		assert.NotZero(respW.Result().Header.Get("X-Ronin-Index"), "missing index")
+		assert.Equal("true", respW.Result().Header.Get("X-Ronin-KnownLeader"), "missing known leader")
+		assert.NotZero(respW.Result().Header.Get("X-Ronin-LastContact"), "missing last contact")
 	})
 }
 
@@ -1539,9 +1539,9 @@ func TestHTTP_JobDeployment(t *testing.T) {
 		assert.NotNil(out, "deployment")
 		assert.Equal(d.ID, out.ID, "deployment id")
 
-		assert.NotZero(respW.Result().Header.Get("X-Nomad-Index"), "missing index")
-		assert.Equal("true", respW.Result().Header.Get("X-Nomad-KnownLeader"), "missing known leader")
-		assert.NotZero(respW.Result().Header.Get("X-Nomad-LastContact"), "missing last contact")
+		assert.NotZero(respW.Result().Header.Get("X-Ronin-Index"), "missing index")
+		assert.Equal("true", respW.Result().Header.Get("X-Ronin-KnownLeader"), "missing known leader")
+		assert.NotZero(respW.Result().Header.Get("X-Ronin-LastContact"), "missing last contact")
 	})
 }
 
@@ -1611,13 +1611,13 @@ func TestHTTP_JobVersions(t *testing.T) {
 		}
 
 		// Check for the index
-		if respW.Result().Header.Get("X-Nomad-Index") == "" {
+		if respW.Result().Header.Get("X-Ronin-Index") == "" {
 			t.Fatalf("missing index")
 		}
-		if respW.Result().Header.Get("X-Nomad-KnownLeader") != "true" {
+		if respW.Result().Header.Get("X-Ronin-KnownLeader") != "true" {
 			t.Fatalf("missing known leader")
 		}
-		if respW.Result().Header.Get("X-Nomad-LastContact") == "" {
+		if respW.Result().Header.Get("X-Ronin-LastContact") == "" {
 			t.Fatalf("missing last contact")
 		}
 	})
@@ -1697,7 +1697,7 @@ func TestHTTP_PeriodicForce(t *testing.T) {
 		}
 
 		// Check for the index
-		if respW.Result().Header.Get("X-Nomad-Index") == "" {
+		if respW.Result().Header.Get("X-Ronin-Index") == "" {
 			t.Fatalf("missing index")
 		}
 
@@ -1932,7 +1932,7 @@ func TestHTTP_JobRevert(t *testing.T) {
 		}
 
 		// Check for the index
-		if respW.Result().Header.Get("X-Nomad-Index") == "" {
+		if respW.Result().Header.Get("X-Ronin-Index") == "" {
 			t.Fatalf("missing index")
 		}
 	})
@@ -1990,7 +1990,7 @@ func TestHTTP_JobStable(t *testing.T) {
 		}
 
 		// Check for the index
-		if respW.Result().Header.Get("X-Nomad-Index") == "" {
+		if respW.Result().Header.Get("X-Ronin-Index") == "" {
 			t.Fatalf("missing index")
 		}
 	})
@@ -2068,7 +2068,7 @@ func TestJobs_ParsingWriteRequest(t *testing.T) {
 
 			req, _ := http.NewRequest("POST", "/", nil)
 			if tc.queryToken != "" {
-				req.Header.Set("X-Nomad-Token", tc.queryToken)
+				req.Header.Set("X-Ronin-Token", tc.queryToken)
 			}
 			q := req.URL.Query()
 			if tc.queryNamespace != "" {

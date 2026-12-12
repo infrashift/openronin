@@ -13,9 +13,10 @@ import (
 
 	memdb "github.com/hashicorp/go-memdb"
 	version "github.com/hashicorp/go-version"
-	"github.com/hashicorp/nomad/nomad/state"
-	"github.com/hashicorp/nomad/nomad/structs"
 	"github.com/hashicorp/serf/serf"
+	"github.com/infrashift/openronin/helper/tlsutil"
+	"github.com/infrashift/openronin/nomad/state"
+	"github.com/infrashift/openronin/nomad/structs"
 )
 
 // ensurePath is used to make sure a path exists
@@ -249,7 +250,7 @@ func validateTLSCertificateLevel(srv *Server, ctx *RPCContext, lvl tlsCertificat
 // validateLocalClientTLSCertificate checks if the provided RPC connection was
 // initiated by a client in the same region as the target server.
 func validateLocalClientTLSCertificate(srv *Server, ctx *RPCContext) error {
-	expected := fmt.Sprintf("client.%s.nomad", srv.Region())
+	expected := tlsutil.ClientName(srv.Region())
 
 	err := validateTLSCertificate(srv, ctx, expected)
 	if err != nil {
@@ -261,7 +262,7 @@ func validateLocalClientTLSCertificate(srv *Server, ctx *RPCContext) error {
 // validateLocalServerTLSCertificate checks if the provided RPC connection was
 // initiated by a server in the same region as the target server.
 func validateLocalServerTLSCertificate(srv *Server, ctx *RPCContext) error {
-	expected := fmt.Sprintf("server.%s.nomad", srv.Region())
+	expected := tlsutil.ServerName(srv.Region())
 
 	err := validateTLSCertificate(srv, ctx, expected)
 	if err != nil {

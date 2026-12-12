@@ -4,9 +4,9 @@
 package mock
 
 import (
-	"github.com/hashicorp/nomad/helper/uuid"
-	"github.com/hashicorp/nomad/nomad/structs"
-	psstructs "github.com/hashicorp/nomad/plugins/shared/structs"
+	"github.com/infrashift/openronin/helper/uuid"
+	"github.com/infrashift/openronin/nomad/structs"
+	psstructs "github.com/infrashift/openronin/plugins/shared/structs"
 )
 
 func Node() *structs.Node {
@@ -28,7 +28,7 @@ func Node() *structs.Node {
 		Attributes: map[string]string{
 			"kernel.name":        "linux",
 			"arch":               "x86",
-			"nomad.version":      "0.5.0",
+			"ronin.version":      "0.5.0",
 			"driver.exec":        "1",
 			"driver.mock_driver": "1",
 			"consul.version":     "1.11.4",

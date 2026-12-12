@@ -4,8 +4,8 @@
 package scheduler
 
 import (
-	"github.com/hashicorp/nomad/helper"
-	"github.com/hashicorp/nomad/nomad/structs"
+	"github.com/infrashift/openronin/helper"
+	"github.com/infrashift/openronin/nomad/structs"
 )
 
 const (

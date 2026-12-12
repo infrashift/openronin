@@ -55,6 +55,46 @@ change it.
 
 ### Changed
 
+- The version is now 0.1.0-dev, the version of the first OpenRonin release
+  (ADR-0017). `ronin version` shows `OpenRonin v0.1.0-dev`, not `Nomad v1.6.1`.
+- The README now describes OpenRonin, its differences from Nomad 1.6.1 and
+  its build, in ASD-STE100.
+- The TLS domain is now `ronin` (ADR-0028). Agent certificates have names such
+  as `server.global.ronin` and `client.global.ronin`. The agents refuse the old
+  `.nomad` names. Make new certificates with `ronin tls`.
+- The default CA of `ronin tls ca create` names `infrashift.io` in its subject
+  field O, `OpenRonin` in its field OU and "OpenRonin Agent CA" as its name. It
+  has no country and no address. The Nomad default named HashiCorp and its
+  office address.
+- The default names that other systems show are now `ronin` (ADR-0028):
+  - Consul: the service names `ronin` and `ronin-client`, the check names
+    such as "OpenRonin Server HTTP Check", and the `external-source` meta.
+  - Linux: the cgroup parents `ronin.slice` and `/ronin`, the bridge `ronin`,
+    the CNI network `ronin` and the iptables chain `RONIN-ADMIN`.
+  - The node attribute `ronin.bridge.hairpin_mode` and the Envoy stats tags,
+    for example `ronin.alloc_id`.
+  - Podman: the labels `com.github.infrashift.openronin.*` and the log driver
+    name `ronin`.
+  - Files: `ronin.log`, `ronin-debug-*`, `ronin-state-*.snap`,
+    `RONIN-<id>-ERROR.log` and `.ronin-mount`.
+- The text of the command line says OpenRonin and `ronin`, for example in
+  `ronin -help` and in the output of `ronin agent` (ADR-0028).
+- Metric names start with `ronin.`, for example `ronin.nomad.rpc.query`. The
+  syslog tag is `ronin` (ADR-0028).
+- The node attributes `nomad.version`, `nomad.revision` and
+  `nomad.advertise.address` are now `ronin.*`. In `fingerprint.allowlist` and
+  `fingerprint.denylist`, the fingerprinter that sets them is `ronin`.
+- Each `X-Nomad-*` HTTP header is now `X-Ronin-*`, for example
+  `X-Ronin-Token` and `X-Ronin-Index` (ADR-0028).
+- Each `NOMAD_*` environment variable is now `RONIN_*` (ADR-0028). This
+  applies to the command line, for example `RONIN_ADDR` and `RONIN_TOKEN`. It
+  also applies to the task environment, for example `RONIN_ALLOC_DIR`, to
+  `${RONIN_envoy_version}` and to the `RONIN_VAR_*` job variables.
+- The binary of the agent and the command line is `ronin`. The tests look for
+  `ronin`, not `nomad` (ADR-0028).
+- The Go module path is `github.com/infrashift/openronin`. The `api` module is
+  `github.com/infrashift/openronin/api` (ADR-0028).
+
 - Podman driver: with rootful Podman, each container gets its own user
   namespace (`userns = "auto"`) by default. Root in the container is then not
   root on the host. Each node needs ranges for the `containers` user in

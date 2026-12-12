@@ -5,10 +5,10 @@ package podman
 import (
 	"testing"
 
-	"github.com/hashicorp/nomad/ci"
-	"github.com/hashicorp/nomad/drivers/podman/api"
-	"github.com/hashicorp/nomad/helper/pluginutils/hclutils"
-	"github.com/hashicorp/nomad/plugins/drivers"
+	"github.com/infrashift/openronin/ci"
+	"github.com/infrashift/openronin/drivers/podman/api"
+	"github.com/infrashift/openronin/helper/pluginutils/hclutils"
+	"github.com/infrashift/openronin/plugins/drivers"
 	"github.com/shoenig/test/must"
 )
 

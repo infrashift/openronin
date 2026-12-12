@@ -6,8 +6,8 @@ package mock
 import (
 	"math/rand"
 
-	"github.com/hashicorp/nomad/helper/uuid"
-	"github.com/hashicorp/nomad/nomad/structs"
+	"github.com/infrashift/openronin/helper/uuid"
+	"github.com/infrashift/openronin/nomad/structs"
 )
 
 // The group network of Alloc.

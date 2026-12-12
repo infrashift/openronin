@@ -8,8 +8,8 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/hashicorp/nomad/api"
-	"github.com/hashicorp/nomad/api/contexts"
+	"github.com/infrashift/openronin/api"
+	"github.com/infrashift/openronin/api/contexts"
 	"github.com/posener/complete"
 )
 
@@ -19,8 +19,8 @@ type JobStopCommand struct {
 
 func (c *JobStopCommand) Help() string {
 	helpText := `
-Usage: nomad job stop [options] <job>
-Alias: nomad stop
+Usage: ronin job stop [options] <job>
+Alias: ronin stop
 
   Stop an existing job. This command is used to signal allocations to shut
   down for the given job ID. Upon successful deregistration, an interactive

@@ -15,11 +15,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/hashicorp/nomad/api"
-	"github.com/hashicorp/nomad/ci"
-	"github.com/hashicorp/nomad/client/testutil"
-	"github.com/hashicorp/nomad/helper/flatmap"
-	"github.com/hashicorp/nomad/helper/pointer"
+	"github.com/infrashift/openronin/api"
+	"github.com/infrashift/openronin/ci"
+	"github.com/infrashift/openronin/client/testutil"
+	"github.com/infrashift/openronin/helper/flatmap"
+	"github.com/infrashift/openronin/helper/pointer"
 	"github.com/kr/pretty"
 	"github.com/mitchellh/cli"
 	"github.com/shoenig/test/must"
@@ -302,7 +302,7 @@ job "example" {
   datacenters = ["${var.var1}", "${var.var2}", "${var.var3}", "${var.var4}"]
 }
 `
-	t.Setenv("NOMAD_VAR_var4", "from-envvar")
+	t.Setenv("RONIN_VAR_var4", "from-envvar")
 
 	cliArgs := []string{`var2=from-cli`}
 	fileVars := `var3 = "from-varfile"`
@@ -352,7 +352,7 @@ job "example" {
 }
 `
 
-	t.Setenv("NOMAD_VAR_var4", "from-envvar")
+	t.Setenv("RONIN_VAR_var4", "from-envvar")
 
 	// Both the CLI and var file contain variables that are not used with the
 	// template and therefore would error, if hcl2-strict was true.

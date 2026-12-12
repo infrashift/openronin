@@ -6,7 +6,7 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/hashicorp/nomad/client/logmon/helper"
+	"github.com/infrashift/openronin/client/logmon/helper"
 )
 
 // init runs the log helper when argument 0 is helper.Name. Then a binary that

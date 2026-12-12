@@ -7,8 +7,8 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/hashicorp/nomad/helper/uuid"
-	psstructs "github.com/hashicorp/nomad/plugins/shared/structs"
+	"github.com/infrashift/openronin/helper/uuid"
+	psstructs "github.com/infrashift/openronin/plugins/shared/structs"
 )
 
 // NodeResourcesToAllocatedResources converts a node resources to an allocated
@@ -45,7 +45,7 @@ func MockNode() *Node {
 		Attributes: map[string]string{
 			"kernel.name":        "linux",
 			"arch":               "x86",
-			"nomad.version":      "1.0.0",
+			"ronin.version":      "1.0.0",
 			"driver.exec":        "1",
 			"driver.mock_driver": "1",
 		},

@@ -20,38 +20,38 @@ import (
 	consulapi "github.com/hashicorp/consul/api"
 	hclog "github.com/hashicorp/go-hclog"
 	multierror "github.com/hashicorp/go-multierror"
-	"github.com/hashicorp/nomad/client/allocdir"
-	"github.com/hashicorp/nomad/client/allocrunner"
-	"github.com/hashicorp/nomad/client/allocrunner/interfaces"
-	arstate "github.com/hashicorp/nomad/client/allocrunner/state"
-	"github.com/hashicorp/nomad/client/allocrunner/taskrunner/getter"
-	"github.com/hashicorp/nomad/client/allocwatcher"
-	"github.com/hashicorp/nomad/client/config"
-	consulApi "github.com/hashicorp/nomad/client/consul"
-	"github.com/hashicorp/nomad/client/devicemanager"
-	"github.com/hashicorp/nomad/client/fingerprint"
-	cinterfaces "github.com/hashicorp/nomad/client/interfaces"
-	"github.com/hashicorp/nomad/client/lib/cgutil"
-	"github.com/hashicorp/nomad/client/pluginmanager"
-	"github.com/hashicorp/nomad/client/pluginmanager/drivermanager"
-	"github.com/hashicorp/nomad/client/servers"
-	"github.com/hashicorp/nomad/client/serviceregistration"
-	"github.com/hashicorp/nomad/client/state"
-	"github.com/hashicorp/nomad/client/stats"
-	cstructs "github.com/hashicorp/nomad/client/structs"
-	"github.com/hashicorp/nomad/client/vaultclient"
-	"github.com/hashicorp/nomad/command/agent/consul"
-	"github.com/hashicorp/nomad/helper"
-	"github.com/hashicorp/nomad/helper/envoy"
-	"github.com/hashicorp/nomad/helper/pointer"
-	"github.com/hashicorp/nomad/helper/pool"
-	hstats "github.com/hashicorp/nomad/helper/stats"
-	"github.com/hashicorp/nomad/helper/tlsutil"
-	"github.com/hashicorp/nomad/helper/uuid"
-	"github.com/hashicorp/nomad/nomad/structs"
-	nconfig "github.com/hashicorp/nomad/nomad/structs/config"
-	"github.com/hashicorp/nomad/plugins/device"
 	vaultapi "github.com/hashicorp/vault/api"
+	"github.com/infrashift/openronin/client/allocdir"
+	"github.com/infrashift/openronin/client/allocrunner"
+	"github.com/infrashift/openronin/client/allocrunner/interfaces"
+	arstate "github.com/infrashift/openronin/client/allocrunner/state"
+	"github.com/infrashift/openronin/client/allocrunner/taskrunner/getter"
+	"github.com/infrashift/openronin/client/allocwatcher"
+	"github.com/infrashift/openronin/client/config"
+	consulApi "github.com/infrashift/openronin/client/consul"
+	"github.com/infrashift/openronin/client/devicemanager"
+	"github.com/infrashift/openronin/client/fingerprint"
+	cinterfaces "github.com/infrashift/openronin/client/interfaces"
+	"github.com/infrashift/openronin/client/lib/cgutil"
+	"github.com/infrashift/openronin/client/pluginmanager"
+	"github.com/infrashift/openronin/client/pluginmanager/drivermanager"
+	"github.com/infrashift/openronin/client/servers"
+	"github.com/infrashift/openronin/client/serviceregistration"
+	"github.com/infrashift/openronin/client/state"
+	"github.com/infrashift/openronin/client/stats"
+	cstructs "github.com/infrashift/openronin/client/structs"
+	"github.com/infrashift/openronin/client/vaultclient"
+	"github.com/infrashift/openronin/command/agent/consul"
+	"github.com/infrashift/openronin/helper"
+	"github.com/infrashift/openronin/helper/envoy"
+	"github.com/infrashift/openronin/helper/pointer"
+	"github.com/infrashift/openronin/helper/pool"
+	hstats "github.com/infrashift/openronin/helper/stats"
+	"github.com/infrashift/openronin/helper/tlsutil"
+	"github.com/infrashift/openronin/helper/uuid"
+	"github.com/infrashift/openronin/nomad/structs"
+	nconfig "github.com/infrashift/openronin/nomad/structs/config"
+	"github.com/infrashift/openronin/plugins/device"
 	"github.com/shirou/gopsutil/v3/host"
 	"golang.org/x/exp/maps"
 )
@@ -550,7 +550,7 @@ func (c *Client) init() error {
 
 	} else {
 		// Otherwise make a temp directory to use.
-		p, err := os.MkdirTemp("", "NomadClient")
+		p, err := os.MkdirTemp("", "RoninClient")
 		if err != nil {
 			return fmt.Errorf("failed creating temporary directory for the StateDir: %v", err)
 		}
@@ -586,7 +586,7 @@ func (c *Client) init() error {
 		}
 	} else {
 		// Otherwise make a temp directory to use.
-		p, err := os.MkdirTemp("", "NomadClient")
+		p, err := os.MkdirTemp("", "RoninClient")
 		if err != nil {
 			return fmt.Errorf("failed creating temporary directory for the AllocDir: %v", err)
 		}

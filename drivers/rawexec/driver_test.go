@@ -14,18 +14,18 @@ import (
 	"testing"
 	"time"
 
-	"github.com/hashicorp/nomad/ci"
-	"github.com/hashicorp/nomad/client/lib/cgutil"
-	ctestutil "github.com/hashicorp/nomad/client/testutil"
-	"github.com/hashicorp/nomad/helper/pluginutils/hclutils"
-	"github.com/hashicorp/nomad/helper/testlog"
-	"github.com/hashicorp/nomad/helper/testtask"
-	"github.com/hashicorp/nomad/helper/uuid"
-	basePlug "github.com/hashicorp/nomad/plugins/base"
-	"github.com/hashicorp/nomad/plugins/drivers"
-	dtestutil "github.com/hashicorp/nomad/plugins/drivers/testutils"
-	pstructs "github.com/hashicorp/nomad/plugins/shared/structs"
-	"github.com/hashicorp/nomad/testutil"
+	"github.com/infrashift/openronin/ci"
+	"github.com/infrashift/openronin/client/lib/cgutil"
+	ctestutil "github.com/infrashift/openronin/client/testutil"
+	"github.com/infrashift/openronin/helper/pluginutils/hclutils"
+	"github.com/infrashift/openronin/helper/testlog"
+	"github.com/infrashift/openronin/helper/testtask"
+	"github.com/infrashift/openronin/helper/uuid"
+	basePlug "github.com/infrashift/openronin/plugins/base"
+	"github.com/infrashift/openronin/plugins/drivers"
+	dtestutil "github.com/infrashift/openronin/plugins/drivers/testutils"
+	pstructs "github.com/infrashift/openronin/plugins/shared/structs"
+	"github.com/infrashift/openronin/testutil"
 	"github.com/stretchr/testify/require"
 )
 
@@ -36,7 +36,7 @@ func defaultEnv() map[string]string {
 		// normally the taskenv.Builder will set this automatically from the
 		// Node object which gets created via Client configuration, but none of
 		// that exists in the test harness so just set it here.
-		m["NOMAD_PARENT_CGROUP"] = "nomad.slice"
+		m["RONIN_PARENT_CGROUP"] = "ronin.slice"
 	}
 	return m
 }
@@ -456,7 +456,7 @@ func TestRawExecDriver_ParentCgroup(t *testing.T) {
 		ID:      uuid.Generate(),
 		Name:    "sleep",
 		Env: map[string]string{
-			"NOMAD_PARENT_CGROUP": "custom.slice",
+			"RONIN_PARENT_CGROUP": "custom.slice",
 		},
 	}
 

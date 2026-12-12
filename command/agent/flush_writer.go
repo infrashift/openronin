@@ -6,7 +6,7 @@ import (
 	"errors"
 	"net/http"
 
-	"github.com/hashicorp/nomad/helper/assert"
+	"github.com/infrashift/openronin/helper/assert"
 )
 
 // flushWriter writes to an HTTP response and flushes the response after

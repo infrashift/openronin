@@ -6,11 +6,11 @@ package fingerprint
 import (
 	"testing"
 
-	"github.com/hashicorp/nomad/ci"
-	"github.com/hashicorp/nomad/client/config"
-	"github.com/hashicorp/nomad/helper/testlog"
-	"github.com/hashicorp/nomad/nomad/structs"
-	"github.com/hashicorp/nomad/version"
+	"github.com/infrashift/openronin/ci"
+	"github.com/infrashift/openronin/client/config"
+	"github.com/infrashift/openronin/helper/testlog"
+	"github.com/infrashift/openronin/nomad/structs"
+	"github.com/infrashift/openronin/version"
 )
 
 func TestNomadFingerprint(t *testing.T) {
@@ -47,15 +47,15 @@ func TestNomadFingerprint(t *testing.T) {
 		t.Fatalf("should apply")
 	}
 
-	if response.Attributes["nomad.version"] != v {
+	if response.Attributes["ronin.version"] != v {
 		t.Fatalf("incorrect version")
 	}
 
-	if response.Attributes["nomad.revision"] != r {
+	if response.Attributes["ronin.revision"] != r {
 		t.Fatalf("incorrect revision")
 	}
 
-	if response.Attributes["nomad.advertise.address"] != h {
+	if response.Attributes["ronin.advertise.address"] != h {
 		t.Fatalf("incorrect advertise address")
 	}
 }

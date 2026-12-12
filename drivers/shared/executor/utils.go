@@ -11,10 +11,10 @@ import (
 	"os"
 
 	hclog "github.com/hashicorp/go-hclog"
-	"github.com/hashicorp/nomad/client/lib/helperproc"
-	"github.com/hashicorp/nomad/drivers/shared/executor/taskexec"
-	"github.com/hashicorp/nomad/helper/assert"
-	"github.com/hashicorp/nomad/helper/stats"
+	"github.com/infrashift/openronin/client/lib/helperproc"
+	"github.com/infrashift/openronin/drivers/shared/executor/taskexec"
+	"github.com/infrashift/openronin/helper/assert"
+	"github.com/infrashift/openronin/helper/stats"
 )
 
 // socketIDBytes is the number of random bytes in the socket name of a helper.

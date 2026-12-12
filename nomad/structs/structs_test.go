@@ -14,9 +14,9 @@ import (
 
 	"github.com/hashicorp/consul/api"
 	"github.com/hashicorp/go-multierror"
-	"github.com/hashicorp/nomad/ci"
-	"github.com/hashicorp/nomad/helper/pointer"
-	"github.com/hashicorp/nomad/helper/uuid"
+	"github.com/infrashift/openronin/ci"
+	"github.com/infrashift/openronin/helper/pointer"
+	"github.com/infrashift/openronin/helper/uuid"
 	"github.com/kr/pretty"
 	"github.com/shoenig/test/must"
 	"github.com/stretchr/testify/assert"
@@ -3386,7 +3386,7 @@ func TestInvalidServiceCheck(t *testing.T) {
 	}
 
 	s = Service{
-		Name:      "my-service-${NOMAD_META_FOO}",
+		Name:      "my-service-${RONIN_META_FOO}",
 		Provider:  "consul",
 		PortLabel: "bar",
 	}
@@ -3395,7 +3395,7 @@ func TestInvalidServiceCheck(t *testing.T) {
 	}
 
 	s = Service{
-		Name:      "my_service-${NOMAD_META_FOO}",
+		Name:      "my_service-${RONIN_META_FOO}",
 		Provider:  "consul",
 		PortLabel: "bar",
 	}
@@ -6350,7 +6350,7 @@ func TestNode_Copy(t *testing.T) {
 		Attributes: map[string]string{
 			"kernel.name":        "linux",
 			"arch":               "x86",
-			"nomad.version":      "0.5.0",
+			"ronin.version":      "0.5.0",
 			"driver.exec":        "1",
 			"driver.mock_driver": "1",
 		},

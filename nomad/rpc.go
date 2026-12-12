@@ -22,13 +22,14 @@ import (
 	log "github.com/hashicorp/go-hclog"
 	memdb "github.com/hashicorp/go-memdb"
 	"github.com/hashicorp/go-msgpack/codec"
-	"github.com/hashicorp/nomad/helper"
-	"github.com/hashicorp/nomad/helper/pool"
-	"github.com/hashicorp/nomad/nomad/state"
-	"github.com/hashicorp/nomad/nomad/structs"
-	"github.com/hashicorp/nomad/nomad/structs/config"
 	"github.com/hashicorp/raft"
 	"github.com/hashicorp/yamux"
+	"github.com/infrashift/openronin/helper"
+	"github.com/infrashift/openronin/helper/pool"
+	"github.com/infrashift/openronin/helper/tlsutil"
+	"github.com/infrashift/openronin/nomad/state"
+	"github.com/infrashift/openronin/nomad/structs"
+	"github.com/infrashift/openronin/nomad/structs/config"
 )
 
 const (
@@ -888,8 +889,8 @@ func (r *rpcHandler) validateRaftTLS(rpcCtx *RPCContext) error {
 		return nil
 	}
 
-	// check that `server.<region>.nomad` is present in cert
-	expected := "server." + r.Region() + ".nomad"
+	// check that `server.<region>.ronin` is present in cert
+	expected := tlsutil.ServerName(r.Region())
 	err := rpcCtx.ValidateCertificateForName(expected)
 	if err != nil {
 		cert := rpcCtx.Certificate()

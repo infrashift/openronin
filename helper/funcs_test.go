@@ -252,7 +252,7 @@ func TestCleanEnvVar(t *testing.T) {
 }
 
 func BenchmarkCleanEnvVar(b *testing.B) {
-	in := "NOMAD_ADDR_redis-cache"
+	in := "RONIN_ADDR_redis-cache"
 	replacement := byte('_')
 	b.SetBytes(int64(len(in)))
 	b.ReportAllocs()

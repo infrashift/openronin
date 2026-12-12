@@ -12,15 +12,15 @@ import (
 
 	"github.com/hashicorp/consul/api"
 	"github.com/hashicorp/go-hclog"
-	"github.com/hashicorp/nomad/ci"
-	"github.com/hashicorp/nomad/client/allocrunner/taskrunner/interfaces"
-	"github.com/hashicorp/nomad/client/serviceregistration"
-	regMock "github.com/hashicorp/nomad/client/serviceregistration/mock"
-	"github.com/hashicorp/nomad/client/taskenv"
-	agentconsul "github.com/hashicorp/nomad/command/agent/consul"
-	"github.com/hashicorp/nomad/helper/testlog"
-	"github.com/hashicorp/nomad/nomad/mock"
-	"github.com/hashicorp/nomad/nomad/structs"
+	"github.com/infrashift/openronin/ci"
+	"github.com/infrashift/openronin/client/allocrunner/taskrunner/interfaces"
+	"github.com/infrashift/openronin/client/serviceregistration"
+	regMock "github.com/infrashift/openronin/client/serviceregistration/mock"
+	"github.com/infrashift/openronin/client/taskenv"
+	agentconsul "github.com/infrashift/openronin/command/agent/consul"
+	"github.com/infrashift/openronin/helper/testlog"
+	"github.com/infrashift/openronin/nomad/mock"
+	"github.com/infrashift/openronin/nomad/structs"
 	"github.com/shoenig/test/must"
 	"github.com/stretchr/testify/require"
 )
@@ -246,8 +246,8 @@ func TestScript_TaskEnvInterpolation(t *testing.T) {
 	alloc := mock.ConnectAlloc()
 	task := alloc.Job.TaskGroups[0].Tasks[0]
 
-	task.Services[0].Name = "${NOMAD_JOB_NAME}-${TASK}-${SVC_NAME}"
-	task.Services[0].Checks[0].Name = "${NOMAD_JOB_NAME}-${SVC_NAME}-check"
+	task.Services[0].Name = "${RONIN_JOB_NAME}-${TASK}-${SVC_NAME}"
+	task.Services[0].Checks[0].Name = "${RONIN_JOB_NAME}-${SVC_NAME}-check"
 	alloc.Job.Canonicalize() // need to re-canonicalize b/c the mock already did it
 
 	env := taskenv.NewBuilder(mock.Node(), alloc, task, "global").SetHookEnv(

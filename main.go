@@ -16,13 +16,13 @@ import (
 	// into their command logic. This is because they are run as separate
 	// processes along side of a task. By early importing them we can avoid
 	// additional code being imported and thus reserving memory.
-	_ "github.com/hashicorp/nomad/client/allocrunner/taskrunner/getter"
-	_ "github.com/hashicorp/nomad/client/logmon"
-	_ "github.com/hashicorp/nomad/drivers/shared/executor"
+	_ "github.com/infrashift/openronin/client/allocrunner/taskrunner/getter"
+	_ "github.com/infrashift/openronin/client/logmon"
+	_ "github.com/infrashift/openronin/drivers/shared/executor"
 
 	// Don't move any other code imports above the import block above!
-	"github.com/hashicorp/nomad/command"
-	"github.com/hashicorp/nomad/version"
+	"github.com/infrashift/openronin/command"
+	"github.com/infrashift/openronin/version"
 	"github.com/mitchellh/cli"
 )
 
@@ -91,7 +91,7 @@ func Run(args []string) int {
 
 	commands := command.Commands(metaPtr, agentUi)
 	cli := &cli.CLI{
-		Name:                       "nomad",
+		Name:                       "ronin",
 		Version:                    version.GetVersion().FullVersionNumber(true),
 		Args:                       args,
 		Commands:                   commands,
@@ -99,7 +99,7 @@ func Run(args []string) int {
 		Autocomplete:               true,
 		AutocompleteNoDefaultFlags: true,
 		HelpFunc: groupedHelpFunc(
-			cli.BasicHelpFunc("nomad"),
+			cli.BasicHelpFunc("ronin"),
 		),
 		HelpWriter: os.Stdout,
 	}
@@ -116,10 +116,11 @@ func Run(args []string) int {
 func groupedHelpFunc(f cli.HelpFunc) cli.HelpFunc {
 	return func(commands map[string]cli.CommandFactory) string {
 		var b bytes.Buffer
+		// The two first lines have no tabs, so they go before the output of
+		// the tab writer.
+		b.WriteString("Usage: ronin [-version] [-help] [-autocomplete-(un)install] <command> [args]\n\n")
+		b.WriteString("Common commands:\n")
 		tw := tabwriter.NewWriter(&b, 0, 2, 6, ' ', 0)
-
-		fmt.Fprintf(tw, "Usage: nomad [-version] [-help] [-autocomplete-(un)install] <command> [args]\n\n")
-		fmt.Fprintf(tw, "Common commands:\n")
 		for _, v := range commonCommands {
 			printCommand(tw, v, commands[v])
 		}

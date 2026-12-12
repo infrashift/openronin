@@ -7,7 +7,7 @@ import (
 	"fmt"
 	"testing"
 
-	"github.com/hashicorp/nomad/helper/pointer"
+	"github.com/infrashift/openronin/helper/pointer"
 	"github.com/stretchr/testify/require"
 )
 

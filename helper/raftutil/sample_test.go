@@ -6,9 +6,9 @@ package raftutil
 import (
 	"testing"
 
-	"github.com/hashicorp/nomad/helper/uuid"
-	"github.com/hashicorp/nomad/nomad/structs"
-	"github.com/hashicorp/nomad/scheduler"
+	"github.com/infrashift/openronin/helper/uuid"
+	"github.com/infrashift/openronin/nomad/structs"
+	"github.com/infrashift/openronin/scheduler"
 	"github.com/kr/pretty"
 	"github.com/stretchr/testify/require"
 )

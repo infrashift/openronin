@@ -4,7 +4,7 @@
 package command
 
 import (
-	"github.com/hashicorp/nomad/version"
+	"github.com/infrashift/openronin/version"
 	"github.com/mitchellh/cli"
 )
 
@@ -26,5 +26,5 @@ func (c *VersionCommand) Run(_ []string) int {
 }
 
 func (c *VersionCommand) Synopsis() string {
-	return "Prints the Nomad version"
+	return "Prints the OpenRonin version"
 }

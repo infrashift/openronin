@@ -18,11 +18,11 @@ for group in "$@"; do
   done
 done
 
-# testutil.NewTestServer runs the "nomad" binary that it finds on PATH. The
+# testutil.NewTestServer runs the "ronin" binary that it finds on PATH. The
 # Consul and Vault tests run "consul" and "vault" from PATH. Put the binary of
 # this tree and the pinned test servers first, so that the tests never run a
 # different build.
-[[ -x bin/nomad ]] || { echo "bin/nomad is missing: run 'zmake dev' first" >&2; exit 2; }
+[[ -x bin/ronin ]] || { echo "bin/ronin is missing: run 'zmake dev' first" >&2; exit 2; }
 export PATH="$root/bin:${TOOLS:-$root/.tools}/bin:$PATH"
 
 # ci.Parallel runs a test in parallel only when CI is not true. Nomad 1.6.1

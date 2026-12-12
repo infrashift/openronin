@@ -11,11 +11,11 @@ import (
 	"time"
 
 	hclog "github.com/hashicorp/go-hclog"
-	arstate "github.com/hashicorp/nomad/client/allocrunner/state"
-	trstate "github.com/hashicorp/nomad/client/allocrunner/taskrunner/state"
-	cstructs "github.com/hashicorp/nomad/client/structs"
-	"github.com/hashicorp/nomad/helper/boltdd"
-	"github.com/hashicorp/nomad/nomad/structs"
+	arstate "github.com/infrashift/openronin/client/allocrunner/state"
+	trstate "github.com/infrashift/openronin/client/allocrunner/taskrunner/state"
+	cstructs "github.com/infrashift/openronin/client/structs"
+	"github.com/infrashift/openronin/helper/boltdd"
+	"github.com/infrashift/openronin/nomad/structs"
 	"go.etcd.io/bbolt"
 )
 

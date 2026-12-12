@@ -14,7 +14,7 @@ import (
 	"strings"
 
 	"github.com/hashicorp/go-set"
-	"github.com/hashicorp/nomad/acl"
+	"github.com/infrashift/openronin/acl"
 	"golang.org/x/crypto/blake2b"
 )
 

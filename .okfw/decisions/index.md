@@ -31,4 +31,5 @@
 * [ADR-0025: Release only tar.gz archives](adr-0025-release-only-tar-gz-archives--01a261022583.md) - Each release has tar.gz archives for amd64 and arm64 and a checksum file, and no Linux packages.
 * [ADR-0026: Use the OpenBao client module](adr-0026-use-the-openbao-client-module--01a261216ab3.md) - Phase 4 replaces the Vault client module with the OpenBao client module, which reads BAO_ variables first.
 * [ADR-0027: Agent logs use log/slog](adr-0027-agent-logs-use-log-slog--01a2631732b0.md) - Phase 4b moves the agent code from hclog to log/slog, with an adapter for the dependencies that need hclog.
+* [ADR-0028: Scope of the rename to OpenRonin](adr-0028-scope-of-the-rename-to-openronin--01a26847cee3.md) - Phase 3 renames the module, binary, environment variables, headers, metric prefix and text to OpenRonin, in steps.
 

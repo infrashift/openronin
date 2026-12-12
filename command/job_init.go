@@ -8,7 +8,7 @@ import (
 	"os"
 	"strings"
 
-	"github.com/hashicorp/nomad/command/asset"
+	"github.com/infrashift/openronin/command/asset"
 	"github.com/posener/complete"
 )
 
@@ -26,8 +26,8 @@ type JobInitCommand struct {
 
 func (c *JobInitCommand) Help() string {
 	helpText := `
-Usage: nomad job init <filename>
-Alias: nomad init <filename>
+Usage: ronin job init <filename>
+Alias: ronin init <filename>
 
   Creates an example job file that can be used as a starting point to customize
   further. If no filename is given, the default of "example.nomad.hcl" will be used.

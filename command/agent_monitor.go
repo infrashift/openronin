@@ -13,7 +13,7 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/hashicorp/nomad/api"
+	"github.com/infrashift/openronin/api"
 	"github.com/mitchellh/cli"
 )
 
@@ -23,10 +23,10 @@ type MonitorCommand struct {
 
 func (c *MonitorCommand) Help() string {
 	helpText := `
-Usage: nomad monitor [options]
+Usage: ronin monitor [options]
 
-  Stream log messages of a nomad agent. The monitor command lets you
-  listen for log levels that may be filtered out of the Nomad agent. For
+  Stream log messages of a ronin agent. The monitor command lets you
+  listen for log levels that may be filtered out of the OpenRonin agent. For
   example your agent may only be logging at INFO level, but with the monitor
   command you can set -log-level DEBUG
 
@@ -55,7 +55,7 @@ Monitor Specific Options:
 }
 
 func (c *MonitorCommand) Synopsis() string {
-	return "Stream logs from a Nomad agent"
+	return "Stream logs from an OpenRonin agent"
 }
 
 func (c *MonitorCommand) Name() string { return "monitor" }

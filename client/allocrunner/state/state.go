@@ -6,7 +6,7 @@ package state
 import (
 	"time"
 
-	"github.com/hashicorp/nomad/nomad/structs"
+	"github.com/infrashift/openronin/nomad/structs"
 )
 
 // State captures the state of the allocation runner.

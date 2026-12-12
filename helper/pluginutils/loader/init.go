@@ -10,10 +10,10 @@ import (
 
 	multierror "github.com/hashicorp/go-multierror"
 	version "github.com/hashicorp/go-version"
-	"github.com/hashicorp/nomad/helper/pluginutils/hclspecutils"
-	"github.com/hashicorp/nomad/helper/pluginutils/hclutils"
-	"github.com/hashicorp/nomad/nomad/structs/config"
-	"github.com/hashicorp/nomad/plugins/base"
+	"github.com/infrashift/openronin/helper/pluginutils/hclspecutils"
+	"github.com/infrashift/openronin/helper/pluginutils/hclutils"
+	"github.com/infrashift/openronin/nomad/structs/config"
+	"github.com/infrashift/openronin/plugins/base"
 	"github.com/zclconf/go-cty/cty/msgpack"
 )
 

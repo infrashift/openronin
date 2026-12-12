@@ -19,7 +19,7 @@ type OperatorGossipKeyringRemoveCommand struct {
 
 func (c *OperatorGossipKeyringRemoveCommand) Help() string {
 	helpText := `
-Usage: nomad operator gossip keyring remove [options] <key>
+Usage: ronin operator gossip keyring remove [options] <key>
 
   Remove the given key from the cluster. This operation may only be performed
   on keys which are not currently the primary key.
@@ -76,7 +76,7 @@ func (c *OperatorGossipKeyringRemoveCommand) Run(args []string) int {
 
 	client, err := c.Meta.Client()
 	if err != nil {
-		c.Ui.Error(fmt.Sprintf("Error creating nomad cli client: %s", err))
+		c.Ui.Error(fmt.Sprintf("Error creating ronin cli client: %s", err))
 		return 1
 	}
 

@@ -4,7 +4,7 @@
 package api
 
 import (
-	"github.com/hashicorp/nomad/api/contexts"
+	"github.com/infrashift/openronin/api/contexts"
 )
 
 type Search struct {

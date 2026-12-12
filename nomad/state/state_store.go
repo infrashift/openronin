@@ -17,10 +17,10 @@ import (
 	"github.com/hashicorp/go-memdb"
 	"github.com/hashicorp/go-multierror"
 	"github.com/hashicorp/go-set"
-	"github.com/hashicorp/nomad/helper/pointer"
-	"github.com/hashicorp/nomad/lib/lang"
-	"github.com/hashicorp/nomad/nomad/stream"
-	"github.com/hashicorp/nomad/nomad/structs"
+	"github.com/infrashift/openronin/helper/pointer"
+	"github.com/infrashift/openronin/lib/lang"
+	"github.com/infrashift/openronin/nomad/stream"
+	"github.com/infrashift/openronin/nomad/structs"
 	"golang.org/x/exp/slices"
 )
 

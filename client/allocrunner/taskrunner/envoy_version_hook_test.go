@@ -8,15 +8,15 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/hashicorp/nomad/ci"
-	"github.com/hashicorp/nomad/client/allocdir"
-	ifs "github.com/hashicorp/nomad/client/allocrunner/interfaces"
-	"github.com/hashicorp/nomad/client/taskenv"
-	"github.com/hashicorp/nomad/command/agent/consul"
-	"github.com/hashicorp/nomad/helper/envoy"
-	"github.com/hashicorp/nomad/helper/testlog"
-	"github.com/hashicorp/nomad/nomad/mock"
-	"github.com/hashicorp/nomad/nomad/structs"
+	"github.com/infrashift/openronin/ci"
+	"github.com/infrashift/openronin/client/allocdir"
+	ifs "github.com/infrashift/openronin/client/allocrunner/interfaces"
+	"github.com/infrashift/openronin/client/taskenv"
+	"github.com/infrashift/openronin/command/agent/consul"
+	"github.com/infrashift/openronin/helper/envoy"
+	"github.com/infrashift/openronin/helper/testlog"
+	"github.com/infrashift/openronin/nomad/mock"
+	"github.com/infrashift/openronin/nomad/structs"
 	"github.com/shoenig/test/must"
 )
 
@@ -99,7 +99,7 @@ func TestEnvoyVersionHook_tweakImage(t *testing.T) {
 	})
 
 	t.Run("custom image", func(t *testing.T) {
-		custom := "custom-${NOMAD_envoy_version}/envoy:${NOMAD_envoy_version}"
+		custom := "custom-${RONIN_envoy_version}/envoy:${RONIN_envoy_version}"
 		result, err := (*envoyVersionHook)(nil).tweakImage(custom, map[string][]string{
 			"envoy": {"1.15.0", "1.14.4", "1.13.4", "1.12.6"},
 		})
@@ -202,7 +202,7 @@ func TestEnvoyVersionHook_skip(t *testing.T) {
 				Driver: "docker",
 				Kind:   structs.NewTaskKind(structs.ConnectProxyPrefix, "task"),
 				Config: map[string]interface{}{
-					"image": "custom/envoy:v${NOMAD_envoy_version}",
+					"image": "custom/envoy:v${RONIN_envoy_version}",
 				},
 			},
 		})
@@ -272,7 +272,7 @@ func TestTaskRunner_EnvoyVersionHook_Prestart_custom(t *testing.T) {
 	alloc := mock.ConnectAlloc()
 	alloc.Job.TaskGroups[0].Tasks[0] = mock.ConnectSidecarTask()
 	alloc.Job.TaskGroups[0].Tasks[0].Driver = "podman"
-	alloc.Job.TaskGroups[0].Tasks[0].Config["image"] = "custom-${NOMAD_envoy_version}:latest"
+	alloc.Job.TaskGroups[0].Tasks[0].Config["image"] = "custom-${RONIN_envoy_version}:latest"
 	allocDir, cleanupDir := allocdir.TestAllocDir(t, logger, "EnvoyVersionHook", alloc.ID)
 	defer cleanupDir()
 

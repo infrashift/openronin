@@ -20,16 +20,18 @@ import (
 	"github.com/hashicorp/consul/api"
 	"github.com/hashicorp/go-multierror"
 	"github.com/hashicorp/go-set"
-	"github.com/hashicorp/nomad/helper"
-	"github.com/hashicorp/nomad/helper/args"
-	"github.com/hashicorp/nomad/helper/pointer"
+	"github.com/infrashift/openronin/helper"
+	"github.com/infrashift/openronin/helper/args"
+	"github.com/infrashift/openronin/helper/pointer"
 	"github.com/mitchellh/copystructure"
 	"golang.org/x/exp/maps"
 	"golang.org/x/exp/slices"
 )
 
 const (
-	EnvoyBootstrapPath = "${NOMAD_SECRETS_DIR}/envoy_bootstrap.json"
+	// EnvoyBootstrapPath is the path of the Envoy bootstrap file in the
+	// secrets directory of a task.
+	EnvoyBootstrapPath = "${RONIN_SECRETS_DIR}/envoy_bootstrap.json"
 
 	ServiceCheckHTTP   = "http"
 	ServiceCheckTCP    = "tcp"

@@ -5,6 +5,9 @@
 # tool writes the patch: the lines that changed after the fork commit, the
 # lines that changed after the import of each path in .lint-import, and all
 # Go files under each path in .lint-clean.
+#
+# --allow-serial-runners waits for the lock of a golangci-lint run in another
+# workspace. Without it, that run makes this gate fail.
 set -euo pipefail
 
 root="$(git rev-parse --show-toplevel)"
@@ -25,7 +28,7 @@ patch="$root/$report_dir/golangci-new.patch"
 status=0
 for mod in . api tools; do
   echo "==> golangci-lint: module $mod"
-  (cd "$mod" && PATH="$go_bin_dir:$PATH" "$gl_cmd" run --config "$root/.golangci.yml" \
+  (cd "$mod" && PATH="$go_bin_dir:$PATH" "$gl_cmd" run --allow-serial-runners --config "$root/.golangci.yml" \
     --new-from-patch "$patch" ./...) || status=1
 done
 exit "$status"

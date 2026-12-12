@@ -10,8 +10,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/hashicorp/nomad/helper/testlog"
-	"github.com/hashicorp/nomad/testutil"
+	"github.com/infrashift/openronin/helper/testlog"
+	"github.com/infrashift/openronin/testutil"
 	"github.com/stretchr/testify/require"
 	"go.uber.org/goleak"
 )

@@ -16,14 +16,14 @@ import (
 	"testing"
 
 	"github.com/golang/snappy"
-	"github.com/hashicorp/nomad/acl"
-	"github.com/hashicorp/nomad/ci"
-	"github.com/hashicorp/nomad/client/allocdir"
-	"github.com/hashicorp/nomad/helper/pointer"
-	"github.com/hashicorp/nomad/helper/uuid"
-	"github.com/hashicorp/nomad/nomad/mock"
-	"github.com/hashicorp/nomad/nomad/structs"
-	"github.com/hashicorp/nomad/testutil"
+	"github.com/infrashift/openronin/acl"
+	"github.com/infrashift/openronin/ci"
+	"github.com/infrashift/openronin/client/allocdir"
+	"github.com/infrashift/openronin/helper/pointer"
+	"github.com/infrashift/openronin/helper/uuid"
+	"github.com/infrashift/openronin/nomad/mock"
+	"github.com/infrashift/openronin/nomad/structs"
+	"github.com/infrashift/openronin/testutil"
 	"github.com/stretchr/testify/require"
 )
 
@@ -65,13 +65,13 @@ func TestHTTP_AllocsList(t *testing.T) {
 		}
 
 		// Check for the index
-		if respW.Result().Header.Get("X-Nomad-Index") == "" {
+		if respW.Result().Header.Get("X-Ronin-Index") == "" {
 			t.Fatalf("missing index")
 		}
-		if respW.Result().Header.Get("X-Nomad-KnownLeader") != "true" {
+		if respW.Result().Header.Get("X-Ronin-KnownLeader") != "true" {
 			t.Fatalf("missing known leader")
 		}
-		if respW.Result().Header.Get("X-Nomad-LastContact") == "" {
+		if respW.Result().Header.Get("X-Ronin-LastContact") == "" {
 			t.Fatalf("missing last contact")
 		}
 
@@ -132,13 +132,13 @@ func TestHTTP_AllocsPrefixList(t *testing.T) {
 		}
 
 		// Check for the index
-		if respW.Result().Header.Get("X-Nomad-Index") == "" {
+		if respW.Result().Header.Get("X-Ronin-Index") == "" {
 			t.Fatalf("missing index")
 		}
-		if respW.Result().Header.Get("X-Nomad-KnownLeader") != "true" {
+		if respW.Result().Header.Get("X-Ronin-KnownLeader") != "true" {
 			t.Fatalf("missing known leader")
 		}
-		if respW.Result().Header.Get("X-Nomad-LastContact") == "" {
+		if respW.Result().Header.Get("X-Ronin-LastContact") == "" {
 			t.Fatalf("missing last contact")
 		}
 
@@ -179,9 +179,9 @@ func TestHTTP_AllocQuery(t *testing.T) {
 		require.NoError(err)
 
 		// Check for the index
-		require.NotEmpty(respW.Header().Get("X-Nomad-Index"), "missing index")
-		require.Equal("true", respW.Header().Get("X-Nomad-KnownLeader"), "missing known leader")
-		require.NotEmpty(respW.Header().Get("X-Nomad-LastContact"), "missing last contact")
+		require.NotEmpty(respW.Header().Get("X-Ronin-Index"), "missing index")
+		require.Equal("true", respW.Header().Get("X-Ronin-KnownLeader"), "missing known leader")
+		require.NotEmpty(respW.Header().Get("X-Ronin-LastContact"), "missing last contact")
 
 		// Check the job
 		a := obj.(*structs.Allocation)
@@ -234,13 +234,13 @@ func TestHTTP_AllocQuery_Payload(t *testing.T) {
 		}
 
 		// Check for the index
-		if respW.Result().Header.Get("X-Nomad-Index") == "" {
+		if respW.Result().Header.Get("X-Ronin-Index") == "" {
 			t.Fatalf("missing index")
 		}
-		if respW.Result().Header.Get("X-Nomad-KnownLeader") != "true" {
+		if respW.Result().Header.Get("X-Ronin-KnownLeader") != "true" {
 			t.Fatalf("missing known leader")
 		}
-		if respW.Result().Header.Get("X-Nomad-LastContact") == "" {
+		if respW.Result().Header.Get("X-Ronin-LastContact") == "" {
 			t.Fatalf("missing last contact")
 		}
 
@@ -415,7 +415,8 @@ func TestHTTP_AllocStop(t *testing.T) {
 			a := obj.(*structs.AllocStopResponse)
 			require.NotEmpty(a.EvalID, "missing eval")
 			require.NotEmpty(a.Index, "missing index")
-			headerIndex, _ := strconv.ParseUint(respW.Header().Get("X-Nomad-Index"), 10, 64)
+			headerIndex, err := strconv.ParseUint(respW.Header().Get("X-Ronin-Index"), 10, 64)
+			require.NoError(err)
 			require.Equal(a.Index, headerIndex)
 		}
 
@@ -598,7 +599,7 @@ func TestHTTP_AllocSnapshot_WithMigrateToken(t *testing.T) {
 		req, err = http.NewRequest("GET", url, nil)
 		require.Nil(err)
 
-		req.Header.Set("X-Nomad-Token", validMigrateToken)
+		req.Header.Set("X-Ronin-Token", validMigrateToken)
 
 		// Make the unauthorized request
 		respW = httptest.NewRecorder()

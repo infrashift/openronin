@@ -14,8 +14,8 @@ import (
 	"time"
 
 	hclog "github.com/hashicorp/go-hclog"
-	"github.com/hashicorp/nomad/client/lib/fifo"
-	"github.com/hashicorp/nomad/client/logmon/logging"
+	"github.com/infrashift/openronin/client/lib/fifo"
+	"github.com/infrashift/openronin/client/logmon/logging"
 )
 
 const (

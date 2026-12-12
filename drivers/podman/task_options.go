@@ -11,9 +11,9 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/hashicorp/nomad/drivers/podman/api"
-	"github.com/hashicorp/nomad/helper/assert"
-	"github.com/hashicorp/nomad/plugins/drivers"
+	"github.com/infrashift/openronin/drivers/podman/api"
+	"github.com/infrashift/openronin/helper/assert"
+	"github.com/infrashift/openronin/plugins/drivers"
 )
 
 // maxSecurityOpts is the largest number of security_opt entries of a task.

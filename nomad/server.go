@@ -25,26 +25,26 @@ import (
 	consulapi "github.com/hashicorp/consul/api"
 	log "github.com/hashicorp/go-hclog"
 	multierror "github.com/hashicorp/go-multierror"
-	"github.com/hashicorp/nomad/acl"
 	"github.com/hashicorp/raft"
 	autopilot "github.com/hashicorp/raft-autopilot"
 	raftboltdb "github.com/hashicorp/raft-boltdb/v2"
 	"github.com/hashicorp/serf/serf"
+	"github.com/infrashift/openronin/acl"
 	"go.etcd.io/bbolt"
 
-	"github.com/hashicorp/nomad/command/agent/consul"
-	"github.com/hashicorp/nomad/helper"
-	"github.com/hashicorp/nomad/helper/codec"
-	"github.com/hashicorp/nomad/helper/pool"
-	"github.com/hashicorp/nomad/helper/stats"
-	"github.com/hashicorp/nomad/helper/tlsutil"
-	"github.com/hashicorp/nomad/lib/auth/oidc"
-	"github.com/hashicorp/nomad/nomad/deploymentwatcher"
-	"github.com/hashicorp/nomad/nomad/drainer"
-	"github.com/hashicorp/nomad/nomad/state"
-	"github.com/hashicorp/nomad/nomad/structs"
-	"github.com/hashicorp/nomad/nomad/structs/config"
-	"github.com/hashicorp/nomad/scheduler"
+	"github.com/infrashift/openronin/command/agent/consul"
+	"github.com/infrashift/openronin/helper"
+	"github.com/infrashift/openronin/helper/codec"
+	"github.com/infrashift/openronin/helper/pool"
+	"github.com/infrashift/openronin/helper/stats"
+	"github.com/infrashift/openronin/helper/tlsutil"
+	"github.com/infrashift/openronin/lib/auth/oidc"
+	"github.com/infrashift/openronin/nomad/deploymentwatcher"
+	"github.com/infrashift/openronin/nomad/drainer"
+	"github.com/infrashift/openronin/nomad/state"
+	"github.com/infrashift/openronin/nomad/structs"
+	"github.com/infrashift/openronin/nomad/structs/config"
+	"github.com/infrashift/openronin/scheduler"
 )
 
 const (
@@ -551,13 +551,13 @@ func validateRPCRegionPeer(name, region string) bool {
 		// Invalid SAN
 		return false
 	}
-	if parts[len(parts)-1] != "nomad" {
+	if parts[len(parts)-1] != tlsutil.Domain {
 		// Incorrect service
 		return false
 	}
 	if parts[0] == "client" {
 		// Clients may only connect to servers in their region
-		return name == "client."+region+".nomad"
+		return name == tlsutil.ClientName(region)
 	}
 	// Servers may connect to any Nomad RPC service for federation.
 	return parts[0] == "server"

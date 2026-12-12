@@ -15,9 +15,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/hashicorp/nomad/client/lib/helperproc"
-	"github.com/hashicorp/nomad/drivers/shared/executor/taskexec"
-	"github.com/hashicorp/nomad/helper/testlog"
+	"github.com/infrashift/openronin/client/lib/helperproc"
+	"github.com/infrashift/openronin/drivers/shared/executor/taskexec"
+	"github.com/infrashift/openronin/helper/testlog"
 	"github.com/shoenig/test/must"
 )
 

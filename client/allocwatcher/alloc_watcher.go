@@ -14,12 +14,13 @@ import (
 	"time"
 
 	hclog "github.com/hashicorp/go-hclog"
-	nomadapi "github.com/hashicorp/nomad/api"
-	"github.com/hashicorp/nomad/client/allocdir"
-	"github.com/hashicorp/nomad/client/config"
-	cstructs "github.com/hashicorp/nomad/client/structs"
-	"github.com/hashicorp/nomad/helper"
-	"github.com/hashicorp/nomad/nomad/structs"
+	nomadapi "github.com/infrashift/openronin/api"
+	"github.com/infrashift/openronin/client/allocdir"
+	"github.com/infrashift/openronin/client/config"
+	cstructs "github.com/infrashift/openronin/client/structs"
+	"github.com/infrashift/openronin/helper"
+	"github.com/infrashift/openronin/helper/tlsutil"
+	"github.com/infrashift/openronin/nomad/structs"
 )
 
 const (
@@ -532,7 +533,7 @@ func (p *remotePrevAlloc) migrateAllocDir(ctx context.Context, nodeAddr string) 
 		CACert:        p.config.TLSConfig.CAFile,
 		ClientCert:    p.config.TLSConfig.CertFile,
 		ClientKey:     p.config.TLSConfig.KeyFile,
-		TLSServerName: fmt.Sprintf("client.%s.nomad", p.config.Region),
+		TLSServerName: tlsutil.ClientName(p.config.Region),
 	}
 	apiClient, err := nomadapi.NewClient(apiConfig)
 	if err != nil {

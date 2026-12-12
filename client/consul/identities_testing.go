@@ -6,8 +6,8 @@ package consul
 import (
 	"sync"
 
-	"github.com/hashicorp/nomad/helper/uuid"
-	"github.com/hashicorp/nomad/nomad/structs"
+	"github.com/infrashift/openronin/helper/uuid"
+	"github.com/infrashift/openronin/nomad/structs"
 )
 
 // MockServiceIdentitiesClient is used for testing the client for managing consul service

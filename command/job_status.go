@@ -9,8 +9,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/hashicorp/nomad/api"
-	"github.com/hashicorp/nomad/api/contexts"
+	"github.com/infrashift/openronin/api"
+	"github.com/infrashift/openronin/api/contexts"
 	"github.com/posener/complete"
 )
 
@@ -30,7 +30,7 @@ type JobStatusCommand struct {
 
 func (c *JobStatusCommand) Help() string {
 	helpText := `
-Usage: nomad status [options] <job>
+Usage: ronin status [options] <job>
 
   Display status information about a job. If no job ID is given, a list of all
   known jobs will be displayed.

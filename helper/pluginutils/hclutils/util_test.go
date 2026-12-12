@@ -7,10 +7,10 @@ import (
 	"testing"
 
 	"github.com/hashicorp/hcl/v2/hcldec"
-	"github.com/hashicorp/nomad/helper/pluginutils/hclspecutils"
-	"github.com/hashicorp/nomad/helper/pluginutils/hclutils"
-	"github.com/hashicorp/nomad/plugins/drivers"
-	"github.com/hashicorp/nomad/plugins/shared/hclspec"
+	"github.com/infrashift/openronin/helper/pluginutils/hclspecutils"
+	"github.com/infrashift/openronin/helper/pluginutils/hclutils"
+	"github.com/infrashift/openronin/plugins/drivers"
+	"github.com/infrashift/openronin/plugins/shared/hclspec"
 	"github.com/kr/pretty"
 	"github.com/stretchr/testify/require"
 	"github.com/zclconf/go-cty/cty"
@@ -70,8 +70,8 @@ func TestParseHclInterface_Hcl(t *testing.T) {
 	testDecSpec := testSpec(t)
 
 	vars := map[string]cty.Value{
-		"NOMAD_ALLOC_INDEX": cty.NumberIntVal(2),
-		"NOMAD_META_hello":  cty.StringVal("world"),
+		"RONIN_ALLOC_INDEX": cty.NumberIntVal(2),
+		"RONIN_META_hello":  cty.StringVal("world"),
 	}
 
 	cases := []struct {
@@ -211,8 +211,8 @@ func TestParseHclInterface_Hcl(t *testing.T) {
 			config: hclutils.HclConfigToInterface(t, `
 						config {
 							image = "redis:7"
-							args = ["${NOMAD_META_hello}", "${NOMAD_ALLOC_INDEX}"]
-							pids_limit = "${NOMAD_ALLOC_INDEX + 2}"
+							args = ["${RONIN_META_hello}", "${RONIN_ALLOC_INDEX}"]
+							pids_limit = "${RONIN_ALLOC_INDEX + 2}"
 						}`),
 			spec: testDecSpec,
 			vars: vars,

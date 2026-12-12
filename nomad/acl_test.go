@@ -10,14 +10,14 @@ import (
 	"time"
 
 	msgpackrpc "github.com/hashicorp/net-rpc-msgpackrpc"
-	"github.com/hashicorp/nomad/acl"
-	"github.com/hashicorp/nomad/ci"
-	"github.com/hashicorp/nomad/helper/pointer"
-	"github.com/hashicorp/nomad/helper/uuid"
-	"github.com/hashicorp/nomad/nomad/mock"
-	"github.com/hashicorp/nomad/nomad/structs"
-	"github.com/hashicorp/nomad/nomad/structs/config"
-	"github.com/hashicorp/nomad/testutil"
+	"github.com/infrashift/openronin/acl"
+	"github.com/infrashift/openronin/ci"
+	"github.com/infrashift/openronin/helper/pointer"
+	"github.com/infrashift/openronin/helper/uuid"
+	"github.com/infrashift/openronin/nomad/mock"
+	"github.com/infrashift/openronin/nomad/structs"
+	"github.com/infrashift/openronin/nomad/structs/config"
+	"github.com/infrashift/openronin/testutil"
 	"github.com/shoenig/test"
 	"github.com/shoenig/test/must"
 	"github.com/stretchr/testify/require"
@@ -34,13 +34,13 @@ func TestAuthenticate_mTLS(t *testing.T) {
 		EnableHTTP:           true,
 		EnableRPC:            true,
 		VerifyServerHostname: true,
-		CAFile:               "../helper/tlsutil/testdata/nomad-agent-ca.pem",
-		CertFile:             "../helper/tlsutil/testdata/regionFoo-server-nomad.pem",
-		KeyFile:              "../helper/tlsutil/testdata/regionFoo-server-nomad-key.pem",
+		CAFile:               "../helper/tlsutil/testdata/ronin-agent-ca.pem",
+		CertFile:             "../helper/tlsutil/testdata/regionFoo-server-ronin.pem",
+		KeyFile:              "../helper/tlsutil/testdata/regionFoo-server-ronin-key.pem",
 	}
 	clientTLSCfg := tlsCfg.Copy()
-	clientTLSCfg.CertFile = "../helper/tlsutil/testdata/regionFoo-client-nomad.pem"
-	clientTLSCfg.KeyFile = "../helper/tlsutil/testdata/regionFoo-client-nomad-key.pem"
+	clientTLSCfg.CertFile = "../helper/tlsutil/testdata/regionFoo-client-ronin.pem"
+	clientTLSCfg.KeyFile = "../helper/tlsutil/testdata/regionFoo-client-ronin-key.pem"
 
 	setCfg := func(name string, bootstrapExpect int) func(*Config) {
 		return func(c *Config) {
@@ -178,7 +178,7 @@ func TestAuthenticate_mTLS(t *testing.T) {
 		{
 			name:           "from peer to leader without token", // ex. Eval.Dequeue
 			tlsCfg:         tlsCfg,
-			expectTLSName:  "server.regionFoo.nomad",
+			expectTLSName:  "server.regionFoo.ronin",
 			expectAccessor: "anonymous",
 			expectIP:       follower.GetConfig().RPCAddr.IP.String(),
 			sendFromPeer:   follower,
@@ -190,7 +190,7 @@ func TestAuthenticate_mTLS(t *testing.T) {
 			name:           "anonymous forwarded from peer to leader",
 			tlsCfg:         tlsCfg,
 			expectAccessor: "anonymous",
-			expectTLSName:  "server.regionFoo.nomad",
+			expectTLSName:  "server.regionFoo.ronin",
 			expectIP:       "127.0.0.1",
 			expectIDKey:    "token:anonymous",
 		},
@@ -198,16 +198,16 @@ func TestAuthenticate_mTLS(t *testing.T) {
 			name:          "invalid token",
 			tlsCfg:        clientTLSCfg,
 			testToken:     uuid.Generate(),
-			expectTLSName: "server.regionFoo.nomad",
+			expectTLSName: "server.regionFoo.ronin",
 			expectIP:      follower.GetConfig().RPCAddr.IP.String(),
-			expectIDKey:   "server.regionFoo.nomad:127.0.0.1",
+			expectIDKey:   "server.regionFoo.ronin:127.0.0.1",
 			expectErr:     "rpc error: Permission denied",
 		},
 		{
 			name:           "from peer to leader with leader ACL", // ex. core job GC
 			tlsCfg:         tlsCfg,
 			testToken:      leader.getLeaderAcl(),
-			expectTLSName:  "server.regionFoo.nomad",
+			expectTLSName:  "server.regionFoo.ronin",
 			expectAccessor: "leader",
 			expectIP:       follower.GetConfig().RPCAddr.IP.String(),
 			sendFromPeer:   follower,
@@ -224,7 +224,7 @@ func TestAuthenticate_mTLS(t *testing.T) {
 			name:           "from client missing secret", // ex. Node.Register
 			tlsCfg:         clientTLSCfg,
 			expectAccessor: "anonymous",
-			expectTLSName:  "server.regionFoo.nomad",
+			expectTLSName:  "server.regionFoo.ronin",
 			expectIP:       follower.GetConfig().RPCAddr.IP.String(),
 		},
 		{

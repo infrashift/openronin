@@ -29,9 +29,9 @@ import (
 	"time"
 
 	hclog "github.com/hashicorp/go-hclog"
-	"github.com/hashicorp/nomad/client/lib/helperproc"
-	"github.com/hashicorp/nomad/client/logmon/tasklog"
-	"github.com/hashicorp/nomad/helper/assert"
+	"github.com/infrashift/openronin/client/lib/helperproc"
+	"github.com/infrashift/openronin/client/logmon/tasklog"
+	"github.com/infrashift/openronin/helper/assert"
 )
 
 const (

@@ -12,9 +12,9 @@ import (
 	"time"
 
 	"github.com/hashicorp/hcl"
-	client "github.com/hashicorp/nomad/client/config"
-	"github.com/hashicorp/nomad/helper"
-	"github.com/hashicorp/nomad/nomad/structs/config"
+	client "github.com/infrashift/openronin/client/config"
+	"github.com/infrashift/openronin/helper"
+	"github.com/infrashift/openronin/nomad/structs/config"
 )
 
 // ParseConfigFile returns an agent.Config from parsed from a file.

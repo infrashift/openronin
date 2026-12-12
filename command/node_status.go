@@ -13,9 +13,9 @@ import (
 	"time"
 
 	humanize "github.com/dustin/go-humanize"
-	"github.com/hashicorp/nomad/api"
-	"github.com/hashicorp/nomad/api/contexts"
-	"github.com/hashicorp/nomad/helper/pointer"
+	"github.com/infrashift/openronin/api"
+	"github.com/infrashift/openronin/api/contexts"
+	"github.com/infrashift/openronin/helper/pointer"
 	"github.com/posener/complete"
 )
 
@@ -46,7 +46,7 @@ type NodeStatusCommand struct {
 
 func (c *NodeStatusCommand) Help() string {
 	helpText := `
-Usage: nomad node status [options] <node>
+Usage: ronin node status [options] <node>
 
   Display status information about a given node. The list of nodes
   returned includes only nodes which jobs may be scheduled to, and

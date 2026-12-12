@@ -8,7 +8,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/hashicorp/nomad/lib/lang"
+	"github.com/infrashift/openronin/lib/lang"
 	"oss.indeed.com/go/libtime"
 )
 

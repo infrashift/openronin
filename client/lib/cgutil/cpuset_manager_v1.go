@@ -14,7 +14,7 @@ import (
 	"time"
 
 	"github.com/hashicorp/go-hclog"
-	"github.com/hashicorp/nomad/lib/cpuset"
+	"github.com/infrashift/openronin/lib/cpuset"
 	"github.com/opencontainers/runc/libcontainer/cgroups"
 	"github.com/opencontainers/runc/libcontainer/cgroups/fs"
 	"github.com/opencontainers/runc/libcontainer/configs"
@@ -22,7 +22,9 @@ import (
 )
 
 const (
-	DefaultCgroupV1Parent    = "/nomad"
+	// DefaultCgroupV1Parent is the parent cgroup of the tasks on a node with
+	// cgroups v1.
+	DefaultCgroupV1Parent    = "/ronin"
 	SharedCpusetCgroupName   = "shared"
 	ReservedCpusetCgroupName = "reserved"
 )

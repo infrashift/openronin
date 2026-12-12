@@ -11,10 +11,10 @@ import (
 	"time"
 
 	hclog "github.com/hashicorp/go-hclog"
-	"github.com/hashicorp/nomad/client/lib/fifo"
-	"github.com/hashicorp/nomad/drivers/podman/api"
-	shelpers "github.com/hashicorp/nomad/helper/stats"
-	"github.com/hashicorp/nomad/plugins/drivers"
+	"github.com/infrashift/openronin/client/lib/fifo"
+	"github.com/infrashift/openronin/drivers/podman/api"
+	shelpers "github.com/infrashift/openronin/helper/stats"
+	"github.com/infrashift/openronin/plugins/drivers"
 )
 
 var (

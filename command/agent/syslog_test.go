@@ -9,7 +9,7 @@ import (
 
 	gsyslog "github.com/hashicorp/go-syslog"
 	"github.com/hashicorp/logutils"
-	"github.com/hashicorp/nomad/ci"
+	"github.com/infrashift/openronin/ci"
 )
 
 func TestSyslogFilter(t *testing.T) {

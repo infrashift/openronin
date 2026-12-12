@@ -6,8 +6,8 @@ package podman
 import (
 	"testing"
 
-	"github.com/hashicorp/nomad/ci"
-	"github.com/hashicorp/nomad/helper/pluginutils/hclutils"
+	"github.com/infrashift/openronin/ci"
+	"github.com/infrashift/openronin/helper/pluginutils/hclutils"
 	"github.com/shoenig/test/must"
 )
 

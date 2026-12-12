@@ -14,7 +14,7 @@ import (
 
 	"github.com/hashicorp/go-hclog"
 	"github.com/hashicorp/go-set"
-	"github.com/hashicorp/nomad/lib/cpuset"
+	"github.com/infrashift/openronin/lib/cpuset"
 	"github.com/opencontainers/runc/libcontainer/cgroups"
 	"github.com/opencontainers/runc/libcontainer/cgroups/fs2"
 	"github.com/opencontainers/runc/libcontainer/configs"
@@ -31,7 +31,7 @@ const (
 	// all other cgroups are managed. This can be changed with client configuration
 	// in case for e.g. Nomad tasks should be further constrained by an externally
 	// configured systemd cgroup.
-	DefaultCgroupParentV2 = "nomad.slice"
+	DefaultCgroupParentV2 = "ronin.slice"
 )
 
 // nothing is used for treating a map like a set with no values
@@ -43,8 +43,8 @@ var present = nothing{}
 type cpusetManagerV2 struct {
 	logger hclog.Logger
 
-	parent    string        // relative to cgroup root (e.g. "nomad.slice")
-	parentAbs string        // absolute path (e.g. "/sys/fs/cgroup/nomad.slice")
+	parent    string        // relative to cgroup root (e.g. "ronin.slice")
+	parentAbs string        // absolute path (e.g. "/sys/fs/cgroup/ronin.slice")
 	initial   cpuset.CPUSet // set of initial cores (never changes)
 
 	lock      sync.Mutex                 // hold this when managing pool / sharing / isolating
@@ -262,7 +262,7 @@ func (c *cpusetManagerV2) cleanup() {
 		dir := filepath.Dir(path)
 		base := filepath.Base(path)
 
-		// only manage scopes directly under nomad.slice
+		// only manage scopes directly under ronin.slice
 		if dir != c.parentAbs || !strings.HasSuffix(base, ".scope") {
 			return nil
 		}
@@ -346,7 +346,7 @@ func fromRoot(group string) string {
 }
 
 // getCPUsFromCgroupV2 retrieves the effective cpuset for the group, which must
-// be directly under the cgroup root (i.e. the parent, like nomad.slice).
+// be directly under the cgroup root (i.e. the parent, like ronin.slice).
 func getCPUsFromCgroupV2(group string) ([]uint16, error) {
 	path := fromRoot(group)
 	effective, err := cgroups.ReadFile(path, "cpuset.cpus.effective")

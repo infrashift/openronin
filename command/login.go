@@ -14,8 +14,8 @@ import (
 	"github.com/mitchellh/cli"
 	"github.com/posener/complete"
 
-	"github.com/hashicorp/nomad/api"
-	"github.com/hashicorp/nomad/lib/auth/oidc"
+	"github.com/infrashift/openronin/api"
+	"github.com/infrashift/openronin/lib/auth/oidc"
 )
 
 // Ensure LoginCommand satisfies the cli.Command interface.
@@ -36,10 +36,10 @@ type LoginCommand struct {
 // Help satisfies the cli.Command Help function.
 func (l *LoginCommand) Help() string {
 	helpText := `
-Usage: nomad login [options]
+Usage: ronin login [options]
 
   The login command will exchange the provided third party credentials with the
-  requested auth method for a newly minted Nomad ACL token.
+  requested auth method for a newly minted OpenRonin ACL token.
 
 General Options:
 
@@ -56,7 +56,7 @@ Login Options:
     in the form of <IP>:<PORT> and defaults to "localhost:4649".
 
   -login-token
-    Login token used for authentication that will be exchanged for a Nomad ACL
+    Login token used for authentication that will be exchanged for an OpenRonin ACL
     Token. It is only required if using auth method type other than OIDC. 
 
   -json
@@ -70,7 +70,7 @@ Login Options:
 
 // Synopsis satisfies the cli.Command Synopsis function.
 func (l *LoginCommand) Synopsis() string {
-	return "Login to Nomad using an auth method"
+	return "Login to OpenRonin using an auth method"
 }
 
 func (l *LoginCommand) AutocompleteFlags() complete.Flags {

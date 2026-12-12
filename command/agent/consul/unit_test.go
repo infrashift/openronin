@@ -13,12 +13,12 @@ import (
 	"time"
 
 	"github.com/hashicorp/consul/api"
-	"github.com/hashicorp/nomad/ci"
-	"github.com/hashicorp/nomad/client/serviceregistration"
-	"github.com/hashicorp/nomad/helper/testlog"
-	"github.com/hashicorp/nomad/helper/uuid"
-	"github.com/hashicorp/nomad/nomad/structs"
-	"github.com/hashicorp/nomad/plugins/drivers"
+	"github.com/infrashift/openronin/ci"
+	"github.com/infrashift/openronin/client/serviceregistration"
+	"github.com/infrashift/openronin/helper/testlog"
+	"github.com/infrashift/openronin/helper/uuid"
+	"github.com/infrashift/openronin/nomad/structs"
+	"github.com/infrashift/openronin/plugins/drivers"
 	"github.com/kr/pretty"
 	"github.com/shoenig/test/must"
 	"github.com/stretchr/testify/require"
@@ -812,7 +812,7 @@ func TestConsul_CanaryMeta(t *testing.T) {
 	ctx := setupFake(t)
 
 	canaryMeta := map[string]string{"meta1": "canary"}
-	canaryMeta["external-source"] = "nomad"
+	canaryMeta["external-source"] = "ronin"
 	ctx.Workload.Canary = true
 	ctx.Workload.Services[0].CanaryMeta = canaryMeta
 
@@ -847,7 +847,7 @@ func TestConsul_CanaryMeta_NoMeta(t *testing.T) {
 	ctx := setupFake(t)
 
 	meta := map[string]string{"meta1": "foo"}
-	meta["external-source"] = "nomad"
+	meta["external-source"] = "ronin"
 	ctx.Workload.Canary = true
 	ctx.Workload.Services[0].Meta = meta
 

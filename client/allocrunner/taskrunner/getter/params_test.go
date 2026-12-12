@@ -30,7 +30,7 @@ const paramsAsJSON = `
   "artifact_source": "https://example.com/file.txt",
   "artifact_destination": "local/out.txt",
   "artifact_headers": {
-    "X-Nomad-Artifact": ["hi"]
+    "X-Ronin-Artifact": ["hi"]
   },
   "alloc_dir": "/path/to/alloc",
   "task_dir": "/path/to/alloc/task"
@@ -53,7 +53,7 @@ var paramsAsStruct = &parameters{
 	AllocDir:    "/path/to/alloc",
 	TaskDir:     "/path/to/alloc/task",
 	Headers: map[string][]string{
-		"X-Nomad-Artifact": {"hi"},
+		"X-Ronin-Artifact": {"hi"},
 	},
 }
 

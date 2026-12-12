@@ -18,7 +18,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/hashicorp/nomad/api/internal/testutil"
+	"github.com/infrashift/openronin/api/internal/testutil"
 	"github.com/shoenig/test/must"
 )
 
@@ -120,11 +120,11 @@ func TestDefaultConfig_env(t *testing.T) {
 	namespace := "dev"
 	token := "foobar"
 
-	t.Setenv("NOMAD_ADDR", testURL)
-	t.Setenv("NOMAD_REGION", region)
-	t.Setenv("NOMAD_NAMESPACE", namespace)
-	t.Setenv("NOMAD_HTTP_AUTH", strings.Join(auth, ":"))
-	t.Setenv("NOMAD_TOKEN", token)
+	t.Setenv("RONIN_ADDR", testURL)
+	t.Setenv("RONIN_REGION", region)
+	t.Setenv("RONIN_NAMESPACE", namespace)
+	t.Setenv("RONIN_HTTP_AUTH", strings.Join(auth, ":"))
+	t.Setenv("RONIN_TOKEN", token)
 
 	config := DefaultConfig()
 
@@ -291,7 +291,7 @@ func TestRequestToHTTP(t *testing.T) {
 	if req.URL.RequestURI() != "/v1/jobs/foo?namespace=bar&region=foo" {
 		t.Fatalf("bad: %v", req)
 	}
-	if req.Header.Get("X-Nomad-Token") != "foobar" {
+	if req.Header.Get("X-Ronin-Token") != "foobar" {
 		t.Fatalf("bad: %v", req)
 	}
 }
@@ -301,9 +301,9 @@ func TestParseQueryMeta(t *testing.T) {
 	resp := &http.Response{
 		Header: make(map[string][]string),
 	}
-	resp.Header.Set("X-Nomad-Index", "12345")
-	resp.Header.Set("X-Nomad-LastContact", "80")
-	resp.Header.Set("X-Nomad-KnownLeader", "true")
+	resp.Header.Set("X-Ronin-Index", "12345")
+	resp.Header.Set("X-Ronin-LastContact", "80")
+	resp.Header.Set("X-Ronin-KnownLeader", "true")
 
 	qm := &QueryMeta{}
 	if err := parseQueryMeta(resp, qm); err != nil {
@@ -326,7 +326,7 @@ func TestParseWriteMeta(t *testing.T) {
 	resp := &http.Response{
 		Header: make(map[string][]string),
 	}
-	resp.Header.Set("X-Nomad-Index", "12345")
+	resp.Header.Set("X-Ronin-Index", "12345")
 
 	wm := &WriteMeta{}
 	if err := parseWriteMeta(resp, wm); err != nil {
@@ -425,7 +425,7 @@ func TestClient_NodeClient(t *testing.T) {
 			Client:                clientNoRegion,
 			ExpectedAddr:          expectedTLSAddr,
 			ExpectedRegion:        "global",
-			ExpectedTLSServerName: "client.global.nomad",
+			ExpectedTLSServerName: "client.global.ronin",
 		},
 		{
 			Node:                  tlsNode,
@@ -433,7 +433,7 @@ func TestClient_NodeClient(t *testing.T) {
 			Client:                clientNoRegion,
 			ExpectedAddr:          expectedTLSAddr,
 			ExpectedRegion:        "foo",
-			ExpectedTLSServerName: "client.foo.nomad",
+			ExpectedTLSServerName: "client.foo.ronin",
 		},
 		{
 			Node:                  tlsNode,
@@ -441,7 +441,7 @@ func TestClient_NodeClient(t *testing.T) {
 			Client:                clientRegion,
 			ExpectedAddr:          expectedTLSAddr,
 			ExpectedRegion:        "foo",
-			ExpectedTLSServerName: "client.foo.nomad",
+			ExpectedTLSServerName: "client.foo.ronin",
 		},
 		{
 			Node:                  tlsNode,
@@ -449,7 +449,7 @@ func TestClient_NodeClient(t *testing.T) {
 			Client:                clientRegion,
 			ExpectedAddr:          expectedTLSAddr,
 			ExpectedRegion:        "bar",
-			ExpectedTLSServerName: "client.bar.nomad",
+			ExpectedTLSServerName: "client.bar.ronin",
 		},
 		{
 			Node:                  noTlsNode,

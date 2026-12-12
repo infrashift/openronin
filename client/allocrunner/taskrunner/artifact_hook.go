@@ -9,10 +9,10 @@ import (
 	"sync"
 
 	log "github.com/hashicorp/go-hclog"
-	"github.com/hashicorp/nomad/client/allocrunner/interfaces"
-	ti "github.com/hashicorp/nomad/client/allocrunner/taskrunner/interfaces"
-	ci "github.com/hashicorp/nomad/client/interfaces"
-	"github.com/hashicorp/nomad/nomad/structs"
+	"github.com/infrashift/openronin/client/allocrunner/interfaces"
+	ti "github.com/infrashift/openronin/client/allocrunner/taskrunner/interfaces"
+	ci "github.com/infrashift/openronin/client/interfaces"
+	"github.com/infrashift/openronin/nomad/structs"
 )
 
 // artifactHook downloads artifacts for a task.

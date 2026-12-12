@@ -16,9 +16,9 @@ import (
 	"time"
 
 	gg "github.com/hashicorp/go-getter"
-	"github.com/hashicorp/nomad/api"
-	flaghelper "github.com/hashicorp/nomad/helper/flags"
-	"github.com/hashicorp/nomad/jobspec2"
+	"github.com/infrashift/openronin/api"
+	flaghelper "github.com/infrashift/openronin/helper/flags"
+	"github.com/infrashift/openronin/jobspec2"
 	"github.com/kr/text"
 	"github.com/mitchellh/cli"
 	"github.com/posener/complete"
@@ -245,7 +245,7 @@ func getLocalNodeID(client *api.Client) (string, error) {
 	}
 	clientStats, ok := info.Stats["client"]
 	if !ok {
-		return "", fmt.Errorf("Nomad not running in client mode")
+		return "", fmt.Errorf("OpenRonin not running in client mode")
 	}
 
 	nodeID, ok := clientStats["node_id"]
@@ -602,7 +602,7 @@ func sanitizeUUIDPrefix(prefix string) string {
 // commandErrorText is used to easily render the same messaging across commands
 // when an error is printed.
 func commandErrorText(cmd NamedCommand) string {
-	return fmt.Sprintf("For additional help try 'nomad %s -help'", cmd.Name())
+	return fmt.Sprintf("For additional help try 'ronin %s -help'", cmd.Name())
 }
 
 // uiErrorWriter is a io.Writer that wraps underlying ui.ErrorWriter().

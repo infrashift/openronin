@@ -1,60 +1,104 @@
-Nomad
+# OpenRonin
+
 [![License: MPL 2.0](https://img.shields.io/badge/License-MPL_2.0-brightgreen.svg)](LICENSE)
-[![Discuss](https://img.shields.io/badge/discuss-nomad-00BC7F?style=flat)](https://discuss.hashicorp.com/c/nomad)
-===
 
-<p align="center" style="text-align:center;">
-  <a href="https://nomadproject.io">
-    <img alt="HashiCorp Nomad logo" src="website/public/img/logo-hashicorp.svg" width="500" />
-  </a>
-</p>
+OpenRonin is a workload orchestrator for Linux. It puts containers,
+programs and virtual machines on a cluster of nodes, and it keeps them in
+operation.
 
-Nomad is a simple and flexible workload orchestrator to deploy and manage containers ([docker](https://www.nomadproject.io/docs/drivers/docker.html), [podman](https://www.nomadproject.io/docs/drivers/podman)), non-containerized applications ([executable](https://www.nomadproject.io/docs/drivers/exec.html), [Java](https://www.nomadproject.io/docs/drivers/java)), and virtual machines ([qemu](https://www.nomadproject.io/docs/drivers/qemu.html)) across on-prem and clouds at scale.
+> [!IMPORTANT]
+> **OpenRonin is a hard fork of HashiCorp Nomad 1.6.1.**
+>
+> Nomad 1.6.1 (commit `515895c`) is the last Nomad release under the
+> open-source Mozilla Public License 2.0 (MPL-2.0). OpenRonin starts from
+> that release and does not merge changes from HashiCorp. OpenRonin is also
+> licensed under MPL-2.0.
+>
+> OpenRonin is not compatible with Nomad. The version numbers start again at
+> 0.1.0. OpenRonin is not a HashiCorp product, and HashiCorp does not
+> support it. "Nomad" and "HashiCorp" are trademarks of HashiCorp, Inc.
 
-Nomad is supported on Linux, Windows, and macOS. A commercial version of Nomad, [Nomad Enterprise](https://www.nomadproject.io/docs/enterprise), is also available.
+## Status
 
-* Website: https://nomadproject.io
-* Tutorials: [HashiCorp Learn](https://learn.hashicorp.com/nomad)
-* Forum: [Discuss](https://discuss.hashicorp.com/c/nomad)
+OpenRonin is not ready to use. There is no release yet. The first release is
+0.1.0. Do not use OpenRonin to operate real workloads.
 
-Nomad provides several key features:
+## Differences from Nomad 1.6.1
 
-* **Deploy Containers and Legacy Applications**: Nomad’s flexibility as an orchestrator enables an organization to run containers, legacy, and batch applications together on the same infrastructure.  Nomad brings core orchestration benefits to legacy applications without needing to containerize via pluggable task drivers.
+OpenRonin removes parts of Nomad to make the code smaller and easier to
+audit. [CHANGELOG.md](CHANGELOG.md) lists each change. The large changes
+are:
 
-* **Simple & Reliable**:  Nomad runs as a single binary and is entirely self contained - combining resource management and scheduling into a single system.  Nomad does not require any external services for storage or coordination.  Nomad automatically handles application, node, and driver failures.  Nomad is distributed and resilient, using leader election and state replication to provide high availability in the event of failures.
+- **Linux only.** There is no Windows, macOS or FreeBSD support.
+- **Task drivers:** `exec`, `raw_exec`, `qemu` and `podman`. Podman is the
+  container driver. There is no Docker driver and no Java driver.
+- **Drivers are part of the binary.** The agent does not load external
+  plugins.
+- **Removed features:** the web UI, the HCL1 job parser, Variables, the
+  service discovery of Nomad (Consul does service discovery), CSI volumes and
+  the Enterprise stubs.
+- **Small helper programs.** Each task has a small `ronin-logmon` helper for
+  its logs. The `exec`, `raw_exec` and `qemu` tasks also have a small
+  `ronin-executor` helper. A task uses about 5.5 MB for its helpers, not
+  about 28 MB.
+- **New names.** The command is `ronin`. The environment variables start
+  with `RONIN_`, the HTTP headers with `X-Ronin-`, and the metrics with
+  `ronin.`. The TLS names of the agents end with `.ronin`.
+- **TLS 1.2 and TLS 1.3 only.**
+- **No update check.** The agent does not connect to HashiCorp.
+- **Security fixes.** OpenRonin fixes the published vulnerabilities and the
+  confirmed bugs of Nomad 1.6.1 that apply to its code.
 
-* **Device Plugins & GPU Support**: Nomad offers built-in support for GPU workloads such as machine learning (ML) and artificial intelligence (AI).  Nomad uses device plugins to automatically detect and utilize resources from hardware devices such as GPU, FPGAs, and TPUs.
+## Plans
 
-* **Federation for Multi-Region, Multi-Cloud**: Nomad was designed to support infrastructure at a global scale.  Nomad supports federation out-of-the-box and can deploy applications across multiple regions and clouds.
+The roadmap is in the project wiki in [`.okfw/`](.okfw/index.md). The
+large items are:
 
-* **Proven Scalability**: Nomad is optimistically concurrent, which increases throughput and reduces latency for workloads.  Nomad has been proven to scale to clusters of 10K+ nodes in real-world production environments.
+- CUE in place of HCL, for jobs, for the agent configuration and for ACL
+  policies.
+- Go 1.27 and current dependencies.
+- The OpenBao client in place of the Vault client.
+- Ceph RBD block volumes.
+- Login to OpenBao and Vault with workload identity.
 
-* **HashiCorp Ecosystem**: Nomad integrates seamlessly with Terraform, Consul, Vault for provisioning, service discovery, and secrets management.
+## Build
 
-Quick Start
----
+OpenRonin builds on Linux with the Go version in `tools.lock`. The build
+uses `zmake`. The `Makefile` gives the same tasks to `make`.
 
-#### Testing
-See [Learn: Getting Started](https://learn.hashicorp.com/collections/nomad/get-started) for instructions on setting up a local Nomad cluster for non-production use.
+1. Install the pinned tools in `.tools/`:
 
-Optionally, find Terraform manifests for bringing up a development Nomad cluster on a public cloud in the [`terraform`](terraform/) directory.
+   ```sh
+   zmake tools-install
+   ```
 
-#### Production
-See [Learn: Nomad Reference Architecture](https://developer.hashicorp.com/nomad/tutorials/enterprise/production-reference-architecture-vm-with-consul) for recommended practices and a reference architecture for production deployments.
+2. Build `bin/ronin`, `bin/ronin-logmon` and `bin/ronin-executor`:
 
-Documentation
----
-Full, comprehensive documentation is available on the Nomad website: https://www.nomadproject.io/docs
+   ```sh
+   zmake dev
+   ```
 
-Guides are available on [HashiCorp Learn](https://learn.hashicorp.com/nomad).
+3. Start an agent in dev mode, which is for tests only:
 
-Roadmap
----
+   ```sh
+   bin/ronin agent -dev
+   ```
 
-A timeline of major features expected for the next release or two can be found in the [Public Roadmap](https://github.com/orgs/hashicorp/projects/202/views/1).
+To see all the tasks, use `zmake help`.
 
-This roadmap is a best guess at any given point, and both release dates and projects in each release are subject to change. Do not take any of these items as commitments, especially ones later than one major release away.
+## Contribute
 
-Contributing
---------------------
-See the [`contributing`](contributing/) directory for more developer documentation.
+Before you change the code, read [CLAUDE.md](CLAUDE.md) and the wiki
+index in [`.okfw/index.md`](.okfw/index.md). The rules are:
+
+- Do not copy code from Nomad 1.6.2 or later, or from Nomad Enterprise.
+  That code has the Business Source License (BUSL).
+- Keep each HashiCorp copyright line and each SPDX line.
+- Write documents and code comments in ASD-STE100 (Simplified Technical
+  English).
+- Make sure that `zmake verify` passes before you commit.
+
+## License
+
+The Mozilla Public License 2.0 applies to OpenRonin. See
+[LICENSE](LICENSE). Parts of the code are copyright HashiCorp, Inc.

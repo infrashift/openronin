@@ -6,8 +6,8 @@ package apitests
 import (
 	"testing"
 
-	"github.com/hashicorp/nomad/api"
-	"github.com/hashicorp/nomad/testutil"
+	"github.com/infrashift/openronin/api"
+	"github.com/infrashift/openronin/testutil"
 )
 
 type configCallback func(c *api.Config)

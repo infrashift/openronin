@@ -10,8 +10,8 @@ import (
 	"path/filepath"
 	"syscall"
 
-	"github.com/hashicorp/nomad/helper/assert"
-	"github.com/hashicorp/nomad/helper/escapingfs"
+	"github.com/infrashift/openronin/helper/assert"
+	"github.com/infrashift/openronin/helper/escapingfs"
 )
 
 // A migration archive comes from the allocation directory on the old node. A

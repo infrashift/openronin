@@ -11,7 +11,7 @@ import (
 
 	consul "github.com/hashicorp/consul/api"
 	"github.com/hashicorp/go-secure-stdlib/listenerutil"
-	"github.com/hashicorp/nomad/helper/pointer"
+	"github.com/infrashift/openronin/helper/pointer"
 )
 
 // ConsulConfig contains the configuration information necessary to
@@ -143,12 +143,12 @@ type ConsulConfig struct {
 func DefaultConsulConfig() *ConsulConfig {
 	def := consul.DefaultConfig()
 	return &ConsulConfig{
-		ServerServiceName:    "nomad",
-		ServerHTTPCheckName:  "Nomad Server HTTP Check",
-		ServerSerfCheckName:  "Nomad Server Serf Check",
-		ServerRPCCheckName:   "Nomad Server RPC Check",
-		ClientServiceName:    "nomad-client",
-		ClientHTTPCheckName:  "Nomad Client HTTP Check",
+		ServerServiceName:    "ronin",
+		ServerHTTPCheckName:  "OpenRonin Server HTTP Check",
+		ServerSerfCheckName:  "OpenRonin Server Serf Check",
+		ServerRPCCheckName:   "OpenRonin Server RPC Check",
+		ClientServiceName:    "ronin-client",
+		ClientHTTPCheckName:  "OpenRonin Client HTTP Check",
 		AutoAdvertise:        pointer.Of(true),
 		ChecksUseAdvertise:   pointer.Of(false),
 		ServerAutoJoin:       pointer.Of(true),

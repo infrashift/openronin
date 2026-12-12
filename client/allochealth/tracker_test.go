@@ -11,17 +11,17 @@ import (
 	"time"
 
 	consulapi "github.com/hashicorp/consul/api"
-	"github.com/hashicorp/nomad/ci"
-	"github.com/hashicorp/nomad/client/serviceregistration"
-	regmock "github.com/hashicorp/nomad/client/serviceregistration/mock"
-	cstructs "github.com/hashicorp/nomad/client/structs"
-	"github.com/hashicorp/nomad/client/taskenv"
-	"github.com/hashicorp/nomad/helper"
-	"github.com/hashicorp/nomad/helper/testlog"
-	"github.com/hashicorp/nomad/helper/uuid"
-	"github.com/hashicorp/nomad/nomad/mock"
-	"github.com/hashicorp/nomad/nomad/structs"
-	"github.com/hashicorp/nomad/testutil"
+	"github.com/infrashift/openronin/ci"
+	"github.com/infrashift/openronin/client/serviceregistration"
+	regmock "github.com/infrashift/openronin/client/serviceregistration/mock"
+	cstructs "github.com/infrashift/openronin/client/structs"
+	"github.com/infrashift/openronin/client/taskenv"
+	"github.com/infrashift/openronin/helper"
+	"github.com/infrashift/openronin/helper/testlog"
+	"github.com/infrashift/openronin/helper/uuid"
+	"github.com/infrashift/openronin/nomad/mock"
+	"github.com/infrashift/openronin/nomad/structs"
+	"github.com/infrashift/openronin/testutil"
 	"github.com/shoenig/test/must"
 	"github.com/shoenig/test/wait"
 	"github.com/stretchr/testify/require"
@@ -37,7 +37,7 @@ func TestTracker_ConsulChecks_Interpolation(t *testing.T) {
 	tg := alloc.Job.LookupTaskGroup(alloc.TaskGroup)
 	tg.Services = []*structs.Service{
 		{
-			Name:      "group-${TASKGROUP}-service-${NOMAD_DC}",
+			Name:      "group-${TASKGROUP}-service-${RONIN_DC}",
 			PortLabel: "http",
 			Checks: []*structs.ServiceCheck{
 				{
@@ -46,7 +46,7 @@ func TestTracker_ConsulChecks_Interpolation(t *testing.T) {
 					Timeout:  5 * time.Second,
 				},
 				{
-					Name:     "group-${NOMAD_GROUP_NAME}-check",
+					Name:     "group-${RONIN_GROUP_NAME}-check",
 					Type:     structs.ServiceCheckTCP,
 					Interval: 30 * time.Second,
 					Timeout:  5 * time.Second,
@@ -57,7 +57,7 @@ func TestTracker_ConsulChecks_Interpolation(t *testing.T) {
 	tg.Tasks[0].Name = "server"
 	tg.Tasks[0].Services = []*structs.Service{
 		{
-			Name:      "task-${TASK}-service-${NOMAD_REGION}",
+			Name:      "task-${TASK}-service-${RONIN_REGION}",
 			TaskName:  "server",
 			PortLabel: "http",
 			Checks: []*structs.ServiceCheck{
@@ -67,7 +67,7 @@ func TestTracker_ConsulChecks_Interpolation(t *testing.T) {
 					Timeout:  5 * time.Second,
 				},
 				{
-					Name:     "task-${NOMAD_TASK_NAME}-check-${NOMAD_REGION}",
+					Name:     "task-${RONIN_TASK_NAME}-check-${RONIN_REGION}",
 					Type:     structs.ServiceCheckTCP,
 					Interval: 30 * time.Second,
 					Timeout:  5 * time.Second,

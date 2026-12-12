@@ -8,10 +8,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/hashicorp/nomad/ci"
-	"github.com/hashicorp/nomad/client/testutil"
-	"github.com/hashicorp/nomad/helper/testlog"
-	"github.com/hashicorp/nomad/helper/uuid"
+	"github.com/infrashift/openronin/ci"
+	"github.com/infrashift/openronin/client/testutil"
+	"github.com/infrashift/openronin/helper/testlog"
+	"github.com/infrashift/openronin/helper/uuid"
 	"github.com/opencontainers/runc/libcontainer/cgroups"
 	"github.com/opencontainers/runc/libcontainer/cgroups/fs2"
 	"github.com/shoenig/test/must"
@@ -24,7 +24,7 @@ func TestUtil_GetCgroupParent(t *testing.T) {
 	t.Run("v1", func(t *testing.T) {
 		testutil.CgroupsCompatibleV1(t)
 		t.Run("default", func(t *testing.T) {
-			exp := "/nomad"
+			exp := "/ronin"
 			parent := GetCgroupParent("")
 			require.Equal(t, exp, parent)
 		})
@@ -39,7 +39,7 @@ func TestUtil_GetCgroupParent(t *testing.T) {
 	t.Run("v2", func(t *testing.T) {
 		testutil.CgroupsCompatibleV2(t)
 		t.Run("default", func(t *testing.T) {
-			exp := "nomad.slice"
+			exp := "ronin.slice"
 			parent := GetCgroupParent("")
 			require.Equal(t, exp, parent)
 		})

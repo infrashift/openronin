@@ -16,9 +16,9 @@ import (
 	"unicode"
 
 	"github.com/hashicorp/go-getter"
-	"github.com/hashicorp/nomad/client/interfaces"
-	"github.com/hashicorp/nomad/helper/subproc"
-	"github.com/hashicorp/nomad/nomad/structs"
+	"github.com/infrashift/openronin/client/interfaces"
+	"github.com/infrashift/openronin/helper/subproc"
+	"github.com/infrashift/openronin/nomad/structs"
 )
 
 const (
@@ -126,7 +126,7 @@ func environment(taskDir string, inherit string) []string {
 }
 
 func (s *Sandbox) runCmd(env *parameters) error {
-	// find the nomad process
+	// find the ronin binary
 	bin, err := subproc.Self()
 	if err != nil {
 		return &Error{URL: env.Source, Err: err, Recoverable: false}

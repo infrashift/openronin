@@ -18,11 +18,11 @@ import (
 
 	hclog "github.com/hashicorp/go-hclog"
 	multierror "github.com/hashicorp/go-multierror"
-	cstructs "github.com/hashicorp/nomad/client/structs"
-	"github.com/hashicorp/nomad/helper/assert"
-	"github.com/hashicorp/nomad/helper/escapingfs"
-	"github.com/hashicorp/nomad/nomad/structs"
 	"github.com/hpcloud/tail/watch"
+	cstructs "github.com/infrashift/openronin/client/structs"
+	"github.com/infrashift/openronin/helper/assert"
+	"github.com/infrashift/openronin/helper/escapingfs"
+	"github.com/infrashift/openronin/nomad/structs"
 	tomb "gopkg.in/tomb.v1"
 )
 
@@ -141,9 +141,8 @@ func (d *AllocDir) NewTaskDir(name string) *TaskDir {
 // Snapshot creates an archive of the files and directories in the data dir of
 // the allocation and the task local directories
 //
-// Since a valid tar may have been written even when an error occurs, a special
-// file "NOMAD-${ALLOC_ID}-ERROR.log" will be appended to the tar with the
-// error message as the contents.
+// The tar can be valid also when an error occurs. Then Snapshot adds the file
+// "RONIN-${ALLOC_ID}-ERROR.log" to the tar. The file holds the error message.
 func (d *AllocDir) Snapshot(w io.Writer) error {
 	d.mu.RLock()
 	defer d.mu.RUnlock()
@@ -648,7 +647,7 @@ func splitPath(path string) ([]fileInfo, error) {
 // SnapshotErrorFilename returns the filename which will exist if there was an
 // error snapshotting a tar.
 func SnapshotErrorFilename(allocID string) string {
-	return fmt.Sprintf("NOMAD-%s-ERROR.log", allocID)
+	return fmt.Sprintf("RONIN-%s-ERROR.log", allocID)
 }
 
 // writeError writes a special file to a tar archive with the error encountered

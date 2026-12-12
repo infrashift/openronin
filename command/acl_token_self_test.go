@@ -6,10 +6,10 @@ package command
 import (
 	"testing"
 
-	"github.com/hashicorp/nomad/acl"
-	"github.com/hashicorp/nomad/command/agent"
-	"github.com/hashicorp/nomad/nomad/mock"
-	"github.com/hashicorp/nomad/nomad/structs"
+	"github.com/infrashift/openronin/acl"
+	"github.com/infrashift/openronin/command/agent"
+	"github.com/infrashift/openronin/nomad/mock"
+	"github.com/infrashift/openronin/nomad/structs"
 	"github.com/mitchellh/cli"
 	"github.com/shoenig/test/must"
 )
@@ -40,12 +40,12 @@ func TestACLTokenSelfCommand_ViaEnvVar(t *testing.T) {
 	// Attempt to fetch info on a token without providing a valid management
 	// token
 	invalidToken := mock.ACLToken()
-	t.Setenv("NOMAD_TOKEN", invalidToken.SecretID)
+	t.Setenv("RONIN_TOKEN", invalidToken.SecretID)
 	code := cmd.Run([]string{"-address=" + url})
 	must.One(t, code)
 
 	// Fetch info on a token with a valid token
-	t.Setenv("NOMAD_TOKEN", mockToken.SecretID)
+	t.Setenv("RONIN_TOKEN", mockToken.SecretID)
 	code = cmd.Run([]string{"-address=" + url})
 	must.Zero(t, code)
 

@@ -16,20 +16,20 @@ import (
 
 	"github.com/armon/circbuf"
 	"github.com/hashicorp/go-hclog"
-	"github.com/hashicorp/nomad/client/lib/fifo"
-	"github.com/hashicorp/nomad/client/stats"
-	"github.com/hashicorp/nomad/client/taskenv"
-	"github.com/hashicorp/nomad/drivers/podman/api"
-	"github.com/hashicorp/nomad/drivers/podman/registry"
-	"github.com/hashicorp/nomad/drivers/shared/eventer"
-	"github.com/hashicorp/nomad/helper/assert"
-	"github.com/hashicorp/nomad/helper/pluginutils/loader"
-	shelpers "github.com/hashicorp/nomad/helper/stats"
-	nstructs "github.com/hashicorp/nomad/nomad/structs"
-	"github.com/hashicorp/nomad/plugins/base"
-	"github.com/hashicorp/nomad/plugins/drivers"
-	"github.com/hashicorp/nomad/plugins/shared/hclspec"
-	pstructs "github.com/hashicorp/nomad/plugins/shared/structs"
+	"github.com/infrashift/openronin/client/lib/fifo"
+	"github.com/infrashift/openronin/client/stats"
+	"github.com/infrashift/openronin/client/taskenv"
+	"github.com/infrashift/openronin/drivers/podman/api"
+	"github.com/infrashift/openronin/drivers/podman/registry"
+	"github.com/infrashift/openronin/drivers/shared/eventer"
+	"github.com/infrashift/openronin/helper/assert"
+	"github.com/infrashift/openronin/helper/pluginutils/loader"
+	shelpers "github.com/infrashift/openronin/helper/stats"
+	nstructs "github.com/infrashift/openronin/nomad/structs"
+	"github.com/infrashift/openronin/plugins/base"
+	"github.com/infrashift/openronin/plugins/drivers"
+	"github.com/infrashift/openronin/plugins/shared/hclspec"
+	pstructs "github.com/infrashift/openronin/plugins/shared/structs"
 	spec "github.com/opencontainers/runtime-spec/specs-go"
 	"github.com/ryanuber/go-glob"
 	"golang.org/x/exp/slices"
@@ -51,17 +51,17 @@ const (
 	// and understands how to decode driver state
 	taskHandleVersion = 1
 
-	LOG_DRIVER_NOMAD    = "nomad"
+	logDriverRonin      = "ronin"
 	LOG_DRIVER_JOURNALD = "journald"
 
-	labelAllocID       = "com.hashicorp.nomad.alloc_id"
-	labelJobName       = "com.hashicorp.nomad.job_name"
-	labelJobID         = "com.hashicorp.nomad.job_id"
-	labelTaskGroupName = "com.hashicorp.nomad.task_group_name"
-	labelTaskName      = "com.hashicorp.nomad.task_name"
-	labelNamespace     = "com.hashicorp.nomad.namespace"
-	labelNodeName      = "com.hashicorp.nomad.node_name"
-	labelNodeID        = "com.hashicorp.nomad.node_id"
+	labelAllocID       = "com.github.infrashift.openronin.alloc_id"
+	labelJobName       = "com.github.infrashift.openronin.job_name"
+	labelJobID         = "com.github.infrashift.openronin.job_id"
+	labelTaskGroupName = "com.github.infrashift.openronin.task_group_name"
+	labelTaskName      = "com.github.infrashift.openronin.task_name"
+	labelNamespace     = "com.github.infrashift.openronin.namespace"
+	labelNodeName      = "com.github.infrashift.openronin.node_name"
+	labelNodeID        = "com.github.infrashift.openronin.node_id"
 )
 
 // CatalogEntry returns the name and the factory of the podman driver for the
@@ -540,7 +540,7 @@ func (d *Driver) StartTask(cfg *drivers.TaskConfig) (*drivers.TaskHandle, *drive
 
 	// Logging
 	switch driverConfig.Logging.Driver {
-	case "", LOG_DRIVER_NOMAD:
+	case "", logDriverRonin:
 		// Only modify container logging path if LogCollection is not disabled
 		if !d.config.DisableLogCollection {
 			createOpts.LogConfiguration.Driver = "k8s-file"
@@ -848,7 +848,7 @@ func (d *Driver) StartTask(cfg *drivers.TaskConfig) (*drivers.TaskHandle, *drive
 // setupCgroup customizes where the cgroup lives (v2 only)
 func (d *Driver) setupCgroup(opts *api.SpecGenerator) {
 	if d.cgroupV2 {
-		opts.ContainerCgroupConfig.CgroupParent = "nomad.slice"
+		opts.CgroupParent = "ronin.slice"
 	}
 }
 

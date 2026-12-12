@@ -24,17 +24,17 @@ import (
 	"time"
 
 	"github.com/hashicorp/go-hclog"
-	"github.com/hashicorp/nomad/ci"
-	"github.com/hashicorp/nomad/client/taskenv"
-	ctestutil "github.com/hashicorp/nomad/client/testutil"
-	"github.com/hashicorp/nomad/drivers/podman/api"
-	caps "github.com/hashicorp/nomad/drivers/shared/capabilities"
-	"github.com/hashicorp/nomad/helper/testlog"
-	"github.com/hashicorp/nomad/helper/uuid"
-	"github.com/hashicorp/nomad/nomad/structs"
-	"github.com/hashicorp/nomad/plugins/base"
-	"github.com/hashicorp/nomad/plugins/drivers"
-	dtestutil "github.com/hashicorp/nomad/plugins/drivers/testutils"
+	"github.com/infrashift/openronin/ci"
+	"github.com/infrashift/openronin/client/taskenv"
+	ctestutil "github.com/infrashift/openronin/client/testutil"
+	"github.com/infrashift/openronin/drivers/podman/api"
+	caps "github.com/infrashift/openronin/drivers/shared/capabilities"
+	"github.com/infrashift/openronin/helper/testlog"
+	"github.com/infrashift/openronin/helper/uuid"
+	"github.com/infrashift/openronin/nomad/structs"
+	"github.com/infrashift/openronin/plugins/base"
+	"github.com/infrashift/openronin/plugins/drivers"
+	dtestutil "github.com/infrashift/openronin/plugins/drivers/testutils"
 	spec "github.com/opencontainers/runtime-spec/specs-go"
 	"github.com/shoenig/test/must"
 )
@@ -487,7 +487,7 @@ func TestPodmanDriver_logNomad(t *testing.T) {
 		"-c",
 		fmt.Sprintf("echo %s; 1>&2 echo %s", stdoutMagic, stderrMagic),
 	})
-	taskCfg.Logging.Driver = "nomad"
+	taskCfg.Logging.Driver = logDriverRonin
 	task := &drivers.TaskConfig{
 		ID:        uuid.Generate(),
 		Name:      "logNomad",
@@ -574,9 +574,9 @@ func TestPodmanDriver_ExtraLabels(t *testing.T) {
 	}
 
 	expectedLabels := map[string]string{
-		"com.hashicorp.nomad.alloc_id":        task.AllocID,
-		"com.hashicorp.nomad.task_group_name": "my-group",
-		"com.hashicorp.nomad.task_name":       "my-task",
+		"com.github.infrashift.openronin.alloc_id":        task.AllocID,
+		"com.github.infrashift.openronin.task_group_name": "my-group",
+		"com.github.infrashift.openronin.task_name":       "my-task",
 	}
 	must.MapEq(t, expectedLabels, inspectData.Config.Labels)
 }
@@ -700,8 +700,8 @@ func TestPodmanDriver_PortMap(t *testing.T) {
 	must.NoError(t, err)
 
 	// Verify that the port environment variables are set
-	must.SliceContains(t, inspectData.Config.Env, "NOMAD_PORT_main=8888")
-	must.SliceContains(t, inspectData.Config.Env, "NOMAD_PORT_REDIS=6379")
+	must.SliceContains(t, inspectData.Config.Env, "RONIN_PORT_main=8888")
+	must.SliceContains(t, inspectData.Config.Env, "RONIN_PORT_REDIS=6379")
 
 	// Verify that the correct ports are bound
 	expectedPortBindings := map[string][]api.InspectHostPort{
@@ -789,7 +789,7 @@ func TestPodmanDriver_Ports(t *testing.T) {
 
 	inspectData, err := getPodmanDriver(t, d).podman.ContainerInspect(context.Background(), containerName)
 	must.NoError(t, err)
-	must.SliceContains(t, inspectData.Config.Env, fmt.Sprintf("NOMAD_PORT_redis=%d", ports[0]))
+	must.SliceContains(t, inspectData.Config.Env, fmt.Sprintf("RONIN_PORT_redis=%d", ports[0]))
 
 	must.MapLen(t, 4, inspectData.HostConfig.PortBindings)
 	expectedPortBindings := map[string][]api.InspectHostPort{

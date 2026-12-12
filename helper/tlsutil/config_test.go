@@ -13,20 +13,20 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/hashicorp/nomad/ci"
-	"github.com/hashicorp/nomad/nomad/structs/config"
 	"github.com/hashicorp/yamux"
+	"github.com/infrashift/openronin/ci"
+	"github.com/infrashift/openronin/nomad/structs/config"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
 
 const (
 	// See README.md for documentation
-	cacert        = "./testdata/nomad-agent-ca.pem"
-	fooclientcert = "./testdata/regionFoo-client-nomad.pem"
-	fooclientkey  = "./testdata/regionFoo-client-nomad-key.pem"
-	fooservercert = "./testdata/regionFoo-server-nomad.pem"
-	fooserverkey  = "./testdata/regionFoo-server-nomad-key.pem"
+	cacert        = "./testdata/ronin-agent-ca.pem"
+	fooclientcert = "./testdata/regionFoo-client-ronin.pem"
+	fooclientkey  = "./testdata/regionFoo-client-ronin-key.pem"
+	fooservercert = "./testdata/regionFoo-server-ronin.pem"
+	fooserverkey  = "./testdata/regionFoo-server-ronin-key.pem"
 	badcert       = "./testdata/badRegion-client-bad.pem"
 	badkey        = "./testdata/badRegion-client-bad-key.pem"
 )
@@ -503,7 +503,7 @@ func startTLSServer(config *Config) (net.Conn, chan error) {
 	return clientConn, errc
 }
 
-// TODO sign the certificates for "server.regionFoo.nomad
+// TODO sign the certificates for "server.regionFoo.ronin
 func TestConfig_outgoingWrapper_OK(t *testing.T) {
 	ci.Parallel(t)
 

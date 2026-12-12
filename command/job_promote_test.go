@@ -7,13 +7,13 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/hashicorp/nomad/api"
-	"github.com/hashicorp/nomad/ci"
-	"github.com/hashicorp/nomad/command/agent"
-	"github.com/hashicorp/nomad/nomad/structs"
+	"github.com/infrashift/openronin/api"
+	"github.com/infrashift/openronin/ci"
+	"github.com/infrashift/openronin/command/agent"
+	"github.com/infrashift/openronin/nomad/structs"
 	"github.com/shoenig/test/must"
 
-	"github.com/hashicorp/nomad/nomad/mock"
+	"github.com/infrashift/openronin/nomad/mock"
 	"github.com/mitchellh/cli"
 	"github.com/posener/complete"
 	"github.com/stretchr/testify/assert"

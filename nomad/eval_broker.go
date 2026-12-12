@@ -14,11 +14,11 @@ import (
 	"time"
 
 	metrics "github.com/armon/go-metrics"
-	"github.com/hashicorp/nomad/helper"
-	"github.com/hashicorp/nomad/helper/broker"
-	"github.com/hashicorp/nomad/helper/uuid"
-	"github.com/hashicorp/nomad/lib/delayheap"
-	"github.com/hashicorp/nomad/nomad/structs"
+	"github.com/infrashift/openronin/helper"
+	"github.com/infrashift/openronin/helper/broker"
+	"github.com/infrashift/openronin/helper/uuid"
+	"github.com/infrashift/openronin/lib/delayheap"
+	"github.com/infrashift/openronin/nomad/structs"
 )
 
 const (

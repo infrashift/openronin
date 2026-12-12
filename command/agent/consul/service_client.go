@@ -20,10 +20,10 @@ import (
 	"github.com/hashicorp/consul/api"
 	"github.com/hashicorp/go-hclog"
 	"github.com/hashicorp/go-set"
-	"github.com/hashicorp/nomad/client/serviceregistration"
-	"github.com/hashicorp/nomad/helper"
-	"github.com/hashicorp/nomad/helper/envoy"
-	"github.com/hashicorp/nomad/nomad/structs"
+	"github.com/infrashift/openronin/client/serviceregistration"
+	"github.com/infrashift/openronin/helper"
+	"github.com/infrashift/openronin/helper/envoy"
+	"github.com/infrashift/openronin/nomad/structs"
 	"golang.org/x/exp/maps"
 	"golang.org/x/exp/slices"
 )
@@ -948,7 +948,7 @@ func (c *ServiceClient) RegisterAgent(role string, services []*structs.Service) 
 			Port:    port,
 			// This enables the consul UI to show that Nomad registered this service
 			Meta: map[string]string{
-				"external-source": "nomad",
+				"external-source": "ronin",
 			},
 		}
 		ops.regServices = append(ops.regServices, serviceReg)
@@ -1066,7 +1066,7 @@ func (c *ServiceClient) serviceRegs(
 	}
 
 	// This enables the consul UI to show that Nomad registered this service
-	meta["external-source"] = "nomad"
+	meta["external-source"] = "ronin"
 
 	// Explicitly set the Consul service Kind in case this service represents
 	// one of the Connect gateway types.

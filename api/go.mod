@@ -1,4 +1,4 @@
-module github.com/hashicorp/nomad/api
+module github.com/infrashift/openronin/api
 
 go 1.20
 

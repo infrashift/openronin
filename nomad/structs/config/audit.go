@@ -6,7 +6,7 @@ package config
 import (
 	"time"
 
-	"github.com/hashicorp/nomad/helper/pointer"
+	"github.com/infrashift/openronin/helper/pointer"
 	"golang.org/x/exp/slices"
 )
 

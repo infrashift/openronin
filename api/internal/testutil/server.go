@@ -25,7 +25,7 @@ import (
 	"time"
 
 	"github.com/hashicorp/go-cleanhttp"
-	"github.com/hashicorp/nomad/api/internal/testutil/discover"
+	"github.com/infrashift/openronin/api/internal/testutil/discover"
 	testing "github.com/mitchellh/go-testing-interface"
 	"github.com/shoenig/test/must"
 	"github.com/shoenig/test/wait"
@@ -108,7 +108,7 @@ func defaultServerConfig(t testing.T) *TestServerConfig {
 	ports := PortAllocator.Grab(3)
 
 	logLevel := "ERROR"
-	if envLogLevel := os.Getenv("NOMAD_TEST_LOG_LEVEL"); envLogLevel != "" {
+	if envLogLevel := os.Getenv("RONIN_TEST_LOG_LEVEL"); envLogLevel != "" {
 		logLevel = envLogLevel
 	}
 

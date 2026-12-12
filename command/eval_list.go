@@ -8,8 +8,8 @@ import (
 	"os"
 	"strings"
 
-	"github.com/hashicorp/nomad/api"
-	"github.com/hashicorp/nomad/api/contexts"
+	"github.com/infrashift/openronin/api"
+	"github.com/infrashift/openronin/api/contexts"
 	"github.com/posener/complete"
 )
 
@@ -19,7 +19,7 @@ type EvalListCommand struct {
 
 func (c *EvalListCommand) Help() string {
 	helpText := `
-Usage: nomad eval list [options]
+Usage: ronin eval list [options]
 
   List is used to list the set of evaluations processed by Nomad.
 
@@ -58,7 +58,7 @@ Eval List Options:
 }
 
 func (c *EvalListCommand) Synopsis() string {
-	return "List the set of evaluations processed by Nomad"
+	return "List the set of evaluations processed by OpenRonin"
 }
 
 func (c *EvalListCommand) AutocompleteFlags() complete.Flags {

@@ -15,14 +15,14 @@ type NomadFingerprint struct {
 
 // NewNomadFingerprint is used to create a Nomad fingerprint
 func NewNomadFingerprint(logger log.Logger) Fingerprint {
-	f := &NomadFingerprint{logger: logger.Named("nomad")}
+	f := &NomadFingerprint{logger: logger.Named("ronin")}
 	return f
 }
 
 func (f *NomadFingerprint) Fingerprint(req *FingerprintRequest, resp *FingerprintResponse) error {
-	resp.AddAttribute("nomad.advertise.address", req.Node.HTTPAddr)
-	resp.AddAttribute("nomad.version", req.Config.Version.VersionNumber())
-	resp.AddAttribute("nomad.revision", req.Config.Version.Revision)
+	resp.AddAttribute("ronin.advertise.address", req.Node.HTTPAddr)
+	resp.AddAttribute("ronin.version", req.Config.Version.VersionNumber())
+	resp.AddAttribute("ronin.revision", req.Config.Version.Revision)
 	resp.Detected = true
 	return nil
 }

@@ -33,18 +33,18 @@ import (
 	"github.com/hashicorp/go-multierror"
 	"github.com/hashicorp/go-set"
 	"github.com/hashicorp/go-version"
-	"github.com/hashicorp/nomad/acl"
-	"github.com/hashicorp/nomad/command/agent/host"
-	"github.com/hashicorp/nomad/command/agent/pprof"
-	"github.com/hashicorp/nomad/helper"
-	"github.com/hashicorp/nomad/helper/args"
-	"github.com/hashicorp/nomad/helper/constraints/semver"
-	"github.com/hashicorp/nomad/helper/escapingfs"
-	"github.com/hashicorp/nomad/helper/pointer"
-	"github.com/hashicorp/nomad/helper/uuid"
-	"github.com/hashicorp/nomad/lib/cpuset"
-	"github.com/hashicorp/nomad/lib/kheap"
-	psstructs "github.com/hashicorp/nomad/plugins/shared/structs"
+	"github.com/infrashift/openronin/acl"
+	"github.com/infrashift/openronin/command/agent/host"
+	"github.com/infrashift/openronin/command/agent/pprof"
+	"github.com/infrashift/openronin/helper"
+	"github.com/infrashift/openronin/helper/args"
+	"github.com/infrashift/openronin/helper/constraints/semver"
+	"github.com/infrashift/openronin/helper/escapingfs"
+	"github.com/infrashift/openronin/helper/pointer"
+	"github.com/infrashift/openronin/helper/uuid"
+	"github.com/infrashift/openronin/lib/cpuset"
+	"github.com/infrashift/openronin/lib/kheap"
+	psstructs "github.com/infrashift/openronin/plugins/shared/structs"
 	"github.com/miekg/dns"
 	"github.com/mitchellh/copystructure"
 	"github.com/ryanuber/go-glob"
@@ -2251,7 +2251,7 @@ func (n *Node) Stub(fields *NodeStubFields) *NodeListStub {
 		Name:                  n.Name,
 		NodeClass:             n.NodeClass,
 		NodePool:              n.NodePool,
-		Version:               n.Attributes["nomad.version"],
+		Version:               n.Attributes["ronin.version"],
 		Drain:                 n.DrainStrategy != nil,
 		SchedulingEligibility: n.SchedulingEligibility,
 		Status:                n.Status,

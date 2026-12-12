@@ -35,7 +35,7 @@ job "web" {
     task "httpserver" {
       driver = "docker"
       env {
-        COUNTING_SERVICE_URL = "http://${NOMAD_UPSTREAM_ADDR_database}"
+        COUNTING_SERVICE_URL = "http://${RONIN_UPSTREAM_ADDR_database}"
       }
       config {
         image          = "hashicorp/website:v1"
