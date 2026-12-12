@@ -8,14 +8,13 @@ import (
 	"encoding/json"
 	"io"
 	"io/fs"
+	"maps"
+	"slices"
 	"strings"
 	"time"
 
 	"github.com/hashicorp/go-cleanhttp"
 	"github.com/hashicorp/go-getter"
-	"github.com/infrashift/openronin/helper"
-	"golang.org/x/exp/maps"
-	"golang.org/x/exp/slices"
 )
 
 // parameters is encoded by the Nomad client and decoded by the getter sub-process
@@ -65,13 +64,8 @@ func (p *parameters) read(r io.Reader) error {
 // terminated via signal.
 func (p *parameters) deadline() time.Duration {
 	const minimum = 30 * time.Minute
-	max := minimum
-	max = helper.Max(max, p.HTTPReadTimeout)
-	max = helper.Max(max, p.GCSTimeout)
-	max = helper.Max(max, p.GitTimeout)
-	max = helper.Max(max, p.HgTimeout)
-	max = helper.Max(max, p.S3Timeout)
-	return max + 1*time.Minute
+	longest := max(minimum, p.HTTPReadTimeout, p.GCSTimeout, p.GitTimeout, p.HgTimeout, p.S3Timeout)
+	return longest + 1*time.Minute
 }
 
 // Equal returns whether p and o are the same.
@@ -109,7 +103,7 @@ func (p *parameters) Equal(o *parameters) bool {
 		return false
 	case p.TaskDir != o.TaskDir:
 		return false
-	case !maps.EqualFunc(p.Headers, o.Headers, slices.Equal[string]):
+	case !maps.EqualFunc(p.Headers, o.Headers, slices.Equal[[]string]):
 		return false
 	}
 

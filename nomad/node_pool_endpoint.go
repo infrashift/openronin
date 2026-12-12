@@ -14,7 +14,6 @@ import (
 	multierror "github.com/hashicorp/go-multierror"
 
 	"github.com/infrashift/openronin/acl"
-	"github.com/infrashift/openronin/helper"
 	"github.com/infrashift/openronin/nomad/state"
 	"github.com/infrashift/openronin/nomad/state/paginator"
 	"github.com/infrashift/openronin/nomad/structs"
@@ -106,7 +105,7 @@ func (n *NodePool) List(args *structs.NodePoolListRequest, reply *structs.NodePo
 			if err != nil {
 				return err
 			}
-			reply.Index = helper.Max(1, index)
+			reply.Index = max(1, index)
 
 			// Set the query response.
 			n.srv.setQueryMeta(&reply.QueryMeta)
@@ -161,7 +160,7 @@ func (n *NodePool) GetNodePool(args *structs.NodePoolSpecificRequest, reply *str
 				if err != nil {
 					return err
 				}
-				reply.Index = helper.Max(1, index)
+				reply.Index = max(1, index)
 			}
 			return nil
 		}}
@@ -493,7 +492,7 @@ func (n *NodePool) ListJobs(args *structs.NodePoolJobsRequest, reply *structs.No
 			if err != nil {
 				return err
 			}
-			reply.Index = helper.Max(jindex, sindex)
+			reply.Index = max(jindex, sindex)
 
 			// Set the query response
 			n.srv.setQueryMeta(&reply.QueryMeta)
@@ -583,7 +582,7 @@ func (n *NodePool) ListNodes(args *structs.NodePoolNodesRequest, reply *structs.
 			if err != nil {
 				return err
 			}
-			reply.Index = helper.Max(1, index)
+			reply.Index = max(1, index)
 
 			// Set the query response.
 			n.srv.setQueryMeta(&reply.QueryMeta)

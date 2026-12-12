@@ -4,6 +4,7 @@
 package scheduler
 
 import (
+	"cmp"
 	"fmt"
 	"reflect"
 	"regexp"
@@ -14,7 +15,6 @@ import (
 	"github.com/infrashift/openronin/helper/constraints/semver"
 	"github.com/infrashift/openronin/nomad/structs"
 	psstructs "github.com/infrashift/openronin/plugins/shared/structs"
-	"golang.org/x/exp/constraints"
 )
 
 // The reasons that the scheduler gives when a node does not have what the task
@@ -714,7 +714,7 @@ func checkLexicalOrder(op string, lVal, rVal string) bool {
 }
 
 // compareOrder returns the result of the expression (left op right)
-func compareOrder[T constraints.Ordered](op string, left, right T) bool {
+func compareOrder[T cmp.Ordered](op string, left, right T) bool {
 	switch op {
 	case "<":
 		return left < right

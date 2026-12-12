@@ -6,12 +6,12 @@ package allocrunner
 import (
 	"context"
 	"fmt"
+	"maps"
 	"sync"
 	"time"
 
 	log "github.com/hashicorp/go-hclog"
 	multierror "github.com/hashicorp/go-multierror"
-	"golang.org/x/exp/maps"
 
 	"github.com/infrashift/openronin/client/allocdir"
 	"github.com/infrashift/openronin/client/allocrunner/interfaces"

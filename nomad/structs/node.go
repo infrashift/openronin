@@ -5,11 +5,11 @@ package structs
 
 import (
 	"fmt"
+	"maps"
 	"strings"
 	"time"
 
 	"github.com/hashicorp/hcl/v2/hclsyntax"
-	"golang.org/x/exp/maps"
 )
 
 // DriverInfo is the current state of a single driver. This is updated

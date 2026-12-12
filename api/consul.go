@@ -4,9 +4,8 @@
 package api
 
 import (
+	"maps"
 	"time"
-
-	"golang.org/x/exp/maps"
 )
 
 // Consul represents configuration related to consul.

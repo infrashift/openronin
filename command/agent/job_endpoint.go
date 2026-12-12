@@ -5,7 +5,9 @@ package agent
 
 import (
 	"fmt"
+	"maps"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -14,8 +16,6 @@ import (
 	api "github.com/infrashift/openronin/api"
 	"github.com/infrashift/openronin/jobspec2"
 	"github.com/infrashift/openronin/nomad/structs"
-	"golang.org/x/exp/maps"
-	"golang.org/x/exp/slices"
 )
 
 func (s *HTTPServer) JobsRequest(resp http.ResponseWriter, req *http.Request) (interface{}, error) {

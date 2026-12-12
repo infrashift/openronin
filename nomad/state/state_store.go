@@ -4,10 +4,12 @@
 package state
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
 	"reflect"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -21,7 +23,6 @@ import (
 	"github.com/infrashift/openronin/lib/lang"
 	"github.com/infrashift/openronin/nomad/stream"
 	"github.com/infrashift/openronin/nomad/structs"
-	"golang.org/x/exp/slices"
 )
 
 // Txn is a transaction against a state store.
@@ -4545,8 +4546,8 @@ func (s *StateStore) pruneJobSubmissions(namespace, jobID string, txn *txn) erro
 	}
 
 	// sort by job modify index descending so we can just keep the first N
-	slices.SortFunc(stored, func(a, b lang.Pair[uint64, uint64]) bool {
-		return a.First > b.First
+	slices.SortFunc(stored, func(a, b lang.Pair[uint64, uint64]) int {
+		return cmp.Compare(b.First, a.First)
 	})
 
 	// remove the outdated submission versions

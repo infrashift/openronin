@@ -297,7 +297,7 @@ func latestEvalIndex(eval *structs.Evaluation) uint64 {
 		return 0
 	}
 
-	return helper.Max(eval.CreateIndex, eval.SnapshotIndex)
+	return max(eval.CreateIndex, eval.SnapshotIndex)
 }
 
 // missedUnblock returns whether an evaluation missed an unblock while it was in
@@ -534,7 +534,7 @@ func (b *BlockedEvals) unblock(computedClass, quota string) {
 		return
 	}
 
-	unblocked := make(map[*structs.Evaluation]string, helper.Max(len(b.escaped), 4))
+	unblocked := make(map[*structs.Evaluation]string, max(len(b.escaped), 4))
 	numQuotaLimit := 0
 
 	// Every eval that has escaped computed node class has to be unblocked

@@ -6,10 +6,12 @@ package consul
 import (
 	"context"
 	"fmt"
+	"maps"
 	"net"
 	"net/url"
 	"reflect"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -24,8 +26,6 @@ import (
 	"github.com/infrashift/openronin/helper"
 	"github.com/infrashift/openronin/helper/envoy"
 	"github.com/infrashift/openronin/nomad/structs"
-	"golang.org/x/exp/maps"
-	"golang.org/x/exp/slices"
 )
 
 const (

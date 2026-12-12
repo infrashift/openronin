@@ -4,10 +4,10 @@
 package config
 
 import (
+	"slices"
 	"time"
 
 	"github.com/infrashift/openronin/helper/pointer"
-	"golang.org/x/exp/slices"
 )
 
 // AuditConfig is the configuration specific to Audit Logging

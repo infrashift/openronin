@@ -6,9 +6,8 @@ package structs
 import (
 	"fmt"
 	"math/rand"
+	"slices"
 	"sync"
-
-	"golang.org/x/exp/slices"
 )
 
 const (

@@ -14,10 +14,12 @@ import (
 	"fmt"
 	"html/template"
 	"io"
+	"maps"
 	"net/http"
 	"os"
 	"os/signal"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"syscall"
@@ -31,8 +33,6 @@ import (
 	"github.com/infrashift/openronin/helper/escapingfs"
 	"github.com/infrashift/openronin/version"
 	"github.com/posener/complete"
-	"golang.org/x/exp/maps"
-	"golang.org/x/exp/slices"
 )
 
 type OperatorDebugCommand struct {
