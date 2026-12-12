@@ -39,7 +39,7 @@ func (f *BridgeFingerprint) Fingerprint(req *FingerprintRequest, resp *Fingerpri
 		}},
 	}
 
-	resp.AddAttribute("nomad.bridge.hairpin_mode",
+	resp.AddAttribute("ronin.bridge.hairpin_mode",
 		strconv.FormatBool(req.Config.BridgeNetworkHairpinMode))
 
 	resp.Detected = true

@@ -18,7 +18,7 @@ const (
 
 	// secretMarker is the filename of the marker created so Nomad doesn't
 	// try to mount the secrets tmpfs more than once
-	secretMarker = ".nomad-mount"
+	secretMarker = ".ronin-mount"
 )
 
 // linkDir bind mounts src to dst as Linux doesn't support hardlinking

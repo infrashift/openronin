@@ -503,7 +503,7 @@ func SetupLoggers(ui cli.Ui, config *Config) (*logutils.LevelFilter, *gatedwrite
 
 		// if a path is provided, but has no filename, then a default is used.
 		if fileName == "" {
-			fileName = "nomad.log"
+			fileName = "ronin.log"
 		}
 
 		// Try to enter the user specified log rotation duration first
@@ -1084,7 +1084,7 @@ func (c *Command) setupTelemetry(config *Config) (*metrics.InmemSink, error) {
 		}
 
 		if cfg.CheckManager.API.TokenApp == "" {
-			cfg.CheckManager.API.TokenApp = "nomad"
+			cfg.CheckManager.API.TokenApp = "ronin"
 		}
 
 		if cfg.CheckManager.Check.SearchTag == "" {

@@ -262,7 +262,7 @@ func TestTaskRunner_Stop_ExitCode(t *testing.T) {
 		"args":    []string{"1000"},
 	}
 	task.Env = map[string]string{
-		"RONIN_PARENT_CGROUP": "nomad.slice",
+		"RONIN_PARENT_CGROUP": "ronin.slice",
 		"RONIN_ALLOC_ID":      alloc.ID,
 		"RONIN_TASK_NAME":     task.Name,
 	}
@@ -447,7 +447,7 @@ func setupRestoreFailureTest(t *testing.T, alloc *structs.Allocation) (*TaskRunn
 		"args":    []string{"30"},
 	}
 	task.Env = map[string]string{
-		"RONIN_PARENT_CGROUP": "nomad.slice",
+		"RONIN_PARENT_CGROUP": "ronin.slice",
 		"RONIN_ALLOC_ID":      alloc.ID,
 		"RONIN_TASK_NAME":     task.Name,
 	}
@@ -600,7 +600,7 @@ func TestTaskRunner_Restore_System(t *testing.T) {
 		"args":    []string{"30"},
 	}
 	task.Env = map[string]string{
-		"RONIN_PARENT_CGROUP": "nomad.slice",
+		"RONIN_PARENT_CGROUP": "ronin.slice",
 		"RONIN_ALLOC_ID":      alloc.ID,
 		"RONIN_TASK_NAME":     task.Name,
 	}
@@ -776,7 +776,7 @@ func TestTaskRunner_TaskEnv_None(t *testing.T) {
 		},
 	}
 	task.Env = map[string]string{
-		"RONIN_PARENT_CGROUP": "nomad.slice",
+		"RONIN_PARENT_CGROUP": "ronin.slice",
 		"RONIN_ALLOC_ID":      alloc.ID,
 		"RONIN_TASK_NAME":     task.Name,
 	}
@@ -1862,7 +1862,7 @@ func TestTaskRunner_Download_RawExec(t *testing.T) {
 		"command": "noop.sh",
 	}
 	task.Env = map[string]string{
-		"RONIN_PARENT_CGROUP": "nomad.slice",
+		"RONIN_PARENT_CGROUP": "ronin.slice",
 		"RONIN_ALLOC_ID":      alloc.ID,
 		"RONIN_TASK_NAME":     task.Name,
 	}

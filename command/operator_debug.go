@@ -468,7 +468,7 @@ func (c *OperatorDebugCommand) Run(args []string) int {
 	// Generate timestamped file name
 	format := "2006-01-02-150405Z"
 	c.timestamp = time.Now().UTC().Format(format)
-	stamped := "nomad-debug-" + c.timestamp
+	stamped := "ronin-debug-" + c.timestamp
 
 	// Create the output directory
 	var tmp string

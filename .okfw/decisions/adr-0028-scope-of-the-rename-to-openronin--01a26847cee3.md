@@ -33,7 +33,11 @@ Phase 3 does the rename in steps. Each step is one commit that passes the gates.
 3. **Environment variables.** Each `NOMAD_*` name becomes `RONIN_*`: the command line, the task environment and the tests.
 4. **HTTP headers.** Each `X-Nomad-*` header becomes `X-Ronin-*`.
 5. **Metrics and node attributes.** The metric prefix becomes `ronin`. The node attributes `nomad.version`, `nomad.revision` and `nomad.advertise.address` become `ronin.*`. The fingerprinter that sets them is `ronin` in `fingerprint.allowlist` and `fingerprint.denylist`. The syslog tag is `ronin`.
-6. **Text and version.** The text of the command line says OpenRonin and `ronin`. The version becomes 0.1.0 ([ADR-0017](/decisions/adr-0017-first-release-is-v0-1-0--01a25e85a325.md)). The README is new, in STE.
+6. **Text, default names and version.** Step 6 has four commits.
+   - 6a: the text of the command line says OpenRonin and `ronin`.
+   - 6b: the default names that other systems show change to `ronin`. These are the Consul service and check names, the `external-source` meta and the Circonus app. They are also the cgroup parents, the bridge, the CNI network, the iptables chain and the node attribute `ronin.bridge.hairpin_mode`. They also include the Envoy stats tags, the Podman labels (`com.github.infrashift.openronin.*`), the Podman log driver name and the default file names.
+   - 6c: the TLS domain becomes `ronin`, for example `server.global.ronin`.
+   - 6d: the version becomes 0.1.0 ([ADR-0017](/decisions/adr-0017-first-release-is-v0-1-0--01a25e85a325.md)), and the README is new, in STE.
 
 These names do not change:
 

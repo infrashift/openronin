@@ -95,7 +95,7 @@ func (c *OperatorSnapshotSaveCommand) Run(args []string) int {
 	}
 
 	now := time.Now()
-	filename := fmt.Sprintf("nomad-state-%04d%02d%0d-%d.snap", now.Year(), now.Month(), now.Day(), now.Unix())
+	filename := fmt.Sprintf("ronin-state-%04d%02d%0d-%d.snap", now.Year(), now.Month(), now.Day(), now.Unix())
 
 	if len(args) == 1 {
 		filename = args[0]

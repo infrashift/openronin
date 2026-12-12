@@ -255,12 +255,6 @@ type IPTables interface {
 	ClearAndDeleteChain(table, chain string) error
 }
 
-var (
-	// ipRuleRe is used to parse a postrouting iptables rule created by nomad, e.g.
-	//   -A POSTROUTING -s 172.26.64.191/32 -m comment --comment "name: \"nomad\" id: \"6b235529-8111-4bbe-520b-d639b1d2a94e\"" -j CNI-50e58ea77dc52e0c731e3799
-	ipRuleRe = regexp.MustCompile(`-A POSTROUTING -s (\S+) -m comment --comment "name: \\"nomad\\" id: \\"([[:xdigit:]-]+)\\"" -j (CNI-[[:xdigit:]]+)`)
-)
-
 // forceCleanup is the backup plan for removing the iptables rule and chain associated with
 // an allocation that was using bridge networking. The cni library refuses to handle a
 // dirty state - e.g. the pause container is removed out of band, and so we must cleanup
@@ -269,7 +263,7 @@ func (c *cniNetworkConfigurator) forceCleanup(ipt IPTables, allocID string) erro
 	const (
 		natTable         = "nat"
 		postRoutingChain = "POSTROUTING"
-		commentFmt       = `--comment "name: \"nomad\" id: \"%s\""`
+		commentFmt       = `--comment "name: \"ronin\" id: \"%s\""`
 	)
 
 	// list the rules on the POSTROUTING chain of the nat table
@@ -293,7 +287,10 @@ func (c *cniNetworkConfigurator) forceCleanup(ipt IPTables, allocID string) erro
 		return fmt.Errorf("failed to find postrouting rule for alloc %s", allocID)
 	}
 
-	// re-create the rule we need to delete, as tokens
+	// re-create the rule we need to delete, as tokens. The expression reads a
+	// POSTROUTING rule that CNI made for the allocation, for example:
+	//   -A POSTROUTING -s 172.26.64.191/32 -m comment --comment "name: \"ronin\" id: \"6b235529-8111-4bbe-520b-d639b1d2a94e\"" -j CNI-50e58ea77dc52e0c731e3799
+	ipRuleRe := regexp.MustCompile(`-A POSTROUTING -s (\S+) -m comment --comment "name: \\"ronin\\" id: \\"([[:xdigit:]-]+)\\"" -j (CNI-[[:xdigit:]]+)`)
 	subs := ipRuleRe.FindStringSubmatch(ruleToPurge)
 	if len(subs) != 4 {
 		return fmt.Errorf("failed to parse postrouting rule for alloc %s", allocID)
@@ -307,7 +304,7 @@ func (c *cniNetworkConfigurator) forceCleanup(ipt IPTables, allocID string) erro
 		`-m`,
 		`comment`,
 		`--comment`,
-		`name: "nomad" id: "` + id + `"`,
+		`name: "ronin" id: "` + id + `"`,
 		`-j`,
 		chainID,
 	}

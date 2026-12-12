@@ -241,10 +241,10 @@ func connectProxyConfig(cfg map[string]interface{}, port int, info structs.Alloc
 	cfg["bind_port"] = port
 
 	tags := map[string]string{
-		"nomad.group=":     info.Group,
-		"nomad.job=":       info.JobID,
-		"nomad.namespace=": info.Namespace,
-		"nomad.alloc_id=":  info.AllocID,
+		"ronin.group=":     info.Group,
+		"ronin.job=":       info.JobID,
+		"ronin.namespace=": info.Namespace,
+		"ronin.alloc_id=":  info.AllocID,
 	}
 	injectNomadInfo(cfg, tags)
 	return cfg

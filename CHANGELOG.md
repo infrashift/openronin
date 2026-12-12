@@ -55,6 +55,17 @@ change it.
 
 ### Changed
 
+- The default names that other systems show are now `ronin` (ADR-0028):
+  - Consul: the service names `ronin` and `ronin-client`, the check names
+    such as "OpenRonin Server HTTP Check", and the `external-source` meta.
+  - Linux: the cgroup parents `ronin.slice` and `/ronin`, the bridge `ronin`,
+    the CNI network `ronin` and the iptables chain `RONIN-ADMIN`.
+  - The node attribute `ronin.bridge.hairpin_mode` and the Envoy stats tags,
+    for example `ronin.alloc_id`.
+  - Podman: the labels `com.github.infrashift.openronin.*` and the log driver
+    name `ronin`.
+  - Files: `ronin.log`, `ronin-debug-*`, `ronin-state-*.snap`,
+    `RONIN-<id>-ERROR.log` and `.ronin-mount`.
 - The text of the command line says OpenRonin and `ronin`, for example in
   `ronin -help` and in the output of `ronin agent` (ADR-0028).
 - Metric names start with `ronin.`, for example `ronin.nomad.rpc.query`. The

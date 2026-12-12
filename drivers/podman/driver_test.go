@@ -487,7 +487,7 @@ func TestPodmanDriver_logNomad(t *testing.T) {
 		"-c",
 		fmt.Sprintf("echo %s; 1>&2 echo %s", stdoutMagic, stderrMagic),
 	})
-	taskCfg.Logging.Driver = "nomad"
+	taskCfg.Logging.Driver = logDriverRonin
 	task := &drivers.TaskConfig{
 		ID:        uuid.Generate(),
 		Name:      "logNomad",
@@ -574,9 +574,9 @@ func TestPodmanDriver_ExtraLabels(t *testing.T) {
 	}
 
 	expectedLabels := map[string]string{
-		"com.hashicorp.nomad.alloc_id":        task.AllocID,
-		"com.hashicorp.nomad.task_group_name": "my-group",
-		"com.hashicorp.nomad.task_name":       "my-task",
+		"com.github.infrashift.openronin.alloc_id":        task.AllocID,
+		"com.github.infrashift.openronin.task_group_name": "my-group",
+		"com.github.infrashift.openronin.task_name":       "my-task",
 	}
 	must.MapEq(t, expectedLabels, inspectData.Config.Labels)
 }

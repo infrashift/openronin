@@ -812,7 +812,7 @@ func TestConsul_CanaryMeta(t *testing.T) {
 	ctx := setupFake(t)
 
 	canaryMeta := map[string]string{"meta1": "canary"}
-	canaryMeta["external-source"] = "nomad"
+	canaryMeta["external-source"] = "ronin"
 	ctx.Workload.Canary = true
 	ctx.Workload.Services[0].CanaryMeta = canaryMeta
 
@@ -847,7 +847,7 @@ func TestConsul_CanaryMeta_NoMeta(t *testing.T) {
 	ctx := setupFake(t)
 
 	meta := map[string]string{"meta1": "foo"}
-	meta["external-source"] = "nomad"
+	meta["external-source"] = "ronin"
 	ctx.Workload.Canary = true
 	ctx.Workload.Services[0].Meta = meta
 

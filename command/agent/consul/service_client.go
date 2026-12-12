@@ -948,7 +948,7 @@ func (c *ServiceClient) RegisterAgent(role string, services []*structs.Service) 
 			Port:    port,
 			// This enables the consul UI to show that Nomad registered this service
 			Meta: map[string]string{
-				"external-source": "nomad",
+				"external-source": "ronin",
 			},
 		}
 		ops.regServices = append(ops.regServices, serviceReg)
@@ -1066,7 +1066,7 @@ func (c *ServiceClient) serviceRegs(
 	}
 
 	// This enables the consul UI to show that Nomad registered this service
-	meta["external-source"] = "nomad"
+	meta["external-source"] = "ronin"
 
 	// Explicitly set the Consul service Kind in case this service represents
 	// one of the Connect gateway types.

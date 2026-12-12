@@ -24,7 +24,7 @@ func TestUtil_GetCgroupParent(t *testing.T) {
 	t.Run("v1", func(t *testing.T) {
 		testutil.CgroupsCompatibleV1(t)
 		t.Run("default", func(t *testing.T) {
-			exp := "/nomad"
+			exp := "/ronin"
 			parent := GetCgroupParent("")
 			require.Equal(t, exp, parent)
 		})
@@ -39,7 +39,7 @@ func TestUtil_GetCgroupParent(t *testing.T) {
 	t.Run("v2", func(t *testing.T) {
 		testutil.CgroupsCompatibleV2(t)
 		t.Run("default", func(t *testing.T) {
-			exp := "nomad.slice"
+			exp := "ronin.slice"
 			parent := GetCgroupParent("")
 			require.Equal(t, exp, parent)
 		})

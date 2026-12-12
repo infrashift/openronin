@@ -867,7 +867,7 @@ type Telemetry struct {
 	// Default: none
 	CirconusAPIToken string `hcl:"circonus_api_token"`
 	// CirconusAPIApp is an app name associated with API token.
-	// Default: "nomad"
+	// Default: "ronin"
 	CirconusAPIApp string `hcl:"circonus_api_app"`
 	// CirconusAPIURL is the base URL to use for contacting the Circonus API.
 	// Default: "https://api.circonus.com/v2"

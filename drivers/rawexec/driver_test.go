@@ -36,7 +36,7 @@ func defaultEnv() map[string]string {
 		// normally the taskenv.Builder will set this automatically from the
 		// Node object which gets created via Client configuration, but none of
 		// that exists in the test harness so just set it here.
-		m["RONIN_PARENT_CGROUP"] = "nomad.slice"
+		m["RONIN_PARENT_CGROUP"] = "ronin.slice"
 	}
 	return m
 }

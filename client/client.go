@@ -550,7 +550,7 @@ func (c *Client) init() error {
 
 	} else {
 		// Otherwise make a temp directory to use.
-		p, err := os.MkdirTemp("", "NomadClient")
+		p, err := os.MkdirTemp("", "RoninClient")
 		if err != nil {
 			return fmt.Errorf("failed creating temporary directory for the StateDir: %v", err)
 		}
@@ -586,7 +586,7 @@ func (c *Client) init() error {
 		}
 	} else {
 		// Otherwise make a temp directory to use.
-		p, err := os.MkdirTemp("", "NomadClient")
+		p, err := os.MkdirTemp("", "RoninClient")
 		if err != nil {
 			return fmt.Errorf("failed creating temporary directory for the AllocDir: %v", err)
 		}

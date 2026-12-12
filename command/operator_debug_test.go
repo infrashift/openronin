@@ -497,7 +497,7 @@ func TestDebug_ExistingOutput(t *testing.T) {
 
 	// Fails existing output
 	format := "2006-01-02-150405Z"
-	stamped := "nomad-debug-" + time.Now().UTC().Format(format)
+	stamped := "ronin-debug-" + time.Now().UTC().Format(format)
 	tempDir := t.TempDir()
 	path := filepath.Join(tempDir, stamped)
 	os.MkdirAll(path, 0755)

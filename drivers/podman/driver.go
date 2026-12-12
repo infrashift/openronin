@@ -51,17 +51,17 @@ const (
 	// and understands how to decode driver state
 	taskHandleVersion = 1
 
-	LOG_DRIVER_NOMAD    = "nomad"
+	logDriverRonin      = "ronin"
 	LOG_DRIVER_JOURNALD = "journald"
 
-	labelAllocID       = "com.hashicorp.nomad.alloc_id"
-	labelJobName       = "com.hashicorp.nomad.job_name"
-	labelJobID         = "com.hashicorp.nomad.job_id"
-	labelTaskGroupName = "com.hashicorp.nomad.task_group_name"
-	labelTaskName      = "com.hashicorp.nomad.task_name"
-	labelNamespace     = "com.hashicorp.nomad.namespace"
-	labelNodeName      = "com.hashicorp.nomad.node_name"
-	labelNodeID        = "com.hashicorp.nomad.node_id"
+	labelAllocID       = "com.github.infrashift.openronin.alloc_id"
+	labelJobName       = "com.github.infrashift.openronin.job_name"
+	labelJobID         = "com.github.infrashift.openronin.job_id"
+	labelTaskGroupName = "com.github.infrashift.openronin.task_group_name"
+	labelTaskName      = "com.github.infrashift.openronin.task_name"
+	labelNamespace     = "com.github.infrashift.openronin.namespace"
+	labelNodeName      = "com.github.infrashift.openronin.node_name"
+	labelNodeID        = "com.github.infrashift.openronin.node_id"
 )
 
 // CatalogEntry returns the name and the factory of the podman driver for the
@@ -540,7 +540,7 @@ func (d *Driver) StartTask(cfg *drivers.TaskConfig) (*drivers.TaskHandle, *drive
 
 	// Logging
 	switch driverConfig.Logging.Driver {
-	case "", LOG_DRIVER_NOMAD:
+	case "", logDriverRonin:
 		// Only modify container logging path if LogCollection is not disabled
 		if !d.config.DisableLogCollection {
 			createOpts.LogConfiguration.Driver = "k8s-file"
@@ -848,7 +848,7 @@ func (d *Driver) StartTask(cfg *drivers.TaskConfig) (*drivers.TaskHandle, *drive
 // setupCgroup customizes where the cgroup lives (v2 only)
 func (d *Driver) setupCgroup(opts *api.SpecGenerator) {
 	if d.cgroupV2 {
-		opts.ContainerCgroupConfig.CgroupParent = "nomad.slice"
+		opts.CgroupParent = "ronin.slice"
 	}
 }
 
