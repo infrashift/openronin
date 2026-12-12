@@ -1381,9 +1381,15 @@ func TestHTTPServer_Limits_OK(t *testing.T) {
 			require.NoError(t, conn.Close())
 		}
 
+		// The close of a TLS connection sends close_notify before it closes
+		// the socket. If the close_notify of the server comes back first,
+		// the read gives io.EOF. Both errors mean that the connection closed.
 		for range conns {
 			err := <-errCh
-			require.Contains(t, err.Error(), "use of closed network connection")
+			if useTLS && errors.Is(err, io.EOF) {
+				continue
+			}
+			require.ErrorIs(t, err, net.ErrClosed)
 		}
 	}
 
