@@ -40,6 +40,13 @@ change it.
 
 ### Added
 
+- The `release` task (`zmake release`) builds the release archives
+  `ronin_<version>_linux_amd64.tar.gz` and `ronin_<version>_linux_arm64.tar.gz`
+  and a `SHA256SUMS` file (ADR-0025). Each archive holds `ronin`, `ronin-logmon`,
+  `ronin-executor`, `LICENSE`, `README.md` and `CHANGELOG.md`. Two builds of the
+  same commit give the same archives.
+- `docs/install.md` tells how to install an archive and gives an example
+  systemd unit.
 - Podman driver: the plugin option `default_userns` (default `auto`). With
   rootful Podman, a task without `userns` gets this value (ADR-0024).
 - Podman driver: the node attribute `driver.podman.userns_auto`. It is true
@@ -137,6 +144,10 @@ change it.
 
 ### Removed
 
+- OpenRonin does not release `.deb`, `.rpm` or zip packages, or a container
+  image (ADR-0025). The HashiCorp release files in `.release/` (the package
+  scripts, the packaged configuration and the systemd unit), the `Dockerfile`
+  and `scripts/docker-entrypoint.sh` are gone.
 - The hidden `logmon` command and the go-plugin protocol of the log helper.
 - The hidden `executor` command and the go-plugin protocol of the executor.
   OpenRonin does not use go-plugin.
