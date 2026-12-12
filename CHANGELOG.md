@@ -89,6 +89,9 @@ change it.
   name of `armon/go-metrics`. The names of the metrics do not change.
   Each server reports the voter type to autopilot, so autopilot can remove a
   failed server with the new version.
+- The `golang.org/x` modules and about 30 small libraries are at their current
+  versions (Phase 4). The list includes `go-bexpr`, `go-memdb`, `golang-lru`,
+  `go-kms-wrapping`, `rs/cors`, `bbolt` and the Prometheus client.
 - OpenRonin now uses the Go 1.27 language version (Phase 4). This changes the
   defaults of the Go runtime settings (GODEBUG). One change is visible: the HTTP
   API redirects a path with an empty segment, for example `/v1/job//scale`, and
@@ -394,6 +397,8 @@ change it.
   subdirectory itself, because go-getter v2 does not have the fix.
 - The go-getter v2 upgrade closes CVE-2024-3817, CVE-2024-6257,
   CVE-2026-4660, CVE-2026-88922 and CVE-2026-19585.
+- golang.org/x/net v0.64.0 fixes GO-2026-7051, and klauspost/compress v1.20.2
+  fixes GO-2026-6865. go-jose v4.1.9 fixes GO-2026-6810 to GO-2026-6813.
 - A template does not write or read through a symbolic link that goes out of
   the task directory or the alloc directory (CVE-2024-1329). This applies when
   the template sandbox is on, which is the default.
