@@ -33,13 +33,20 @@ CGO_ENABLED ?= 1
 GOTEST_GROUP ?= nomad client command drivers quick
 # VULN_STRICT=1 makes "vuln" fail on a reachable vulnerability (Phase 4).
 VULN_STRICT ?= 0
+# RELEASE_ARCHS are the architectures of "release". CC_<arch> is the C compiler
+# for an architecture: ronin and ronin-executor need cgo. An empty value uses the
+# default compiler, for the architecture of this machine only.
+RELEASE_ARCHS ?= amd64 arm64
+RELEASE_VERSION = $(shell scripts/version.sh version/version.go version/version.go $(CALVER))
+CC_amd64 ?=
+CC_arm64 ?= aarch64-linux-gnu-gcc
 HELP_FILE := Makefile
 
 .DEFAULT_GOAL := help
 
 .PHONY: help tools tools-install parity shellcheck fmt vet lint-go lint-code
 .PHONY: lint-docs secrets vuln wiki layering tidy tidy-check generate proto
-.PHONY: dev test test-quick test-api test-tools missing loc clean version verify ci changelog calver
+.PHONY: dev test test-quick test-api test-tools missing loc clean version verify ci changelog calver release
 
 ## help: list the targets
 help:
@@ -169,15 +176,6 @@ verify: tools parity shellcheck fmt vet lint-go lint-code lint-docs secrets wiki
 ## ci: the CI workflow: every quality gate and the vulnerability report (run tools-install first)
 ci: verify vuln
 
-# pkg/linux_ARCH/ronin builds a release binary for Linux on ARCH.
-pkg/linux_%/ronin:
-	CGO_ENABLED=$(CGO_ENABLED) GOOS=linux GOARCH=$* $(GO) build -trimpath -ldflags "$(GO_LDFLAGS)" -tags "$(GO_TAGS)" -o $@ .
-
-# pkg/linux_ARCH/ronin-logmon builds the log helper for Linux on ARCH (ADR-0015).
-pkg/linux_%/ronin-logmon:
-	CGO_ENABLED=0 GOOS=linux GOARCH=$* $(GO) build -trimpath -ldflags "$(GO_LDFLAGS)" -o $@ ./cmd/ronin-logmon
-
-# pkg/linux_ARCH/ronin-executor builds the executor helper for Linux on ARCH (ADR-0015).
-# libcontainer needs cgo.
-pkg/linux_%/ronin-executor:
-	CGO_ENABLED=$(CGO_ENABLED) GOOS=linux GOARCH=$* $(GO) build -trimpath -ldflags "$(GO_LDFLAGS)" -o $@ ./cmd/ronin-executor
+## release: build the tar.gz archives and SHA256SUMS of a release in pkg/release/ (ADR-0025)
+release:
+	GO="$(GO)" GO_LDFLAGS="$(GO_LDFLAGS)" GO_TAGS="$(GO_TAGS)" CC_amd64="$(CC_amd64)" CC_arm64="$(CC_arm64)" scripts/release.sh "$(RELEASE_VERSION)" $(RELEASE_ARCHS)

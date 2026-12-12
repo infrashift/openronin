@@ -34,3 +34,9 @@ description: "Each release has tar.gz archives for amd64 and arm64 and a checksu
 
 - An operator installs the binary and writes the service unit. The documentation gives an example systemd unit.
 - The tar.gz archives work on all Linux systems.
+- `ronin` and `ronin-executor` need cgo (libcontainer). So the `arm64` archive needs a C compiler for `arm64`. `CC_arm64` sets it; the default is `aarch64-linux-gnu-gcc`. The `release` task stops with an error when the compiler is not installed.
+- OpenRonin also does not release a container image. Phase 3b deletes the `Dockerfile` and `scripts/docker-entrypoint.sh`.
+
+## Result
+
+Done in Phase 3b. `scripts/release.sh` makes the archives. Each archive has the files in a fixed order, with the time of the HEAD commit and the owner 0. `gzip -n` writes no name and no time. So two builds of the same commit give the same archives. The test on 2026-12-12 built the `amd64` archive two times with the same SHA-256. This machine has no `arm64` C compiler, so the `arm64` archive is not tested. The file `docs/install.md` in the repository gives the example systemd unit; `systemd-analyze verify` accepts it.
