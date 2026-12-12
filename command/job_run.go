@@ -62,7 +62,8 @@ Alias: ronin run
 
   The run command will set the vault_token of the job based on the following
   precedence, going from highest to lowest: the -vault-token flag, the
-  $VAULT_TOKEN environment variable and finally the value in the job file.
+  $BAO_TOKEN or $VAULT_TOKEN environment variable and finally the value in the
+  job file.
 
   When ACLs are enabled, this command requires a token with the 'submit-job'
   capability for the job's namespace. Jobs that mount host volumes require a
@@ -124,7 +125,8 @@ Run Options:
     If the -vault-token flag is set, the passed Vault token is added to the jobspec
     before sending to the OpenRonin servers. This allows passing the Vault token
     without storing it in the job file. This overrides the token found in the
-    $VAULT_TOKEN environment variable and the vault_token field in the job file.
+    $BAO_TOKEN or $VAULT_TOKEN environment variable and the vault_token field in
+    the job file.
     This token is cleared from the job after validating and cannot be used within
     the job executing environment. Use the vault block when templating in a job
     with a Vault token.
@@ -269,8 +271,8 @@ func (c *JobRunCommand) Run(args []string) int {
 
 	// Parse the Vault token
 	if vaultToken == "" {
-		// Check the environment variable
-		vaultToken = os.Getenv("VAULT_TOKEN")
+		// Check the environment variables
+		vaultToken = vaultTokenFromEnv()
 	}
 
 	if vaultToken != "" {

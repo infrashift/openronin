@@ -10,13 +10,13 @@ import (
 	"os/exec"
 	"time"
 
-	vapi "github.com/hashicorp/vault/api"
 	"github.com/infrashift/openronin/ci"
 	"github.com/infrashift/openronin/helper/testlog"
 	"github.com/infrashift/openronin/helper/useragent"
 	"github.com/infrashift/openronin/helper/uuid"
 	"github.com/infrashift/openronin/nomad/structs/config"
 	testing "github.com/mitchellh/go-testing-interface"
+	vapi "github.com/openbao/openbao/api/v2"
 	"github.com/stretchr/testify/require"
 )
 
@@ -25,6 +25,11 @@ import (
 // and backends mounted. The test Vault instances can be used to run a unit test
 // and offers and easy API to tear itself down on test end. The only
 // prerequisite is that the Vault binary is on the $PATH.
+
+// SecretsServerBinary is the binary of the default test secrets server:
+// OpenBao (ADR-0026). The tests that need Vault itself give "vault" to
+// NewTestVaultFromPath.
+const SecretsServerBinary = "bao"
 
 // TestVault wraps a test Vault server launched in dev mode, suitable for
 // testing.
@@ -108,10 +113,9 @@ func NewTestVaultFromPath(t testing.T, binary string) *TestVault {
 	return tv
 }
 
-// NewTestVault returns a new TestVault instance that is ready for API calls
+// NewTestVault returns a test OpenBao server that is ready for API calls.
 func NewTestVault(t testing.T) *TestVault {
-	// Lookup vault from the path
-	return NewTestVaultFromPath(t, "vault")
+	return NewTestVaultFromPath(t, SecretsServerBinary)
 }
 
 // NewTestVaultDelayed returns a test Vault server that has not been started.
@@ -124,7 +128,7 @@ func NewTestVaultDelayed(t testing.T) *TestVault {
 	http := fmt.Sprintf("http://127.0.0.1:%d", port)
 	root := fmt.Sprintf("-dev-root-token-id=%s", token)
 
-	cmd := exec.Command("vault", "server", "-dev", bind, root)
+	cmd := exec.Command(SecretsServerBinary, "server", "-dev", bind, root) //nolint:gosec,noctx // G204: the binary is a constant and the test makes the arguments; Stop ends the process.
 	cmd.Stdout = os.Stdout
 	cmd.Stderr = os.Stderr
 
@@ -221,12 +225,4 @@ func (tv *TestVault) waitForAPI() error {
 		waitErr = err
 	})
 	return waitErr
-}
-
-// VaultVersion returns the Vault version as a string or an error if it couldn't
-// be determined
-func VaultVersion() (string, error) {
-	cmd := exec.Command("vault", "version")
-	out, err := cmd.Output()
-	return string(out), err
 }

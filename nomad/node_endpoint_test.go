@@ -16,7 +16,6 @@ import (
 
 	memdb "github.com/hashicorp/go-memdb"
 	msgpackrpc "github.com/hashicorp/net-rpc-msgpackrpc"
-	vapi "github.com/hashicorp/vault/api"
 	"github.com/infrashift/openronin/acl"
 	"github.com/infrashift/openronin/ci"
 	"github.com/infrashift/openronin/command/agent/consul"
@@ -28,6 +27,7 @@ import (
 	"github.com/infrashift/openronin/nomad/structs"
 	"github.com/infrashift/openronin/testutil"
 	"github.com/kr/pretty"
+	vapi "github.com/openbao/openbao/api/v2"
 	"github.com/shoenig/test/must"
 	"github.com/shoenig/test/wait"
 	"github.com/stretchr/testify/assert"

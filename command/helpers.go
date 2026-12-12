@@ -21,6 +21,7 @@ import (
 	"github.com/infrashift/openronin/jobspec2"
 	"github.com/kr/text"
 	"github.com/mitchellh/cli"
+	vaultapi "github.com/openbao/openbao/api/v2"
 	"github.com/posener/complete"
 	"github.com/ryanuber/columnize"
 )
@@ -684,4 +685,11 @@ func loadFromStdin(testStdin io.Reader) (string, error) {
 		return "", fmt.Errorf("Failed to read stdin: %v", err)
 	}
 	return b.String(), nil
+}
+
+// vaultTokenFromEnv returns the Vault token in the environment. It reads
+// BAO_TOKEN first and VAULT_TOKEN second, through the OpenBao client
+// (ADR-0026).
+func vaultTokenFromEnv() string {
+	return vaultapi.ReadBaoVariable(vaultapi.EnvVaultToken)
 }

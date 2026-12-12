@@ -603,3 +603,13 @@ func Test_extractVarFlags(t *testing.T) {
 		}, result)
 	})
 }
+
+// TestVaultTokenFromEnv checks that the CLI reads BAO_TOKEN first and
+// VAULT_TOKEN second (ADR-0026).
+func TestVaultTokenFromEnv(t *testing.T) {
+	t.Setenv("VAULT_TOKEN", "vault-token")
+	must.Eq(t, "vault-token", vaultTokenFromEnv())
+
+	t.Setenv("BAO_TOKEN", "bao-token")
+	must.Eq(t, "bao-token", vaultTokenFromEnv())
+}

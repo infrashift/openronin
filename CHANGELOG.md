@@ -62,6 +62,13 @@ change it.
 
 ### Changed
 
+- OpenRonin uses the OpenBao client module in place of the Vault client module
+  (ADR-0026). It works with OpenBao and with Vault servers.
+- The agent ignores the `BAO_*` and `VAULT_*` client variables, such as
+  `VAULT_ADDR` and `VAULT_CACERT`. The agent configuration sets the client.
+- A task with a Vault token gets `BAO_TOKEN` and `BAO_NAMESPACE` too.
+- The `job run`, `job plan`, `job revert`, `job validate` and `operator debug`
+  commands read the `BAO_*` variables first and the `VAULT_*` variables second.
 - The Consul API client is v1.35.1 and consul-template is v0.43.1 (Phase 4).
   The Vault API client is v1.23.0.
 - The agent configuration, ACL policies and the CLI specifications use the HCL

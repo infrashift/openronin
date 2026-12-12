@@ -13,10 +13,10 @@ import (
 
 	hclog "github.com/hashicorp/go-hclog"
 	metrics "github.com/hashicorp/go-metrics"
-	vaultapi "github.com/hashicorp/vault/api"
 	"github.com/infrashift/openronin/helper/useragent"
 	"github.com/infrashift/openronin/nomad/structs"
 	"github.com/infrashift/openronin/nomad/structs/config"
+	vaultapi "github.com/openbao/openbao/api/v2"
 )
 
 // TokenDeriverFunc takes in an allocation and a set of tasks and derives a

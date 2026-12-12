@@ -6,9 +6,9 @@ package vaultclient
 import (
 	"sync"
 
-	vaultapi "github.com/hashicorp/vault/api"
 	"github.com/infrashift/openronin/helper/uuid"
 	"github.com/infrashift/openronin/nomad/structs"
+	vaultapi "github.com/openbao/openbao/api/v2"
 )
 
 // MockVaultClient is used for testing the vaultclient integration and is safe

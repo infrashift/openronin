@@ -68,7 +68,7 @@ want_gts="$(lock GOTESTSUM_VERSION)"
 have_gts="$("$gts_cmd" --version 2>/dev/null | awk '{ print $3 }' || true)"
 if [[ "$have_gts" == "$want_gts" ]]; then pass "gotestsum $have_gts"; else bad "gotestsum '${have_gts:-absent}' != '$want_gts'"; fi
 
-for hc in consul vault; do
+for hc in consul vault bao; do
   want_hc="$(lock "${hc^^}_VERSION")"
   have_hc="$("$tools/bin/$hc" version 2>/dev/null | sed -n '1s/^[A-Za-z]* v\([0-9.]*\).*/\1/p' || true)"
   if [[ "$have_hc" == "$want_hc" ]]; then pass "$hc $have_hc"; else bad "$hc '${have_hc:-absent}' != '$want_hc'"; fi

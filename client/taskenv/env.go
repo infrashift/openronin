@@ -125,6 +125,13 @@ const (
 	// VaultNamespace is the environment variable for passing the Vault namespace, if applicable
 	VaultNamespace = "VAULT_NAMESPACE"
 
+	// BaoToken is the OpenBao name of VaultToken. The task gets both names
+	// with the same value (ADR-0026).
+	BaoToken = "BAO_TOKEN"
+
+	// BaoNamespace is the OpenBao name of VaultNamespace.
+	BaoNamespace = "BAO_NAMESPACE"
+
 	// WorkloadToken is the environment variable for passing the Nomad Workload Identity token
 	WorkloadToken = "RONIN_TOKEN"
 )
@@ -562,11 +569,13 @@ func (b *Builder) buildEnv(allocDir, localDir, secretsDir string,
 	// Build the Vault Token
 	if b.injectVaultToken && b.vaultToken != "" {
 		envMap[VaultToken] = b.vaultToken
+		envMap[BaoToken] = b.vaultToken
 	}
 
 	// Build the Vault Namespace
 	if b.injectVaultToken && b.vaultNamespace != "" {
 		envMap[VaultNamespace] = b.vaultNamespace
+		envMap[BaoNamespace] = b.vaultNamespace
 	}
 
 	// Build the Nomad Workload Token

@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"math/rand"
+	"os/exec"
 	"reflect"
 	"strings"
 	"sync/atomic"
@@ -21,8 +22,6 @@ import (
 
 	"golang.org/x/time/rate"
 
-	vapi "github.com/hashicorp/vault/api"
-	vaultconsts "github.com/hashicorp/vault/sdk/helper/consts"
 	"github.com/infrashift/openronin/helper/pointer"
 	"github.com/infrashift/openronin/helper/testlog"
 	"github.com/infrashift/openronin/helper/uuid"
@@ -30,6 +29,8 @@ import (
 	"github.com/infrashift/openronin/nomad/structs"
 	"github.com/infrashift/openronin/nomad/structs/config"
 	"github.com/infrashift/openronin/testutil"
+	vapi "github.com/openbao/openbao/api/v2"
+	"github.com/shoenig/test/must"
 )
 
 const (
@@ -202,8 +203,8 @@ func TestVaultClient_WithNamespaceSupport(t *testing.T) {
 		t.Fatalf("failed to build vault client: %v", err)
 	}
 
-	require.Equal(testNs, c.client.Headers().Get(vaultconsts.NamespaceHeaderName))
-	require.Equal("", c.clientSys.Headers().Get(vaultconsts.NamespaceHeaderName))
+	require.Equal(testNs, c.client.Headers().Get(vapi.NamespaceHeaderName))
+	require.Equal("", c.clientSys.Headers().Get(vapi.NamespaceHeaderName))
 	require.NotEqual(c.clientSys, c.client)
 }
 
@@ -227,8 +228,8 @@ func TestVaultClient_WithoutNamespaceSupport(t *testing.T) {
 		t.Fatalf("failed to build vault client: %v", err)
 	}
 
-	require.Equal("", c.client.Headers().Get(vaultconsts.NamespaceHeaderName))
-	require.Equal("", c.clientSys.Headers().Get(vaultconsts.NamespaceHeaderName))
+	require.Equal("", c.client.Headers().Get(vapi.NamespaceHeaderName))
+	require.Equal("", c.clientSys.Headers().Get(vapi.NamespaceHeaderName))
 	require.Equal(c.clientSys, c.client)
 }
 
@@ -1068,6 +1069,46 @@ func TestVaultClient_CreateToken_Root(t *testing.T) {
 	}
 }
 
+// TestVaultClient_SecretsServers checks that the server makes a task token
+// with an OpenBao server and with a Vault server (ADR-0026). The client module
+// is the OpenBao module for both.
+func TestVaultClient_SecretsServers(t *testing.T) {
+	ci.Parallel(t)
+
+	for _, binary := range []string{testutil.SecretsServerBinary, "vault"} {
+		t.Run(binary, func(t *testing.T) {
+			if _, err := exec.LookPath(binary); err != nil {
+				t.Skipf("the %q binary is not on PATH", binary)
+			}
+			v := testutil.NewTestVaultFromPath(t, binary)
+			defer v.Stop()
+
+			client, err := NewVaultClient(v.Config, testlog.HCLogger(t), nil, nil)
+			must.NoError(t, err)
+			client.SetActive(true)
+			defer client.Stop()
+			waitForConnection(client, t)
+
+			a := mock.Alloc()
+			task := a.Job.TaskGroups[0].Tasks[0]
+			task.Vault = &structs.Vault{Policies: []string{"default"}}
+			s, err := client.CreateToken(context.Background(), a, task.Name)
+			must.NoError(t, err)
+			must.NotNil(t, s.WrapInfo)
+
+			// The task token from the wrapped secret works on the server.
+			unwrapped, err := v.Client.Logical().Unwrap(s.WrapInfo.Token)
+			must.NoError(t, err)
+			must.NotNil(t, unwrapped.Auth)
+			lookup, err := v.Client.Auth().Token().Lookup(unwrapped.Auth.ClientToken)
+			must.NoError(t, err)
+			policies, err := lookup.TokenPolicies()
+			must.NoError(t, err)
+			must.SliceContains(t, policies, "default")
+		})
+	}
+}
+
 func TestVaultClient_CreateToken_Allowlist_Role(t *testing.T) {
 	ci.Parallel(t)
 
@@ -1170,16 +1211,6 @@ func TestVaultClient_CreateToken_Root_Target_Role(t *testing.T) {
 
 func TestVaultClient_CreateToken_Denylist_Role(t *testing.T) {
 	ci.Parallel(t)
-
-	// Need to skip if test is 0.6.4
-	version, err := testutil.VaultVersion()
-	if err != nil {
-		t.Fatalf("failed to determine version: %v", err)
-	}
-
-	if strings.Contains(version, "v0.6.4") {
-		t.Skipf("Vault has a regression in v0.6.4 that this test hits")
-	}
 
 	v := testutil.NewTestVault(t)
 	defer v.Stop()

@@ -142,6 +142,10 @@ install_one() {
     vault)
       v="$(lock VAULT_VERSION)"
       release vault VAULT_SHA256 "$hc_url/vault/$v/vault_${v}_linux_amd64.zip" vault.zip vault ;;
+    bao)
+      v="$(lock BAO_VERSION)"
+      release bao BAO_SHA256 "$gh_url/openbao/openbao/releases/download/v$v/openbao_${v}_linux_amd64.tar.gz" \
+        bao.tgz bao ;;
     govulncheck) go_tool govulncheck GOVULNCHECK_VERSION golang.org/x/vuln/cmd/govulncheck ;;
     gotestsum) go_tool gotestsum GOTESTSUM_VERSION gotest.tools/gotestsum ;;
     *)
@@ -150,7 +154,7 @@ install_one() {
   esac
 }
 
-all=(zmake go golangci-lint shellcheck okfw semscope lexiscope whac govulncheck gotestsum consul vault)
+all=(zmake go golangci-lint shellcheck okfw semscope lexiscope whac govulncheck gotestsum consul vault bao)
 if [[ $# -eq 0 ]]; then
   set -- "${all[@]}"
 fi

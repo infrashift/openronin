@@ -21,7 +21,6 @@ import (
 	hclog "github.com/hashicorp/go-hclog"
 	metrics "github.com/hashicorp/go-metrics"
 	multierror "github.com/hashicorp/go-multierror"
-	vaultapi "github.com/hashicorp/vault/api"
 	"github.com/infrashift/openronin/client/allocdir"
 	"github.com/infrashift/openronin/client/allocrunner"
 	"github.com/infrashift/openronin/client/allocrunner/interfaces"
@@ -53,6 +52,7 @@ import (
 	"github.com/infrashift/openronin/nomad/structs"
 	nconfig "github.com/infrashift/openronin/nomad/structs/config"
 	"github.com/infrashift/openronin/plugins/device"
+	vaultapi "github.com/openbao/openbao/api/v2"
 	"github.com/shirou/gopsutil/v3/host"
 )
 
