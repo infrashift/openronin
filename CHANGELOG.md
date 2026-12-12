@@ -92,6 +92,8 @@ change it.
 - The `golang.org/x` modules and about 30 small libraries are at their current
   versions (Phase 4). The list includes `go-bexpr`, `go-memdb`, `golang-lru`,
   `go-kms-wrapping`, `rs/cors`, `bbolt` and the Prometheus client.
+- gopsutil v3.24.5 gives the host and task statistics, and go-landlock v1.3.1
+  gives the sandbox of the artifact download (Phase 4).
 - OpenRonin now uses the Go 1.27 language version (Phase 4). This changes the
   defaults of the Go runtime settings (GODEBUG). One change is visible: the HTTP
   API redirects a path with an empty segment, for example `/v1/job//scale`, and
