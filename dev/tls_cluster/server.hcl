@@ -21,9 +21,9 @@ tls {
   http = true
   rpc  = true
 
-  ca_file   = "certs/nomad-agent-ca.pem"
-  cert_file = "certs/foo-server-nomad.pem"
-  key_file  = "certs/foo-server-nomad-key.pem"
+  ca_file   = "certs/ronin-agent-ca.pem"
+  cert_file = "certs/foo-server-ronin.pem"
+  key_file  = "certs/foo-server-ronin-key.pem"
 
   verify_server_hostname = true
   verify_https_client    = true

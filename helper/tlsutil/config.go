@@ -260,7 +260,7 @@ func (c *Config) OutgoingTLSWrapper() (RegionWrapper, error) {
 	if c.VerifyServerHostname {
 		wrapper := func(region string, conn net.Conn) (net.Conn, error) {
 			conf := tlsConfig.Clone()
-			conf.ServerName = "server." + region + ".nomad"
+			conf.ServerName = ServerName(region)
 			return WrapTLSClient(conn, conf)
 		}
 		return wrapper, nil

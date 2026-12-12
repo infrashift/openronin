@@ -26,6 +26,7 @@ import (
 	"github.com/hashicorp/yamux"
 	"github.com/infrashift/openronin/helper"
 	"github.com/infrashift/openronin/helper/pool"
+	"github.com/infrashift/openronin/helper/tlsutil"
 	"github.com/infrashift/openronin/nomad/state"
 	"github.com/infrashift/openronin/nomad/structs"
 	"github.com/infrashift/openronin/nomad/structs/config"
@@ -888,8 +889,8 @@ func (r *rpcHandler) validateRaftTLS(rpcCtx *RPCContext) error {
 		return nil
 	}
 
-	// check that `server.<region>.nomad` is present in cert
-	expected := "server." + r.Region() + ".nomad"
+	// check that `server.<region>.ronin` is present in cert
+	expected := tlsutil.ServerName(r.Region())
 	err := rpcCtx.ValidateCertificateForName(expected)
 	if err != nil {
 		cert := rpcCtx.Certificate()

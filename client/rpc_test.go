@@ -59,9 +59,9 @@ func TestRpc_streamingRpcConn_badEndpoint_TLS(t *testing.T) {
 	require := require.New(t)
 
 	const (
-		cafile        = "../helper/tlsutil/testdata/nomad-agent-ca.pem"
-		fooservercert = "../helper/tlsutil/testdata/regionFoo-server-nomad.pem"
-		fooserverkey  = "../helper/tlsutil/testdata/regionFoo-server-nomad-key.pem"
+		cafile        = "../helper/tlsutil/testdata/ronin-agent-ca.pem"
+		fooservercert = "../helper/tlsutil/testdata/regionFoo-server-ronin.pem"
+		fooserverkey  = "../helper/tlsutil/testdata/regionFoo-server-ronin-key.pem"
 	)
 
 	s1, cleanupS1 := nomad.TestServer(t, func(c *nomad.Config) {

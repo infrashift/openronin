@@ -551,13 +551,13 @@ func validateRPCRegionPeer(name, region string) bool {
 		// Invalid SAN
 		return false
 	}
-	if parts[len(parts)-1] != "nomad" {
+	if parts[len(parts)-1] != tlsutil.Domain {
 		// Incorrect service
 		return false
 	}
 	if parts[0] == "client" {
 		// Clients may only connect to servers in their region
-		return name == "client."+region+".nomad"
+		return name == tlsutil.ClientName(region)
 	}
 	// Servers may connect to any Nomad RPC service for federation.
 	return parts[0] == "server"

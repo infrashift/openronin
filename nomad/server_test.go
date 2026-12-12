@@ -40,9 +40,9 @@ func TestServer_RPC_TLS(t *testing.T) {
 	ci.Parallel(t)
 
 	const (
-		cafile  = "../helper/tlsutil/testdata/nomad-agent-ca.pem"
-		foocert = "../helper/tlsutil/testdata/regionFoo-server-nomad.pem"
-		fookey  = "../helper/tlsutil/testdata/regionFoo-server-nomad-key.pem"
+		cafile  = "../helper/tlsutil/testdata/ronin-agent-ca.pem"
+		foocert = "../helper/tlsutil/testdata/regionFoo-server-ronin.pem"
+		fookey  = "../helper/tlsutil/testdata/regionFoo-server-ronin-key.pem"
 	)
 	dir := t.TempDir()
 
@@ -105,9 +105,9 @@ func TestServer_RPC_MixedTLS(t *testing.T) {
 	ci.Parallel(t)
 
 	const (
-		cafile  = "../helper/tlsutil/testdata/nomad-agent-ca.pem"
-		foocert = "../helper/tlsutil/testdata/regionFoo-server-nomad.pem"
-		fookey  = "../helper/tlsutil/testdata/regionFoo-server-nomad-key.pem"
+		cafile  = "../helper/tlsutil/testdata/ronin-agent-ca.pem"
+		foocert = "../helper/tlsutil/testdata/regionFoo-server-ronin.pem"
+		fookey  = "../helper/tlsutil/testdata/regionFoo-server-ronin-key.pem"
 	)
 	dir := t.TempDir()
 
@@ -244,9 +244,9 @@ func TestServer_Reload_TLSConnections_PlaintextToTLS(t *testing.T) {
 	assert := assert.New(t)
 
 	const (
-		cafile  = "../helper/tlsutil/testdata/nomad-agent-ca.pem"
-		foocert = "../helper/tlsutil/testdata/regionFoo-client-nomad.pem"
-		fookey  = "../helper/tlsutil/testdata/regionFoo-client-nomad-key.pem"
+		cafile  = "../helper/tlsutil/testdata/ronin-agent-ca.pem"
+		foocert = "../helper/tlsutil/testdata/regionFoo-client-ronin.pem"
+		fookey  = "../helper/tlsutil/testdata/regionFoo-client-ronin-key.pem"
 	)
 	dir := t.TempDir()
 
@@ -292,9 +292,9 @@ func TestServer_Reload_TLSConnections_TLSToPlaintext_RPC(t *testing.T) {
 	assert := assert.New(t)
 
 	const (
-		cafile  = "../helper/tlsutil/testdata/nomad-agent-ca.pem"
-		foocert = "../helper/tlsutil/testdata/regionFoo-client-nomad.pem"
-		fookey  = "../helper/tlsutil/testdata/regionFoo-client-nomad-key.pem"
+		cafile  = "../helper/tlsutil/testdata/ronin-agent-ca.pem"
+		foocert = "../helper/tlsutil/testdata/regionFoo-client-ronin.pem"
+		fookey  = "../helper/tlsutil/testdata/regionFoo-client-ronin-key.pem"
 	)
 
 	dir := t.TempDir()
@@ -338,9 +338,9 @@ func TestServer_Reload_TLSConnections_TLSToPlaintext_OnlyRPC(t *testing.T) {
 	assert := assert.New(t)
 
 	const (
-		cafile  = "../helper/tlsutil/testdata/nomad-agent-ca.pem"
-		foocert = "../helper/tlsutil/testdata/regionFoo-client-nomad.pem"
-		fookey  = "../helper/tlsutil/testdata/regionFoo-client-nomad-key.pem"
+		cafile  = "../helper/tlsutil/testdata/ronin-agent-ca.pem"
+		foocert = "../helper/tlsutil/testdata/regionFoo-client-ronin.pem"
+		fookey  = "../helper/tlsutil/testdata/regionFoo-client-ronin-key.pem"
 	)
 
 	dir := t.TempDir()
@@ -391,9 +391,9 @@ func TestServer_Reload_TLSConnections_PlaintextToTLS_OnlyRPC(t *testing.T) {
 	assert := assert.New(t)
 
 	const (
-		cafile  = "../helper/tlsutil/testdata/nomad-agent-ca.pem"
-		foocert = "../helper/tlsutil/testdata/regionFoo-client-nomad.pem"
-		fookey  = "../helper/tlsutil/testdata/regionFoo-client-nomad-key.pem"
+		cafile  = "../helper/tlsutil/testdata/ronin-agent-ca.pem"
+		foocert = "../helper/tlsutil/testdata/regionFoo-client-ronin.pem"
+		fookey  = "../helper/tlsutil/testdata/regionFoo-client-ronin-key.pem"
 	)
 
 	dir := t.TempDir()
@@ -446,9 +446,9 @@ func TestServer_Reload_TLSConnections_Raft(t *testing.T) {
 	assert := assert.New(t)
 
 	const (
-		cafile  = "../../helper/tlsutil/testdata/nomad-agent-ca.pem"
-		foocert = "../../helper/tlsutil/testdata/regionFoo-client-nomad.pem"
-		fookey  = "../../helper/tlsutil/testdata/regionFoo-client-nomad-key.pem"
+		cafile  = "../../helper/tlsutil/testdata/ronin-agent-ca.pem"
+		foocert = "../../helper/tlsutil/testdata/regionFoo-client-ronin.pem"
+		fookey  = "../../helper/tlsutil/testdata/regionFoo-client-ronin-key.pem"
 		barcert = "../dev/tls_cluster/certs/nomad.pem"
 		barkey  = "../dev/tls_cluster/certs/nomad-key.pem"
 	)
@@ -575,17 +575,19 @@ func TestServer_RPCNameAndRegionValidation(t *testing.T) {
 		expected bool
 	}{
 		// OK
-		{name: "client.global.nomad", region: "global", expected: true},
-		{name: "server.global.nomad", region: "global", expected: true},
-		{name: "server.other.nomad", region: "global", expected: true},
-		{name: "server.other.region.nomad", region: "other.region", expected: true},
+		{name: "client.global.ronin", region: "global", expected: true},
+		{name: "server.global.ronin", region: "global", expected: true},
+		{name: "server.other.ronin", region: "global", expected: true},
+		{name: "server.other.region.ronin", region: "other.region", expected: true},
 
 		// Bad
-		{name: "client.other.nomad", region: "global", expected: false},
-		{name: "client.global.nomad.other", region: "global", expected: false},
-		{name: "server.global.nomad.other", region: "global", expected: false},
-		{name: "other.global.nomad", region: "global", expected: false},
-		{name: "server.nomad", region: "global", expected: false},
+		{name: "client.other.ronin", region: "global", expected: false},
+		{name: "client.global.ronin.other", region: "global", expected: false},
+		{name: "server.global.ronin.other", region: "global", expected: false},
+		{name: "other.global.ronin", region: "global", expected: false},
+		{name: "server.global.nomad", region: "global", expected: false},
+		{name: "client.global.nomad", region: "global", expected: false},
+		{name: "server.ronin", region: "global", expected: false},
 		{name: "localhost", region: "global", expected: false},
 	} {
 		assert.Equal(t, tc.expected, validateRPCRegionPeer(tc.name, tc.region),

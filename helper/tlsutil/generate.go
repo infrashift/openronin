@@ -132,17 +132,14 @@ func GenerateCA(opts CAOpts) (string, string, error) {
 	}
 
 	if opts.IsCustom() {
-		opts.Name = fmt.Sprintf("Nomad Agent CA %d", sn)
+		// The default CA names only infrashift.io and OpenRonin. It has no
+		// country and no address.
+		opts.Name = fmt.Sprintf("OpenRonin Agent CA %d", sn)
 		if opts.Days == 0 {
 			opts.Days = 1825
 		}
-		opts.Country = "US"
-		opts.PostalCode = "94105"
-		opts.Province = "CA"
-		opts.Locality = "San Francisco"
-		opts.StreetAddress = "101 Second Street"
-		opts.Organization = "HashiCorp Inc."
-		opts.OrganizationalUnit = "Nomad"
+		opts.Organization = "infrashift.io"
+		opts.OrganizationalUnit = "OpenRonin"
 	} else {
 		if opts.Name == "" {
 			return "", "", errors.New("common name value not provided")
@@ -166,13 +163,13 @@ func GenerateCA(opts CAOpts) (string, string, error) {
 	template := x509.Certificate{
 		SerialNumber: sn,
 		Subject: pkix.Name{
-			Country:            []string{opts.Country},
-			PostalCode:         []string{opts.PostalCode},
-			Province:           []string{opts.Province},
-			Locality:           []string{opts.Locality},
-			StreetAddress:      []string{opts.StreetAddress},
-			Organization:       []string{opts.Organization},
-			OrganizationalUnit: []string{opts.OrganizationalUnit},
+			Country:            subjectValue(opts.Country),
+			PostalCode:         subjectValue(opts.PostalCode),
+			Province:           subjectValue(opts.Province),
+			Locality:           subjectValue(opts.Locality),
+			StreetAddress:      subjectValue(opts.StreetAddress),
+			Organization:       subjectValue(opts.Organization),
+			OrganizationalUnit: subjectValue(opts.OrganizationalUnit),
 			CommonName:         opts.Name,
 		},
 		BasicConstraintsValid: true,
@@ -360,4 +357,13 @@ func Verify(caString, certString, dns string) error {
 
 	_, err = cert.Verify(opts)
 	return err
+}
+
+// subjectValue returns the value as a subject attribute list. An empty value
+// gives no attribute, so the certificate has no empty attribute.
+func subjectValue(value string) []string {
+	if value == "" {
+		return nil
+	}
+	return []string{value}
 }

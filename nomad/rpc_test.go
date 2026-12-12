@@ -225,9 +225,9 @@ func TestRPC_PlaintextRPCSucceedsWhenInUpgradeMode(t *testing.T) {
 	assert := assert.New(t)
 
 	const (
-		cafile  = "../helper/tlsutil/testdata/nomad-agent-ca.pem"
-		foocert = "../helper/tlsutil/testdata/regionFoo-client-nomad.pem"
-		fookey  = "../helper/tlsutil/testdata/regionFoo-client-nomad-key.pem"
+		cafile  = "../helper/tlsutil/testdata/ronin-agent-ca.pem"
+		foocert = "../helper/tlsutil/testdata/regionFoo-client-ronin.pem"
+		fookey  = "../helper/tlsutil/testdata/regionFoo-client-ronin-key.pem"
 	)
 	dir := t.TempDir()
 
@@ -267,9 +267,9 @@ func TestRPC_PlaintextRPCFailsWhenNotInUpgradeMode(t *testing.T) {
 	assert := assert.New(t)
 
 	const (
-		cafile  = "../helper/tlsutil/testdata/nomad-agent-ca.pem"
-		foocert = "../helper/tlsutil/testdata/regionFoo-client-nomad.pem"
-		fookey  = "../helper/tlsutil/testdata/regionFoo-client-nomad-key.pem"
+		cafile  = "../helper/tlsutil/testdata/ronin-agent-ca.pem"
+		foocert = "../helper/tlsutil/testdata/regionFoo-client-ronin.pem"
+		fookey  = "../helper/tlsutil/testdata/regionFoo-client-ronin-key.pem"
 	)
 	dir := t.TempDir()
 
@@ -333,9 +333,9 @@ func TestRPC_streamingRpcConn_badMethod_TLS(t *testing.T) {
 	require := require.New(t)
 
 	const (
-		cafile  = "../helper/tlsutil/testdata/nomad-agent-ca.pem"
-		foocert = "../helper/tlsutil/testdata/regionFoo-server-nomad.pem"
-		fookey  = "../helper/tlsutil/testdata/regionFoo-server-nomad-key.pem"
+		cafile  = "../helper/tlsutil/testdata/ronin-agent-ca.pem"
+		foocert = "../helper/tlsutil/testdata/regionFoo-server-ronin.pem"
+		fookey  = "../helper/tlsutil/testdata/regionFoo-server-ronin-key.pem"
 	)
 	dir := t.TempDir()
 	s1, cleanupS1 := TestServer(t, func(c *Config) {
@@ -443,9 +443,9 @@ func TestRPC_streamingRpcConn_goodMethod_TLS(t *testing.T) {
 	require := require.New(t)
 
 	const (
-		cafile  = "../helper/tlsutil/testdata/nomad-agent-ca.pem"
-		foocert = "../helper/tlsutil/testdata/regionFoo-server-nomad.pem"
-		fookey  = "../helper/tlsutil/testdata/regionFoo-server-nomad-key.pem"
+		cafile  = "../helper/tlsutil/testdata/ronin-agent-ca.pem"
+		foocert = "../helper/tlsutil/testdata/regionFoo-server-ronin.pem"
+		fookey  = "../helper/tlsutil/testdata/regionFoo-server-ronin-key.pem"
 	)
 	dir := t.TempDir()
 	s1, cleanupS1 := TestServer(t, func(c *Config) {
@@ -580,9 +580,9 @@ func TestRPC_TLS_in_TLS(t *testing.T) {
 	ci.Parallel(t)
 
 	const (
-		cafile  = "../helper/tlsutil/testdata/nomad-agent-ca.pem"
-		foocert = "../helper/tlsutil/testdata/regionFoo-client-nomad.pem"
-		fookey  = "../helper/tlsutil/testdata/regionFoo-client-nomad-key.pem"
+		cafile  = "../helper/tlsutil/testdata/ronin-agent-ca.pem"
+		foocert = "../helper/tlsutil/testdata/regionFoo-client-ronin.pem"
+		fookey  = "../helper/tlsutil/testdata/regionFoo-client-ronin-key.pem"
 	)
 
 	s, cleanup := TestServer(t, func(c *Config) {
@@ -640,9 +640,9 @@ func TestRPC_Limits_OK(t *testing.T) {
 	ci.Parallel(t)
 
 	const (
-		cafile   = "../helper/tlsutil/testdata/nomad-agent-ca.pem"
-		foocert  = "../helper/tlsutil/testdata/regionFoo-client-nomad.pem"
-		fookey   = "../helper/tlsutil/testdata/regionFoo-client-nomad-key.pem"
+		cafile   = "../helper/tlsutil/testdata/ronin-agent-ca.pem"
+		foocert  = "../helper/tlsutil/testdata/regionFoo-client-ronin.pem"
+		fookey   = "../helper/tlsutil/testdata/regionFoo-client-ronin-key.pem"
 		maxConns = 10 // limit must be < this for testing
 	)
 
@@ -1080,22 +1080,22 @@ func TestRPC_TLS_Enforcement_Raft(t *testing.T) {
 	}{
 		{
 			name:    "local server",
-			cn:      "server.global.nomad",
+			cn:      "server.global.ronin",
 			canRaft: true,
 		},
 		{
 			name:    "local client",
-			cn:      "client.global.nomad",
+			cn:      "client.global.ronin",
 			canRaft: false,
 		},
 		{
 			name:    "other region server",
-			cn:      "server.other.nomad",
+			cn:      "server.other.ronin",
 			canRaft: false,
 		},
 		{
 			name:    "other region client",
-			cn:      "client.other.nomad",
+			cn:      "client.other.ronin",
 			canRaft: false,
 		},
 		{
@@ -1105,7 +1105,7 @@ func TestRPC_TLS_Enforcement_Raft(t *testing.T) {
 		},
 		{
 			name:    "globs",
-			cn:      "*.global.nomad",
+			cn:      "*.global.ronin",
 			canRaft: false,
 		},
 	}
@@ -1214,76 +1214,76 @@ func TestRPC_TLS_Enforcement_RPC(t *testing.T) {
 		// Local server.
 		{
 			name:   "local server/standard rpc",
-			cn:     "server.global.nomad",
+			cn:     "server.global.ronin",
 			rpcs:   standardRPCs,
 			canRPC: true,
 		},
 		{
 			name:   "local server/servers only rpc",
-			cn:     "server.global.nomad",
+			cn:     "server.global.ronin",
 			rpcs:   localServersOnlyRPCs,
 			canRPC: true,
 		},
 		{
 			name:   "local server/clients only rpc",
-			cn:     "server.global.nomad",
+			cn:     "server.global.ronin",
 			rpcs:   localClientsOnlyRPCs,
 			canRPC: true,
 		},
 		// Local client.
 		{
 			name:   "local client/standard rpc",
-			cn:     "client.global.nomad",
+			cn:     "client.global.ronin",
 			rpcs:   standardRPCs,
 			canRPC: true,
 		},
 		{
 			name:   "local client/servers only rpc",
-			cn:     "client.global.nomad",
+			cn:     "client.global.ronin",
 			rpcs:   localServersOnlyRPCs,
 			canRPC: false,
 		},
 		{
 			name:   "local client/clients only rpc",
-			cn:     "client.global.nomad",
+			cn:     "client.global.ronin",
 			rpcs:   localClientsOnlyRPCs,
 			canRPC: true,
 		},
 		// Other region server.
 		{
 			name:   "other region server/standard rpc",
-			cn:     "server.other.nomad",
+			cn:     "server.other.ronin",
 			rpcs:   standardRPCs,
 			canRPC: true,
 		},
 		{
 			name:   "other region server/servers only rpc",
-			cn:     "server.other.nomad",
+			cn:     "server.other.ronin",
 			rpcs:   localServersOnlyRPCs,
 			canRPC: false,
 		},
 		{
 			name:   "other region server/clients only rpc",
-			cn:     "server.other.nomad",
+			cn:     "server.other.ronin",
 			rpcs:   localClientsOnlyRPCs,
 			canRPC: false,
 		},
 		// Other region client.
 		{
 			name:   "other region client/standard rpc",
-			cn:     "client.other.nomad",
+			cn:     "client.other.ronin",
 			rpcs:   standardRPCs,
 			canRPC: false,
 		},
 		{
 			name:   "other region client/servers only rpc",
-			cn:     "client.other.nomad",
+			cn:     "client.other.ronin",
 			rpcs:   localServersOnlyRPCs,
 			canRPC: false,
 		},
 		{
 			name:   "other region client/clients only rpc",
-			cn:     "client.other.nomad",
+			cn:     "client.other.ronin",
 			rpcs:   localClientsOnlyRPCs,
 			canRPC: false,
 		},
@@ -1296,7 +1296,7 @@ func TestRPC_TLS_Enforcement_RPC(t *testing.T) {
 		},
 		{
 			name:   "globs",
-			cn:     "*.global.nomad",
+			cn:     "*.global.ronin",
 			rpcs:   standardRPCs,
 			canRPC: false,
 		},
@@ -1381,7 +1381,7 @@ func newTLSTestHelper(t *testing.T) tlsTestHelper {
 	must.NoError(t, err)
 
 	// Generate servers and their certificate.
-	h.serverCert = h.newCert(t, "server.global.nomad")
+	h.serverCert = h.newCert(t, "server.global.ronin")
 
 	makeServer := func(bootstrapExpect int, verifyServerHostname bool) (*Server, func()) {
 		return TestServer(t, func(c *Config) {

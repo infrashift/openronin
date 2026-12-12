@@ -89,7 +89,15 @@ func TestGenerateCA(t *testing.T) {
 
 		cert, err := parseCert(ca)
 		require.Nil(t, err)
-		require.True(t, strings.HasPrefix(cert.Subject.CommonName, "Nomad Agent CA"))
+		require.True(t, strings.HasPrefix(cert.Subject.CommonName, "OpenRonin Agent CA"))
+		require.Equal(t, []string{"infrashift.io"}, cert.Subject.Organization)
+		require.Equal(t, []string{"OpenRonin"}, cert.Subject.OrganizationalUnit)
+		require.Empty(t, cert.Subject.Country)
+		require.Empty(t, cert.Subject.PostalCode)
+		require.Empty(t, cert.Subject.Province)
+		require.Empty(t, cert.Subject.Locality)
+		require.Empty(t, cert.Subject.StreetAddress)
+		require.NotContains(t, cert.Subject.String(), "HashiCorp")
 		require.Equal(t, true, cert.IsCA)
 		require.Equal(t, true, cert.BasicConstraintsValid)
 
@@ -107,7 +115,7 @@ func TestGenerateCA(t *testing.T) {
 
 		cert, err := parseCert(ca)
 		require.NoError(t, err)
-		require.True(t, strings.HasPrefix(cert.Subject.CommonName, "Nomad Agent CA"))
+		require.True(t, strings.HasPrefix(cert.Subject.CommonName, "OpenRonin Agent CA"))
 		require.Equal(t, true, cert.IsCA)
 		require.Equal(t, true, cert.BasicConstraintsValid)
 
@@ -232,7 +240,7 @@ func TestGenerateCert(t *testing.T) {
 	)
 	require.Nil(t, err)
 
-	DNSNames := []string{"server.dc1.nomad"}
+	DNSNames := []string{"server.dc1.ronin"}
 	IPAddresses := []net.IP{net.ParseIP("123.234.243.213")}
 	extKeyUsage := []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth}
 	name := "Cert Name"

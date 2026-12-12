@@ -32,8 +32,8 @@ func TestCACreateCommand(t *testing.T) {
 	cases := []testcase{
 		{"ca defaults",
 			nil,
-			"nomad-agent-ca.pem",
-			"nomad-agent-ca-key.pem",
+			"ronin-agent-ca.pem",
+			"ronin-agent-ca-key.pem",
 			func(t *testing.T, cert *x509.Certificate) {
 				require.Equal(t, 1825*24*time.Hour, time.Until(cert.NotAfter).Round(24*time.Hour))
 				require.False(t, cert.PermittedDNSDomainsCritical)
@@ -57,7 +57,7 @@ func TestCACreateCommand(t *testing.T) {
 				require.Equal(t, 365*24*time.Hour, time.Until(cert.NotAfter).Round(24*time.Hour))
 				require.True(t, cert.PermittedDNSDomainsCritical)
 				require.Len(t, cert.PermittedDNSDomains, 4)
-				require.ElementsMatch(t, cert.PermittedDNSDomains, []string{"nomad", "foo", "localhost", "bar"})
+				require.ElementsMatch(t, cert.PermittedDNSDomains, []string{"ronin", "foo", "localhost", "bar"})
 				require.Equal(t, cert.Issuer.Organization, []string{"CustOrg"})
 				require.Equal(t, cert.Issuer.OrganizationalUnit, []string{"CustOrgUnit"})
 				require.Equal(t, cert.Issuer.Country, []string{"ZZ"})
@@ -68,8 +68,8 @@ func TestCACreateCommand(t *testing.T) {
 			[]string{
 				"-days=365",
 			},
-			"nomad-agent-ca.pem",
-			"nomad-agent-ca-key.pem",
+			"ronin-agent-ca.pem",
+			"ronin-agent-ca-key.pem",
 			func(t *testing.T, cert *x509.Certificate) {
 				require.Equal(t, 365*24*time.Hour, time.Until(cert.NotAfter).Round(24*time.Hour))
 			},

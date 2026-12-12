@@ -260,9 +260,9 @@ func TestClient_MixedTLS(t *testing.T) {
 	ci.Parallel(t)
 
 	const (
-		cafile        = "../helper/tlsutil/testdata/nomad-agent-ca.pem"
-		fooservercert = "../helper/tlsutil/testdata/regionFoo-server-nomad.pem"
-		fooserverkey  = "../helper/tlsutil/testdata/regionFoo-server-nomad-key.pem"
+		cafile        = "../helper/tlsutil/testdata/ronin-agent-ca.pem"
+		fooservercert = "../helper/tlsutil/testdata/regionFoo-server-ronin.pem"
+		fooserverkey  = "../helper/tlsutil/testdata/regionFoo-server-ronin-key.pem"
 	)
 	s1, addr, cleanupS1 := testServer(t, func(c *nomad.Config) {
 		c.TLSConfig = &nconfig.TLSConfig{
@@ -311,9 +311,9 @@ func TestClient_BadTLS(t *testing.T) {
 	ci.Parallel(t)
 
 	const (
-		cafile        = "../helper/tlsutil/testdata/nomad-agent-ca.pem"
-		fooclientcert = "../helper/tlsutil/testdata/regionFoo-client-nomad.pem"
-		fooclientkey  = "../helper/tlsutil/testdata/regionFoo-client-nomad-key.pem"
+		cafile        = "../helper/tlsutil/testdata/ronin-agent-ca.pem"
+		fooclientcert = "../helper/tlsutil/testdata/regionFoo-client-ronin.pem"
+		fooclientkey  = "../helper/tlsutil/testdata/regionFoo-client-ronin-key.pem"
 		badca         = "../helper/tlsutil/testdata/bad-agent-ca.pem"
 		badcert       = "../helper/tlsutil/testdata/badRegion-client-bad.pem"
 		badkey        = "../helper/tlsutil/testdata/badRegion-client-bad-key.pem"
@@ -1189,9 +1189,9 @@ func TestClient_ReloadTLS_UpgradePlaintextToTLS(t *testing.T) {
 	testutil.WaitForLeader(t, s1.RPC)
 
 	const (
-		cafile        = "../helper/tlsutil/testdata/nomad-agent-ca.pem"
-		fooclientcert = "../helper/tlsutil/testdata/regionFoo-client-nomad.pem"
-		fooclientkey  = "../helper/tlsutil/testdata/regionFoo-client-nomad-key.pem"
+		cafile        = "../helper/tlsutil/testdata/ronin-agent-ca.pem"
+		fooclientcert = "../helper/tlsutil/testdata/regionFoo-client-ronin.pem"
+		fooclientkey  = "../helper/tlsutil/testdata/regionFoo-client-ronin-key.pem"
 	)
 
 	c1, cleanup := TestClient(t, func(c *config.Config) {
@@ -1265,9 +1265,9 @@ func TestClient_ReloadTLS_DowngradeTLSToPlaintext(t *testing.T) {
 	testutil.WaitForLeader(t, s1.RPC)
 
 	const (
-		cafile        = "../helper/tlsutil/testdata/nomad-agent-ca.pem"
-		fooclientcert = "../helper/tlsutil/testdata/regionFoo-client-nomad.pem"
-		fooclientkey  = "../helper/tlsutil/testdata/regionFoo-client-nomad-key.pem"
+		cafile        = "../helper/tlsutil/testdata/ronin-agent-ca.pem"
+		fooclientcert = "../helper/tlsutil/testdata/regionFoo-client-ronin.pem"
+		fooclientkey  = "../helper/tlsutil/testdata/regionFoo-client-ronin-key.pem"
 	)
 
 	c1, cleanup := TestClient(t, func(c *config.Config) {

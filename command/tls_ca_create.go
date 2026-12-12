@@ -72,10 +72,10 @@ CA Create Options:
     combination with -domain and -name-constraint.
 
   -common-name
-    Common Name of CA. Defaults to "Nomad Agent CA".
+    Common Name of CA. Defaults to "OpenRonin Agent CA".
 
   -country
-    Country of the CA. Defaults to "US".
+    Country of the CA. The default CA has no country.
 
   -days
     Provide number of days the CA is valid for from now on.
@@ -83,10 +83,10 @@ CA Create Options:
 
   -domain
     Domain of OpenRonin cluster. Only used in combination with -name-constraint.
-    Defaults to "nomad".
+    Defaults to "ronin".
 
   -locality
-    Locality of the CA. Defaults to "San Francisco".
+    Locality of the CA. The default CA has no locality.
 
   -name-constraint
     Enables the DNS name restriction functionality to the CA. Results in the CA
@@ -96,19 +96,19 @@ CA Create Options:
     -additional-domain. Defaults to false.
 
   -organization
-    Organization of the CA. Defaults to "HashiCorp Inc.".
+    Organization of the CA. Defaults to "infrashift.io".
 
   -organizational-unit
-    Organizational Unit of the CA. Defaults to "Nomad".
+    Organizational Unit of the CA. Defaults to "OpenRonin".
 
   -postal-code
-    Postal Code of the CA. Defaults to "94105".
+    Postal Code of the CA. The default CA has no postal code.
 
   -province
-    Province of the CA. Defaults to "CA".
+    Province of the CA. The default CA has no province.
 
   -street-address
-    Street Address of the CA. Defaults to "101 Second Street".
+    Street Address of the CA. The default CA has no street address.
 
 `
 	return strings.TrimSpace(helpText)
@@ -170,7 +170,7 @@ func (c *TLSCACreateCommand) Run(args []string) int {
 		return 1
 	}
 	if c.IsCustom() && c.days != 0 || c.IsCustom() {
-		c.domain = "nomad"
+		c.domain = tlsutil.Domain
 	} else {
 		if c.commonName == "" {
 			c.Ui.Error("Please provide the -common-name flag when customizing the CA")
@@ -195,11 +195,11 @@ func (c *TLSCACreateCommand) Run(args []string) int {
 			return 1
 		}
 	}
-	if c.domain != "" && c.domain != "nomad" && !c.constraint {
+	if c.domain != "" && c.domain != tlsutil.Domain && !c.constraint {
 		c.Ui.Error("Please provide the -name-constraint flag to use a custom domain constraint")
 		return 1
 	}
-	if c.domain == "nomad" && c.constraint {
+	if c.domain == tlsutil.Domain && c.constraint {
 		c.Ui.Error("Please provide the -domain flag if you want to enable custom domain constraints")
 		return 1
 	}
@@ -222,7 +222,8 @@ func (c *TLSCACreateCommand) Run(args []string) int {
 
 	constraints := []string{}
 	if c.constraint {
-		constraints = []string{c.domain, "localhost", "nomad"}
+		constraints = make([]string, 0, 3+len(c.additionalDomain))
+		constraints = append(constraints, c.domain, "localhost", tlsutil.Domain)
 		constraints = append(constraints, c.additionalDomain...)
 	}
 

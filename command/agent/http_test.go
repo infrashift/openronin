@@ -800,9 +800,9 @@ func TestParseNodeListStubFields(t *testing.T) {
 func TestHTTP_VerifyHTTPSClient(t *testing.T) {
 	ci.Parallel(t)
 	const (
-		cafile  = "../../helper/tlsutil/testdata/nomad-agent-ca.pem"
-		foocert = "../../helper/tlsutil/testdata/regionFoo-server-nomad.pem"
-		fookey  = "../../helper/tlsutil/testdata/regionFoo-server-nomad-key.pem"
+		cafile  = "../../helper/tlsutil/testdata/ronin-agent-ca.pem"
+		foocert = "../../helper/tlsutil/testdata/regionFoo-server-ronin.pem"
+		fookey  = "../../helper/tlsutil/testdata/regionFoo-server-ronin-key.pem"
 	)
 	s := makeHTTPServer(t, func(c *Config) {
 		c.Region = "regionFoo" // match the region on foocert
@@ -818,7 +818,7 @@ func TestHTTP_VerifyHTTPSClient(t *testing.T) {
 	defer s.Shutdown()
 
 	tlConf := &tls.Config{
-		ServerName: "client.regionFoo.nomad",
+		ServerName: "client.regionFoo.ronin",
 	}
 	cacert, err := os.ReadFile(cafile)
 	if err != nil {
@@ -854,7 +854,7 @@ func TestHTTP_VerifyHTTPSClient(t *testing.T) {
 	if !ok {
 		t.Fatalf("expected a x509.HostnameError but received: %T -> %v", urlErr.Err, urlErr.Err)
 	}
-	if expected := "client.regionFoo.nomad"; hostErr.Host != expected {
+	if expected := "client.regionFoo.ronin"; hostErr.Host != expected {
 		t.Fatalf("expected hostname on error to be %q but found %q", expected, hostErr.Host)
 	}
 
@@ -863,7 +863,7 @@ func TestHTTP_VerifyHTTPSClient(t *testing.T) {
 	pool := x509.NewCertPool()
 	tlsConf := &tls.Config{
 		RootCAs:    pool,
-		ServerName: "server.regionFoo.nomad",
+		ServerName: "server.regionFoo.ronin",
 	}
 	transport := &http.Transport{TLSClientConfig: tlsConf}
 	client := &http.Client{Transport: transport}
@@ -952,11 +952,11 @@ func TestHTTP_VerifyHTTPSClient_AfterConfigReload(t *testing.T) {
 	assert := assert.New(t)
 
 	const (
-		cafile  = "../../helper/tlsutil/testdata/nomad-agent-ca.pem"
+		cafile  = "../../helper/tlsutil/testdata/ronin-agent-ca.pem"
 		badcert = "../../helper/tlsutil/testdata/badRegion-client-bad.pem"
 		badkey  = "../../helper/tlsutil/testdata/badRegion-client-bad-key.pem"
-		foocert = "../../helper/tlsutil/testdata/regionFoo-client-nomad.pem"
-		fookey  = "../../helper/tlsutil/testdata/regionFoo-client-nomad-key.pem"
+		foocert = "../../helper/tlsutil/testdata/regionFoo-client-ronin.pem"
+		fookey  = "../../helper/tlsutil/testdata/regionFoo-client-ronin-key.pem"
 	)
 
 	agentConfig := &Config{
@@ -988,7 +988,7 @@ func TestHTTP_VerifyHTTPSClient_AfterConfigReload(t *testing.T) {
 	// Requests that specify a valid hostname, CA cert, and client
 	// certificate succeed.
 	tlsConf := &tls.Config{
-		ServerName: "client.regionFoo.nomad",
+		ServerName: "client.regionFoo.ronin",
 		RootCAs:    x509.NewCertPool(),
 		GetClientCertificate: func(*tls.CertificateRequestInfo) (*tls.Certificate, error) {
 			c, err := tls.LoadX509KeyPair(foocert, fookey)
@@ -1022,7 +1022,7 @@ func TestHTTP_VerifyHTTPSClient_AfterConfigReload(t *testing.T) {
 	// Requests that specify a valid hostname, CA cert, and client
 	// certificate succeed.
 	tlsConf = &tls.Config{
-		ServerName: "client.regionFoo.nomad",
+		ServerName: "client.regionFoo.ronin",
 		RootCAs:    x509.NewCertPool(),
 		GetClientCertificate: func(*tls.CertificateRequestInfo) (*tls.Certificate, error) {
 			c, err := tls.LoadX509KeyPair(foocert, fookey)
@@ -1145,9 +1145,9 @@ func TestHTTPServer_Limits_OK(t *testing.T) {
 	ci.Parallel(t)
 
 	const (
-		cafile   = "../../helper/tlsutil/testdata/nomad-agent-ca.pem"
-		foocert  = "../../helper/tlsutil/testdata/regionFoo-client-nomad.pem"
-		fookey   = "../../helper/tlsutil/testdata/regionFoo-client-nomad-key.pem"
+		cafile   = "../../helper/tlsutil/testdata/ronin-agent-ca.pem"
+		foocert  = "../../helper/tlsutil/testdata/regionFoo-client-ronin.pem"
+		fookey   = "../../helper/tlsutil/testdata/regionFoo-client-ronin-key.pem"
 		maxConns = 10 // limit must be < this for testing
 		bufSize  = 1  // enough to know if something was written
 	)

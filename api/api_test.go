@@ -425,7 +425,7 @@ func TestClient_NodeClient(t *testing.T) {
 			Client:                clientNoRegion,
 			ExpectedAddr:          expectedTLSAddr,
 			ExpectedRegion:        "global",
-			ExpectedTLSServerName: "client.global.nomad",
+			ExpectedTLSServerName: "client.global.ronin",
 		},
 		{
 			Node:                  tlsNode,
@@ -433,7 +433,7 @@ func TestClient_NodeClient(t *testing.T) {
 			Client:                clientNoRegion,
 			ExpectedAddr:          expectedTLSAddr,
 			ExpectedRegion:        "foo",
-			ExpectedTLSServerName: "client.foo.nomad",
+			ExpectedTLSServerName: "client.foo.ronin",
 		},
 		{
 			Node:                  tlsNode,
@@ -441,7 +441,7 @@ func TestClient_NodeClient(t *testing.T) {
 			Client:                clientRegion,
 			ExpectedAddr:          expectedTLSAddr,
 			ExpectedRegion:        "foo",
-			ExpectedTLSServerName: "client.foo.nomad",
+			ExpectedTLSServerName: "client.foo.ronin",
 		},
 		{
 			Node:                  tlsNode,
@@ -449,7 +449,7 @@ func TestClient_NodeClient(t *testing.T) {
 			Client:                clientRegion,
 			ExpectedAddr:          expectedTLSAddr,
 			ExpectedRegion:        "bar",
-			ExpectedTLSServerName: "client.bar.nomad",
+			ExpectedTLSServerName: "client.bar.ronin",
 		},
 		{
 			Node:                  noTlsNode,

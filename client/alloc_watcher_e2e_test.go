@@ -24,11 +24,11 @@ import (
 // work when TLS is enabled.
 func TestPrevAlloc_StreamAllocDir_TLS(t *testing.T) {
 	const (
-		caFn         = "../helper/tlsutil/testdata/nomad-agent-ca.pem"
-		serverCertFn = "../helper/tlsutil/testdata/global-server-nomad.pem"
-		serverKeyFn  = "../helper/tlsutil/testdata/global-server-nomad-key.pem"
-		clientCertFn = "../helper/tlsutil/testdata/global-client-nomad.pem"
-		clientKeyFn  = "../helper/tlsutil/testdata/global-client-nomad-key.pem"
+		caFn         = "../helper/tlsutil/testdata/ronin-agent-ca.pem"
+		serverCertFn = "../helper/tlsutil/testdata/global-server-ronin.pem"
+		serverKeyFn  = "../helper/tlsutil/testdata/global-server-ronin-key.pem"
+		clientCertFn = "../helper/tlsutil/testdata/global-client-ronin.pem"
+		clientKeyFn  = "../helper/tlsutil/testdata/global-client-ronin-key.pem"
 	)
 	ci.Parallel(t)
 	require := require.New(t)

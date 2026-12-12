@@ -55,6 +55,13 @@ change it.
 
 ### Changed
 
+- The TLS domain is now `ronin` (ADR-0028). Agent certificates have names such
+  as `server.global.ronin` and `client.global.ronin`. The agents refuse the old
+  `.nomad` names. Make new certificates with `ronin tls`.
+- The default CA of `ronin tls ca create` names `infrashift.io` in its subject
+  field O, `OpenRonin` in its field OU and "OpenRonin Agent CA" as its name. It
+  has no country and no address. The Nomad default named HashiCorp and its
+  office address.
 - The default names that other systems show are now `ronin` (ADR-0028):
   - Consul: the service names `ronin` and `ronin-client`, the check names
     such as "OpenRonin Server HTTP Check", and the `external-source` meta.

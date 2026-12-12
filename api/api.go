@@ -225,7 +225,7 @@ func (c *Config) ClientConfig(region, address string, tlsEnabled bool) *Config {
 
 	// Update the tls server name for connecting to a client
 	if tlsEnabled && config.TLSConfig != nil {
-		config.TLSConfig.TLSServerName = fmt.Sprintf("client.%s.nomad", region)
+		config.TLSConfig.TLSServerName = fmt.Sprintf("client.%s.ronin", region)
 	}
 
 	return config
