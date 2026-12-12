@@ -39,4 +39,17 @@ description: "Each place that Nomad 1.6.1 uses HCL1 or HCL2, and the plan for ea
 
 - HIL (`hashicorp/hil`) in `lib/auth/binder.go`. Replace it with a `${value.x}` replace function.
 
+## HCL1 module version (Phase 4)
+
+Nomad 1.6.1 replaced `github.com/hashicorp/hcl` with a commit from 2020 (`a07e7d50bbee`). That commit has decoder changes that Nomad needed. A string can decode into a boolean. A boolean or a number can decode into a string.
+
+In Phase 4, consul-template v0.43.1 needs `vault/api` v1.23, and `vault/api` v1.23 needs `hcl` v1.0.1-vault-7. The 2020 commit cannot build `vault/api` v1.23. So OpenRonin removed the replace and uses v1.0.1-vault-7.
+
+Effects on the first-party HCL1 users (agent configuration, ACL policies, Consul policies and the CLI specifications):
+
+- A boolean or a number in a string field is an error. For example, `meta { rack = 12 }` in the agent configuration fails; `meta { rack = "12" }` works. `TestConfig_ParseNonStringMeta` checks this.
+- The other tests of these users pass with no change.
+
+Phase 5 replaces these users with CUE, which has strict types too.
+
 Related: [ADR-0009](/decisions/adr-0009-cue-replaces-hcl--01a25e197e74.md).

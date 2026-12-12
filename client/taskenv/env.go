@@ -354,6 +354,13 @@ func (t *TaskEnv) checkEscape(testPath string) bool {
 	return true
 }
 
+// SandboxDirs returns the task directory and the shared alloc directory on
+// the client. A template path must be in one of them when the template
+// sandbox is on.
+func (t *TaskEnv) SandboxDirs() []string {
+	return []string{t.clientTaskDir, t.clientSharedAllocDir}
+}
+
 // ClientPath interpolates the argument as a path, using the
 // environment variables with client-relative directories. The
 // result is an absolute path on the client filesystem.

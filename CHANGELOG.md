@@ -62,6 +62,14 @@ change it.
 
 ### Changed
 
+- The Consul API client is v1.35.1 and consul-template is v0.43.1 (Phase 4).
+  The Vault API client is v1.23.0.
+- The agent configuration, ACL policies and the CLI specifications use the HCL
+  decoder v1.0.1-vault-7. A boolean or a number in a string field is an error.
+  For example, write `meta { rack = "12" }`, not `meta { rack = 12 }`.
+- Templates do not have the `sprig_env`, `sprig_expandenv` and
+  `sprig_getHostByName` functions. consul-template v0.43 uses only the sprig
+  functions that do not read the host.
 - Raft, raft-boltdb, raft-autopilot, Serf, memberlist and yamux are at their
   current versions (Phase 4). The metrics come from `hashicorp/go-metrics`, the new
   name of `armon/go-metrics`. The names of the metrics do not change.
@@ -363,6 +371,11 @@ change it.
 
 ### Security
 
+- A template does not write or read through a symbolic link that goes out of
+  the task directory or the alloc directory (CVE-2024-1329). This applies when
+  the template sandbox is on, which is the default.
+- consul-template v0.43.1 fixes CVE-2026-5061, CVE-2026-14361 and
+  CVE-2026-87993.
 - memberlist v0.7.0 fixes CVE-2026-14362 (a peer can use all the memory), and
   go-retryablehttp v0.7.7 fixes CVE-2024-6104 (credentials in the log).
 - With ACLs, the secret ID of a client node no longer works as a management token. Before, endpoints read its empty ACL as "ACLs off". A node can still drain itself.
