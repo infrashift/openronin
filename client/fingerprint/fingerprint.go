@@ -21,53 +21,52 @@ const (
 	TightenNetworkTimeoutsConfig = "test.tighten_network_timeouts"
 )
 
-func init() {
-
-	// Initialize the list of available fingerprinters per platform.  Each
-	// platform defines its own list of available fingerprinters.
-	initPlatformFingerprints(hostFingerprinters)
-}
-
-var (
-	// hostFingerprinters contains the host fingerprints which are available for a
-	// given platform.
-	hostFingerprinters = map[string]Factory{
+// hostFingerprinters returns the host fingerprinters of a Linux node, by
+// name.
+func hostFingerprinters() map[string]Factory {
+	return map[string]Factory{
 		"arch":        NewArchFingerprint,
-		"consul":      NewConsulFingerprint,
+		"bridge":      NewBridgeFingerprint, //nolint:goconst // The key is the name of the fingerprinter, not of the kernel module.
+		"cgroup":      NewCGroupFingerprint,
 		"cni":         NewCNIFingerprint, // networks
+		"consul":      NewConsulFingerprint,
 		"cpu":         NewCPUFingerprint,
 		"host":        NewHostFingerprint,
 		"landlock":    NewLandlockFingerprint,
 		"memory":      NewMemoryFingerprint,
 		"network":     NewNetworkFingerprint,
-		"nomad":       NewNomadFingerprint,
 		"plugins_cni": NewPluginsCNIFingerprint,
+		"ronin":       NewNomadFingerprint,
 		"signal":      NewSignalFingerprint,
 		"storage":     NewStorageFingerprint,
 		"vault":       NewVaultFingerprint,
 	}
+}
 
-	// envFingerprinters contains the fingerprints that are environment specific.
-	// This should run after the host fingerprinters as they may override specific
-	// node resources with more detailed information.
-	envFingerprinters = map[string]Factory{
+// envFingerprinters returns the fingerprinters for the cloud environment of
+// the node, by name. They run after the host fingerprinters, because they can
+// replace node resources with more detailed values.
+func envFingerprinters() map[string]Factory {
+	return map[string]Factory{
 		"env_aws":          NewEnvAWSFingerprint,
 		"env_gce":          NewEnvGCEFingerprint,
 		"env_azure":        NewEnvAzureFingerprint,
 		"env_digitalocean": NewEnvDigitalOceanFingerprint,
 	}
-)
+}
 
 // BuiltinFingerprints is a slice containing the key names of all registered
 // fingerprints available. The order of this slice should be preserved when
 // fingerprinting.
 func BuiltinFingerprints() []string {
-	fingerprints := make([]string, 0, len(hostFingerprinters))
-	for k := range hostFingerprinters {
+	host := hostFingerprinters()
+	env := envFingerprinters()
+	fingerprints := make([]string, 0, len(host)+len(env))
+	for k := range host {
 		fingerprints = append(fingerprints, k)
 	}
 	sort.Strings(fingerprints)
-	for k := range envFingerprinters {
+	for k := range env {
 		fingerprints = append(fingerprints, k)
 	}
 	return fingerprints
@@ -77,9 +76,9 @@ func BuiltinFingerprints() []string {
 // given the name and a logger
 func NewFingerprint(name string, logger log.Logger) (Fingerprint, error) {
 	// Lookup the factory function
-	factory, ok := hostFingerprinters[name]
+	factory, ok := hostFingerprinters()[name]
 	if !ok {
-		factory, ok = envFingerprinters[name]
+		factory, ok = envFingerprinters()[name]
 		if !ok {
 			return nil, fmt.Errorf("unknown fingerprint '%s'", name)
 		}

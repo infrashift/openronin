@@ -47,15 +47,15 @@ func TestNomadFingerprint(t *testing.T) {
 		t.Fatalf("should apply")
 	}
 
-	if response.Attributes["nomad.version"] != v {
+	if response.Attributes["ronin.version"] != v {
 		t.Fatalf("incorrect version")
 	}
 
-	if response.Attributes["nomad.revision"] != r {
+	if response.Attributes["ronin.revision"] != r {
 		t.Fatalf("incorrect revision")
 	}
 
-	if response.Attributes["nomad.advertise.address"] != h {
+	if response.Attributes["ronin.advertise.address"] != h {
 		t.Fatalf("incorrect advertise address")
 	}
 }

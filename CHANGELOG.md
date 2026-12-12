@@ -55,6 +55,11 @@ change it.
 
 ### Changed
 
+- Metric names start with `ronin.`, for example `ronin.nomad.rpc.query`. The
+  syslog tag is `ronin` (ADR-0028).
+- The node attributes `nomad.version`, `nomad.revision` and
+  `nomad.advertise.address` are now `ronin.*`. In `fingerprint.allowlist` and
+  `fingerprint.denylist`, the fingerprinter that sets them is `ronin`.
 - Each `X-Nomad-*` HTTP header is now `X-Ronin-*`, for example
   `X-Ronin-Token` and `X-Ronin-Index` (ADR-0028).
 - Each `NOMAD_*` environment variable is now `RONIN_*` (ADR-0028). This

@@ -32,7 +32,7 @@ Phase 3 does the rename in steps. Each step is one commit that passes the gates.
 2. **Binary.** The agent and the command line are `ronin`. The helpers stay `ronin-logmon` and `ronin-executor`.
 3. **Environment variables.** Each `NOMAD_*` name becomes `RONIN_*`: the command line, the task environment and the tests.
 4. **HTTP headers.** Each `X-Nomad-*` header becomes `X-Ronin-*`.
-5. **Metrics and node attributes.** The metric prefix becomes `ronin`. The node attributes `nomad.version`, `nomad.revision` and `nomad.advertise.address` become `ronin.*`.
+5. **Metrics and node attributes.** The metric prefix becomes `ronin`. The node attributes `nomad.version`, `nomad.revision` and `nomad.advertise.address` become `ronin.*`. The fingerprinter that sets them is `ronin` in `fingerprint.allowlist` and `fingerprint.denylist`. The syslog tag is `ronin`.
 6. **Text and version.** The text of the command line says OpenRonin and `ronin`. The version becomes 0.1.0 ([ADR-0017](/decisions/adr-0017-first-release-is-v0-1-0--01a25e85a325.md)). The README is new, in STE.
 
 These names do not change:

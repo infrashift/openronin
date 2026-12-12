@@ -2251,7 +2251,7 @@ func (n *Node) Stub(fields *NodeStubFields) *NodeListStub {
 		Name:                  n.Name,
 		NodeClass:             n.NodeClass,
 		NodePool:              n.NodePool,
-		Version:               n.Attributes["nomad.version"],
+		Version:               n.Attributes["ronin.version"],
 		Drain:                 n.DrainStrategy != nil,
 		SchedulingEligibility: n.SchedulingEligibility,
 		Status:                n.Status,

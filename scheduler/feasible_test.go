@@ -279,7 +279,7 @@ func TestNetworkChecker(t *testing.T) {
 				},
 			}
 		}
-		n.Attributes["nomad.version"] = "0.12.0" // mock version is 0.5.0
+		n.Attributes["ronin.version"] = "0.12.0" // mock version is 0.5.0
 		n.Meta["public_network"] = "public"
 		n.Meta["private_network"] = "private"
 		n.Meta["wrong_network"] = "empty"
@@ -413,7 +413,7 @@ func TestNetworkChecker_bridge_missing(t *testing.T) {
 
 	for _, v := range []string{"0.1.0", "0.11.0", "1.6.1"} {
 		node := mock.Node()
-		node.Attributes["nomad.version"] = v
+		node.Attributes["ronin.version"] = v
 
 		checker := NewNetworkChecker(ctx)
 		checker.SetNetwork(&structs.NetworkResource{Mode: "bridge"})

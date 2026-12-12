@@ -299,7 +299,7 @@ func TestEnvironment_AllValues(t *testing.T) {
 		"attr.driver.exec":        "1",
 		"attr.driver.mock_driver": "1",
 		"attr.kernel.name":        "linux",
-		"attr.nomad.version":      "0.5.0",
+		"attr.ronin.version":      "0.5.0",
 
 		// 0.9 style meta and attr
 		"node.meta.metaKey":            "metaVal",
@@ -307,7 +307,7 @@ func TestEnvironment_AllValues(t *testing.T) {
 		"node.attr.driver.exec":        "1",
 		"node.attr.driver.mock_driver": "1",
 		"node.attr.kernel.name":        "linux",
-		"node.attr.nomad.version":      "0.5.0",
+		"node.attr.ronin.version":      "0.5.0",
 
 		// Env
 		"taskEnvKey":                    "taskEnvVal",
