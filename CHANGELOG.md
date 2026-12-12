@@ -94,6 +94,10 @@ change it.
   `go-kms-wrapping`, `rs/cors`, `bbolt` and the Prometheus client.
 - gopsutil v3.24.5 gives the host and task statistics, and go-landlock v1.3.1
   gives the sandbox of the artifact download (Phase 4).
+- The CNI modules are at their current versions: `containerd/go-cni` v1.1.15,
+  `containernetworking/cni` v1.3.1 and `containernetworking/plugins` v1.10.0
+  (Phase 4). The agent binary grows by about 1.2 MB, because go-cni uses
+  OpenTelemetry.
 - OpenRonin now uses the Go 1.27 language version (Phase 4). This changes the
   defaults of the Go runtime settings (GODEBUG). One change is visible: the HTTP
   API redirects a path with an empty segment, for example `/v1/job//scale`, and
