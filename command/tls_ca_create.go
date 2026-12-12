@@ -59,7 +59,7 @@ type TLSCACreateCommand struct {
 
 func (c *TLSCACreateCommand) Help() string {
 	helpText := `
-Usage: nomad tls ca create [options]
+Usage: ronin tls ca create [options]
 
   Create a new certificate authority.
 
@@ -82,7 +82,7 @@ CA Create Options:
     Defaults to 5 years or 1825 days.
 
   -domain
-    Domain of Nomad cluster. Only used in combination with -name-constraint.
+    Domain of OpenRonin cluster. Only used in combination with -name-constraint.
     Defaults to "nomad".
 
   -locality
@@ -137,7 +137,7 @@ func (c *TLSCACreateCommand) AutocompleteArgs() complete.Predictor {
 }
 
 func (c *TLSCACreateCommand) Synopsis() string {
-	return "Create a certificate authority for Nomad"
+	return "Create a certificate authority for OpenRonin"
 }
 
 func (c *TLSCACreateCommand) Name() string { return "tls ca create" }

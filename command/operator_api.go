@@ -34,11 +34,11 @@ type OperatorAPICommand struct {
 
 func (*OperatorAPICommand) Help() string {
 	helpText := `
-Usage: nomad operator api [options] <path>
+Usage: ronin operator api [options] <path>
 
-  api is a utility command for accessing Nomad's HTTP API and is inspired by
-  the popular curl command line tool. Nomad's operator api command populates
-  Nomad's standard environment variables into their appropriate HTTP headers.
+  api is a utility command for accessing OpenRonin's HTTP API and is inspired by
+  the popular curl command line tool. OpenRonin's operator api command populates
+  OpenRonin's standard environment variables into their appropriate HTTP headers.
   If the 'path' does not begin with "http" then $RONIN_ADDR will be used.
 
   The 'path' can be in one of the following forms:
@@ -48,7 +48,7 @@ Usage: nomad operator api [options] <path>
     https://localhost:4646/v1/allocations <- Scheme will be https://
 
   Note that this command does not always match the popular curl program's
-  behavior. Instead Nomad's operator api command is optimized for common Nomad
+  behavior. Instead OpenRonin's operator api command is optimized for common OpenRonin
   HTTP API operations.
 
 General Options:
@@ -87,7 +87,7 @@ Operator API Specific Options:
 }
 
 func (*OperatorAPICommand) Synopsis() string {
-	return "Query Nomad's HTTP API"
+	return "Query OpenRonin's HTTP API"
 }
 
 func (c *OperatorAPICommand) AutocompleteFlags() complete.Flags {

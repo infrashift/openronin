@@ -316,7 +316,7 @@ func (c *Command) IsValidConfig(config, cmdConfig *Config) bool {
 	}
 	if !config.DevMode && (config.TLSConfig == nil ||
 		!config.TLSConfig.EnableHTTP || !config.TLSConfig.EnableRPC) {
-		c.Ui.Error("WARNING: mTLS is not configured - Nomad is not secure without mTLS!")
+		c.Ui.Error("WARNING: mTLS is not configured - OpenRonin is not secure without mTLS!")
 	}
 
 	if config.Server.EncryptKey != "" {
@@ -538,7 +538,7 @@ func SetupLoggers(ui cli.Ui, config *Config) (*logutils.LevelFilter, *gatedwrite
 
 // setupAgent is used to start the agent and various interfaces
 func (c *Command) setupAgent(config *Config, logger hclog.InterceptLogger, logOutput io.Writer, inmem *metrics.InmemSink) error {
-	c.Ui.Output("Starting Nomad agent...")
+	c.Ui.Output("Starting OpenRonin agent...")
 
 	agent, err := NewAgent(config, logger, logOutput, inmem)
 	if err != nil {
@@ -749,7 +749,7 @@ func (c *Command) Run(args []string) int {
 
 	// Agent configuration output
 	padding := 18
-	c.Ui.Output("Nomad agent configuration:\n")
+	c.Ui.Output("OpenRonin agent configuration:\n")
 	for _, k := range infoKeys {
 		c.Ui.Info(fmt.Sprintf(
 			"%s%s: %s",
@@ -760,7 +760,7 @@ func (c *Command) Run(args []string) int {
 	c.Ui.Output("")
 
 	// Output the header that the server has started
-	c.Ui.Output("Nomad agent started! Log data will stream in below:\n")
+	c.Ui.Output("OpenRonin agent started! Log data will stream in below:\n")
 
 	// Enable log streaming
 	logGate.Flush()
@@ -1080,7 +1080,7 @@ func (c *Command) setupTelemetry(config *Config) (*metrics.InmemSink, error) {
 		cfg.CheckManager.Broker.SelectTag = telConfig.CirconusBrokerSelectTag
 
 		if cfg.CheckManager.Check.DisplayName == "" {
-			cfg.CheckManager.Check.DisplayName = "Nomad"
+			cfg.CheckManager.Check.DisplayName = "OpenRonin"
 		}
 
 		if cfg.CheckManager.API.TokenApp == "" {
@@ -1088,7 +1088,7 @@ func (c *Command) setupTelemetry(config *Config) (*metrics.InmemSink, error) {
 		}
 
 		if cfg.CheckManager.Check.SearchTag == "" {
-			cfg.CheckManager.Check.SearchTag = "service:nomad"
+			cfg.CheckManager.Check.SearchTag = "service:ronin"
 		}
 
 		sink, err := circonus.NewCirconusSink(cfg)
@@ -1177,17 +1177,17 @@ func (c *Command) getAdvertiseAddrSynopsis() string {
 }
 
 func (c *Command) Synopsis() string {
-	return "Runs a Nomad agent"
+	return "Runs an OpenRonin agent"
 }
 
 func (c *Command) Help() string {
 	helpText := `
-Usage: nomad agent [options]
+Usage: ronin agent [options]
 
-  Starts the Nomad agent and runs until an interrupt is received.
+  Starts the OpenRonin agent and runs until an interrupt is received.
   The agent may be a client and/or server.
 
-  The Nomad agent's configuration primarily comes from the config
+  The OpenRonin agent's configuration primarily comes from the config
   files used, but a subset of the options may also be passed directly
   as CLI arguments, listed below.
 
@@ -1200,7 +1200,7 @@ General Options (clients and servers):
 
   -config=<path>
     The path to either a single config file or a directory of config
-    files to use for configuring the Nomad agent. This option may be
+    files to use for configuring the OpenRonin agent. This option may be
     specified multiple times. If multiple config files are used, the
     values from each will be merged together. During merging, values
     from files found later in the list are merged over values from
@@ -1213,11 +1213,11 @@ General Options (clients and servers):
     dir is also used to store the replicated log.
 
   -dc=<datacenter>
-    The name of the datacenter this Nomad agent is a member of. By
+    The name of the datacenter this OpenRonin agent is a member of. By
     default this is set to "dc1".
 
   -log-level=<level>
-    Specify the verbosity level of Nomad's logs. Valid values include
+    Specify the verbosity level of OpenRonin's logs. Valid values include
     DEBUG, INFO, and WARN, in decreasing order of verbosity. The
     default is INFO.
 
@@ -1230,7 +1230,7 @@ General Options (clients and servers):
     the current hostname of the machine.
 
   -region=<region>
-    Name of the region the Nomad agent will be a member of. By default
+    Name of the region the OpenRonin agent will be a member of. By default
     this value is set to "global".
 
   -dev
@@ -1256,7 +1256,7 @@ Server Options:
   -bootstrap-expect=<num>
     Configures the expected number of servers nodes to wait for before
     bootstrapping the cluster. Once <num> servers have joined each other,
-    Nomad initiates the bootstrap process.
+    OpenRonin initiates the bootstrap process.
 
   -encrypt=<key>
     Provides the gossip encryption key
@@ -1346,10 +1346,10 @@ Consul Options:
     Consul Agent, given in the format username:password.
 
   -consul-auto-advertise
-    Specifies if Nomad should advertise its services in Consul. The services
-    are named according to server_service_name and client_service_name. Nomad
+    Specifies if OpenRonin should advertise its services in Consul. The services
+    are named according to server_service_name and client_service_name. OpenRonin
     servers and clients advertise their respective services, each tagged
-    appropriately with either http or rpc tag. Nomad servers also advertise a
+    appropriately with either http or rpc tag. OpenRonin servers also advertise a
     serf tagged service.
 
   -consul-ca-file=<path>
@@ -1365,35 +1365,35 @@ Consul Options:
     default, this is the bind address.
 
   -consul-client-auto-join
-    Specifies if the Nomad clients should automatically discover servers in the
+    Specifies if the OpenRonin clients should automatically discover servers in the
     same region by searching for the Consul service name defined in the
     server_service_name option.
 
   -consul-client-service-name=<name>
-    Specifies the name of the service in Consul for the Nomad clients.
+    Specifies the name of the service in Consul for the OpenRonin clients.
 
   -consul-client-http-check-name=<name>
-    Specifies the HTTP health check name in Consul for the Nomad clients.
+    Specifies the HTTP health check name in Consul for the OpenRonin clients.
 
   -consul-key-file=<path>
     Specifies the path to the private key used for Consul communication. If this
     is set then you need to also set cert_file.
 
   -consul-server-service-name=<name>
-    Specifies the name of the service in Consul for the Nomad servers.
+    Specifies the name of the service in Consul for the OpenRonin servers.
 
   -consul-server-http-check-name=<name>
-    Specifies the HTTP health check name in Consul for the Nomad servers.
+    Specifies the HTTP health check name in Consul for the OpenRonin servers.
 
   -consul-server-serf-check-name=<name>
-    Specifies the Serf health check name in Consul for the Nomad servers.
+    Specifies the Serf health check name in Consul for the OpenRonin servers.
 
   -consul-server-rpc-check-name=<name>
-    Specifies the RPC health check name in Consul for the Nomad servers.
+    Specifies the RPC health check name in Consul for the OpenRonin servers.
 
   -consul-server-auto-join
-    Specifies if the Nomad servers should automatically discover and join other
-    Nomad servers by searching for the Consul service name defined in the
+    Specifies if the OpenRonin servers should automatically discover and join other
+    OpenRonin servers by searching for the Consul service name defined in the
     server_service_name option. This search only happens if the server does not
     have a leader.
 

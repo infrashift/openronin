@@ -15,11 +15,11 @@ type OperatorCommand struct {
 
 func (f *OperatorCommand) Help() string {
 	helpText := `
-Usage: nomad operator <subcommand> [options]
+Usage: ronin operator <subcommand> [options]
 
-  Provides cluster-level tools for Nomad operators, such as interacting with
+  Provides cluster-level tools for OpenRonin operators, such as interacting with
   the Raft subsystem. NOTE: Use this command with extreme caution, as improper
-  use could lead to a Nomad outage and even loss of data.
+  use could lead to an OpenRonin outage and even loss of data.
 
   Please see the individual subcommand help for detailed usage information.
 `
@@ -27,7 +27,7 @@ Usage: nomad operator <subcommand> [options]
 }
 
 func (f *OperatorCommand) Synopsis() string {
-	return "Provides cluster-level tools for Nomad operators"
+	return "Provides cluster-level tools for OpenRonin operators"
 }
 
 func (f *OperatorCommand) Name() string { return "operator" }

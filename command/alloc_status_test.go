@@ -199,7 +199,7 @@ func TestAllocStatusCommand_Run(t *testing.T) {
 	must.StrContains(t, out, allocID)
 
 	// make sure nsd checks status output is elided if none exist
-	must.StrNotContains(t, out, `Nomad Service Checks:`)
+	must.StrNotContains(t, out, `OpenRonin Service Checks:`)
 }
 
 func TestAllocStatusCommand_RescheduleInfo(t *testing.T) {

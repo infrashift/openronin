@@ -18,8 +18,8 @@ type JobInspectCommand struct {
 
 func (c *JobInspectCommand) Help() string {
 	helpText := `
-Usage: nomad job inspect [options] <job>
-Alias: nomad inspect
+Usage: ronin job inspect [options] <job>
+Alias: ronin inspect
 
   Inspect is used to see the specification of a submitted job.
 

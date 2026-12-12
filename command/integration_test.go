@@ -21,21 +21,14 @@ func TestIntegration_Command_NomadInit(t *testing.T) {
 	ci.Parallel(t)
 	tmpDir := t.TempDir()
 
-	{
-		cmd := exec.Command("nomad", "job", "init")
-		cmd.Dir = tmpDir
-		if err := cmd.Run(); err != nil {
-			t.Fatalf("error running init: %v", err)
-		}
+	// Neither command connects to an agent, so the address is not used.
+	const noAgent = "http://127.0.0.1:0"
+	if err := roninCommand(t, tmpDir, noAgent, "job", "init").Run(); err != nil {
+		t.Fatalf("error running init: %v", err)
 	}
-
-	{
-		cmd := exec.Command("nomad", "job", "validate", "example.nomad.hcl")
-		cmd.Dir = tmpDir
-		cmd.Env = []string{`RONIN_ADDR=http://127.0.0.1:0`}
-		if err := cmd.Run(); err != nil {
-			t.Fatalf("error validating example.nomad.hcl: %v", err)
-		}
+	err := roninCommand(t, tmpDir, noAgent, "job", "validate", "example.nomad.hcl").Run()
+	if err != nil {
+		t.Fatalf("error validating example.nomad.hcl: %v", err)
 	}
 }
 
@@ -43,16 +36,16 @@ func TestIntegration_Command_NomadInit(t *testing.T) {
 // command that waits longer than this fails the test. It does not hang it.
 const roundTripCommandTimeout = 2 * time.Minute
 
-// nomadCommand returns a command that runs the nomad binary in dir against
+// roninCommand returns a command that runs the ronin binary in dir against
 // the agent at addr. The command stops after roundTripCommandTimeout.
-func nomadCommand(t *testing.T, dir, addr string, args ...string) *exec.Cmd {
+func roninCommand(t *testing.T, dir, addr string, args ...string) *exec.Cmd {
 	t.Helper()
 	must.NotEq(t, "", dir)
 	must.NotEq(t, "", addr)
 
 	ctx, cancel := context.WithTimeout(t.Context(), roundTripCommandTimeout)
 	t.Cleanup(cancel)
-	cmd := exec.CommandContext(ctx, "nomad", args...) //nolint:gosec // G204: the tests give fixed arguments.
+	cmd := exec.CommandContext(ctx, "ronin", args...) //nolint:gosec // G204: the tests give fixed arguments.
 	cmd.Dir = dir
 	cmd.Env = []string{"RONIN_ADDR=" + addr}
 	return cmd
@@ -67,17 +60,17 @@ func TestIntegration_Command_RoundTripJob(t *testing.T) {
 	srv, client, url := testServer(t, true, nil)
 	defer srv.Shutdown()
 
-	must.NoError(t, nomadCommand(t, tmpDir, url, "job", "init", "-short").Run())
+	must.NoError(t, roninCommand(t, tmpDir, url, "job", "init", "-short").Run())
 
 	// The test does not need a healthy job. With -detach, "job run" does not
 	// wait for the deployment, so a job that cannot start does not stop the
 	// test. Exit status 2 tells that the scheduler did not place the job.
-	err := nomadCommand(t, tmpDir, url, "job", "run", "-detach", "example.nomad.hcl").Run()
+	err := roninCommand(t, tmpDir, url, "job", "run", "-detach", "example.nomad.hcl").Run()
 	if err != nil && !strings.Contains(err.Error(), "exit status 2") {
 		t.Fatalf("error running example.nomad.hcl: %v", err)
 	}
 
-	out, err := nomadCommand(t, tmpDir, url, "job", "inspect", "example").Output()
+	out, err := roninCommand(t, tmpDir, url, "job", "inspect", "example").Output()
 	must.NoError(t, err)
 
 	var req api.JobRegisterRequest
@@ -88,6 +81,6 @@ func TestIntegration_Command_RoundTripJob(t *testing.T) {
 	must.NoError(t, err)
 	must.NotEq(t, "", resp.EvalID)
 
-	_, err = nomadCommand(t, tmpDir, url, "job", "stop", "-detach", "example").Output()
+	_, err = roninCommand(t, tmpDir, url, "job", "stop", "-detach", "example").Output()
 	must.NoError(t, err)
 }

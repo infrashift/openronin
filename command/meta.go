@@ -346,12 +346,12 @@ func generalOptionsUsage(usageOpts usageOptsFlags) string {
 
 	helpText := `
   -address=<addr>
-    The address of the Nomad server.
+    The address of the OpenRonin server.
     Overrides the RONIN_ADDR environment variable if set.
     Default = http://127.0.0.1:4646
 
   -region=<region>
-    The region of the Nomad servers to forward commands to.
+    The region of the OpenRonin servers to forward commands to.
     Overrides the RONIN_REGION environment variable if set.
     Defaults to the Agent's local region.
 `
@@ -380,18 +380,18 @@ func generalOptionsUsage(usageOpts usageOptsFlags) string {
 
   -ca-cert=<path>
     Path to a PEM encoded CA cert file to use to verify the
-    Nomad server SSL certificate. Overrides the RONIN_CACERT
+    OpenRonin server SSL certificate. Overrides the RONIN_CACERT
     environment variable if set.
 
   -ca-path=<path>
     Path to a directory of PEM encoded CA cert files to verify
-    the Nomad server SSL certificate. If both -ca-cert and
+    the OpenRonin server SSL certificate. If both -ca-cert and
     -ca-path are specified, -ca-cert is used. Overrides the
     RONIN_CAPATH environment variable if set.
 
   -client-cert=<path>
     Path to a PEM encoded client certificate for TLS authentication
-    to the Nomad server. Must also specify -client-key. Overrides
+    to the OpenRonin server. Must also specify -client-key. Overrides
     the RONIN_CLIENT_CERT environment variable if set.
 
   -client-key=<path>

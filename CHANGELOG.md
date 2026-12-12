@@ -55,6 +55,8 @@ change it.
 
 ### Changed
 
+- The text of the command line says OpenRonin and `ronin`, for example in
+  `ronin -help` and in the output of `ronin agent` (ADR-0028).
 - Metric names start with `ronin.`, for example `ronin.nomad.rpc.query`. The
   syslog tag is `ronin` (ADR-0028).
 - The node attributes `nomad.version`, `nomad.revision` and

@@ -46,7 +46,7 @@ func (c *DeprecatedCommand) Run(args []string) int {
 
 func (c *DeprecatedCommand) warn() {
 	c.Ui.Warn(wrapAtLength(fmt.Sprintf(
-		"WARNING! The \"nomad %s\" command is deprecated. Please use \"nomad %s\" "+
+		"WARNING! The \"ronin %s\" command is deprecated. Please use \"ronin %s\" "+
 			"instead. This command will be removed a later version of Nomad.",
 		c.Old,
 		c.New)))

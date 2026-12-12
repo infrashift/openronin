@@ -56,9 +56,9 @@ type TLSCertCreateCommand struct {
 
 func (c *TLSCertCreateCommand) Help() string {
 	helpText := `
-Usage: nomad tls cert create [options]
+Usage: ronin tls cert create [options]
 
-  Create a new TLS certificate to use within the Nomad cluster TLS
+  Create a new TLS certificate to use within the OpenRonin cluster TLS
   configuration. You should use the -client, -server or -cli options to create
   certificates for these roles.
 
@@ -77,7 +77,7 @@ Certificate Create Options:
     #DOMAIN#-agent-ca.pem.
 
   -cli
-    Generate a certificate for use with the Nomad CLI.
+    Generate a certificate for use with the OpenRonin CLI.
 
   -client
     Generate a client certificate.
