@@ -18,7 +18,6 @@ import (
 	"github.com/infrashift/openronin/client/taskenv"
 	"github.com/infrashift/openronin/drivers/shared/executor/taskexec"
 	"github.com/infrashift/openronin/plugins/drivers"
-	dproto "github.com/infrashift/openronin/plugins/drivers/proto"
 )
 
 const (
@@ -319,11 +318,11 @@ func (s *execStream) Send(out *taskexec.StreamOut) error {
 	switch {
 	case out.Exited:
 		msg.Exited = true
-		msg.Result = &dproto.ExitResult{ExitCode: out.ExitCode}
+		msg.Result = &drivers.ExecTaskStreamingExitResult{ExitCode: out.ExitCode}
 	case len(out.Stdout) != 0 || out.StdoutClose:
-		msg.Stdout = &dproto.ExecTaskStreamingIOOperation{Data: out.Stdout, Close: out.StdoutClose}
+		msg.Stdout = &drivers.ExecTaskStreamingIOOperation{Data: out.Stdout, Close: out.StdoutClose}
 	case len(out.Stderr) != 0 || out.StderrClose:
-		msg.Stderr = &dproto.ExecTaskStreamingIOOperation{Data: out.Stderr, Close: out.StderrClose}
+		msg.Stderr = &drivers.ExecTaskStreamingIOOperation{Data: out.Stderr, Close: out.StderrClose}
 	default:
 		return nil
 	}

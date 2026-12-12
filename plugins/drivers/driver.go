@@ -18,7 +18,6 @@ import (
 	cstructs "github.com/infrashift/openronin/client/structs"
 	"github.com/infrashift/openronin/nomad/structs"
 	"github.com/infrashift/openronin/plugins/base"
-	"github.com/infrashift/openronin/plugins/drivers/proto"
 	"github.com/infrashift/openronin/plugins/shared/hclspec"
 	pstructs "github.com/infrashift/openronin/plugins/shared/structs"
 	"github.com/zclconf/go-cty/cty"
@@ -607,9 +606,6 @@ type ExecTaskStream interface {
 	// Receive exec streaming messages from API.  Returns `io.EOF` on completion of stream.
 	Recv() (*ExecTaskStreamingRequestMsg, error)
 }
-
-type ExecTaskStreamingRequestMsg = proto.ExecTaskStreamingRequest
-type ExecTaskStreamingResponseMsg = proto.ExecTaskStreamingResponse
 
 // InternalCapabilitiesDriver is an experimental interface enabling a driver
 // to disable some nomad functionality (e.g. logs or metrics).

@@ -8,8 +8,6 @@ import (
 	"fmt"
 	"io"
 	"sync"
-
-	"github.com/infrashift/openronin/plugins/drivers/proto"
 )
 
 // StreamToExecOptions is a convenience method to convert exec stream into
@@ -80,7 +78,7 @@ func StreamToExecOptions(
 
 		reader := outReader
 		bytes := make([]byte, 1024)
-		msg := &ExecTaskStreamingResponseMsg{Stdout: &proto.ExecTaskStreamingIOOperation{}}
+		msg := &ExecTaskStreamingResponseMsg{Stdout: &ExecTaskStreamingIOOperation{}}
 
 		for {
 			n, err := reader.Read(bytes)
@@ -117,7 +115,7 @@ func StreamToExecOptions(
 
 		reader := errReader
 		bytes := make([]byte, 1024)
-		msg := &ExecTaskStreamingResponseMsg{Stderr: &proto.ExecTaskStreamingIOOperation{}}
+		msg := &ExecTaskStreamingResponseMsg{Stderr: &ExecTaskStreamingIOOperation{}}
 
 		for {
 			n, err := reader.Read(bytes)
@@ -176,7 +174,7 @@ func StreamToExecOptions(
 func NewExecStreamingResponseExit(exitCode int) *ExecTaskStreamingResponseMsg {
 	return &ExecTaskStreamingResponseMsg{
 		Exited: true,
-		Result: &proto.ExitResult{
+		Result: &ExecTaskStreamingExitResult{
 			ExitCode: int32(exitCode),
 		},
 	}

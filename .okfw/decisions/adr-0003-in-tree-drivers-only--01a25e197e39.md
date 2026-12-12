@@ -45,3 +45,11 @@ Nomad 1.6.1 loads task drivers and device plugins as external go-plugin processe
 - The logmon and executor processes keep go-plugin and their protobuf packages. The executor protobuf uses messages from the driver protobuf, so that package stays.
 - The driver protobuf still defines the `Driver` gRPC service. No code uses it. Phase 4 removes it when it generates the protobuf code again.
 
+## Implementation (Phase 4)
+
+- Phase 2d removed go-plugin from the logmon and executor processes. After that, only four exec messages of the driver protobuf had users.
+- Phase 4 removed `driver.proto`, `driver.pb.go` and the conversion functions in `plugins/drivers/utils.go`. No code called them. The four exec messages are plain Go types in `plugins/drivers/exec_messages.go`, with the same field names and JSON names. `TestExecStreaming_ResponseWire` and `TestExecStreaming_RequestWire` keep the wire form.
+- Phase 4 also removed two gRPC helpers with no users, and replaced the gRPC `bufconn` listener of `helper/bufconndialer` with a `net.Pipe` listener.
+- OpenRonin code does not import gRPC now. gRPC stays an indirect module of `go-discover` (cloud auto-join).
+- `hclspec` and `plugins/shared/structs/proto` keep their protobuf messages until Phase 5 removes HCL2.
+
