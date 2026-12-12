@@ -1,10 +1,11 @@
 // Copyright (c) HashiCorp, Inc.
 // SPDX-License-Identifier: MPL-2.0
 
-package executor
+package taskexec
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -16,26 +17,14 @@ import (
 
 	"github.com/armon/circbuf"
 	"github.com/creack/pty"
-	"github.com/hashicorp/consul-template/signals"
 	hclog "github.com/hashicorp/go-hclog"
-	multierror "github.com/hashicorp/go-multierror"
-	"github.com/hashicorp/nomad/client/allocdir"
 	"github.com/hashicorp/nomad/client/lib/fifo"
 	"github.com/hashicorp/nomad/client/lib/resources"
-	cstructs "github.com/hashicorp/nomad/client/structs"
 	"github.com/hashicorp/nomad/helper/stats"
-	"github.com/hashicorp/nomad/plugins/drivers"
-	"github.com/syndtr/gocapability/capability"
+	"golang.org/x/sys/unix"
 )
 
 const (
-	// ExecutorVersionLatest is the current and latest version of the executor
-	ExecutorVersionLatest = "2.0.0"
-
-	// ExecutorVersionPre0_9 is the version of executor use prior to the release
-	// of 0.9.x
-	ExecutorVersionPre0_9 = "1.1.0"
-
 	// IsolationModePrivate represents the private isolation mode for a namespace
 	IsolationModePrivate = "private"
 
@@ -52,8 +41,8 @@ var (
 // Executor is the interface which allows a driver to launch and supervise
 // a process
 type Executor interface {
-	// Launch a user process configured by the given ExecCommand
-	Launch(launchCmd *ExecCommand) (*ProcessState, error)
+	// Launch a user process configured by the given Command
+	Launch(launchCmd *Command) (*ProcessState, error)
 
 	// Wait blocks until the process exits or an error occures
 	Wait(ctx context.Context) (*ProcessState, error)
@@ -68,16 +57,9 @@ type Executor interface {
 	// To force kill the user process, gracePeriod can be set to 0.
 	Shutdown(signal string, gracePeriod time.Duration) error
 
-	// UpdateResources updates any resource isolation enforcement with new
-	// constraints if supported.
-	UpdateResources(*drivers.Resources) error
-
-	// Version returns the executor API version
-	Version() (*ExecutorVersion, error)
-
 	// Returns a channel of stats. Stats are collected and
 	// pushed to the channel on the given interval
-	Stats(context.Context, time.Duration) (<-chan *cstructs.TaskResourceUsage, error)
+	Stats(context.Context, time.Duration) (<-chan *TaskResourceUsage, error)
 
 	// Signal sends the given signal to the user process
 	Signal(os.Signal) error
@@ -86,88 +68,9 @@ type Executor interface {
 	// and returns the output and exit code.
 	Exec(deadline time.Time, cmd string, args []string) ([]byte, int, error)
 
-	ExecStreaming(ctx context.Context, cmd []string, tty bool,
-		stream drivers.ExecTaskStream) error
-}
-
-// ExecCommand holds the user command, args, and other isolation related
-// settings.
-//
-// Important (!): when adding fields, make sure to update the RPC methods in
-// grpcExecutorClient.Launch and grpcExecutorServer.Launch. Number of hours
-// spent tracking this down: too many.
-type ExecCommand struct {
-	// Cmd is the command that the user wants to run.
-	Cmd string
-
-	// Args is the args of the command that the user wants to run.
-	Args []string
-
-	// Resources defined by the task
-	Resources *drivers.Resources
-
-	// StdoutPath is the path the process stdout should be written to
-	StdoutPath string
-	stdout     io.WriteCloser
-
-	// StderrPath is the path the process stderr should be written to
-	StderrPath string
-	stderr     io.WriteCloser
-
-	// Env is the list of KEY=val pairs of environment variables to be set
-	Env []string
-
-	// User is the user which the executor uses to run the command.
-	User string
-
-	// TaskDir is the directory path on the host where for the task
-	TaskDir string
-
-	// ResourceLimits determines whether resource limits are enforced by the
-	// executor.
-	ResourceLimits bool
-
-	// Cgroup marks whether we put the process in a cgroup. Setting this field
-	// doesn't enforce resource limits. To enforce limits, set ResourceLimits.
-	// Using the cgroup does allow more precise cleanup of processes.
-	BasicProcessCgroup bool
-
-	// NoPivotRoot disables using pivot_root for isolation, useful when the root
-	// partition is on a ramdisk which does not support pivot_root,
-	// see man 2 pivot_root
-	NoPivotRoot bool
-
-	// Mounts are the host paths to be be made available inside rootfs
-	Mounts []*drivers.MountConfig
-
-	// Devices are the the device nodes to be created in isolation environment
-	Devices []*drivers.DeviceConfig
-
-	// NetworkIsolation is the network isolation configuration.
-	NetworkIsolation *drivers.NetworkIsolationSpec
-
-	// ModePID is the PID isolation mode (private or host).
-	ModePID string
-
-	// ModeIPC is the IPC isolation mode (private or host).
-	ModeIPC string
-
-	// Capabilities are the linux capabilities to be enabled by the task driver.
-	Capabilities []string
-}
-
-// SetWriters sets the writer for the process stdout and stderr. This should
-// not be used if writing to a file path such as a fifo file. SetStdoutWriter
-// is mainly used for unit testing purposes.
-func (c *ExecCommand) SetWriters(out io.WriteCloser, err io.WriteCloser) {
-	c.stdout = out
-	c.stderr = err
-}
-
-// GetWriters returns the unexported io.WriteCloser for the stdout and stderr
-// handles. This is mainly used for unit testing purposes.
-func (c *ExecCommand) GetWriters() (stdout io.WriteCloser, stderr io.WriteCloser) {
-	return c.stdout, c.stderr
+	// ExecStreaming runs cmd in the executor context, and connects its
+	// input and output to stream.
+	ExecStreaming(ctx context.Context, cmd []string, tty bool, stream Stream) error
 }
 
 type nopCloser struct {
@@ -177,7 +80,7 @@ type nopCloser struct {
 func (nopCloser) Close() error { return nil }
 
 // Stdout returns a writer for the configured file descriptor
-func (c *ExecCommand) Stdout() (io.WriteCloser, error) {
+func (c *Command) Stdout() (io.WriteCloser, error) {
 	if c.stdout == nil {
 		if c.StdoutPath != "" && c.StdoutPath != os.DevNull {
 			f, err := fifo.OpenWriter(c.StdoutPath)
@@ -193,7 +96,7 @@ func (c *ExecCommand) Stdout() (io.WriteCloser, error) {
 }
 
 // Stderr returns a writer for the configured file descriptor
-func (c *ExecCommand) Stderr() (io.WriteCloser, error) {
+func (c *Command) Stderr() (io.WriteCloser, error) {
 	if c.stderr == nil {
 		if c.StderrPath != "" && c.StderrPath != os.DevNull {
 			f, err := fifo.OpenWriter(c.StderrPath)
@@ -208,7 +111,8 @@ func (c *ExecCommand) Stderr() (io.WriteCloser, error) {
 	return c.stderr, nil
 }
 
-func (c *ExecCommand) Close() {
+// Close closes the output files of the command.
+func (c *Command) Close() {
 	if c.stdout != nil {
 		c.stdout.Close()
 	}
@@ -217,29 +121,12 @@ func (c *ExecCommand) Close() {
 	}
 }
 
-// ProcessState holds information about the state of a user process.
-type ProcessState struct {
-	Pid      int
-	ExitCode int
-	Signal   int
-	Time     time.Time
-}
-
-// ExecutorVersion is the version of the executor
-type ExecutorVersion struct {
-	Version string
-}
-
-func (v *ExecutorVersion) GoString() string {
-	return v.Version
-}
-
 // UniversalExecutor is an implementation of the Executor which launches and
 // supervises processes. In addition to process supervision it provides resource
 // and file system isolation
 type UniversalExecutor struct {
 	childCmd   exec.Cmd
-	commandCfg *ExecCommand
+	commandCfg *Command
 
 	exitState     *ProcessState
 	processExited chan interface{}
@@ -271,66 +158,24 @@ func NewExecutor(logger hclog.Logger, cpuTotalTicks uint64) Executor {
 	}
 }
 
-// Version returns the api version of the executor
-func (e *UniversalExecutor) Version() (*ExecutorVersion, error) {
-	return &ExecutorVersion{Version: ExecutorVersionLatest}, nil
-}
-
 // Launch launches the main process and returns its state. It also
-// configures an applies isolation on certain platforms.
-func (e *UniversalExecutor) Launch(command *ExecCommand) (*ProcessState, error) {
+// configures and applies isolation on certain platforms.
+func (e *UniversalExecutor) Launch(command *Command) (*ProcessState, error) {
 	e.logger.Trace("preparing to launch command", "command", command.Cmd, "args", strings.Join(command.Args, " "))
 
 	e.commandCfg = command
-
-	// setting the user of the process
-	if command.User != "" {
-		e.logger.Debug("running command as user", "user", command.User)
-		if err := setCmdUser(&e.childCmd, command.User); err != nil {
-			return nil, err
-		}
-	}
-
-	// set the task dir as the working directory for the command
-	e.childCmd.Dir = e.commandCfg.TaskDir
-
-	// start command in separate process group
-	if err := e.setNewProcessGroup(); err != nil {
+	if err := e.prepareCommand(command); err != nil {
 		return nil, err
 	}
-
-	// Maybe setup containment (for now, cgroups only only on linux)
-	if e.commandCfg.ResourceLimits || e.commandCfg.BasicProcessCgroup {
-		pid := os.Getpid()
-		if err := e.configureResourceContainer(pid); err != nil {
-			e.logger.Error("failed to configure resource container", "pid", pid, "error", err)
-			return nil, err
-		}
-	}
-
-	stdout, err := e.commandCfg.Stdout()
-	if err != nil {
-		return nil, err
-	}
-	stderr, err := e.commandCfg.Stderr()
-	if err != nil {
-		return nil, err
-	}
-
-	e.childCmd.Stdout = stdout
-	e.childCmd.Stderr = stderr
 
 	// Look up the binary path and make it executable
-	absPath, err := lookupBin(command.TaskDir, command.Cmd)
+	path, err := lookupBin(command.TaskDir, command.Cmd)
 	if err != nil {
 		return nil, err
 	}
-
-	if err := makeExecutable(absPath); err != nil {
+	if err := makeExecutable(path); err != nil {
 		return nil, err
 	}
-
-	path := absPath
 
 	// Set the commands arguments
 	e.childCmd.Path = path
@@ -338,8 +183,8 @@ func (e *UniversalExecutor) Launch(command *ExecCommand) (*ProcessState, error) 
 	e.childCmd.Env = e.commandCfg.Env
 
 	// Start the process
-	if err = withNetworkIsolation(e.childCmd.Start, command.NetworkIsolation); err != nil {
-		return nil, fmt.Errorf("failed to start command path=%q --- args=%q: %v", path, e.childCmd.Args, err)
+	if err := withNetworkIsolation(startCmd{&e.childCmd}, command.NetworkIsolation); err != nil {
+		return nil, fmt.Errorf("failed to start command path=%q --- args=%q: %w", path, e.childCmd.Args, err)
 	}
 
 	go e.pidCollector.collectPids(e.processExited, e.getAllPids)
@@ -347,18 +192,58 @@ func (e *UniversalExecutor) Launch(command *ExecCommand) (*ProcessState, error) 
 	return &ProcessState{Pid: e.childCmd.Process.Pid, ExitCode: -1, Time: time.Now()}, nil
 }
 
+// prepareCommand sets the user, the current directory, the process group, the
+// cgroup and the output of the task process.
+func (e *UniversalExecutor) prepareCommand(command *Command) error {
+	if command.User != "" {
+		e.logger.Debug("running command as user", "user", command.User)
+		if err := setCmdUser(&e.childCmd, command.User); err != nil {
+			return err
+		}
+	}
+
+	// Run the command in the task directory.
+	e.childCmd.Dir = command.TaskDir
+
+	// start command in separate process group
+	if err := e.setNewProcessGroup(); err != nil {
+		return err
+	}
+
+	// Maybe setup containment (for now, cgroups only only on linux)
+	if command.ResourceLimits || command.BasicProcessCgroup {
+		pid := os.Getpid()
+		if err := e.configureResourceContainer(pid); err != nil {
+			e.logger.Error("failed to configure resource container", "pid", pid, "error", err)
+			return err
+		}
+	}
+
+	stdout, err := command.Stdout()
+	if err != nil {
+		return err
+	}
+	stderr, err := command.Stderr()
+	if err != nil {
+		return err
+	}
+	e.childCmd.Stdout = stdout
+	e.childCmd.Stderr = stderr
+	return nil
+}
+
 // Exec a command inside a container for the exec driver.
 func (e *UniversalExecutor) Exec(deadline time.Time, name string, args []string) ([]byte, int, error) {
 	ctx, cancel := context.WithDeadline(context.Background(), deadline)
 	defer cancel()
-	return ExecScript(ctx, e.childCmd.Dir, e.commandCfg.Env, e.childCmd.SysProcAttr, e.commandCfg.NetworkIsolation, name, args)
+	return execScript(ctx, e.childCmd.Dir, e.commandCfg.Env, e.childCmd.SysProcAttr, e.commandCfg.NetworkIsolation, name, args)
 }
 
-// ExecScript executes cmd with args and returns the output, exit code, and
-// error. Output is truncated to drivers/shared/structs.CheckBufSize
-func ExecScript(ctx context.Context, dir string, env []string, attrs *syscall.SysProcAttr,
-	netSpec *drivers.NetworkIsolationSpec, name string, args []string) ([]byte, int, error) {
-
+// execScript executes cmd with args and returns the output, exit code, and
+// error. It keeps only the last checkBufSize bytes of the output.
+func execScript(ctx context.Context, dir string, env []string, attrs *syscall.SysProcAttr,
+	netSpec *NetworkIsolation, name string, args []string,
+) (output []byte, exitCode int, err error) {
 	cmd := exec.CommandContext(ctx, name, args...)
 
 	// Copy runtime environment from the main command
@@ -367,34 +252,56 @@ func ExecScript(ctx context.Context, dir string, env []string, attrs *syscall.Sy
 	cmd.Env = env
 
 	// Capture output
-	buf, _ := circbuf.NewBuffer(int64(drivers.CheckBufSize))
+	buf, err := circbuf.NewBuffer(int64(checkBufSize))
+	if err != nil {
+		return nil, 0, err
+	}
 	cmd.Stdout = buf
 	cmd.Stderr = buf
 
-	if err := withNetworkIsolation(cmd.Run, netSpec); err != nil {
-		exitErr, ok := err.(*exec.ExitError)
-		if !ok {
-			// Non-exit error, return it and let the caller treat
-			// it as a critical failure
-			return nil, 0, err
-		}
-
-		// Some kind of error happened; default to critical
-		exitCode := 2
-		if status, ok := exitErr.Sys().(syscall.WaitStatus); ok {
-			exitCode = status.ExitStatus()
-		}
-
-		// Don't return the exitError as the caller only needs the
-		// output and code.
-		return buf.Bytes(), exitCode, nil
+	runErr := withNetworkIsolation(runCmd{cmd}, netSpec)
+	if runErr == nil {
+		return buf.Bytes(), 0, nil
 	}
-	return buf.Bytes(), 0, nil
+	var exitErr *exec.ExitError
+	if !errors.As(runErr, &exitErr) {
+		// Non-exit error, return it and let the caller treat
+		// it as a critical failure
+		return nil, 0, runErr
+	}
+
+	// Some kind of error happened; default to critical
+	exitCode = 2
+	if status, ok := exitErr.Sys().(syscall.WaitStatus); ok {
+		exitCode = status.ExitStatus()
+	}
+
+	// Don't return the exitError as the caller only needs the
+	// output and code.
+	return buf.Bytes(), exitCode, nil
 }
 
-func (e *UniversalExecutor) ExecStreaming(ctx context.Context, command []string, tty bool,
-	stream drivers.ExecTaskStream) error {
+// netRunner starts or runs a command. withNetworkIsolation calls it in the
+// network namespace of the task.
+type netRunner interface {
+	run() error
+}
 
+// startCmd starts a command and does not wait for it.
+type startCmd struct{ cmd *exec.Cmd }
+
+func (c startCmd) run() error { return c.cmd.Start() }
+
+// runCmd runs a command and waits for it.
+type runCmd struct{ cmd *exec.Cmd }
+
+func (c runCmd) run() error { return c.cmd.Run() }
+
+// ExecStreaming runs command next to the task process, and connects its input
+// and output to stream.
+func (e *UniversalExecutor) ExecStreaming(ctx context.Context, command []string, tty bool,
+	stream Stream,
+) error {
 	if len(command) == 0 {
 		return fmt.Errorf("command is required")
 	}
@@ -436,7 +343,7 @@ func (e *UniversalExecutor) ExecStreaming(ctx context.Context, command []string,
 				}
 			}
 
-			return withNetworkIsolation(cmd.Start, e.commandCfg.NetworkIsolation)
+			return withNetworkIsolation(startCmd{cmd}, e.commandCfg.NetworkIsolation)
 		},
 		processWait: func() (*os.ProcessState, error) {
 			err := cmd.Wait()
@@ -444,7 +351,7 @@ func (e *UniversalExecutor) ExecStreaming(ctx context.Context, command []string,
 		},
 	}
 
-	return execHelper.run(ctx, tty, stream)
+	return execHelper.run(tty, stream)
 }
 
 // Wait waits until a process has exited and returns it's exitcode and errors
@@ -455,10 +362,6 @@ func (e *UniversalExecutor) Wait(ctx context.Context) (*ProcessState, error) {
 	case <-e.processExited:
 		return e.exitState, nil
 	}
-}
-
-func (e *UniversalExecutor) UpdateResources(resources *drivers.Resources) error {
-	return nil
 }
 
 func (e *UniversalExecutor) wait() {
@@ -510,7 +413,7 @@ var (
 // kills the user process.
 func (e *UniversalExecutor) Shutdown(signal string, grace time.Duration) error {
 	e.logger.Debug("shutdown requested", "signal", signal, "grace_period_ms", grace.Round(time.Millisecond))
-	var merr multierror.Error
+	var merr []error
 
 	// If the executor did not launch a process, return.
 	if e.commandCfg == nil {
@@ -537,11 +440,10 @@ func (e *UniversalExecutor) Shutdown(signal string, grace time.Duration) error {
 			signal = "SIGINT"
 		}
 
-		sig, ok := signals.SignalLookup[signal]
-		if !ok {
-			err = fmt.Errorf("error unknown signal given for shutdown: %s", signal)
-			e.logger.Warn("failed to shutdown", "error", err)
-			return err
+		sig, lookupErr := lookupSignal(signal)
+		if lookupErr != nil {
+			e.logger.Warn("failed to shutdown", "error", lookupErr)
+			return lookupErr
 		}
 
 		if err := e.shutdownProcess(sig, proc); err != nil {
@@ -563,7 +465,7 @@ func (e *UniversalExecutor) Shutdown(signal string, grace time.Duration) error {
 	case <-e.processExited:
 	case <-time.After(time.Second * 15):
 		e.logger.Warn("process did not exit after 15 seconds")
-		merr.Errors = append(merr.Errors, fmt.Errorf("process did not exit after 15 seconds"))
+		merr = append(merr, errors.New("process did not exit after 15 seconds"))
 	}
 
 	// prefer killing the process via platform-dependent resource containment
@@ -573,19 +475,19 @@ func (e *UniversalExecutor) Shutdown(signal string, grace time.Duration) error {
 		// there is no containment, so kill the group the old fashioned way by sending
 		// SIGKILL to the negative pid
 		if cleanupChildrenErr := e.killProcessTree(proc); cleanupChildrenErr != nil && cleanupChildrenErr.Error() != finishedErr {
-			merr.Errors = append(merr.Errors,
-				fmt.Errorf("can't kill process with pid %d: %v", e.childCmd.Process.Pid, cleanupChildrenErr))
+			merr = append(merr,
+				fmt.Errorf("can't kill process with pid %d: %w", e.childCmd.Process.Pid, cleanupChildrenErr))
 		}
 	} else {
 		// there is containment available (e.g. cgroups) so defer to that implementation
 		// for killing the processes
 		if cleanupErr := e.containment.Cleanup(); cleanupErr != nil {
 			e.logger.Warn("containment cleanup failed", "error", cleanupErr)
-			merr.Errors = append(merr.Errors, cleanupErr)
+			merr = append(merr, cleanupErr)
 		}
 	}
 
-	if err = merr.ErrorOrNil(); err != nil {
+	if err = errors.Join(merr...); err != nil {
 		e.logger.Warn("failed to shutdown due to some error", "error", err.Error())
 		return err
 	}
@@ -609,15 +511,21 @@ func (e *UniversalExecutor) Signal(s os.Signal) error {
 	return nil
 }
 
-func (e *UniversalExecutor) Stats(ctx context.Context, interval time.Duration) (<-chan *cstructs.TaskResourceUsage, error) {
-	ch := make(chan *cstructs.TaskResourceUsage)
+// Stats returns a channel that gets the resource usage of the task each
+// interval.
+func (e *UniversalExecutor) Stats(ctx context.Context, interval time.Duration) (<-chan *TaskResourceUsage, error) {
+	ch := make(chan *TaskResourceUsage)
 	go e.handleStats(ch, ctx, interval)
 	return ch, nil
 }
 
-func (e *UniversalExecutor) handleStats(ch chan *cstructs.TaskResourceUsage, ctx context.Context, interval time.Duration) {
+// handleStats sends a resource usage sample to ch each interval, until ctx
+// ends.
+func (e *UniversalExecutor) handleStats(ch chan *TaskResourceUsage, ctx context.Context, interval time.Duration) {
 	defer close(ch)
 	timer := time.NewTimer(0)
+	defer timer.Stop()
+	// semscope: allow(NASA-P10-02) The loop ends when ctx ends.
 	for {
 		select {
 		case <-ctx.Done():
@@ -627,11 +535,7 @@ func (e *UniversalExecutor) handleStats(ch chan *cstructs.TaskResourceUsage, ctx
 			timer.Reset(interval)
 		}
 
-		pidStats, err := e.pidCollector.pidStats()
-		if err != nil {
-			e.logger.Warn("error collecting stats", "error", err)
-			return
-		}
+		pidStats := e.pidCollector.pidStats()
 
 		select {
 		case <-ctx.Done():
@@ -647,7 +551,7 @@ func (e *UniversalExecutor) handleStats(ch chan *cstructs.TaskResourceUsage, ctx
 // The return path is absolute.
 func lookupBin(taskDir string, bin string) (string, error) {
 	// Check in the local directory
-	local := filepath.Join(taskDir, allocdir.TaskLocal, bin)
+	local := filepath.Join(taskDir, taskLocal, bin)
 	if _, err := os.Stat(local); err == nil {
 		return local, nil
 	}
@@ -695,22 +599,11 @@ func makeExecutable(binPath string) error {
 	return nil
 }
 
-// SupportedCaps returns a list of all supported capabilities in kernel.
-func SupportedCaps(allowNetRaw bool) []string {
-	var allCaps []string
-	last := capability.CAP_LAST_CAP
-	// workaround for RHEL6 which has no /proc/sys/kernel/cap_last_cap
-	if last == capability.Cap(63) {
-		last = capability.CAP_BLOCK_SUSPEND
+// lookupSignal returns the signal with the name sig, for example SIGTERM.
+func lookupSignal(sig string) (os.Signal, error) {
+	num := unix.SignalNum(sig)
+	if num == 0 {
+		return nil, fmt.Errorf("error unknown signal given for shutdown: %s", sig)
 	}
-	for _, cap := range capability.List() {
-		if cap > last {
-			continue
-		}
-		if !allowNetRaw && cap == capability.CAP_NET_RAW {
-			continue
-		}
-		allCaps = append(allCaps, fmt.Sprintf("CAP_%s", strings.ToUpper(cap.String())))
-	}
-	return allCaps
+	return num, nil
 }

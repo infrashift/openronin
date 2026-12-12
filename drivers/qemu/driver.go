@@ -129,10 +129,10 @@ type TaskConfig struct {
 // This information is needed to rebuild the taskConfig state and handler
 // during recovery.
 type TaskState struct {
-	ReattachConfig *pstructs.ReattachConfig
-	TaskConfig     *drivers.TaskConfig
-	Pid            int
-	StartedAt      time.Time
+	ExecutorState *executor.State
+	TaskConfig    *drivers.TaskConfig
+	Pid           int
+	StartedAt     time.Time
 }
 
 // Config is the driver configuration set by SetConfig RPC call
@@ -281,15 +281,8 @@ func (d *Driver) RecoverTask(handle *drivers.TaskHandle) error {
 		return fmt.Errorf("failed to decode taskConfig state from handle: %v", err)
 	}
 
-	plugRC, err := pstructs.ReattachConfigToGoPlugin(taskState.ReattachConfig)
-	if err != nil {
-		d.logger.Error("failed to build ReattachConfig from taskConfig state", "error", err, "task_id", handle.Config.ID)
-		return fmt.Errorf("failed to build ReattachConfig from taskConfig state: %v", err)
-	}
-
-	execImpl, pluginClient, err := executor.ReattachToExecutor(plugRC,
-		d.logger.With("task_name", handle.Config.Name, "alloc_id", handle.Config.AllocID),
-		filepath.Join(handle.Config.TaskDir().Dir, fmt.Sprintf("%s-executor.out", handle.Config.Name)))
+	execImpl, pluginClient, err := executor.ReattachToExecutor(taskState.ExecutorState,
+		d.logger.With("task_name", handle.Config.Name, "alloc_id", handle.Config.AllocID))
 	if err != nil {
 		d.logger.Error("failed to reattach to executor", "error", err, "task_id", handle.Config.ID)
 		return fmt.Errorf("failed to reattach to executor: %v", err)
@@ -531,14 +524,14 @@ func (d *Driver) StartTask(cfg *drivers.TaskConfig) (*drivers.TaskHandle, *drive
 	d.logger.Debug("starting QEMU VM command ", "args", strings.Join(args, " "))
 
 	pluginLogFile := filepath.Join(cfg.TaskDir().Dir, fmt.Sprintf("%s-executor.out", cfg.Name))
-	executorConfig := &executor.ExecutorConfig{
+	executorConfig := &executor.Config{
 		LogFile:  pluginLogFile,
 		LogLevel: "debug",
 	}
 
 	execImpl, pluginClient, err := executor.CreateExecutor(
 		d.logger.With("task_name", handle.Config.Name, "alloc_id", handle.Config.AllocID),
-		d.nomadConfig, executorConfig)
+		executorConfig)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -572,10 +565,10 @@ func (d *Driver) StartTask(cfg *drivers.TaskConfig) (*drivers.TaskHandle, *drive
 	}
 
 	qemuDriverState := TaskState{
-		ReattachConfig: pstructs.ReattachConfigFromGoPlugin(pluginClient.ReattachConfig()),
-		Pid:            ps.Pid,
-		TaskConfig:     cfg,
-		StartedAt:      h.startedAt,
+		ExecutorState: pluginClient.State(),
+		Pid:           ps.Pid,
+		TaskConfig:    cfg,
+		StartedAt:     h.startedAt,
 	}
 
 	if err := handle.SetDriverState(&qemuDriverState); err != nil {

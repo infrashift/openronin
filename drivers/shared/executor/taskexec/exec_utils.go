@@ -1,10 +1,9 @@
 // Copyright (c) HashiCorp, Inc.
 // SPDX-License-Identifier: MPL-2.0
 
-package executor
+package taskexec
 
 import (
-	"context"
 	"fmt"
 	"io"
 	"os"
@@ -13,8 +12,6 @@ import (
 	"syscall"
 
 	hclog "github.com/hashicorp/go-hclog"
-	"github.com/hashicorp/nomad/plugins/drivers"
-	dproto "github.com/hashicorp/nomad/plugins/drivers/proto"
 )
 
 // execHelper is a convenient wrapper for starting and executing commands, and handling their output
@@ -38,14 +35,16 @@ type execHelper struct {
 	processWait func() (*os.ProcessState, error)
 }
 
-func (e *execHelper) run(ctx context.Context, tty bool, stream drivers.ExecTaskStream) error {
+// run starts the command and connects it to stream. The caller stops the
+// command when its context ends.
+func (e *execHelper) run(tty bool, stream Stream) error {
 	if tty {
-		return e.runTTY(ctx, stream)
+		return e.runTTY(stream)
 	}
-	return e.runNoTTY(ctx, stream)
+	return e.runNoTTY(stream)
 }
 
-func (e *execHelper) runTTY(ctx context.Context, stream drivers.ExecTaskStream) error {
+func (e *execHelper) runTTY(stream Stream) error {
 	ptyF, tty, err := e.newTerminal()
 	if err != nil {
 		return fmt.Errorf("failed to open a tty: %v", err)
@@ -69,9 +68,9 @@ func (e *execHelper) runTTY(ctx context.Context, stream drivers.ExecTaskStream) 
 
 	defer pty.Close()
 	wg.Add(1)
-	go handleStdin(e.logger, pty, stream, errCh)
+	go handleStdin(pty, stream, errCh)
 	// when tty is on, stdout and stderr point to the same pty so only read once
-	go handleStdout(e.logger, pty, &wg, stream.Send, errCh)
+	go copyOutput(pty, &wg, stream, false, errCh)
 
 	ps, err := e.processWait()
 
@@ -92,14 +91,8 @@ func (e *execHelper) runTTY(ctx context.Context, stream drivers.ExecTaskStream) 
 	}
 }
 
-func (e *execHelper) runNoTTY(ctx context.Context, stream drivers.ExecTaskStream) error {
-	var sendLock sync.Mutex
-	send := func(v *drivers.ExecTaskStreamingResponseMsg) error {
-		sendLock.Lock()
-		defer sendLock.Unlock()
-
-		return stream.Send(v)
-	}
+func (e *execHelper) runNoTTY(stream Stream) error {
+	locked := &lockedStream{stream: stream}
 
 	stdinPr, stdinPw := io.Pipe()
 	stdoutPr, stdoutPw := io.Pipe()
@@ -120,9 +113,9 @@ func (e *execHelper) runNoTTY(ctx context.Context, stream drivers.ExecTaskStream
 	errCh := make(chan error, 3)
 
 	wg.Add(2)
-	go handleStdin(e.logger, stdinPw, stream, errCh)
-	go handleStdout(e.logger, stdoutPr, &wg, send, errCh)
-	go handleStderr(e.logger, stderrPr, &wg, send, errCh)
+	go handleStdin(stdinPw, stream, errCh)
+	go copyOutput(stdoutPr, &wg, locked, false, errCh)
+	go copyOutput(stderrPr, &wg, locked, true, errCh)
 
 	ps, err := e.processWait()
 
@@ -144,7 +137,7 @@ func (e *execHelper) runNoTTY(ctx context.Context, stream drivers.ExecTaskStream
 		return nil
 	}
 }
-func cmdExitResult(ps *os.ProcessState, err error) *drivers.ExecTaskStreamingResponseMsg {
+func cmdExitResult(ps *os.ProcessState, err error) *StreamOut {
 	exitCode := -1
 
 	if ps == nil {
@@ -164,117 +157,107 @@ func cmdExitResult(ps *os.ProcessState, err error) *drivers.ExecTaskStreamingRes
 		}
 	}
 
-	return &drivers.ExecTaskStreamingResponseMsg{
-		Exited: true,
-		Result: &dproto.ExitResult{
-			ExitCode: int32(exitCode),
-		},
+	return &StreamOut{
+		Exited:   true,
+		ExitCode: int32(exitCode),
 	}
 }
 
-func handleStdin(logger hclog.Logger, stdin io.WriteCloser, stream drivers.ExecTaskStream, errCh chan<- error) {
+// handleStdin writes the input of the stream to stdin, until the stream
+// ends.
+func handleStdin(stdin io.WriteCloser, stream Stream, errCh chan<- error) {
+	// semscope: allow(NASA-P10-02) The loop ends at the end of the stream.
 	for {
 		m, err := stream.Recv()
 		if isClosedError(err) {
 			return
-		} else if err != nil {
+		}
+		if err == nil {
+			err = applyStdin(stdin, m)
+		}
+		if err != nil {
 			errCh <- err
 			return
-		}
-
-		if m.Stdin != nil {
-			if len(m.Stdin.Data) != 0 {
-				_, err := stdin.Write(m.Stdin.Data)
-				if err != nil {
-					errCh <- err
-					return
-				}
-			}
-			if m.Stdin.Close {
-				stdin.Close()
-			}
-		} else if m.TtySize != nil {
-			err := setTTYSize(stdin, m.TtySize.Height, m.TtySize.Width)
-			if err != nil {
-				errCh <- fmt.Errorf("failed to resize tty: %v", err)
-				return
-			}
 		}
 	}
 }
 
-func handleStdout(logger hclog.Logger, reader io.Reader, wg *sync.WaitGroup, send func(*drivers.ExecTaskStreamingResponseMsg) error, errCh chan<- error) {
+// applyStdin applies one input message to stdin: data, a close, or a new
+// terminal size.
+func applyStdin(stdin io.WriteCloser, m *StreamIn) error {
+	if len(m.Stdin) != 0 {
+		if _, err := stdin.Write(m.Stdin); err != nil {
+			return err
+		}
+	}
+	if m.StdinClose {
+		if err := stdin.Close(); err != nil {
+			return err
+		}
+	}
+	if m.Resize != nil {
+		if err := setTTYSize(stdin, m.Resize.Height, m.Resize.Width); err != nil {
+			return fmt.Errorf("failed to resize tty: %w", err)
+		}
+	}
+	return nil
+}
+
+// copyOutput sends the data of reader to the stream, until reader ends.
+// isStderr selects the standard error of the stream.
+func copyOutput(reader io.Reader, wg *sync.WaitGroup, stream Stream, isStderr bool, errCh chan<- error) {
 	defer wg.Done()
 
 	buf := make([]byte, 4096)
+	// semscope: allow(NASA-P10-02) The loop ends when reader ends.
 	for {
-		n, err := reader.Read(buf)
-		// always send output first if we read something
+		n, readErr := reader.Read(buf)
+		// Send the data before the error.
 		if n > 0 {
-			if err := send(&drivers.ExecTaskStreamingResponseMsg{
-				Stdout: &dproto.ExecTaskStreamingIOOperation{
-					Data: buf[:n],
-				},
-			}); err != nil {
+			if err := stream.Send(outputMessage(isStderr, buf[:n], false)); err != nil {
 				errCh <- err
 				return
 			}
 		}
-
-		// then process error
-		if isClosedError(err) {
-			if err := send(&drivers.ExecTaskStreamingResponseMsg{
-				Stdout: &dproto.ExecTaskStreamingIOOperation{
-					Close: true,
-				},
-			}); err != nil {
+		if isClosedError(readErr) {
+			if err := stream.Send(outputMessage(isStderr, nil, true)); err != nil {
 				errCh <- err
-				return
 			}
 			return
-		} else if err != nil {
-			errCh <- err
+		}
+		if readErr != nil {
+			errCh <- readErr
 			return
 		}
-
 	}
 }
 
-func handleStderr(logger hclog.Logger, reader io.Reader, wg *sync.WaitGroup, send func(*drivers.ExecTaskStreamingResponseMsg) error, errCh chan<- error) {
-	defer wg.Done()
-
-	buf := make([]byte, 4096)
-	for {
-		n, err := reader.Read(buf)
-		// always send output first if we read something
-		if n > 0 {
-			if err := send(&drivers.ExecTaskStreamingResponseMsg{
-				Stderr: &dproto.ExecTaskStreamingIOOperation{
-					Data: buf[:n],
-				},
-			}); err != nil {
-				errCh <- err
-				return
-			}
-		}
-
-		// then process error
-		if isClosedError(err) {
-			if err := send(&drivers.ExecTaskStreamingResponseMsg{
-				Stderr: &dproto.ExecTaskStreamingIOOperation{
-					Close: true,
-				},
-			}); err != nil {
-				errCh <- err
-				return
-			}
-			return
-		} else if err != nil {
-			errCh <- err
-			return
-		}
-
+// outputMessage returns a stream message with data or a close for the
+// standard output or the standard error.
+func outputMessage(isStderr bool, data []byte, closed bool) *StreamOut {
+	if isStderr {
+		return &StreamOut{Stderr: data, StderrClose: closed}
 	}
+	return &StreamOut{Stdout: data, StdoutClose: closed}
+}
+
+// lockedStream is a Stream that sends one message at a time. Two goroutines
+// send the standard output and the standard error.
+type lockedStream struct {
+	mu     sync.Mutex
+	stream Stream
+}
+
+// Send sends m to the stream.
+func (s *lockedStream) Send(m *StreamOut) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.stream.Send(m)
+}
+
+// Recv returns the next input message of the stream.
+func (s *lockedStream) Recv() (*StreamIn, error) {
+	return s.stream.Recv()
 }
 
 func isClosedError(err error) bool {

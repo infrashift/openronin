@@ -1,7 +1,7 @@
 // Copyright (c) HashiCorp, Inc.
 // SPDX-License-Identifier: MPL-2.0
 
-package executor
+package taskexec
 
 import (
 	"bytes"
@@ -25,10 +25,7 @@ import (
 	"github.com/hashicorp/nomad/client/testutil"
 	"github.com/hashicorp/nomad/helper/testlog"
 	"github.com/hashicorp/nomad/nomad/mock"
-	"github.com/hashicorp/nomad/nomad/structs"
-	"github.com/hashicorp/nomad/plugins/drivers"
 	tu "github.com/hashicorp/nomad/testutil"
-	ps "github.com/mitchellh/go-ps"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -37,12 +34,12 @@ var executorFactories = map[string]executorFactory{}
 
 type executorFactory struct {
 	new              func(hclog.Logger, uint64) Executor
-	configureExecCmd func(*testing.T, *ExecCommand)
+	configureExecCmd func(*testing.T, *Command)
 }
 
 var universalFactory = executorFactory{
 	new:              NewExecutor,
-	configureExecCmd: func(*testing.T, *ExecCommand) {},
+	configureExecCmd: func(*testing.T, *Command) {},
 }
 
 func init() {
@@ -50,12 +47,32 @@ func init() {
 }
 
 type testExecCmd struct {
-	command  *ExecCommand
+	command  *Command
 	allocDir *allocdir.AllocDir
 
-	stdout         *bytes.Buffer
-	stderr         *bytes.Buffer
+	stdout         *syncBuffer
+	stderr         *syncBuffer
 	outputCopyDone *sync.WaitGroup
+}
+
+// syncBuffer is a buffer that a test can read while a goroutine writes to
+// it. The tests of Nomad 1.6.1 read a bytes.Buffer during the copy, and the
+// race detector found it.
+type syncBuffer struct {
+	mu  sync.Mutex
+	buf bytes.Buffer
+}
+
+func (b *syncBuffer) Write(p []byte) (int, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.buf.Write(p)
+}
+
+func (b *syncBuffer) String() string {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.buf.String()
 }
 
 // testExecutorContext returns an ExecutorContext and AllocDir.
@@ -75,27 +92,19 @@ func testExecutorCommand(t *testing.T) *testExecCmd {
 		t.Fatalf("allocDir.NewTaskDir(%q) failed: %v", task.Name, err)
 	}
 	td := allocDir.TaskDirs[task.Name]
-	cmd := &ExecCommand{
-		Env:     taskEnv.List(),
-		TaskDir: td.Dir,
-		Resources: &drivers.Resources{
-			NomadResources: &structs.AllocatedTaskResources{
-				Cpu: structs.AllocatedCpuResources{
-					CpuShares: 500,
-				},
-				Memory: structs.AllocatedMemoryResources{
-					MemoryMB: 256,
-				},
-			},
-			LinuxResources: &drivers.LinuxResources{
-				CPUShares:        500,
-				MemoryLimitBytes: 256 * 1024 * 1024,
-			},
+	cmd := &Command{
+		Env:          taskEnv.List(),
+		TaskDir:      td.Dir,
+		AllocID:      alloc.ID,
+		TaskName:     task.Name,
+		CgroupParent: taskEnv.EnvMap[taskenv.CgroupParent],
+		Resources: &Resources{
+			Limits: &Limits{CPUShares: 500, MemoryMB: 256},
 		},
 	}
 
 	if cgutil.UseV2 {
-		cmd.Resources.LinuxResources.CpusetCgroupPath = filepath.Join(cgutil.CgroupRoot, "testing.scope", cgutil.CgroupScope(alloc.ID, task.Name))
+		cmd.Resources.CpusetCgroupPath = filepath.Join(cgutil.CgroupRoot, "testing.scope", cgutil.CgroupScope(alloc.ID, task.Name))
 	}
 
 	testCmd := &testExecCmd{
@@ -110,7 +119,7 @@ func testExecutorCommand(t *testing.T) *testExecCmd {
 // but using os.Pipe so it mimics non-test case where cmd is set with files as Std{out|err}
 // the buffers can be used to read command output
 func configureTLogging(t *testing.T, testcmd *testExecCmd) {
-	var stdout, stderr bytes.Buffer
+	var stdout, stderr syncBuffer
 	var copyDone sync.WaitGroup
 
 	stdoutPr, stdoutPw, err := os.Pipe()
@@ -349,37 +358,6 @@ func TestExecutor_Start_Kill(t *testing.T) {
 			}
 		})
 	}
-}
-
-func TestExecutor_Shutdown_Exit(t *testing.T) {
-	ci.Parallel(t)
-	require := require.New(t)
-	testExecCmd := testExecutorCommand(t)
-	execCmd, allocDir := testExecCmd.command, testExecCmd.allocDir
-	execCmd.Cmd = "/bin/sleep"
-	execCmd.Args = []string{"100"}
-	cfg := &ExecutorConfig{
-		LogFile: "/dev/null",
-	}
-	executor, pluginClient, err := CreateExecutor(testlog.HCLogger(t), nil, cfg)
-	require.NoError(err)
-
-	proc, err := executor.Launch(execCmd)
-	require.NoError(err)
-	require.NotZero(proc.Pid)
-
-	executor.Shutdown("", 0)
-	pluginClient.Kill()
-	tu.WaitForResult(func() (bool, error) {
-		p, err := ps.FindProcess(proc.Pid)
-		if err != nil {
-			return false, err
-		}
-		return p == nil, fmt.Errorf("process found: %d", proc.Pid)
-	}, func(err error) {
-		require.NoError(err)
-	})
-	require.NoError(allocDir.Destroy())
 }
 
 func TestUniversalExecutor_MakeExecutable(t *testing.T) {

@@ -1,7 +1,7 @@
 // Copyright (c) HashiCorp, Inc.
 // SPDX-License-Identifier: MPL-2.0
 
-package executor
+package taskexec
 
 import (
 	"os"
@@ -12,7 +12,6 @@ import (
 	hclog "github.com/hashicorp/go-hclog"
 	"github.com/hashicorp/nomad/client/lib/resources"
 	"github.com/hashicorp/nomad/helper/stats"
-	"github.com/hashicorp/nomad/plugins/drivers"
 	ps "github.com/mitchellh/go-ps"
 	"github.com/shirou/gopsutil/v3/process"
 )
@@ -126,8 +125,8 @@ func scanPids(parentPid int, allPids []ps.Process) (map[int]*resources.PID, erro
 }
 
 // pidStats returns the resource usage stats per pid
-func (c *pidCollector) pidStats() (map[string]*drivers.ResourceUsage, error) {
-	stats := make(map[string]*drivers.ResourceUsage)
+func (c *pidCollector) pidStats() map[string]*ResourceUsage {
+	usage := make(map[string]*ResourceUsage)
 	c.pidLock.RLock()
 	pids := make(map[int]*resources.PID, len(c.pids))
 	for k, v := range c.pids {
@@ -140,14 +139,14 @@ func (c *pidCollector) pidStats() (map[string]*drivers.ResourceUsage, error) {
 			c.logger.Trace("unable to create new process", "pid", pid, "error", err)
 			continue
 		}
-		ms := &drivers.MemoryStats{}
+		ms := &MemoryStats{}
 		if memInfo, err := p.MemoryInfo(); err == nil {
 			ms.RSS = memInfo.RSS
 			ms.Swap = memInfo.Swap
 			ms.Measured = ExecutorBasicMeasuredMemStats
 		}
 
-		cs := &drivers.CpuStats{}
+		cs := &CPUStats{}
 		if cpuStats, err := p.Times(); err == nil {
 			cs.SystemMode = np.StatsSysCPU.Percent(cpuStats.System * float64(time.Second))
 			cs.UserMode = np.StatsUserCPU.Percent(cpuStats.User * float64(time.Second))
@@ -156,15 +155,15 @@ func (c *pidCollector) pidStats() (map[string]*drivers.ResourceUsage, error) {
 			// calculate cpu usage percent
 			cs.Percent = np.StatsTotalCPU.Percent(cpuStats.Total() * float64(time.Second))
 		}
-		stats[strconv.Itoa(pid)] = &drivers.ResourceUsage{MemoryStats: ms, CpuStats: cs}
+		usage[strconv.Itoa(pid)] = &ResourceUsage{MemoryStats: ms, CPUStats: cs}
 	}
 
-	return stats, nil
+	return usage
 }
 
 // aggregatedResourceUsage aggregates the resource usage of all the pids and
 // returns a TaskResourceUsage data point
-func aggregatedResourceUsage(systemCpuStats *stats.CpuStats, pidStats map[string]*drivers.ResourceUsage) *drivers.TaskResourceUsage {
+func aggregatedResourceUsage(systemCPUStats *stats.CpuStats, pidStats map[string]*ResourceUsage) *TaskResourceUsage {
 	ts := time.Now().UTC().UnixNano()
 	var (
 		systemModeCPU, userModeCPU, percent float64
@@ -172,33 +171,33 @@ func aggregatedResourceUsage(systemCpuStats *stats.CpuStats, pidStats map[string
 	)
 
 	for _, pidStat := range pidStats {
-		systemModeCPU += pidStat.CpuStats.SystemMode
-		userModeCPU += pidStat.CpuStats.UserMode
-		percent += pidStat.CpuStats.Percent
+		systemModeCPU += pidStat.CPUStats.SystemMode
+		userModeCPU += pidStat.CPUStats.UserMode
+		percent += pidStat.CPUStats.Percent
 
 		totalRSS += pidStat.MemoryStats.RSS
 		totalSwap += pidStat.MemoryStats.Swap
 	}
 
-	totalCPU := &drivers.CpuStats{
+	totalCPU := &CPUStats{
 		SystemMode: systemModeCPU,
 		UserMode:   userModeCPU,
 		Percent:    percent,
 		Measured:   ExecutorBasicMeasuredCpuStats,
-		TotalTicks: systemCpuStats.TicksConsumed(percent),
+		TotalTicks: systemCPUStats.TicksConsumed(percent),
 	}
 
-	totalMemory := &drivers.MemoryStats{
+	totalMemory := &MemoryStats{
 		RSS:      totalRSS,
 		Swap:     totalSwap,
 		Measured: ExecutorBasicMeasuredMemStats,
 	}
 
-	resourceUsage := drivers.ResourceUsage{
+	resourceUsage := ResourceUsage{
 		MemoryStats: totalMemory,
-		CpuStats:    totalCPU,
+		CPUStats:    totalCPU,
 	}
-	return &drivers.TaskResourceUsage{
+	return &TaskResourceUsage{
 		ResourceUsage: &resourceUsage,
 		Timestamp:     ts,
 		Pids:          pidStats,

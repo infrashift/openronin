@@ -4,139 +4,115 @@
 package executor
 
 import (
-	"encoding/json"
+	"crypto/rand"
+	"encoding/hex"
+	"errors"
 	"fmt"
-	"os"
-	"os/exec"
 
-	"github.com/golang/protobuf/ptypes"
 	hclog "github.com/hashicorp/go-hclog"
-	plugin "github.com/hashicorp/go-plugin"
-	"github.com/hashicorp/nomad/drivers/shared/executor/proto"
+	"github.com/hashicorp/nomad/client/lib/helperproc"
+	"github.com/hashicorp/nomad/drivers/shared/executor/taskexec"
+	"github.com/hashicorp/nomad/helper/assert"
 	"github.com/hashicorp/nomad/helper/stats"
-	"github.com/hashicorp/nomad/plugins/base"
 )
 
-const (
-	// ExecutorDefaultMaxPort is the default max port used by the executor for
-	// searching for an available port
-	ExecutorDefaultMaxPort = 14512
+// socketIDBytes is the number of random bytes in the socket name of a helper.
+const socketIDBytes = 16
 
-	// ExecutorDefaultMinPort is the default min port used by the executor for
-	// searching for an available port
-	ExecutorDefaultMinPort = 14000
-)
+// State identifies the executor helper of a task. A driver keeps it in the
+// state of the task, so that it can find the helper again after an agent
+// restart.
+type State struct {
+	// Pid is the process ID of the helper.
+	Pid int
 
-// CreateExecutor launches an executor plugin and returns an instance of the
-// Executor interface
-func CreateExecutor(logger hclog.Logger, driverConfig *base.ClientDriverConfig,
-	executorConfig *ExecutorConfig) (Executor, *plugin.Client, error) {
+	// StartTime is the start time of the helper process, in clock ticks
+	// after the boot of the host.
+	StartTime uint64
 
-	executorConfig.CpuTotalTicks = stats.CpuTotalTicks()
-	c, err := json.Marshal(executorConfig)
-	if err != nil {
-		return nil, nil, fmt.Errorf("unable to create executor config: %v", err)
-	}
-	bin, err := os.Executable()
-	if err != nil {
-		return nil, nil, fmt.Errorf("unable to find the nomad binary: %v", err)
-	}
-
-	p := &ExecutorPlugin{
-		logger:        logger,
-		fsIsolation:   executorConfig.FSIsolation,
-		cpuTotalTicks: executorConfig.CpuTotalTicks,
-	}
-
-	config := &plugin.ClientConfig{
-		HandshakeConfig:  base.Handshake,
-		Plugins:          map[string]plugin.Plugin{"executor": p},
-		Cmd:              exec.Command(bin, "executor", string(c)),
-		AllowedProtocols: []plugin.Protocol{plugin.ProtocolGRPC},
-		Logger:           logger.Named("executor"),
-	}
-
-	if driverConfig != nil {
-		config.MaxPort = driverConfig.ClientMaxPort
-		config.MinPort = driverConfig.ClientMinPort
-	} else {
-		config.MaxPort = ExecutorDefaultMaxPort
-		config.MinPort = ExecutorDefaultMinPort
-	}
-
-	// setting the setsid of the plugin process so that it doesn't get signals sent to
-	// the nomad client.
-	if config.Cmd != nil {
-		isolateCommand(config.Cmd)
-	}
-
-	return newExecutorClient(config, logger)
+	// Socket is the name of the abstract Unix socket of the helper.
+	Socket string
 }
 
-// ReattachToExecutor connects to the executor of a task again. logFile is the
-// log file that the driver gave the executor at start. The function first
-// checks that the process is that executor, because a failed reattach kills
-// the process at the stored PID.
-func ReattachToExecutor(reattachConfig *plugin.ReattachConfig, logger hclog.Logger, logFile string) (Executor, *plugin.Client, error) {
-	if err := checkExecutorProcess(reattachConfig.Pid, logFile); err != nil {
-		return nil, nil, fmt.Errorf("process %d is not the executor of this task: %w", reattachConfig.Pid, err)
-	}
-	config := &plugin.ClientConfig{
-		HandshakeConfig:  base.Handshake,
-		Reattach:         reattachConfig,
-		Plugins:          GetPluginMap(logger, false, stats.CpuTotalTicks()),
-		AllowedProtocols: []plugin.Protocol{plugin.ProtocolGRPC},
-		Logger:           logger.Named("executor"),
-	}
-
-	return newExecutorClient(config, logger)
+// Helper is the executor helper process of one task.
+type Helper struct {
+	proc   *helperproc.Process
+	socket string
+	logger hclog.Logger
 }
 
-func newExecutorClient(config *plugin.ClientConfig, logger hclog.Logger) (Executor, *plugin.Client, error) {
-	executorClient := plugin.NewClient(config)
-	rpcClient, err := executorClient.Client()
-	if err != nil {
-		return nil, nil, fmt.Errorf("error creating rpc client for executor plugin: %v", err)
-	}
-
-	raw, err := rpcClient.Dispense("executor")
-	if err != nil {
-		return nil, nil, fmt.Errorf("unable to dispense the executor plugin: %v", err)
-	}
-	executorPlugin, ok := raw.(Executor)
-	if !ok {
-		return nil, nil, fmt.Errorf("unexpected executor rpc type: %T", raw)
-	}
-	return executorPlugin, executorClient, nil
+// State returns the state that identifies the helper.
+func (h *Helper) State() *State {
+	st := h.proc.State()
+	return &State{Pid: st.Pid, StartTime: st.StartTime, Socket: h.socket}
 }
 
-func processStateToProto(ps *ProcessState) (*proto.ProcessState, error) {
-	timestamp, err := ptypes.TimestampProto(ps.Time)
-	if err != nil {
-		return nil, err
-	}
-	pb := &proto.ProcessState{
-		Pid:      int32(ps.Pid),
-		ExitCode: int32(ps.ExitCode),
-		Signal:   int32(ps.Signal),
-		Time:     timestamp,
-	}
-
-	return pb, nil
+// Exited returns true when the helper process does not run.
+func (h *Helper) Exited() bool {
+	return !h.proc.Alive()
 }
 
-func processStateFromProto(pb *proto.ProcessState) (*ProcessState, error) {
-	timestamp, err := ptypes.Timestamp(pb.Time)
-	if err != nil {
-		return nil, err
+// Kill stops the helper process. The task process continues to run, so stop
+// it first with Executor.Shutdown.
+func (h *Helper) Kill() {
+	if err := h.proc.Stop(); err != nil {
+		h.logger.Warn("failed to stop the executor helper", "error", err)
 	}
+}
 
-	return &ProcessState{
-		Pid:      int(pb.Pid),
-		ExitCode: int(pb.ExitCode),
-		Signal:   int(pb.Signal),
-		Time:     timestamp,
-	}, nil
+// CreateExecutor starts an executor helper for a task, and returns the
+// executor and the helper.
+func CreateExecutor(logger hclog.Logger, executorConfig *Config) (Executor, *Helper, error) {
+	assert.That(executorConfig != nil, "CreateExecutor needs a configuration")
+	logger = logger.Named("executor")
+	executorConfig.CPUTotalTicks = stats.CpuTotalTicks()
+	socket, err := socketName()
+	if err != nil {
+		return nil, nil, err
+	}
+	cfg := &taskexec.Config{
+		Socket:        socket,
+		LogFile:       executorConfig.LogFile,
+		LogLevel:      executorConfig.LogLevel,
+		FSIsolation:   executorConfig.FSIsolation,
+		CPUTotalTicks: executorConfig.CPUTotalTicks,
+	}
+	proc, err := helperproc.Start(helperproc.Path(taskexec.Name, logger), taskexec.Name, cfg, logger)
+	if err != nil {
+		return nil, nil, fmt.Errorf("start the executor helper: %w", err)
+	}
+	h := &Helper{proc: proc, socket: socket, logger: logger}
+	return newHelperExecutor(h, logger), h, nil
+}
+
+// ReattachToExecutor finds the executor helper of a task again, for example
+// after an agent restart. It returns an error if the process st.Pid is not
+// that helper.
+func ReattachToExecutor(st *State, logger hclog.Logger) (Executor, *Helper, error) {
+	if st == nil || st.Socket == "" {
+		return nil, nil, errors.New("the executor state is not complete")
+	}
+	logger = logger.Named("executor")
+	proc, err := helperproc.Reattach(helperproc.State{Pid: st.Pid, StartTime: st.StartTime}, taskexec.Name, logger)
+	if err != nil {
+		return nil, nil, err
+	}
+	h := &Helper{proc: proc, socket: st.Socket, logger: logger}
+	return newHelperExecutor(h, logger), h, nil
+}
+
+// newHelperExecutor returns an executor that calls the helper h.
+func newHelperExecutor(h *Helper, logger hclog.Logger) Executor {
+	return &helperExecutor{client: taskexec.NewClient(h.socket, h.proc.State().Pid), logger: logger}
+}
+
+// socketName returns a new random name for the socket of a helper.
+func socketName() (string, error) {
+	b := make([]byte, socketIDBytes)
+	if _, err := rand.Read(b); err != nil {
+		return "", fmt.Errorf("make a socket name: %w", err)
+	}
+	return taskexec.Name + "." + hex.EncodeToString(b), nil
 }
 
 // IsolationMode returns the namespace isolation mode as determined from agent

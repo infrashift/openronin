@@ -14,7 +14,6 @@ import (
 
 	"github.com/hashicorp/go-hclog"
 	"github.com/hashicorp/go-set"
-	"github.com/hashicorp/nomad/helper"
 	"github.com/hashicorp/nomad/lib/cpuset"
 	"github.com/opencontainers/runc/libcontainer/cgroups"
 	"github.com/opencontainers/runc/libcontainer/cgroups/fs2"
@@ -177,13 +176,17 @@ func (c *cpusetManagerV2) RemoveAlloc(allocID string) {
 	c.cleanup()
 }
 
+// cgroupPollInterval is the time between two checks for the cgroup of a task.
+const cgroupPollInterval = 100 * time.Millisecond
+
 func (c *cpusetManagerV2) CgroupPathFor(allocID, task string) CgroupPathGetter {
 	// The CgroupPathFor implementation must block until cgroup for allocID.task
 	// exists [and can accept a PID].
 	return func(ctx context.Context) (string, error) {
-		ticks, cancel := helper.NewSafeTimer(100 * time.Millisecond)
-		defer cancel()
+		ticks := time.NewTimer(cgroupPollInterval)
+		defer ticks.Stop()
 
+		// semscope: allow(NASA-P10-02) The loop ends when the cgroup exists or ctx ends.
 		for {
 			path := c.pathOf(makeID(allocID, task))
 			mgr, err := fs2.NewManager(nil, path)
@@ -199,7 +202,9 @@ func (c *cpusetManagerV2) CgroupPathFor(allocID, task string) CgroupPathGetter {
 			case <-ctx.Done():
 				return "", ctx.Err()
 			case <-ticks.C:
-				continue
+				// Nomad 1.6.1 did not reset the timer here, so the second
+				// check of the path never came.
+				ticks.Reset(cgroupPollInterval)
 			}
 		}
 	}

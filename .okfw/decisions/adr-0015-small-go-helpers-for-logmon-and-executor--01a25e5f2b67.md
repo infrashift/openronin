@@ -59,9 +59,19 @@ The [memory concept](/metrics/per-task-helper-process-memory--01a25e54f024.md) s
 - A small program that uses the current `drivers/shared/executor` package uses 8.1 MB USS. The imports of that package cause most of the cost, not go-plugin.
 - So the new helper cannot import the current package. The code that starts and watches the task must move to packages with few imports. These packages must not import `nomad/structs`, `plugins/drivers`, gopsutil, gRPC or consul-template.
 
-## Next: step 4, the agent uses ronin-executor
+## Step 4: the agent uses ronin-executor (done 2026-12-11)
 
-- Build `ronin-executor` with the same model as `ronin-logmon`. The agent writes the configuration as JSON to the standard input. The helper writes a `ready` line. Each signal goes through a pidfd. The reattach checks the start time and the command line.
-- The driver talks to the helper through a Unix socket in the task directory. The helper accepts a connection only from the user of the agent (`SO_PEERCRED`).
-- Add a measure test, as for the log helper.
-- The Phase 2b regression tests for CVE-2026-107347 must pass on the new helper.
+- The exec, raw_exec and qemu drivers start `ronin-executor` with the same model as `ronin-logmon`. The agent sets argument 0 and writes the configuration as JSON to standard input. The helper writes a `ready` line. Signals go through a pidfd, and the reattach checks the start time and the command line.
+- The code that starts and watches the task moved to `drivers/shared/executor/taskexec`. That package has its own small types and does not import `nomad/structs`, `plugins/drivers`, gRPC or consul-template. The helper has 114 packages outside the standard library.
+- The driver calls the helper through an abstract Unix socket with a random name. The name is in the task state, not in the task directory, so a task cannot replace the socket. The helper accepts a connection only from a process of its own user (`SO_PEERCRED`). The agent accepts the socket only when its process is the helper process.
+- Each call uses a new connection. Each message is one line of JSON, at most 1 MiB. When the agent closes the connection, the helper cancels the call. For `exec_stream`, the helper then stops the command.
+- The helper opens its log file with `escapingfs.OpenAppendNoFollow` (CVE-2026-107347). `TestRun_LinkedLogFile` checks it on the helper.
+- The helper uses `sigpipe.Handle`, not `signal.Ignore`, because a task gets the ignored signals of its parent. `TestExecutor_TaskSignals` checks that a task does not ignore SIGHUP, SIGINT or SIGPIPE. The first version of the helper ignored them; this test found the error before the commit.
+- The helper sets the garbage collection target to 20 and `GOMAXPROCS` to 2. With the Go defaults, its heap grows to about 4 MB before the first collection.
+- Result: 4.3 MB USS for each task, in place of 16.3 MB for the `nomad executor` plugin process. See [Per-task helper process memory](/metrics/per-task-helper-process-memory--01a25e54f024.md).
+- Removed: the `executor` subcommand, the executor go-plugin and gRPC protocol, `drivers/shared/executor/proto` and the plugin reattach configuration. No package imports go-plugin now, so Phase 4 removes go-plugin and does not upgrade it.
+
+## Open work after step 4
+
+- Most of the 4.3 MB is heap. The universal executor of Nomad 1.6.1 reads all the processes of the host each 5 seconds to find the processes of the task. A cgroup for each task, or a pidfd for each child process, can replace this scan.
+- The libcontainer executor tests and the exec driver tests need root. They did not run here.

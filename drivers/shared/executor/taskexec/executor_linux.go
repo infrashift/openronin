@@ -1,7 +1,7 @@
 // Copyright (c) HashiCorp, Inc.
 // SPDX-License-Identifier: MPL-2.0
 
-package executor
+package taskexec
 
 import (
 	"context"
@@ -17,17 +17,12 @@ import (
 	"time"
 
 	"github.com/armon/circbuf"
-	"github.com/hashicorp/consul-template/signals"
 	hclog "github.com/hashicorp/go-hclog"
-	"github.com/hashicorp/nomad/client/allocdir"
 	"github.com/hashicorp/nomad/client/lib/cgutil"
 	"github.com/hashicorp/nomad/client/lib/resources"
-	cstructs "github.com/hashicorp/nomad/client/structs"
 	"github.com/hashicorp/nomad/drivers/shared/capabilities"
 	"github.com/hashicorp/nomad/helper/stats"
 	"github.com/hashicorp/nomad/helper/uuid"
-	"github.com/hashicorp/nomad/nomad/structs"
-	"github.com/hashicorp/nomad/plugins/drivers"
 	"github.com/opencontainers/runc/libcontainer"
 	"github.com/opencontainers/runc/libcontainer/cgroups"
 	lconfigs "github.com/opencontainers/runc/libcontainer/configs"
@@ -53,7 +48,7 @@ var (
 // LibcontainerExecutor implements an Executor with the runc/libcontainer api
 type LibcontainerExecutor struct {
 	id      string
-	command *ExecCommand
+	command *Command
 
 	logger hclog.Logger
 
@@ -68,6 +63,8 @@ type LibcontainerExecutor struct {
 	exitState      *ProcessState
 }
 
+// NewExecutorWithIsolation returns an Executor that runs the task in a
+// container with libcontainer.
 func NewExecutorWithIsolation(logger hclog.Logger, cpuTotalTicks uint64) Executor {
 	logger = logger.Named("isolated_executor")
 	stats.SetCpuTotalTicks(cpuTotalTicks)
@@ -83,94 +80,38 @@ func NewExecutorWithIsolation(logger hclog.Logger, cpuTotalTicks uint64) Executo
 }
 
 // Launch creates a new container in libcontainer and starts a new process with it
-func (l *LibcontainerExecutor) Launch(command *ExecCommand) (*ProcessState, error) {
+func (l *LibcontainerExecutor) Launch(command *Command) (*ProcessState, error) {
 	l.logger.Trace("preparing to launch command", "command", command.Cmd, "args", strings.Join(command.Args, " "))
 
 	if command.Resources == nil {
-		command.Resources = &drivers.Resources{
-			NomadResources: &structs.AllocatedTaskResources{},
-		}
+		command.Resources = &Resources{Limits: &Limits{}}
 	}
-
 	l.command = command
 
-	// create a new factory which will store the container state in the allocDir
-	factory, err := libcontainer.New(
-		path.Join(command.TaskDir, "../alloc/container"),
-		// note that os.Args[0] refers to the executor shim typically
-		// and first args arguments is ignored now due
-		// until https://github.com/opencontainers/runc/pull/1888 is merged
-		libcontainer.InitArgs(os.Args[0], "libcontainer-shim"),
-	)
+	container, err := l.createContainer(command)
 	if err != nil {
-		return nil, fmt.Errorf("failed to create factory: %v", err)
-	}
-
-	// A container groups processes under the same isolation enforcement
-	containerCfg, err := newLibcontainerConfig(command)
-	if err != nil {
-		return nil, fmt.Errorf("failed to configure container(%s): %v", l.id, err)
-	}
-
-	container, err := factory.Create(l.id, containerCfg)
-	if err != nil {
-		return nil, fmt.Errorf("failed to create container(%s): %v", l.id, err)
+		return nil, err
 	}
 	l.container = container
 
-	// Look up the binary path and make it executable
-	taskPath, hostPath, err := lookupTaskBin(command)
+	process, err := newTaskProcess(command)
 	if err != nil {
 		return nil, err
 	}
-	if err := makeExecutable(hostPath); err != nil {
-		return nil, err
-	}
-
-	combined := append([]string{taskPath}, command.Args...)
-	stdout, err := command.Stdout()
-	if err != nil {
-		return nil, err
-	}
-	stderr, err := command.Stderr()
-	if err != nil {
-		return nil, err
-	}
-
 	l.logger.Debug("launching", "command", command.Cmd, "args", strings.Join(command.Args, " "))
-
-	// the task process will be started by the container
-	process := &libcontainer.Process{
-		Args:   combined,
-		Env:    command.Env,
-		Stdout: stdout,
-		Stderr: stderr,
-		Init:   true,
-	}
-
-	if command.User != "" {
-		process.User = command.User
-	}
 	l.userProc = process
 
 	l.totalCpuStats = stats.NewCpuStats()
 	l.userCpuStats = stats.NewCpuStats()
 	l.systemCpuStats = stats.NewCpuStats()
 
-	// Starts the task
-	if err := container.Run(process); err != nil {
-		container.Destroy()
-		return nil, err
-	}
-
-	pid, err := process.Pid()
+	pid, err := l.startProcess(container, process)
 	if err != nil {
-		container.Destroy()
 		return nil, err
 	}
 
-	// start a goroutine to wait on the process to complete, so Wait calls can
-	// be multiplexed
+	// A goroutine waits for the process, so that more than one Wait call
+	// can get the result.
 	l.userProcExited = make(chan interface{})
 	go l.pidCollector.collectPids(l.userProcExited, l.getAllPids)
 	go l.wait()
@@ -180,6 +121,82 @@ func (l *LibcontainerExecutor) Launch(command *ExecCommand) (*ProcessState, erro
 		ExitCode: -1,
 		Time:     time.Now(),
 	}, nil
+}
+
+// createContainer creates the libcontainer container of command. The
+// container groups the processes of the task under the same isolation.
+func (l *LibcontainerExecutor) createContainer(command *Command) (libcontainer.Container, error) {
+	// create a new factory which will store the container state in the allocDir
+	factory, err := libcontainer.New(
+		path.Join(command.TaskDir, "../alloc/container"),
+		// Argument 0 of the helper is its name, not a path, so start the
+		// container init process from /proc/self/exe. The init function in
+		// libcontainer_nsenter_linux.go handles the libcontainer-shim
+		// argument.
+		libcontainer.InitArgs("/proc/self/exe", libcontainerShim),
+	)
+	if err != nil {
+		return nil, fmt.Errorf("failed to create factory: %w", err)
+	}
+
+	containerCfg, err := newLibcontainerConfig(command)
+	if err != nil {
+		return nil, fmt.Errorf("failed to configure container(%s): %w", l.id, err)
+	}
+
+	container, err := factory.Create(l.id, containerCfg)
+	if err != nil {
+		return nil, fmt.Errorf("failed to create container(%s): %w", l.id, err)
+	}
+	return container, nil
+}
+
+// newTaskProcess returns the libcontainer process of the task of command.
+func newTaskProcess(command *Command) (*libcontainer.Process, error) {
+	// Look up the binary path and make it executable
+	taskPath, hostPath, err := lookupTaskBin(command)
+	if err != nil {
+		return nil, err
+	}
+	if err := makeExecutable(hostPath); err != nil {
+		return nil, err
+	}
+
+	stdout, err := command.Stdout()
+	if err != nil {
+		return nil, err
+	}
+	stderr, err := command.Stderr()
+	if err != nil {
+		return nil, err
+	}
+
+	// the task process will be started by the container
+	return &libcontainer.Process{
+		Args:   append([]string{taskPath}, command.Args...),
+		Env:    command.Env,
+		User:   command.User,
+		Stdout: stdout,
+		Stderr: stderr,
+		Init:   true,
+	}, nil
+}
+
+// startProcess starts process in container and returns its process ID. When
+// the start fails, it removes the container.
+func (l *LibcontainerExecutor) startProcess(container libcontainer.Container, process *libcontainer.Process) (int, error) {
+	err := container.Run(process)
+	pid := 0
+	if err == nil {
+		pid, err = process.Pid()
+	}
+	if err != nil {
+		if destroyErr := container.Destroy(); destroyErr != nil {
+			l.logger.Warn("failed to remove the container", "error", destroyErr)
+		}
+		return 0, err
+	}
+	return pid, nil
 }
 
 func (l *LibcontainerExecutor) getAllPids() (resources.PIDs, error) {
@@ -264,9 +281,9 @@ func (l *LibcontainerExecutor) Shutdown(signal string, grace time.Duration) erro
 			signal = "SIGINT"
 		}
 
-		sig, ok := signals.SignalLookup[signal]
-		if !ok {
-			return fmt.Errorf("error unknown signal given for shutdown: %s", signal)
+		sig, err := lookupSignal(signal)
+		if err != nil {
+			return err
 		}
 
 		// Signal initial container processes only during graceful
@@ -301,105 +318,96 @@ func (l *LibcontainerExecutor) Shutdown(signal string, grace time.Duration) erro
 	}
 }
 
-// UpdateResources updates the resource isolation with new values to be enforced
-func (l *LibcontainerExecutor) UpdateResources(resources *drivers.Resources) error {
-	return nil
-}
-
-// Version returns the api version of the executor
-func (l *LibcontainerExecutor) Version() (*ExecutorVersion, error) {
-	return &ExecutorVersion{Version: ExecutorVersionLatest}, nil
-}
-
 // Stats returns the resource statistics for processes managed by the executor
-func (l *LibcontainerExecutor) Stats(ctx context.Context, interval time.Duration) (<-chan *cstructs.TaskResourceUsage, error) {
-	ch := make(chan *cstructs.TaskResourceUsage)
+func (l *LibcontainerExecutor) Stats(ctx context.Context, interval time.Duration) (<-chan *TaskResourceUsage, error) {
+	ch := make(chan *TaskResourceUsage)
 	go l.handleStats(ch, ctx, interval)
 	return ch, nil
 
 }
 
-func (l *LibcontainerExecutor) handleStats(ch chan *cstructs.TaskResourceUsage, ctx context.Context, interval time.Duration) {
+// handleStats sends a resource usage sample to ch each interval, until ctx
+// ends or a sample fails.
+func (l *LibcontainerExecutor) handleStats(ch chan *TaskResourceUsage, ctx context.Context, interval time.Duration) {
 	defer close(ch)
 	timer := time.NewTimer(0)
+	defer timer.Stop()
 
 	measuredMemStats := ExecutorCgroupV1MeasuredMemStats
 	if cgroups.IsCgroup2UnifiedMode() {
 		measuredMemStats = ExecutorCgroupV2MeasuredMemStats
 	}
 
+	// semscope: allow(NASA-P10-02) The loop ends when ctx ends or a sample fails.
 	for {
 		select {
 		case <-ctx.Done():
 			return
-
 		case <-timer.C:
 			timer.Reset(interval)
 		}
 
-		lstats, err := l.container.Stats()
+		usage, err := l.sampleUsage(measuredMemStats)
 		if err != nil {
 			l.logger.Warn("error collecting stats", "error", err)
 			return
-		}
-
-		pidStats, err := l.pidCollector.pidStats()
-		if err != nil {
-			l.logger.Warn("error collecting stats", "error", err)
-			return
-		}
-
-		ts := time.Now()
-		stats := lstats.CgroupStats
-
-		// Memory Related Stats
-		swap := stats.MemoryStats.SwapUsage
-		maxUsage := stats.MemoryStats.Usage.MaxUsage
-		rss := stats.MemoryStats.Stats["rss"]
-		cache := stats.MemoryStats.Stats["cache"]
-		mapped_file := stats.MemoryStats.Stats["mapped_file"]
-		ms := &cstructs.MemoryStats{
-			RSS:            rss,
-			Cache:          cache,
-			Swap:           swap.Usage,
-			MappedFile:     mapped_file,
-			Usage:          stats.MemoryStats.Usage.Usage,
-			MaxUsage:       maxUsage,
-			KernelUsage:    stats.MemoryStats.KernelUsage.Usage,
-			KernelMaxUsage: stats.MemoryStats.KernelUsage.MaxUsage,
-			Measured:       measuredMemStats,
-		}
-
-		// CPU Related Stats
-		totalProcessCPUUsage := float64(stats.CpuStats.CpuUsage.TotalUsage)
-		userModeTime := float64(stats.CpuStats.CpuUsage.UsageInUsermode)
-		kernelModeTime := float64(stats.CpuStats.CpuUsage.UsageInKernelmode)
-
-		totalPercent := l.totalCpuStats.Percent(totalProcessCPUUsage)
-		cs := &cstructs.CpuStats{
-			SystemMode:       l.systemCpuStats.Percent(kernelModeTime),
-			UserMode:         l.userCpuStats.Percent(userModeTime),
-			Percent:          totalPercent,
-			ThrottledPeriods: stats.CpuStats.ThrottlingData.ThrottledPeriods,
-			ThrottledTime:    stats.CpuStats.ThrottlingData.ThrottledTime,
-			TotalTicks:       l.systemCpuStats.TicksConsumed(totalPercent),
-			Measured:         ExecutorCgroupMeasuredCpuStats,
-		}
-		taskResUsage := cstructs.TaskResourceUsage{
-			ResourceUsage: &cstructs.ResourceUsage{
-				MemoryStats: ms,
-				CpuStats:    cs,
-			},
-			Timestamp: ts.UTC().UnixNano(),
-			Pids:      pidStats,
 		}
 
 		select {
 		case <-ctx.Done():
 			return
-		case ch <- &taskResUsage:
+		case ch <- usage:
 		}
+	}
+}
 
+// sampleUsage returns one resource usage sample of the container and its
+// processes.
+func (l *LibcontainerExecutor) sampleUsage(measuredMemStats []string) (*TaskResourceUsage, error) {
+	lstats, err := l.container.Stats()
+	if err != nil {
+		return nil, err
+	}
+	pidStats := l.pidCollector.pidStats()
+
+	cg := lstats.CgroupStats
+	return &TaskResourceUsage{
+		ResourceUsage: &ResourceUsage{
+			MemoryStats: cgroupMemoryStats(cg, measuredMemStats),
+			CPUStats:    l.cgroupCPUStats(cg),
+		},
+		Timestamp: time.Now().UTC().UnixNano(),
+		Pids:      pidStats,
+	}, nil
+}
+
+// cgroupMemoryStats returns the memory statistics of a cgroup sample.
+func cgroupMemoryStats(cg *cgroups.Stats, measured []string) *MemoryStats {
+	return &MemoryStats{
+		RSS:            cg.MemoryStats.Stats["rss"],
+		Cache:          cg.MemoryStats.Stats["cache"],
+		Swap:           cg.MemoryStats.SwapUsage.Usage,
+		MappedFile:     cg.MemoryStats.Stats["mapped_file"],
+		Usage:          cg.MemoryStats.Usage.Usage,
+		MaxUsage:       cg.MemoryStats.Usage.MaxUsage,
+		KernelUsage:    cg.MemoryStats.KernelUsage.Usage,
+		KernelMaxUsage: cg.MemoryStats.KernelUsage.MaxUsage,
+		Measured:       measured,
+	}
+}
+
+// cgroupCPUStats returns the CPU statistics of a cgroup sample. It updates
+// the CPU counters of the executor.
+func (l *LibcontainerExecutor) cgroupCPUStats(cg *cgroups.Stats) *CPUStats {
+	totalPercent := l.totalCpuStats.Percent(float64(cg.CpuStats.CpuUsage.TotalUsage))
+	return &CPUStats{
+		SystemMode:       l.systemCpuStats.Percent(float64(cg.CpuStats.CpuUsage.UsageInKernelmode)),
+		UserMode:         l.userCpuStats.Percent(float64(cg.CpuStats.CpuUsage.UsageInUsermode)),
+		Percent:          totalPercent,
+		ThrottledPeriods: cg.CpuStats.ThrottlingData.ThrottledPeriods,
+		ThrottledTime:    cg.CpuStats.ThrottlingData.ThrottledTime,
+		TotalTicks:       l.systemCpuStats.TicksConsumed(totalPercent),
+		Measured:         ExecutorCgroupMeasuredCpuStats,
 	}
 }
 
@@ -412,7 +420,10 @@ func (l *LibcontainerExecutor) Signal(s os.Signal) error {
 func (l *LibcontainerExecutor) Exec(deadline time.Time, cmd string, args []string) ([]byte, int, error) {
 	combined := append([]string{cmd}, args...)
 	// Capture output
-	buf, _ := circbuf.NewBuffer(int64(drivers.CheckBufSize))
+	buf, err := circbuf.NewBuffer(int64(checkBufSize))
+	if err != nil {
+		return nil, 0, err
+	}
 
 	process := &libcontainer.Process{
 		Args:   combined,
@@ -421,8 +432,7 @@ func (l *LibcontainerExecutor) Exec(deadline time.Time, cmd string, args []strin
 		Stderr: buf,
 	}
 
-	err := l.container.Run(process)
-	if err != nil {
+	if err := l.container.Run(process); err != nil {
 		return nil, 0, err
 	}
 
@@ -463,9 +473,11 @@ func (l *LibcontainerExecutor) newTerminalSocket() (pty func() (*os.File, error)
 
 }
 
+// ExecStreaming runs cmd in the container of the task, and connects its input
+// and output to stream.
 func (l *LibcontainerExecutor) ExecStreaming(ctx context.Context, cmd []string, tty bool,
-	stream drivers.ExecTaskStream) error {
-
+	stream Stream,
+) error {
 	// the task process will be started by the container
 	process := &libcontainer.Process{
 		Args: cmd,
@@ -492,11 +504,11 @@ func (l *LibcontainerExecutor) ExecStreaming(ctx context.Context, cmd []string, 
 
 		processStart: func() error { return l.container.Run(process) },
 		processWait: func() (*os.ProcessState, error) {
-			return process.Wait()
+			return l.waitOrKill(ctx, process)
 		},
 	}
 
-	return execHelper.run(ctx, tty, stream)
+	return execHelper.run(tty, stream)
 
 }
 
@@ -510,7 +522,7 @@ func (l *LibcontainerExecutor) handleExecWait(ch chan *waitResult, process *libc
 	ch <- &waitResult{ps, err}
 }
 
-func configureCapabilities(cfg *lconfigs.Config, command *ExecCommand) {
+func configureCapabilities(cfg *lconfigs.Config, command *Command) {
 	switch command.User {
 	case "root":
 		// when running as root, use the legacy set of system capabilities, so
@@ -558,9 +570,7 @@ func configureNamespaces(pidMode, ipcMode string) lconfigs.Namespaces {
 // * dedicated mount points namespace, but shares the PID, User, domain, network namespaces with host
 // * small subset of devices (e.g. stdout/stderr/stdin, tty, shm, pts); default to using the same set of devices as Docker
 // * some special filesystems: `/proc`, `/sys`.  Some case is given to avoid exec escaping or setting malicious values through them.
-func configureIsolation(cfg *lconfigs.Config, command *ExecCommand) error {
-	defaultMountFlags := syscall.MS_NOEXEC | syscall.MS_NOSUID | syscall.MS_NODEV
-
+func configureIsolation(cfg *lconfigs.Config, command *Command) error {
 	// set the new root directory for the container
 	cfg.Rootfs = command.TaskDir
 
@@ -597,7 +607,18 @@ func configureIsolation(cfg *lconfigs.Config, command *ExecCommand) error {
 		cfg.Devices = append(cfg.Devices, devs...)
 	}
 
-	cfg.Mounts = []*lconfigs.Mount{
+	cfg.Mounts = defaultMounts()
+	if len(command.Mounts) > 0 {
+		cfg.Mounts = append(cfg.Mounts, cmdMounts(command.Mounts)...)
+	}
+
+	return nil
+}
+
+// defaultMounts returns the special file systems of each container.
+func defaultMounts() []*lconfigs.Mount {
+	defaultMountFlags := syscall.MS_NOEXEC | syscall.MS_NOSUID | syscall.MS_NODEV
+	return []*lconfigs.Mount{
 		{
 			Source:      "tmpfs",
 			Destination: "/dev",
@@ -638,28 +659,45 @@ func configureIsolation(cfg *lconfigs.Config, command *ExecCommand) error {
 			Flags:       defaultMountFlags | syscall.MS_RDONLY,
 		},
 	}
-
-	if len(command.Mounts) > 0 {
-		cfg.Mounts = append(cfg.Mounts, cmdMounts(command.Mounts)...)
-	}
-
-	return nil
 }
 
-func configureCgroups(cfg *lconfigs.Config, command *ExecCommand) error {
+// configureCgroups sets the cgroup path and the resource limits of the
+// container.
+func configureCgroups(cfg *lconfigs.Config, command *Command) error {
 	// If resources are not limited then manually create cgroups needed
 	if !command.ResourceLimits {
 		return cgutil.ConfigureBasicCgroups(cfg)
 	}
 
-	// set cgroups path
+	if err := setCgroupPath(cfg, command); err != nil {
+		return err
+	}
+	if command.Resources == nil || command.Resources.Limits == nil {
+		return nil
+	}
+	if err := setCgroupLimits(cfg, command.Resources.Limits); err != nil {
+		return err
+	}
+
+	if command.Resources.CpusetCgroupPath != "" {
+		cfg.Hooks = lconfigs.Hooks{
+			lconfigs.CreateRuntime: lconfigs.HookList{
+				newSetCPUSetCgroupHook(command.Resources.CpusetCgroupPath),
+			},
+		}
+	}
+	return nil
+}
+
+// setCgroupPath sets the cgroup path of the container.
+func setCgroupPath(cfg *lconfigs.Config, command *Command) error {
 	if cgutil.UseV2 {
 		// in v2, the cgroup must have been created by the client already,
 		// which breaks a lot of existing tests that run drivers without a client
-		if command.Resources == nil || command.Resources.LinuxResources == nil || command.Resources.LinuxResources.CpusetCgroupPath == "" {
+		if command.Resources == nil || command.Resources.CpusetCgroupPath == "" {
 			return errors.New("cgroup path must be set")
 		}
-		parent, cgroup := cgutil.SplitPath(command.Resources.LinuxResources.CpusetCgroupPath)
+		parent, cgroup := cgutil.SplitPath(command.Resources.CpusetCgroupPath)
 		cfg.Cgroups.Path = filepath.Join("/", parent, cgroup)
 	} else {
 		// in v1, the cgroup is created using /nomad, which is a bug because it
@@ -668,16 +706,15 @@ func configureCgroups(cfg *lconfigs.Config, command *ExecCommand) error {
 		id := uuid.Generate()
 		cfg.Cgroups.Path = filepath.Join("/", cgutil.DefaultCgroupV1Parent, id)
 	}
+	return nil
+}
 
-	if command.Resources == nil || command.Resources.NomadResources == nil {
-		return nil
-	}
-
+// setCgroupLimits sets the memory and CPU limits of the container.
+func setCgroupLimits(cfg *lconfigs.Config, res *Limits) error {
 	// Total amount of memory allowed to consume
-	res := command.Resources.NomadResources
-	memHard, memSoft := res.Memory.MemoryMaxMB, res.Memory.MemoryMB
+	memHard, memSoft := res.MemoryMaxMB, res.MemoryMB
 	if memHard <= 0 {
-		memHard = res.Memory.MemoryMB
+		memHard = res.MemoryMB
 		memSoft = 0
 	}
 
@@ -689,7 +726,7 @@ func configureCgroups(cfg *lconfigs.Config, command *ExecCommand) error {
 		cfg.Cgroups.Resources.MemorySwappiness = cgutil.MaybeDisableMemorySwappiness()
 	}
 
-	cpuShares := res.Cpu.CpuShares
+	cpuShares := res.CPUShares
 	if cpuShares < 2 {
 		return fmt.Errorf("resources.Cpu.CpuShares must be equal to or greater than 2: %v", cpuShares)
 	}
@@ -697,19 +734,10 @@ func configureCgroups(cfg *lconfigs.Config, command *ExecCommand) error {
 	// Set the relative CPU shares for this cgroup, and convert for cgroupv2
 	cfg.Cgroups.Resources.CpuShares = uint64(cpuShares)
 	cfg.Cgroups.Resources.CpuWeight = cgroups.ConvertCPUSharesToCgroupV2Value(uint64(cpuShares))
-
-	if command.Resources.LinuxResources != nil && command.Resources.LinuxResources.CpusetCgroupPath != "" {
-		cfg.Hooks = lconfigs.Hooks{
-			lconfigs.CreateRuntime: lconfigs.HookList{
-				newSetCPUSetCgroupHook(command.Resources.LinuxResources.CpusetCgroupPath),
-			},
-		}
-	}
-
 	return nil
 }
 
-func newLibcontainerConfig(command *ExecCommand) (*lconfigs.Config, error) {
+func newLibcontainerConfig(command *Command) (*lconfigs.Config, error) {
 	cfg := &lconfigs.Config{
 		Cgroups: &lconfigs.Cgroup{
 			Resources: &lconfigs.Resources{
@@ -740,8 +768,8 @@ func newLibcontainerConfig(command *ExecCommand) (*lconfigs.Config, error) {
 	return cfg, nil
 }
 
-// cmdDevices converts a list of driver.DeviceConfigs into excutor.Devices.
-func cmdDevices(driverDevices []*drivers.DeviceConfig) ([]*devices.Device, error) {
+// cmdDevices converts a list of Devices into libcontainer devices.
+func cmdDevices(driverDevices []*Device) ([]*devices.Device, error) {
 	if len(driverDevices) == 0 {
 		return nil, nil
 	}
@@ -760,17 +788,24 @@ func cmdDevices(driverDevices []*drivers.DeviceConfig) ([]*devices.Device, error
 	return r, nil
 }
 
-var userMountToUnixMount = map[string]int{
-	// Empty string maps to `rprivate` for backwards compatibility in restored
-	// older tasks, where mount propagation will not be present.
-	"":                                       unix.MS_PRIVATE | unix.MS_REC, // rprivate
-	structs.VolumeMountPropagationPrivate:    unix.MS_PRIVATE | unix.MS_REC, // rprivate
-	structs.VolumeMountPropagationHostToTask: unix.MS_SLAVE | unix.MS_REC,   // rslave
-	structs.VolumeMountPropagationBidirectional: unix.MS_SHARED | unix.MS_REC, // rshared
+// propagationFlags returns the mount flags for a propagation mode. The empty
+// mode means rprivate, for tasks that do not give a mode. An unknown mode
+// gives no flags.
+func propagationFlags(mode string) int {
+	switch mode {
+	case "", propagationPrivate:
+		return unix.MS_PRIVATE | unix.MS_REC // rprivate
+	case propagationHostToTask:
+		return unix.MS_SLAVE | unix.MS_REC // rslave
+	case propagationBidirectional:
+		return unix.MS_SHARED | unix.MS_REC // rshared
+	default:
+		return 0
+	}
 }
 
-// cmdMounts converts a list of driver.MountConfigs into excutor.Mounts.
-func cmdMounts(mounts []*drivers.MountConfig) []*lconfigs.Mount {
+// cmdMounts converts a list of Mounts into libcontainer mounts.
+func cmdMounts(mounts []*Mount) []*lconfigs.Mount {
 	if len(mounts) == 0 {
 		return nil
 	}
@@ -788,7 +823,7 @@ func cmdMounts(mounts []*drivers.MountConfig) []*lconfigs.Mount {
 			Destination:      m.TaskPath,
 			Device:           "bind",
 			Flags:            flags,
-			PropagationFlags: []int{userMountToUnixMount[m.PropagationMode]},
+			PropagationFlags: []int{propagationFlags(m.PropagationMode)},
 		}
 	}
 
@@ -805,14 +840,14 @@ func cmdMounts(mounts []*drivers.MountConfig) []*lconfigs.Mount {
 // to the launched process, and the absolute path to that binary as seen by the
 // host (these will be identical for binaries that don't come from mounts).
 //
-// See also executor.lookupBin for a version used by non-isolated drivers.
-func lookupTaskBin(command *ExecCommand) (string, string, error) {
+// See also lookupBin for a version used by non-isolated drivers.
+func lookupTaskBin(command *Command) (taskPath, hostPath string, err error) {
 	taskDir := command.TaskDir
 	bin := command.Cmd
 
 	// Check in the local directory
-	localDir := filepath.Join(taskDir, allocdir.TaskLocal)
-	taskPath, hostPath, err := getPathInTaskDir(command.TaskDir, localDir, bin)
+	localDir := filepath.Join(taskDir, taskLocal)
+	taskPath, hostPath, err = getPathInTaskDir(command.TaskDir, localDir, bin)
 	if err == nil {
 		return taskPath, hostPath, nil
 	}
@@ -930,4 +965,22 @@ func newSetCPUSetCgroupHook(cgroupPath string) lconfigs.Hook {
 	return lconfigs.NewFunctionHook(func(state *specs.State) error {
 		return cgroups.WriteCgroupProc(cgroupPath, state.Pid)
 	})
+}
+
+// waitOrKill waits for process to stop. When ctx ends first, it kills the
+// process. Nomad 1.6.1 did not stop the process of an exec session when the
+// user went away.
+func (l *LibcontainerExecutor) waitOrKill(ctx context.Context, process *libcontainer.Process) (*os.ProcessState, error) {
+	done := make(chan struct{})
+	defer close(done)
+	go func() {
+		select {
+		case <-ctx.Done():
+			if err := process.Signal(syscall.SIGKILL); err != nil {
+				l.logger.Debug("failed to kill the exec process", "error", err)
+			}
+		case <-done:
+		}
+	}()
+	return process.Wait()
 }

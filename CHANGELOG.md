@@ -55,6 +55,11 @@ change it.
   program. Install `ronin-logmon` in the same directory as the agent binary.
   Each helper uses about 1.2 MB of private memory, not about 11 MB. Without
   `ronin-logmon`, the agent binary runs as the helper (ADR-0015).
+- The exec, raw_exec and qemu drivers start and watch each task with the small
+  `ronin-executor` helper program. Install `ronin-executor` in the same
+  directory as the agent binary. Each helper uses about 4.3 MB of private
+  memory, not about 16 MB. Without `ronin-executor`, the agent binary runs as
+  the helper (ADR-0015).
 - Consul Connect: the default sidecar proxy and the gateway tasks use the
   Podman driver.
 - `job init` writes examples that use the Podman driver.
@@ -76,6 +81,8 @@ change it.
 ### Removed
 
 - The hidden `logmon` command and the go-plugin protocol of the log helper.
+- The hidden `executor` command and the go-plugin protocol of the executor.
+  OpenRonin does not use go-plugin.
 - The web UI, the `ui` agent block and the `nomad ui` command. A request to
   `/` or `/ui/` gets 404 Not Found.
 - The one-time token API (`/v1/acl/token/onetime` and
@@ -202,6 +209,13 @@ change it.
 
 ### Fixed
 
+- cgroup v2: the raw_exec and qemu drivers used the wrong cgroup for some
+  tasks. The problem occurred when the task name started with one of the
+  letters of `NOMAD_TASK_NAME`, for example `Agent`.
+- cgroup v2: a task no longer waits until its start times out when the client
+  makes its cgroup after the first check.
+- The exec driver stops the command of an `alloc exec` session when the user
+  goes away.
 - A submit of the same job with a different ACL token no longer makes a new job version and a new deployment. Upstream reference: GH-26810.
 - The scheduler now checks the host volumes of each node. Before, one node without a volume could hide all nodes of its node class. One node with the volume could let the scheduler use nodes without it. Upstream reference: GH-28422.
 - An eval no longer refers to a deployment that the plan applier did not write. This can occur when the applier refuses each try of a plan. Upstream reference: GH-28307.

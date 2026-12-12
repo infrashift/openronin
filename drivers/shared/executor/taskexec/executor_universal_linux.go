@@ -1,22 +1,20 @@
 // Copyright (c) HashiCorp, Inc.
 // SPDX-License-Identifier: MPL-2.0
 
-package executor
+package taskexec
 
 import (
+	"errors"
 	"fmt"
 	"os/exec"
 	"path/filepath"
 	"strconv"
-	"strings"
 	"syscall"
 
 	"github.com/containernetworking/plugins/pkg/ns"
 	"github.com/hashicorp/nomad/client/lib/cgutil"
 	"github.com/hashicorp/nomad/client/lib/resources"
-	"github.com/hashicorp/nomad/client/taskenv"
 	"github.com/hashicorp/nomad/helper/users"
-	"github.com/hashicorp/nomad/plugins/drivers"
 	"github.com/opencontainers/runc/libcontainer/configs"
 	"github.com/opencontainers/runc/libcontainer/specconv"
 )
@@ -86,29 +84,13 @@ func (e *UniversalExecutor) configureResourceContainer(pid int) error {
 		cfg.Cgroups.Resources.Devices = append(cfg.Cgroups.Resources.Devices, &device.Rule)
 	}
 
-	lookup := func(env []string, name string) (result string) {
-		for _, s := range env {
-			if strings.HasPrefix(s, name+"=") {
-				result = strings.TrimLeft(s, name+"=")
-				return
-			}
-		}
-		return
-	}
-
 	if cgutil.UseV2 {
 		// in v2 we have the definitive cgroup; create and enter it
-
-		// use the task environment variables for determining the cgroup path -
-		// not ideal but plumbing the values directly requires grpc protobuf changes
-		parent := lookup(e.commandCfg.Env, taskenv.CgroupParent)
-		allocID := lookup(e.commandCfg.Env, taskenv.AllocID)
-		task := lookup(e.commandCfg.Env, taskenv.TaskName)
+		parent := e.commandCfg.CgroupParent
+		allocID := e.commandCfg.AllocID
+		task := e.commandCfg.TaskName
 		if parent == "" || allocID == "" || task == "" {
-			return fmt.Errorf(
-				"environment variables %s must be set",
-				strings.Join([]string{taskenv.CgroupParent, taskenv.AllocID, taskenv.TaskName}, ","),
-			)
+			return errors.New("the command must give the cgroup parent, the allocation ID and the task name")
 		}
 		scope := cgutil.CgroupScope(allocID, task)
 		path := filepath.Join("/", cgutil.GetCgroupParent(parent), scope)
@@ -142,8 +124,9 @@ func (e *UniversalExecutor) getAllPids() (resources.PIDs, error) {
 	return e.containment.GetPIDs(), nil
 }
 
-// withNetworkIsolation calls the passed function the network namespace `spec`
-func withNetworkIsolation(f func() error, spec *drivers.NetworkIsolationSpec) error {
+// withNetworkIsolation runs r in the network namespace of spec. Without a
+// namespace, it runs r in the namespace of the helper.
+func withNetworkIsolation(r netRunner, spec *NetworkIsolation) error {
 	if spec != nil && spec.Path != "" {
 		// Get a handle to the target network namespace
 		netNS, err := ns.GetNS(spec.Path)
@@ -153,8 +136,8 @@ func withNetworkIsolation(f func() error, spec *drivers.NetworkIsolationSpec) er
 
 		// Start the container in the network namespace
 		return netNS.Do(func(ns.NetNS) error {
-			return f()
+			return r.run()
 		})
 	}
-	return f()
+	return r.run()
 }

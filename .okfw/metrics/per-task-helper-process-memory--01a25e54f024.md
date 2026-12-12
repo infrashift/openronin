@@ -64,6 +64,21 @@ The prototype uses about one tenth of the private memory. For 100 tasks, the log
 - The current executor package costs about 7 MB of private memory in each process, also without go-plugin. Its imports cause this: `nomad/structs`, `plugins/drivers` with HCL and cty, gopsutil, gRPC and protobuf, and consul-template.
 - Limit: the test ran without root. So no prototype started a container with libcontainer. A container start uses more libcontainer code. But all processes share the pages of the binary, so these pages do not add to USS.
 
+## Phase 2d ronin-executor
+
+`TestMeasure_HelperMemory` in `drivers/shared/executor` (2026-12-11). Ten helpers of each kind, without root. Each helper runs one `/bin/sh` task that writes a line each 50 ms. The agent side reads a resource usage sample each second. The values are averages after 20 seconds.
+
+| Process | Binary size | RSS (average) | PSS (average) | USS (average) | Threads |
+|---|---|---|---|---|---|
+| The agent binary as the helper | 88 MB | 70.1 MB | 17.2 MB | 11.5 MB | 10 to 11 |
+| `ronin-executor`, Go defaults | 13.4 MB | 16.2 MB | 7.8 MB | 7.0 MB | 12 to 13 |
+| `ronin-executor`, garbage collection target 20 | 13.4 MB | 13.8 MB | 5.4 MB | 4.6 MB | 13 to 14 |
+| `ronin-executor`, target 20 and `GOMAXPROCS` 2 | 13.4 MB | 13.4 MB | 5.1 MB | 4.3 MB | 9 |
+
+- An idle helper without a task uses 1.4 MB USS. All helpers share the pages of the binary.
+- Without the resource usage samples, the result is almost the same (6.9 MB with the Go defaults). So the samples do not cause the heap.
+- The agent binary rows use the same garbage collection settings, because the helper code sets them.
+
 ## Analysis (not a measurement)
 
 [ADR-0015](/decisions/adr-0015-small-go-helpers-for-logmon-and-executor--01a25e5f2b67.md) adds Phase 2d to the roadmap. The executor costs more than `logmon`, so the change includes both helpers.

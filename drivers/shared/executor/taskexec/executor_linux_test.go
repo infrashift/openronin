@@ -1,7 +1,7 @@
 // Copyright (c) HashiCorp, Inc.
 // SPDX-License-Identifier: MPL-2.0
 
-package executor
+package taskexec
 
 import (
 	"context"
@@ -22,7 +22,6 @@ import (
 	"github.com/hashicorp/nomad/drivers/shared/capabilities"
 	"github.com/hashicorp/nomad/helper/testlog"
 	"github.com/hashicorp/nomad/nomad/mock"
-	"github.com/hashicorp/nomad/plugins/drivers"
 	tu "github.com/hashicorp/nomad/testutil"
 	"github.com/opencontainers/runc/libcontainer/cgroups"
 	lconfigs "github.com/opencontainers/runc/libcontainer/configs"
@@ -43,7 +42,7 @@ func init() {
 
 var libcontainerFactory = executorFactory{
 	new: NewExecutorWithIsolation,
-	configureExecCmd: func(t *testing.T, cmd *ExecCommand) {
+	configureExecCmd: func(t *testing.T, cmd *Command) {
 		cmd.ResourceLimits = true
 		setupRootfs(t, cmd.TaskDir)
 	},
@@ -83,18 +82,24 @@ func testExecutorCommandWithChroot(t *testing.T) *testExecCmd {
 		t.Fatalf("allocDir.NewTaskDir(%q) failed: %v", task.Name, err)
 	}
 	td := allocDir.TaskDirs[task.Name]
-	cmd := &ExecCommand{
-		Env:     taskEnv.List(),
-		TaskDir: td.Dir,
-		Resources: &drivers.Resources{
-			NomadResources: alloc.AllocatedResources.Tasks[task.Name],
+	tr := alloc.AllocatedResources.Tasks[task.Name]
+	cmd := &Command{
+		Env:          taskEnv.List(),
+		TaskDir:      td.Dir,
+		AllocID:      alloc.ID,
+		TaskName:     task.Name,
+		CgroupParent: taskEnv.EnvMap[taskenv.CgroupParent],
+		Resources: &Resources{
+			Limits: &Limits{
+				CPUShares:   tr.Cpu.CpuShares,
+				MemoryMB:    tr.Memory.MemoryMB,
+				MemoryMaxMB: tr.Memory.MemoryMaxMB,
+			},
 		},
 	}
 
 	if cgutil.UseV2 {
-		cmd.Resources.LinuxResources = &drivers.LinuxResources{
-			CpusetCgroupPath: filepath.Join(cgutil.CgroupRoot, "testing.scope", cgutil.CgroupScope(alloc.ID, task.Name)),
-		}
+		cmd.Resources.CpusetCgroupPath = filepath.Join(cgutil.CgroupRoot, "testing.scope", cgutil.CgroupScope(alloc.ID, task.Name))
 	}
 
 	testCmd := &testExecCmd{
@@ -216,7 +221,7 @@ func TestExecutor_IsolationAndConstraints(t *testing.T) {
 	data, err := os.ReadFile(memLimits)
 	r.NoError(err)
 
-	expectedMemLim := strconv.Itoa(int(execCmd.Resources.NomadResources.Memory.MemoryMB * 1024 * 1024))
+	expectedMemLim := strconv.Itoa(int(execCmd.Resources.Limits.MemoryMB * 1024 * 1024))
 	actualMemLim := strings.TrimSpace(string(data))
 	r.Equal(actualMemLim, expectedMemLim)
 
@@ -427,10 +432,10 @@ func TestExecutor_LookupTaskBin(t *testing.T) {
 	mountDir := t.TempDir()
 
 	// Create the command with mounts
-	cmd := &ExecCommand{
+	cmd := &Command{
 		Env:     []string{"PATH=/bin"},
 		TaskDir: taskDir,
-		Mounts:  []*drivers.MountConfig{{TaskPath: "/srv", HostPath: mountDir}},
+		Mounts:  []*Mount{{TaskPath: "/srv", HostPath: mountDir}},
 	}
 
 	// Make a /foo /local/foo and /usr/local/bin subdirs under task dir
@@ -781,7 +786,7 @@ func TestExecutor_ClientCleanup(t *testing.T) {
 
 func TestExecutor_cmdDevices(t *testing.T) {
 	ci.Parallel(t)
-	input := []*drivers.DeviceConfig{
+	input := []*Device{
 		{
 			HostPath:    "/dev/null",
 			TaskPath:    "/task/dev/null",
@@ -815,7 +820,7 @@ func TestExecutor_cmdDevices(t *testing.T) {
 
 func TestExecutor_cmdMounts(t *testing.T) {
 	ci.Parallel(t)
-	input := []*drivers.MountConfig{
+	input := []*Mount{
 		{
 			HostPath: "/host/path-ro",
 			TaskPath: "/task/path-ro",
