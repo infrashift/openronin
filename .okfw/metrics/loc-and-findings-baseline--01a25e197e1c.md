@@ -30,6 +30,7 @@ Run `scripts/loc-report.sh`. It counts the lines of the files that git tracks.
 | End of Phase 2d (the two helpers add 725 lines; the executor protobuf code goes) | `e4faedf` | 225,259 | 254,692 | 6,403 | 15,975 | 17 | 1,734 |
 | End of Phase 2e (the user namespace rules add 267 lines) | `bb98b80` | 225,526 | 254,892 | 6,403 | 16,018 | 17 | 1,736 |
 | End of Phase 3 (the rename changes names only; the test fixes add 24 lines) | `19d1d12` | 225,550 | 255,039 | 6,403 | 16,163 | 17 | 1,739 |
+| End of Phase 3b (no Go change; the HashiCorp release files go) | `083157b` | 225,550 | 255,039 | 6,403 | 16,119 | 16 | 1,730 |
 
 Phase 1 removed 18,553 lines of handwritten Go (6.6%), 255,584 generated lines (codecgen) and 1,976 files.
 
