@@ -4,9 +4,9 @@
 package mock
 
 import (
-	"github.com/hashicorp/nomad/helper/uuid"
-	"github.com/hashicorp/nomad/nomad/structs"
-	psstructs "github.com/hashicorp/nomad/plugins/shared/structs"
+	"github.com/infrashift/openronin/helper/uuid"
+	"github.com/infrashift/openronin/nomad/structs"
+	psstructs "github.com/infrashift/openronin/plugins/shared/structs"
 )
 
 func Node() *structs.Node {

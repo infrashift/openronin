@@ -15,10 +15,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/hashicorp/nomad/client/lib/cgutil"
-	"github.com/hashicorp/nomad/plugins/drivers"
-	dproto "github.com/hashicorp/nomad/plugins/drivers/proto"
-	"github.com/hashicorp/nomad/testutil"
+	"github.com/infrashift/openronin/client/lib/cgutil"
+	"github.com/infrashift/openronin/plugins/drivers"
+	dproto "github.com/infrashift/openronin/plugins/drivers/proto"
+	"github.com/infrashift/openronin/testutil"
 	"github.com/stretchr/testify/require"
 )
 

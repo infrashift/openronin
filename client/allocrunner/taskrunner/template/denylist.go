@@ -4,7 +4,7 @@
 package template
 
 import (
-	"github.com/hashicorp/nomad/helper/assert"
+	"github.com/infrashift/openronin/helper/assert"
 	"golang.org/x/exp/slices"
 )
 

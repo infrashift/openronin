@@ -11,11 +11,11 @@ import (
 
 	"github.com/hashicorp/go-hclog"
 	"github.com/hashicorp/go-version"
-	ifs "github.com/hashicorp/nomad/client/allocrunner/interfaces"
-	"github.com/hashicorp/nomad/client/consul"
-	"github.com/hashicorp/nomad/client/taskenv"
-	"github.com/hashicorp/nomad/helper/envoy"
-	"github.com/hashicorp/nomad/nomad/structs"
+	ifs "github.com/infrashift/openronin/client/allocrunner/interfaces"
+	"github.com/infrashift/openronin/client/consul"
+	"github.com/infrashift/openronin/client/taskenv"
+	"github.com/infrashift/openronin/helper/envoy"
+	"github.com/infrashift/openronin/nomad/structs"
 )
 
 const (

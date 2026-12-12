@@ -8,7 +8,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/hashicorp/nomad/api"
+	"github.com/infrashift/openronin/api"
 )
 
 type AllocStopCommand struct {

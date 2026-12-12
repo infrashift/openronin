@@ -7,8 +7,8 @@ import (
 	"fmt"
 	"testing"
 
-	"github.com/hashicorp/nomad/ci"
-	"github.com/hashicorp/nomad/helper/pointer"
+	"github.com/infrashift/openronin/ci"
+	"github.com/infrashift/openronin/helper/pointer"
 	"github.com/shoenig/test/must"
 )
 

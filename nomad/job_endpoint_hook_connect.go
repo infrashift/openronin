@@ -11,11 +11,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/hashicorp/nomad/client/taskenv"
-	"github.com/hashicorp/nomad/helper/envoy"
-	"github.com/hashicorp/nomad/helper/pointer"
-	"github.com/hashicorp/nomad/helper/uuid"
-	"github.com/hashicorp/nomad/nomad/structs"
+	"github.com/infrashift/openronin/client/taskenv"
+	"github.com/infrashift/openronin/helper/envoy"
+	"github.com/infrashift/openronin/helper/pointer"
+	"github.com/infrashift/openronin/helper/uuid"
+	"github.com/infrashift/openronin/nomad/structs"
 	"golang.org/x/exp/slices"
 )
 

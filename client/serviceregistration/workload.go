@@ -4,9 +4,9 @@
 package serviceregistration
 
 import (
-	"github.com/hashicorp/nomad/client/allocrunner/taskrunner/interfaces"
-	"github.com/hashicorp/nomad/nomad/structs"
-	"github.com/hashicorp/nomad/plugins/drivers"
+	"github.com/infrashift/openronin/client/allocrunner/taskrunner/interfaces"
+	"github.com/infrashift/openronin/nomad/structs"
+	"github.com/infrashift/openronin/plugins/drivers"
 )
 
 // WorkloadServices describes services defined in either a Task or TaskGroup

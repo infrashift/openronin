@@ -6,8 +6,8 @@ package config
 import (
 	"time"
 
-	"github.com/hashicorp/nomad/helper/pointer"
 	vault "github.com/hashicorp/vault/api"
+	"github.com/infrashift/openronin/helper/pointer"
 )
 
 const (

@@ -12,11 +12,11 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/hashicorp/nomad/helper"
-	hargs "github.com/hashicorp/nomad/helper/args"
-	"github.com/hashicorp/nomad/helper/escapingfs"
-	"github.com/hashicorp/nomad/lib/cpuset"
-	"github.com/hashicorp/nomad/nomad/structs"
+	"github.com/infrashift/openronin/helper"
+	hargs "github.com/infrashift/openronin/helper/args"
+	"github.com/infrashift/openronin/helper/escapingfs"
+	"github.com/infrashift/openronin/lib/cpuset"
+	"github.com/infrashift/openronin/nomad/structs"
 	"github.com/zclconf/go-cty/cty"
 )
 

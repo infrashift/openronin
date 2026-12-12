@@ -5,10 +5,10 @@ package command
 import (
 	"testing"
 
-	"github.com/hashicorp/nomad/ci"
-	"github.com/hashicorp/nomad/command/agent"
-	"github.com/hashicorp/nomad/nomad/mock"
-	"github.com/hashicorp/nomad/nomad/structs"
+	"github.com/infrashift/openronin/ci"
+	"github.com/infrashift/openronin/command/agent"
+	"github.com/infrashift/openronin/nomad/mock"
+	"github.com/infrashift/openronin/nomad/structs"
 	"github.com/mitchellh/cli"
 	"github.com/shoenig/test/must"
 )

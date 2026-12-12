@@ -8,13 +8,13 @@ import (
 	"fmt"
 	"testing"
 
-	"github.com/hashicorp/nomad/ci"
-	"github.com/hashicorp/nomad/client/allocrunner/interfaces"
-	"github.com/hashicorp/nomad/client/devicemanager"
-	"github.com/hashicorp/nomad/helper/testlog"
-	"github.com/hashicorp/nomad/nomad/structs"
-	"github.com/hashicorp/nomad/plugins/device"
-	"github.com/hashicorp/nomad/plugins/drivers"
+	"github.com/infrashift/openronin/ci"
+	"github.com/infrashift/openronin/client/allocrunner/interfaces"
+	"github.com/infrashift/openronin/client/devicemanager"
+	"github.com/infrashift/openronin/helper/testlog"
+	"github.com/infrashift/openronin/nomad/structs"
+	"github.com/infrashift/openronin/plugins/device"
+	"github.com/infrashift/openronin/plugins/drivers"
 	"github.com/stretchr/testify/require"
 )
 

@@ -7,9 +7,9 @@ import (
 	"fmt"
 	"math"
 
-	"github.com/hashicorp/nomad/lib/cpuset"
+	"github.com/infrashift/openronin/lib/cpuset"
 
-	"github.com/hashicorp/nomad/nomad/structs"
+	"github.com/infrashift/openronin/nomad/structs"
 )
 
 const (

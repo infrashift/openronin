@@ -8,17 +8,17 @@ import (
 
 	log "github.com/hashicorp/go-hclog"
 
-	"github.com/hashicorp/nomad/client/allocdir"
-	arinterfaces "github.com/hashicorp/nomad/client/allocrunner/interfaces"
-	"github.com/hashicorp/nomad/client/consul"
-	"github.com/hashicorp/nomad/client/devicemanager"
-	"github.com/hashicorp/nomad/client/interfaces"
-	"github.com/hashicorp/nomad/client/lib/cgutil"
-	"github.com/hashicorp/nomad/client/pluginmanager/drivermanager"
-	"github.com/hashicorp/nomad/client/serviceregistration"
-	cstate "github.com/hashicorp/nomad/client/state"
-	"github.com/hashicorp/nomad/client/vaultclient"
-	"github.com/hashicorp/nomad/nomad/structs"
+	"github.com/infrashift/openronin/client/allocdir"
+	arinterfaces "github.com/infrashift/openronin/client/allocrunner/interfaces"
+	"github.com/infrashift/openronin/client/consul"
+	"github.com/infrashift/openronin/client/devicemanager"
+	"github.com/infrashift/openronin/client/interfaces"
+	"github.com/infrashift/openronin/client/lib/cgutil"
+	"github.com/infrashift/openronin/client/pluginmanager/drivermanager"
+	"github.com/infrashift/openronin/client/serviceregistration"
+	cstate "github.com/infrashift/openronin/client/state"
+	"github.com/infrashift/openronin/client/vaultclient"
+	"github.com/infrashift/openronin/nomad/structs"
 )
 
 // AllocRunnerFactory returns an AllocRunner interface built from the

@@ -6,8 +6,8 @@ package apitests
 import (
 	"testing"
 
-	"github.com/hashicorp/nomad/api"
-	"github.com/hashicorp/nomad/ci"
+	"github.com/infrashift/openronin/api"
+	"github.com/infrashift/openronin/ci"
 	"github.com/shoenig/test/must"
 	"github.com/shoenig/test/wait"
 )

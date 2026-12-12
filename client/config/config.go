@@ -18,17 +18,17 @@ import (
 	"golang.org/x/exp/maps"
 	"golang.org/x/exp/slices"
 
-	"github.com/hashicorp/nomad/client/allocrunner/interfaces"
-	"github.com/hashicorp/nomad/client/lib/cgutil"
-	"github.com/hashicorp/nomad/client/state"
-	"github.com/hashicorp/nomad/command/agent/host"
-	"github.com/hashicorp/nomad/helper/bufconndialer"
-	"github.com/hashicorp/nomad/helper/pluginutils/loader"
-	"github.com/hashicorp/nomad/helper/pointer"
-	"github.com/hashicorp/nomad/nomad/structs"
-	structsc "github.com/hashicorp/nomad/nomad/structs/config"
-	"github.com/hashicorp/nomad/plugins/base"
-	"github.com/hashicorp/nomad/version"
+	"github.com/infrashift/openronin/client/allocrunner/interfaces"
+	"github.com/infrashift/openronin/client/lib/cgutil"
+	"github.com/infrashift/openronin/client/state"
+	"github.com/infrashift/openronin/command/agent/host"
+	"github.com/infrashift/openronin/helper/bufconndialer"
+	"github.com/infrashift/openronin/helper/pluginutils/loader"
+	"github.com/infrashift/openronin/helper/pointer"
+	"github.com/infrashift/openronin/nomad/structs"
+	structsc "github.com/infrashift/openronin/nomad/structs/config"
+	"github.com/infrashift/openronin/plugins/base"
+	"github.com/infrashift/openronin/version"
 )
 
 // DefaultEnvDenylist returns the default env.denylist of the client: the

@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/hashicorp/nomad/drivers/podman/registry"
+	"github.com/infrashift/openronin/drivers/podman/registry"
 	"github.com/shoenig/test/must"
 )
 

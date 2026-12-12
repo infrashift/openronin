@@ -16,13 +16,13 @@ import (
 	"time"
 
 	hclog "github.com/hashicorp/go-hclog"
-	"github.com/hashicorp/nomad/ci"
-	"github.com/hashicorp/nomad/client/allocdir"
-	cstructs "github.com/hashicorp/nomad/client/structs"
-	"github.com/hashicorp/nomad/helper/testlog"
-	"github.com/hashicorp/nomad/nomad/mock"
-	"github.com/hashicorp/nomad/nomad/structs"
-	"github.com/hashicorp/nomad/testutil"
+	"github.com/infrashift/openronin/ci"
+	"github.com/infrashift/openronin/client/allocdir"
+	cstructs "github.com/infrashift/openronin/client/structs"
+	"github.com/infrashift/openronin/helper/testlog"
+	"github.com/infrashift/openronin/nomad/mock"
+	"github.com/infrashift/openronin/nomad/structs"
+	"github.com/infrashift/openronin/testutil"
 	"github.com/stretchr/testify/require"
 )
 

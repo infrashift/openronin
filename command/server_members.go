@@ -10,7 +10,7 @@ import (
 	"strings"
 
 	multierror "github.com/hashicorp/go-multierror"
-	"github.com/hashicorp/nomad/api"
+	"github.com/infrashift/openronin/api"
 	"github.com/posener/complete"
 	"github.com/ryanuber/columnize"
 )

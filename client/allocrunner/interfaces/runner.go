@@ -4,12 +4,12 @@
 package interfaces
 
 import (
-	"github.com/hashicorp/nomad/client/allocdir"
-	"github.com/hashicorp/nomad/client/allocrunner/state"
-	"github.com/hashicorp/nomad/client/pluginmanager/drivermanager"
-	cstructs "github.com/hashicorp/nomad/client/structs"
-	"github.com/hashicorp/nomad/nomad/structs"
-	"github.com/hashicorp/nomad/plugins/drivers"
+	"github.com/infrashift/openronin/client/allocdir"
+	"github.com/infrashift/openronin/client/allocrunner/state"
+	"github.com/infrashift/openronin/client/pluginmanager/drivermanager"
+	cstructs "github.com/infrashift/openronin/client/structs"
+	"github.com/infrashift/openronin/nomad/structs"
+	"github.com/infrashift/openronin/plugins/drivers"
 )
 
 // AllocRunner is the interface to the allocRunner struct used by client.Client

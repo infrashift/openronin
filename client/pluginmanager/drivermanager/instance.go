@@ -10,11 +10,11 @@ import (
 	"time"
 
 	log "github.com/hashicorp/go-hclog"
-	"github.com/hashicorp/nomad/helper/pluginutils/loader"
-	"github.com/hashicorp/nomad/nomad/structs"
-	"github.com/hashicorp/nomad/plugins/base"
-	bstructs "github.com/hashicorp/nomad/plugins/base/structs"
-	"github.com/hashicorp/nomad/plugins/drivers"
+	"github.com/infrashift/openronin/helper/pluginutils/loader"
+	"github.com/infrashift/openronin/nomad/structs"
+	"github.com/infrashift/openronin/plugins/base"
+	bstructs "github.com/infrashift/openronin/plugins/base/structs"
+	"github.com/infrashift/openronin/plugins/drivers"
 )
 
 const (

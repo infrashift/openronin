@@ -7,10 +7,10 @@ import (
 	"fmt"
 	"testing"
 
-	"github.com/hashicorp/nomad/ci"
-	"github.com/hashicorp/nomad/client/config"
-	"github.com/hashicorp/nomad/helper/testlog"
-	"github.com/hashicorp/nomad/nomad/structs"
+	"github.com/infrashift/openronin/ci"
+	"github.com/infrashift/openronin/client/config"
+	"github.com/infrashift/openronin/helper/testlog"
+	"github.com/infrashift/openronin/nomad/structs"
 	"github.com/stretchr/testify/require"
 )
 

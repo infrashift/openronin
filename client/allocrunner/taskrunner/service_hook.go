@@ -9,12 +9,12 @@ import (
 	"sync"
 
 	log "github.com/hashicorp/go-hclog"
-	"github.com/hashicorp/nomad/client/allocrunner/interfaces"
-	tinterfaces "github.com/hashicorp/nomad/client/allocrunner/taskrunner/interfaces"
-	"github.com/hashicorp/nomad/client/serviceregistration"
-	"github.com/hashicorp/nomad/client/taskenv"
-	"github.com/hashicorp/nomad/nomad/structs"
-	"github.com/hashicorp/nomad/plugins/drivers"
+	"github.com/infrashift/openronin/client/allocrunner/interfaces"
+	tinterfaces "github.com/infrashift/openronin/client/allocrunner/taskrunner/interfaces"
+	"github.com/infrashift/openronin/client/serviceregistration"
+	"github.com/infrashift/openronin/client/taskenv"
+	"github.com/infrashift/openronin/nomad/structs"
+	"github.com/infrashift/openronin/plugins/drivers"
 )
 
 var _ interfaces.TaskPoststartHook = &serviceHook{}

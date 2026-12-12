@@ -13,12 +13,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/hashicorp/nomad/api"
-	"github.com/hashicorp/nomad/ci"
-	"github.com/hashicorp/nomad/helper/uuid"
-	"github.com/hashicorp/nomad/nomad/mock"
-	"github.com/hashicorp/nomad/nomad/structs"
-	"github.com/hashicorp/nomad/testutil"
+	"github.com/infrashift/openronin/api"
+	"github.com/infrashift/openronin/ci"
+	"github.com/infrashift/openronin/helper/uuid"
+	"github.com/infrashift/openronin/nomad/mock"
+	"github.com/infrashift/openronin/nomad/structs"
+	"github.com/infrashift/openronin/testutil"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )

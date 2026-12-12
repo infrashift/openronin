@@ -15,8 +15,8 @@ import (
 	"github.com/posener/complete"
 	"golang.org/x/exp/slices"
 
-	"github.com/hashicorp/nomad/api"
-	"github.com/hashicorp/nomad/api/contexts"
+	"github.com/infrashift/openronin/api"
+	"github.com/infrashift/openronin/api/contexts"
 )
 
 type AllocStatusCommand struct {

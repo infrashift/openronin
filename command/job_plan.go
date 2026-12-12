@@ -10,9 +10,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/hashicorp/nomad/api"
-	"github.com/hashicorp/nomad/helper/pointer"
-	"github.com/hashicorp/nomad/scheduler"
+	"github.com/infrashift/openronin/api"
+	"github.com/infrashift/openronin/helper/pointer"
+	"github.com/infrashift/openronin/scheduler"
 	"github.com/posener/complete"
 )
 

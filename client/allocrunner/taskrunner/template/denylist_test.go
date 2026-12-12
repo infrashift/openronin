@@ -6,8 +6,8 @@ import (
 	"testing"
 
 	cttemplate "github.com/hashicorp/consul-template/template"
-	"github.com/hashicorp/nomad/ci"
-	"github.com/hashicorp/nomad/client/config"
+	"github.com/infrashift/openronin/ci"
+	"github.com/infrashift/openronin/client/config"
 	"github.com/shoenig/test/must"
 )
 

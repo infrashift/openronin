@@ -9,8 +9,8 @@ import (
 	log "github.com/hashicorp/go-hclog"
 
 	memdb "github.com/hashicorp/go-memdb"
-	"github.com/hashicorp/nomad/nomad/state"
-	"github.com/hashicorp/nomad/nomad/structs"
+	"github.com/infrashift/openronin/nomad/state"
+	"github.com/infrashift/openronin/nomad/structs"
 )
 
 const (

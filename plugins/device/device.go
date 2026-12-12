@@ -9,8 +9,8 @@ import (
 	"time"
 
 	multierror "github.com/hashicorp/go-multierror"
-	"github.com/hashicorp/nomad/plugins/base"
-	"github.com/hashicorp/nomad/plugins/shared/structs"
+	"github.com/infrashift/openronin/plugins/base"
+	"github.com/infrashift/openronin/plugins/shared/structs"
 )
 
 const (

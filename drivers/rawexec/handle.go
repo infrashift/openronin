@@ -10,8 +10,8 @@ import (
 	"time"
 
 	hclog "github.com/hashicorp/go-hclog"
-	"github.com/hashicorp/nomad/drivers/shared/executor"
-	"github.com/hashicorp/nomad/plugins/drivers"
+	"github.com/infrashift/openronin/drivers/shared/executor"
+	"github.com/infrashift/openronin/plugins/drivers"
 )
 
 type taskHandle struct {

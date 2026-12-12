@@ -5,9 +5,9 @@ package getter
 
 import (
 	"github.com/hashicorp/go-hclog"
-	"github.com/hashicorp/nomad/client/config"
-	"github.com/hashicorp/nomad/client/interfaces"
-	"github.com/hashicorp/nomad/nomad/structs"
+	"github.com/infrashift/openronin/client/config"
+	"github.com/infrashift/openronin/client/interfaces"
+	"github.com/infrashift/openronin/nomad/structs"
 )
 
 // New creates a Sandbox with the given ArtifactConfig.

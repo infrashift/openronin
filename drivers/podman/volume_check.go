@@ -5,8 +5,8 @@ package podman
 import (
 	"errors"
 
-	"github.com/hashicorp/nomad/helper/assert"
-	"github.com/hashicorp/nomad/helper/escapingfs"
+	"github.com/infrashift/openronin/helper/assert"
+	"github.com/infrashift/openronin/helper/escapingfs"
 )
 
 // checkVolumeInAllocDir returns an error when the volume source src is not

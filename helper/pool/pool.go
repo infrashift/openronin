@@ -16,10 +16,10 @@ import (
 
 	hclog "github.com/hashicorp/go-hclog"
 	msgpackrpc "github.com/hashicorp/net-rpc-msgpackrpc"
-	"github.com/hashicorp/nomad/helper"
-	"github.com/hashicorp/nomad/helper/tlsutil"
-	"github.com/hashicorp/nomad/nomad/structs"
 	"github.com/hashicorp/yamux"
+	"github.com/infrashift/openronin/helper"
+	"github.com/infrashift/openronin/helper/tlsutil"
+	"github.com/infrashift/openronin/nomad/structs"
 )
 
 // NewClientCodec returns a new rpc.ClientCodec to be used to make RPC calls.

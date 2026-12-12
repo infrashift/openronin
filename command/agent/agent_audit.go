@@ -4,7 +4,7 @@
 package agent
 
 import (
-	"github.com/hashicorp/nomad/nomad/structs/config"
+	"github.com/infrashift/openronin/nomad/structs/config"
 )
 
 // reloadAuditor applies a new audit configuration. The agent has no audit log

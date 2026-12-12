@@ -10,7 +10,7 @@ import (
 
 	"github.com/hashicorp/hcl"
 	"github.com/hashicorp/hcl/hcl/ast"
-	"github.com/hashicorp/nomad/helper/assert"
+	"github.com/infrashift/openronin/helper/assert"
 )
 
 const (

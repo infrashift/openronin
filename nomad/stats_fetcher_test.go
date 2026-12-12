@@ -8,9 +8,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/hashicorp/nomad/ci"
-	"github.com/hashicorp/nomad/testutil"
 	"github.com/hashicorp/raft"
+	"github.com/infrashift/openronin/ci"
+	"github.com/infrashift/openronin/testutil"
 )
 
 func TestStatsFetcher(t *testing.T) {

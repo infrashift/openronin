@@ -7,8 +7,8 @@ import (
 	"strconv"
 	"testing"
 
-	"github.com/hashicorp/nomad/api"
-	"github.com/hashicorp/nomad/ci"
+	"github.com/infrashift/openronin/api"
+	"github.com/infrashift/openronin/ci"
 	"github.com/mitchellh/cli"
 	"github.com/stretchr/testify/require"
 )

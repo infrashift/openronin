@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/hashicorp/nomad/ci"
+	"github.com/infrashift/openronin/ci"
 )
 
 func TestAutopilotConfig_Merge(t *testing.T) {

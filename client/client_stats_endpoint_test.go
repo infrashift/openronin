@@ -6,12 +6,12 @@ package client
 import (
 	"testing"
 
-	"github.com/hashicorp/nomad/acl"
-	"github.com/hashicorp/nomad/ci"
-	"github.com/hashicorp/nomad/client/config"
-	"github.com/hashicorp/nomad/client/structs"
-	"github.com/hashicorp/nomad/nomad/mock"
-	nstructs "github.com/hashicorp/nomad/nomad/structs"
+	"github.com/infrashift/openronin/acl"
+	"github.com/infrashift/openronin/ci"
+	"github.com/infrashift/openronin/client/config"
+	"github.com/infrashift/openronin/client/structs"
+	"github.com/infrashift/openronin/nomad/mock"
+	nstructs "github.com/infrashift/openronin/nomad/structs"
 	"github.com/stretchr/testify/require"
 )
 

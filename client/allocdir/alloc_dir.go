@@ -18,11 +18,11 @@ import (
 
 	hclog "github.com/hashicorp/go-hclog"
 	multierror "github.com/hashicorp/go-multierror"
-	cstructs "github.com/hashicorp/nomad/client/structs"
-	"github.com/hashicorp/nomad/helper/assert"
-	"github.com/hashicorp/nomad/helper/escapingfs"
-	"github.com/hashicorp/nomad/nomad/structs"
 	"github.com/hpcloud/tail/watch"
+	cstructs "github.com/infrashift/openronin/client/structs"
+	"github.com/infrashift/openronin/helper/assert"
+	"github.com/infrashift/openronin/helper/escapingfs"
+	"github.com/infrashift/openronin/nomad/structs"
 	tomb "gopkg.in/tomb.v1"
 )
 

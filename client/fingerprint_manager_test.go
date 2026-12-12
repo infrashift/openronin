@@ -6,8 +6,8 @@ package client
 import (
 	"testing"
 
-	"github.com/hashicorp/nomad/ci"
-	"github.com/hashicorp/nomad/client/config"
+	"github.com/infrashift/openronin/ci"
+	"github.com/infrashift/openronin/client/config"
 	"github.com/stretchr/testify/require"
 )
 

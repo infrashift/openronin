@@ -11,9 +11,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/hashicorp/nomad/client/lib/helperproc"
-	"github.com/hashicorp/nomad/client/logmon/helper"
-	"github.com/hashicorp/nomad/helper/testlog"
+	"github.com/infrashift/openronin/client/lib/helperproc"
+	"github.com/infrashift/openronin/client/logmon/helper"
+	"github.com/infrashift/openronin/helper/testlog"
 	"github.com/shoenig/test/must"
 )
 

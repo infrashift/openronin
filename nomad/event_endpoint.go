@@ -10,9 +10,9 @@ import (
 
 	"github.com/hashicorp/go-msgpack/codec"
 
-	"github.com/hashicorp/nomad/helper/pointer"
-	"github.com/hashicorp/nomad/nomad/stream"
-	"github.com/hashicorp/nomad/nomad/structs"
+	"github.com/infrashift/openronin/helper/pointer"
+	"github.com/infrashift/openronin/nomad/stream"
+	"github.com/infrashift/openronin/nomad/structs"
 )
 
 type Event struct {

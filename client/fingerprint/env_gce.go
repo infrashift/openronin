@@ -18,8 +18,8 @@ import (
 	cleanhttp "github.com/hashicorp/go-cleanhttp"
 	log "github.com/hashicorp/go-hclog"
 
-	"github.com/hashicorp/nomad/helper/useragent"
-	"github.com/hashicorp/nomad/nomad/structs"
+	"github.com/infrashift/openronin/helper/useragent"
+	"github.com/infrashift/openronin/nomad/structs"
 )
 
 const (

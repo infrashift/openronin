@@ -14,7 +14,7 @@ import (
 	"syscall"
 	"testing"
 
-	"github.com/hashicorp/nomad/ci"
+	"github.com/infrashift/openronin/ci"
 	"github.com/shoenig/test/must"
 )
 

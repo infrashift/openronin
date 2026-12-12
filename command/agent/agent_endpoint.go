@@ -18,13 +18,13 @@ import (
 
 	log "github.com/hashicorp/go-hclog"
 	"github.com/hashicorp/go-msgpack/codec"
-	"github.com/hashicorp/nomad/api"
-	cstructs "github.com/hashicorp/nomad/client/structs"
-	"github.com/hashicorp/nomad/command/agent/host"
-	"github.com/hashicorp/nomad/command/agent/pprof"
-	"github.com/hashicorp/nomad/nomad"
-	"github.com/hashicorp/nomad/nomad/structs"
 	"github.com/hashicorp/serf/serf"
+	"github.com/infrashift/openronin/api"
+	cstructs "github.com/infrashift/openronin/client/structs"
+	"github.com/infrashift/openronin/command/agent/host"
+	"github.com/infrashift/openronin/command/agent/pprof"
+	"github.com/infrashift/openronin/nomad"
+	"github.com/infrashift/openronin/nomad/structs"
 )
 
 type Member struct {

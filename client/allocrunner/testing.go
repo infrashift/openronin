@@ -11,20 +11,19 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/hashicorp/nomad/client/allocrunner/interfaces"
-	"github.com/hashicorp/nomad/client/allocrunner/taskrunner/getter"
-	"github.com/hashicorp/nomad/client/allocwatcher"
-	"github.com/hashicorp/nomad/client/config"
-	clientconfig "github.com/hashicorp/nomad/client/config"
-	"github.com/hashicorp/nomad/client/consul"
-	"github.com/hashicorp/nomad/client/devicemanager"
-	"github.com/hashicorp/nomad/client/lib/cgutil"
-	"github.com/hashicorp/nomad/client/pluginmanager/drivermanager"
-	"github.com/hashicorp/nomad/client/serviceregistration/mock"
-	"github.com/hashicorp/nomad/client/state"
-	"github.com/hashicorp/nomad/client/vaultclient"
-	"github.com/hashicorp/nomad/nomad/structs"
-	"github.com/hashicorp/nomad/testutil"
+	"github.com/infrashift/openronin/client/allocrunner/interfaces"
+	"github.com/infrashift/openronin/client/allocrunner/taskrunner/getter"
+	"github.com/infrashift/openronin/client/allocwatcher"
+	"github.com/infrashift/openronin/client/config"
+	"github.com/infrashift/openronin/client/consul"
+	"github.com/infrashift/openronin/client/devicemanager"
+	"github.com/infrashift/openronin/client/lib/cgutil"
+	"github.com/infrashift/openronin/client/pluginmanager/drivermanager"
+	"github.com/infrashift/openronin/client/serviceregistration/mock"
+	"github.com/infrashift/openronin/client/state"
+	"github.com/infrashift/openronin/client/vaultclient"
+	"github.com/infrashift/openronin/nomad/structs"
+	"github.com/infrashift/openronin/testutil"
 	"github.com/stretchr/testify/require"
 )
 
@@ -68,7 +67,7 @@ func (m *MockStateUpdater) Reset() {
 }
 
 func testAllocRunnerConfig(t *testing.T, alloc *structs.Allocation) (*config.AllocRunnerConfig, func()) {
-	clientConf, cleanup := clientconfig.TestClientConfig(t)
+	clientConf, cleanup := config.TestClientConfig(t)
 
 	consulRegMock := mock.NewServiceRegistrationHandler(clientConf.Logger)
 

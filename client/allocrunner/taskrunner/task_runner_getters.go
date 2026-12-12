@@ -4,8 +4,8 @@
 package taskrunner
 
 import (
-	"github.com/hashicorp/nomad/client/allocrunner/taskrunner/state"
-	"github.com/hashicorp/nomad/nomad/structs"
+	"github.com/infrashift/openronin/client/allocrunner/taskrunner/state"
+	"github.com/infrashift/openronin/nomad/structs"
 )
 
 func (tr *TaskRunner) Alloc() *structs.Allocation {

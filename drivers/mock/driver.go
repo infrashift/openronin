@@ -15,13 +15,13 @@ import (
 	"time"
 
 	hclog "github.com/hashicorp/go-hclog"
-	"github.com/hashicorp/nomad/drivers/shared/eventer"
-	"github.com/hashicorp/nomad/helper/pluginutils/loader"
-	"github.com/hashicorp/nomad/nomad/structs"
-	"github.com/hashicorp/nomad/plugins/base"
-	"github.com/hashicorp/nomad/plugins/drivers"
-	"github.com/hashicorp/nomad/plugins/shared/hclspec"
-	pstructs "github.com/hashicorp/nomad/plugins/shared/structs"
+	"github.com/infrashift/openronin/drivers/shared/eventer"
+	"github.com/infrashift/openronin/helper/pluginutils/loader"
+	"github.com/infrashift/openronin/nomad/structs"
+	"github.com/infrashift/openronin/plugins/base"
+	"github.com/infrashift/openronin/plugins/drivers"
+	"github.com/infrashift/openronin/plugins/shared/hclspec"
+	pstructs "github.com/infrashift/openronin/plugins/shared/structs"
 )
 
 const (

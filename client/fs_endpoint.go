@@ -22,12 +22,12 @@ import (
 	"github.com/hashicorp/go-msgpack/codec"
 	"github.com/hpcloud/tail/watch"
 
-	"github.com/hashicorp/nomad/acl"
-	"github.com/hashicorp/nomad/client/allocdir"
-	sframer "github.com/hashicorp/nomad/client/lib/streamframer"
-	cstructs "github.com/hashicorp/nomad/client/structs"
-	"github.com/hashicorp/nomad/helper/pointer"
-	"github.com/hashicorp/nomad/nomad/structs"
+	"github.com/infrashift/openronin/acl"
+	"github.com/infrashift/openronin/client/allocdir"
+	sframer "github.com/infrashift/openronin/client/lib/streamframer"
+	cstructs "github.com/infrashift/openronin/client/structs"
+	"github.com/infrashift/openronin/helper/pointer"
+	"github.com/infrashift/openronin/nomad/structs"
 )
 
 var (

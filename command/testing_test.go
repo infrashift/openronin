@@ -9,11 +9,11 @@ import (
 	"regexp"
 	"testing"
 
-	"github.com/hashicorp/nomad/api"
-	"github.com/hashicorp/nomad/command/agent"
-	"github.com/hashicorp/nomad/helper/pointer"
-	"github.com/hashicorp/nomad/nomad/structs"
-	"github.com/hashicorp/nomad/testutil"
+	"github.com/infrashift/openronin/api"
+	"github.com/infrashift/openronin/command/agent"
+	"github.com/infrashift/openronin/helper/pointer"
+	"github.com/infrashift/openronin/nomad/structs"
+	"github.com/infrashift/openronin/testutil"
 	"github.com/shoenig/test/must"
 )
 

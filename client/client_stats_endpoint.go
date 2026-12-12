@@ -7,8 +7,8 @@ import (
 	"time"
 
 	metrics "github.com/armon/go-metrics"
-	"github.com/hashicorp/nomad/client/structs"
-	nstructs "github.com/hashicorp/nomad/nomad/structs"
+	"github.com/infrashift/openronin/client/structs"
+	nstructs "github.com/infrashift/openronin/nomad/structs"
 )
 
 // ClientStats endpoint is used for retrieving stats about a client

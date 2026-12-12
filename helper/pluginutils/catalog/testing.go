@@ -6,9 +6,9 @@ package catalog
 import (
 	testing "github.com/mitchellh/go-testing-interface"
 
-	"github.com/hashicorp/nomad/helper/pluginutils/loader"
-	"github.com/hashicorp/nomad/helper/testlog"
-	"github.com/hashicorp/nomad/nomad/structs/config"
+	"github.com/infrashift/openronin/helper/pluginutils/loader"
+	"github.com/infrashift/openronin/helper/testlog"
+	"github.com/infrashift/openronin/nomad/structs/config"
 )
 
 // TestPluginLoader returns a plugin loader populated only with internal plugins

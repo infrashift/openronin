@@ -5,9 +5,9 @@ package podman
 
 import (
 	"github.com/hashicorp/go-hclog"
-	caps "github.com/hashicorp/nomad/drivers/shared/capabilities"
-	"github.com/hashicorp/nomad/helper/pluginutils/hclutils"
-	"github.com/hashicorp/nomad/plugins/shared/hclspec"
+	caps "github.com/infrashift/openronin/drivers/shared/capabilities"
+	"github.com/infrashift/openronin/helper/pluginutils/hclutils"
+	"github.com/infrashift/openronin/plugins/shared/hclspec"
 )
 
 var (

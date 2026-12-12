@@ -13,11 +13,11 @@ import (
 	"github.com/hashicorp/go-memdb"
 	multierror "github.com/hashicorp/go-multierror"
 
-	"github.com/hashicorp/nomad/acl"
-	"github.com/hashicorp/nomad/helper"
-	"github.com/hashicorp/nomad/nomad/state"
-	"github.com/hashicorp/nomad/nomad/state/paginator"
-	"github.com/hashicorp/nomad/nomad/structs"
+	"github.com/infrashift/openronin/acl"
+	"github.com/infrashift/openronin/helper"
+	"github.com/infrashift/openronin/nomad/state"
+	"github.com/infrashift/openronin/nomad/state/paginator"
+	"github.com/infrashift/openronin/nomad/structs"
 )
 
 // NodePool endpoint is used for node pool management and interaction.

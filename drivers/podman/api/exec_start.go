@@ -14,7 +14,7 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/hashicorp/nomad/plugins/drivers"
+	"github.com/infrashift/openronin/plugins/drivers"
 )
 
 // ExecStartRequest prepares to stream a exec session

@@ -16,9 +16,9 @@ import (
 	"unicode"
 
 	"github.com/hashicorp/go-getter"
-	"github.com/hashicorp/nomad/client/interfaces"
-	"github.com/hashicorp/nomad/helper/subproc"
-	"github.com/hashicorp/nomad/nomad/structs"
+	"github.com/infrashift/openronin/client/interfaces"
+	"github.com/infrashift/openronin/helper/subproc"
+	"github.com/infrashift/openronin/nomad/structs"
 )
 
 const (

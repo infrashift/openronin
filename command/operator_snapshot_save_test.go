@@ -8,9 +8,9 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/hashicorp/nomad/ci"
-	"github.com/hashicorp/nomad/command/agent"
-	"github.com/hashicorp/nomad/helper/snapshot"
+	"github.com/infrashift/openronin/ci"
+	"github.com/infrashift/openronin/command/agent"
+	"github.com/infrashift/openronin/helper/snapshot"
 	"github.com/mitchellh/cli"
 	"github.com/stretchr/testify/require"
 )

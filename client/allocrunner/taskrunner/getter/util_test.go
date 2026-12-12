@@ -9,9 +9,9 @@ import (
 	"testing"
 
 	"github.com/hashicorp/go-getter"
-	"github.com/hashicorp/nomad/ci"
-	"github.com/hashicorp/nomad/client/testutil"
-	"github.com/hashicorp/nomad/nomad/structs"
+	"github.com/infrashift/openronin/ci"
+	"github.com/infrashift/openronin/client/testutil"
+	"github.com/infrashift/openronin/nomad/structs"
 	"github.com/mitchellh/go-homedir"
 	"github.com/shoenig/test/must"
 )

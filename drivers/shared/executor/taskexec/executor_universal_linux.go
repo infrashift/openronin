@@ -12,9 +12,9 @@ import (
 	"syscall"
 
 	"github.com/containernetworking/plugins/pkg/ns"
-	"github.com/hashicorp/nomad/client/lib/cgutil"
-	"github.com/hashicorp/nomad/client/lib/resources"
-	"github.com/hashicorp/nomad/helper/users"
+	"github.com/infrashift/openronin/client/lib/cgutil"
+	"github.com/infrashift/openronin/client/lib/resources"
+	"github.com/infrashift/openronin/helper/users"
 	"github.com/opencontainers/runc/libcontainer/configs"
 	"github.com/opencontainers/runc/libcontainer/specconv"
 )

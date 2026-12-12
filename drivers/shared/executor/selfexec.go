@@ -6,7 +6,7 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/hashicorp/nomad/drivers/shared/executor/taskexec"
+	"github.com/infrashift/openronin/drivers/shared/executor/taskexec"
 )
 
 // init runs the executor helper when argument 0 is taskexec.Name. Then a

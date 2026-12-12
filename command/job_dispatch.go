@@ -9,8 +9,8 @@ import (
 	"os"
 	"strings"
 
-	"github.com/hashicorp/nomad/api"
-	flaghelper "github.com/hashicorp/nomad/helper/flags"
+	"github.com/infrashift/openronin/api"
+	flaghelper "github.com/infrashift/openronin/helper/flags"
 	"github.com/posener/complete"
 )
 

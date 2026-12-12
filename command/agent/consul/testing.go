@@ -6,8 +6,8 @@ package consul
 import (
 	"context"
 
-	"github.com/hashicorp/nomad/client/serviceregistration"
-	"github.com/hashicorp/nomad/nomad/structs"
+	"github.com/infrashift/openronin/client/serviceregistration"
+	"github.com/infrashift/openronin/nomad/structs"
 )
 
 func NoopRestarter() serviceregistration.WorkloadRestarter {

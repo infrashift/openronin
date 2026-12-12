@@ -7,8 +7,8 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/hashicorp/nomad/command/agent"
-	"github.com/hashicorp/nomad/version"
+	"github.com/infrashift/openronin/command/agent"
+	"github.com/infrashift/openronin/version"
 	colorable "github.com/mattn/go-colorable"
 	"github.com/mitchellh/cli"
 )

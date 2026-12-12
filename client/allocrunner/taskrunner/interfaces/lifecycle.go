@@ -7,7 +7,7 @@ import (
 	"context"
 	"errors"
 
-	"github.com/hashicorp/nomad/nomad/structs"
+	"github.com/infrashift/openronin/nomad/structs"
 )
 
 // ErrTaskNotRunning is the error of a lifecycle call for a task that does not

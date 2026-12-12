@@ -10,10 +10,10 @@ import (
 	"time"
 
 	log "github.com/hashicorp/go-hclog"
-	"github.com/hashicorp/nomad/ci"
-	"github.com/hashicorp/nomad/helper/pluginutils/loader"
-	"github.com/hashicorp/nomad/helper/testlog"
-	"github.com/hashicorp/nomad/plugins/base"
+	"github.com/infrashift/openronin/ci"
+	"github.com/infrashift/openronin/helper/pluginutils/loader"
+	"github.com/infrashift/openronin/helper/testlog"
+	"github.com/infrashift/openronin/plugins/base"
 	"github.com/stretchr/testify/require"
 )
 

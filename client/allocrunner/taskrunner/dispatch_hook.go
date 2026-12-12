@@ -8,9 +8,9 @@ import (
 
 	"github.com/golang/snappy"
 	hclog "github.com/hashicorp/go-hclog"
-	"github.com/hashicorp/nomad/client/allocrunner/interfaces"
-	"github.com/hashicorp/nomad/helper/escapingfs"
-	"github.com/hashicorp/nomad/nomad/structs"
+	"github.com/infrashift/openronin/client/allocrunner/interfaces"
+	"github.com/infrashift/openronin/helper/escapingfs"
+	"github.com/infrashift/openronin/nomad/structs"
 )
 
 // dispatchHook writes a dispatch payload to the task dir

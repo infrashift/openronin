@@ -8,8 +8,8 @@ import (
 	"strings"
 
 	"github.com/hashicorp/go-set"
-	"github.com/hashicorp/nomad/api"
-	"github.com/hashicorp/nomad/api/contexts"
+	"github.com/infrashift/openronin/api"
+	"github.com/infrashift/openronin/api/contexts"
 	"github.com/mitchellh/cli"
 	"github.com/posener/complete"
 )

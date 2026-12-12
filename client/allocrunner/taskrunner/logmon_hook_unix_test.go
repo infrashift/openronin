@@ -10,9 +10,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/hashicorp/nomad/ci"
-	"github.com/hashicorp/nomad/client/allocrunner/interfaces"
-	"github.com/hashicorp/nomad/nomad/mock"
+	"github.com/infrashift/openronin/ci"
+	"github.com/infrashift/openronin/client/allocrunner/interfaces"
+	"github.com/infrashift/openronin/nomad/mock"
 	"github.com/shoenig/test/must"
 	"github.com/shoenig/test/wait"
 )

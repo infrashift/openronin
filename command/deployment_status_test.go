@@ -6,8 +6,8 @@ package command
 import (
 	"testing"
 
-	"github.com/hashicorp/nomad/ci"
-	"github.com/hashicorp/nomad/nomad/mock"
+	"github.com/infrashift/openronin/ci"
+	"github.com/infrashift/openronin/nomad/mock"
 	"github.com/mitchellh/cli"
 	"github.com/posener/complete"
 	"github.com/stretchr/testify/assert"

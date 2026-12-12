@@ -12,8 +12,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/hashicorp/nomad/drivers/podman/api"
-	"github.com/hashicorp/nomad/helper/assert"
+	"github.com/infrashift/openronin/drivers/podman/api"
+	"github.com/infrashift/openronin/helper/assert"
 )
 
 // maxUserNSOptions is the largest number of options in an "auto" user

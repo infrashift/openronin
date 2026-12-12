@@ -7,8 +7,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/hashicorp/nomad/ci"
 	raftboltdb "github.com/hashicorp/raft-boltdb/v2"
+	"github.com/infrashift/openronin/ci"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )

@@ -8,8 +8,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/hashicorp/nomad/drivers/shared/resolvconf"
-	"github.com/hashicorp/nomad/plugins/drivers"
+	"github.com/infrashift/openronin/drivers/shared/resolvconf"
+	"github.com/infrashift/openronin/plugins/drivers"
 	"github.com/shoenig/test/must"
 )
 

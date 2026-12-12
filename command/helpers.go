@@ -16,9 +16,9 @@ import (
 	"time"
 
 	gg "github.com/hashicorp/go-getter"
-	"github.com/hashicorp/nomad/api"
-	flaghelper "github.com/hashicorp/nomad/helper/flags"
-	"github.com/hashicorp/nomad/jobspec2"
+	"github.com/infrashift/openronin/api"
+	flaghelper "github.com/infrashift/openronin/helper/flags"
+	"github.com/infrashift/openronin/jobspec2"
 	"github.com/kr/text"
 	"github.com/mitchellh/cli"
 	"github.com/posener/complete"

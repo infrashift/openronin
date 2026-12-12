@@ -7,7 +7,7 @@ import (
 	"sync"
 
 	log "github.com/hashicorp/go-hclog"
-	"github.com/hashicorp/nomad/plugins/base"
+	"github.com/infrashift/openronin/plugins/base"
 )
 
 // MockCatalog is a PluginCatalog for tests.

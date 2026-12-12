@@ -11,7 +11,7 @@ import (
 	"io"
 	"net/http"
 
-	"github.com/hashicorp/nomad/drivers/podman/registry"
+	"github.com/infrashift/openronin/drivers/podman/registry"
 )
 
 // ImagePull pulls a image from a remote location to local storage

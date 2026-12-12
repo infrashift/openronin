@@ -16,17 +16,17 @@ import (
 
 	metrics "github.com/armon/go-metrics"
 	"github.com/hashicorp/go-hclog"
-	"github.com/hashicorp/nomad/api"
-	"github.com/hashicorp/nomad/ci"
-	client "github.com/hashicorp/nomad/client/config"
-	"github.com/hashicorp/nomad/client/fingerprint"
-	"github.com/hashicorp/nomad/helper"
-	"github.com/hashicorp/nomad/helper/testlog"
-	"github.com/hashicorp/nomad/nomad"
-	"github.com/hashicorp/nomad/nomad/mock"
-	"github.com/hashicorp/nomad/nomad/structs"
-	sconfig "github.com/hashicorp/nomad/nomad/structs/config"
-	"github.com/hashicorp/nomad/testutil"
+	"github.com/infrashift/openronin/api"
+	"github.com/infrashift/openronin/ci"
+	client "github.com/infrashift/openronin/client/config"
+	"github.com/infrashift/openronin/client/fingerprint"
+	"github.com/infrashift/openronin/helper"
+	"github.com/infrashift/openronin/helper/testlog"
+	"github.com/infrashift/openronin/nomad"
+	"github.com/infrashift/openronin/nomad/mock"
+	"github.com/infrashift/openronin/nomad/structs"
+	sconfig "github.com/infrashift/openronin/nomad/structs/config"
+	"github.com/infrashift/openronin/testutil"
 )
 
 // TempDir defines the base dir for temporary directories.

@@ -10,9 +10,9 @@ import (
 	"time"
 
 	log "github.com/hashicorp/go-hclog"
-	"github.com/hashicorp/nomad/helper"
-	"github.com/hashicorp/nomad/helper/useragent"
 	vapi "github.com/hashicorp/vault/api"
+	"github.com/infrashift/openronin/helper"
+	"github.com/infrashift/openronin/helper/useragent"
 )
 
 const (

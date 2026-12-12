@@ -13,9 +13,9 @@ import (
 	"time"
 
 	humanize "github.com/dustin/go-humanize"
-	"github.com/hashicorp/nomad/api"
-	"github.com/hashicorp/nomad/api/contexts"
-	"github.com/hashicorp/nomad/helper/pointer"
+	"github.com/infrashift/openronin/api"
+	"github.com/infrashift/openronin/api/contexts"
+	"github.com/infrashift/openronin/helper/pointer"
 	"github.com/posener/complete"
 )
 

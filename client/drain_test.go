@@ -11,14 +11,13 @@ import (
 	"github.com/shoenig/test/must"
 	"github.com/shoenig/test/wait"
 
-	"github.com/hashicorp/nomad/ci"
-	"github.com/hashicorp/nomad/client/config"
-	"github.com/hashicorp/nomad/helper/uuid"
-	"github.com/hashicorp/nomad/nomad"
-	"github.com/hashicorp/nomad/nomad/mock"
-	"github.com/hashicorp/nomad/nomad/structs"
-	nstructs "github.com/hashicorp/nomad/nomad/structs"
-	"github.com/hashicorp/nomad/testutil"
+	"github.com/infrashift/openronin/ci"
+	"github.com/infrashift/openronin/client/config"
+	"github.com/infrashift/openronin/helper/uuid"
+	"github.com/infrashift/openronin/nomad"
+	"github.com/infrashift/openronin/nomad/mock"
+	"github.com/infrashift/openronin/nomad/structs"
+	"github.com/infrashift/openronin/testutil"
 )
 
 // TestClient_SelfDrainConfig is an integration test of the client's Leave
@@ -169,7 +168,7 @@ func testSelfDrainSetup(t *testing.T, srv *nomad.Server, nodeID, jobID, sysJobID
 	job.Constraints = nil
 	job.TaskGroups[0].Constraints = nil
 	job.TaskGroups[0].Count = 1
-	job.TaskGroups[0].Migrate = nstructs.DefaultMigrateStrategy()
+	job.TaskGroups[0].Migrate = structs.DefaultMigrateStrategy()
 	job.TaskGroups[0].Migrate.MinHealthyTime = 100 * time.Millisecond
 	job.TaskGroups[0].Networks = []*structs.NetworkResource{}
 	job.TaskGroups[0].Tasks[0] = &structs.Task{

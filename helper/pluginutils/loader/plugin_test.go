@@ -8,9 +8,9 @@ import (
 	"time"
 
 	log "github.com/hashicorp/go-hclog"
-	"github.com/hashicorp/nomad/plugins/base"
-	"github.com/hashicorp/nomad/plugins/device"
-	"github.com/hashicorp/nomad/plugins/shared/hclspec"
+	"github.com/infrashift/openronin/plugins/base"
+	"github.com/infrashift/openronin/plugins/device"
+	"github.com/infrashift/openronin/plugins/shared/hclspec"
 )
 
 // mockFactory returns a PluginFactory method which creates the mock plugin with

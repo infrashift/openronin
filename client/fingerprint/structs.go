@@ -4,8 +4,8 @@
 package fingerprint
 
 import (
-	"github.com/hashicorp/nomad/client/config"
-	"github.com/hashicorp/nomad/nomad/structs"
+	"github.com/infrashift/openronin/client/config"
+	"github.com/infrashift/openronin/nomad/structs"
 )
 
 // FingerprintRequest is a request which a fingerprinter accepts to fingerprint

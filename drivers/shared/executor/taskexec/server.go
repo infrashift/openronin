@@ -11,7 +11,7 @@ import (
 	"syscall"
 
 	hclog "github.com/hashicorp/go-hclog"
-	"github.com/hashicorp/nomad/helper/assert"
+	"github.com/infrashift/openronin/helper/assert"
 )
 
 // streamQueue is the number of stream messages that wait for ExecStreaming.

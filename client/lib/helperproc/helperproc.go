@@ -26,7 +26,7 @@ import (
 	"time"
 
 	hclog "github.com/hashicorp/go-hclog"
-	"github.com/hashicorp/nomad/helper/assert"
+	"github.com/infrashift/openronin/helper/assert"
 	"golang.org/x/sys/unix"
 )
 

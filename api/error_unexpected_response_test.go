@@ -17,8 +17,8 @@ import (
 	"time"
 
 	"github.com/felixge/httpsnoop"
-	"github.com/hashicorp/nomad/api"
-	"github.com/hashicorp/nomad/api/internal/testutil"
+	"github.com/infrashift/openronin/api"
+	"github.com/infrashift/openronin/api/internal/testutil"
 	"github.com/shoenig/test/must"
 )
 

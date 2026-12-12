@@ -11,7 +11,7 @@ import (
 	"strconv"
 	"syscall"
 
-	"github.com/hashicorp/nomad/helper/users"
+	"github.com/infrashift/openronin/helper/users"
 	"golang.org/x/sys/unix"
 )
 

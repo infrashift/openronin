@@ -19,9 +19,9 @@ import (
 	"github.com/dustin/go-humanize/english"
 	multierror "github.com/hashicorp/go-multierror"
 	"github.com/hashicorp/go-set"
-	"github.com/hashicorp/nomad/api"
-	"github.com/hashicorp/nomad/api/contexts"
-	"github.com/hashicorp/nomad/helper"
+	"github.com/infrashift/openronin/api"
+	"github.com/infrashift/openronin/api/contexts"
+	"github.com/infrashift/openronin/helper"
 	"github.com/posener/complete"
 )
 

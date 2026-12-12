@@ -1,4 +1,4 @@
-module github.com/hashicorp/nomad/tools
+module github.com/infrashift/openronin/tools
 
 go 1.27
 

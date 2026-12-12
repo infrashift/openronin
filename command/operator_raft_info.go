@@ -7,7 +7,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/hashicorp/nomad/helper/raftutil"
+	"github.com/infrashift/openronin/helper/raftutil"
 	"github.com/posener/complete"
 )
 

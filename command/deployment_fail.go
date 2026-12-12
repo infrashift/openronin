@@ -7,7 +7,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/hashicorp/nomad/api/contexts"
+	"github.com/infrashift/openronin/api/contexts"
 	"github.com/posener/complete"
 )
 

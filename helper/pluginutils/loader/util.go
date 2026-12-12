@@ -4,7 +4,7 @@
 package loader
 
 import (
-	"github.com/hashicorp/nomad/nomad/structs/config"
+	"github.com/infrashift/openronin/nomad/structs/config"
 )
 
 // configMap returns a mapping of plugin binary name to config.

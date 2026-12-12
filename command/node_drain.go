@@ -9,9 +9,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/hashicorp/nomad/api"
-	"github.com/hashicorp/nomad/api/contexts"
-	flaghelper "github.com/hashicorp/nomad/helper/flags"
+	"github.com/infrashift/openronin/api"
+	"github.com/infrashift/openronin/api/contexts"
+	flaghelper "github.com/infrashift/openronin/helper/flags"
 
 	"github.com/posener/complete"
 )

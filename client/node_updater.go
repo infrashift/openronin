@@ -9,9 +9,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/hashicorp/nomad/client/devicemanager"
-	"github.com/hashicorp/nomad/client/pluginmanager/drivermanager"
-	"github.com/hashicorp/nomad/nomad/structs"
+	"github.com/infrashift/openronin/client/devicemanager"
+	"github.com/infrashift/openronin/client/pluginmanager/drivermanager"
+	"github.com/infrashift/openronin/nomad/structs"
 )
 
 var (

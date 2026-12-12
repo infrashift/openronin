@@ -6,7 +6,7 @@ package state
 import (
 	"testing"
 
-	"github.com/hashicorp/nomad/helper/testlog"
+	"github.com/infrashift/openronin/helper/testlog"
 )
 
 func TestStateStore(t testing.TB) *StateStore {

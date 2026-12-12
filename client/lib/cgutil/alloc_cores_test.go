@@ -3,7 +3,7 @@
 // Package cgutil holds cgroup helpers for the client and the executor.
 package cgutil
 
-import "github.com/hashicorp/nomad/nomad/structs"
+import "github.com/infrashift/openronin/nomad/structs"
 
 // allocCores returns the reserved cores of alloc, as the cgroup hook of the
 // alloc runner gives them to a cpuset manager.

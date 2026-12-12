@@ -6,10 +6,10 @@ package state
 import (
 	"fmt"
 
-	arstate "github.com/hashicorp/nomad/client/allocrunner/state"
-	"github.com/hashicorp/nomad/client/allocrunner/taskrunner/state"
-	cstructs "github.com/hashicorp/nomad/client/structs"
-	"github.com/hashicorp/nomad/nomad/structs"
+	arstate "github.com/infrashift/openronin/client/allocrunner/state"
+	"github.com/infrashift/openronin/client/allocrunner/taskrunner/state"
+	cstructs "github.com/infrashift/openronin/client/structs"
+	"github.com/infrashift/openronin/nomad/structs"
 )
 
 // ErrDB implements a StateDB that returns errors on restore methods, used for testing

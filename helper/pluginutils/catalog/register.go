@@ -4,10 +4,10 @@
 package catalog
 
 import (
-	"github.com/hashicorp/nomad/drivers/exec"
-	"github.com/hashicorp/nomad/drivers/podman"
-	"github.com/hashicorp/nomad/drivers/qemu"
-	"github.com/hashicorp/nomad/drivers/rawexec"
+	"github.com/infrashift/openronin/drivers/exec"
+	"github.com/infrashift/openronin/drivers/podman"
+	"github.com/infrashift/openronin/drivers/qemu"
+	"github.com/infrashift/openronin/drivers/rawexec"
 )
 
 // This file is where all builtin plugins should be registered in the catalog.

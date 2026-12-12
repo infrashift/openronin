@@ -4,7 +4,7 @@
 package resources
 
 import (
-	"github.com/hashicorp/nomad/helper/stats"
+	"github.com/infrashift/openronin/helper/stats"
 )
 
 // PIDs holds all of a task's pids and their cpu percentage calculators

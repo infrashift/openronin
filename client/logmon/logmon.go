@@ -9,10 +9,10 @@ package logmon
 
 import (
 	hclog "github.com/hashicorp/go-hclog"
-	"github.com/hashicorp/nomad/client/lib/helperproc"
-	"github.com/hashicorp/nomad/client/logmon/helper"
-	"github.com/hashicorp/nomad/client/logmon/tasklog"
-	"github.com/hashicorp/nomad/helper/assert"
+	"github.com/infrashift/openronin/client/lib/helperproc"
+	"github.com/infrashift/openronin/client/logmon/helper"
+	"github.com/infrashift/openronin/client/logmon/tasklog"
+	"github.com/infrashift/openronin/helper/assert"
 )
 
 // LogConfig is the log configuration of one task.

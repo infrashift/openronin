@@ -8,7 +8,7 @@ import (
 	"os"
 	"strings"
 
-	"github.com/hashicorp/nomad/command/asset"
+	"github.com/infrashift/openronin/command/asset"
 	"github.com/posener/complete"
 )
 

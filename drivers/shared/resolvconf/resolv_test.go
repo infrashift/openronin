@@ -6,8 +6,8 @@ import (
 	"os"
 	"testing"
 
-	"github.com/hashicorp/nomad/ci"
-	"github.com/hashicorp/nomad/plugins/drivers"
+	"github.com/infrashift/openronin/ci"
+	"github.com/infrashift/openronin/plugins/drivers"
 	"github.com/shoenig/test/must"
 )
 

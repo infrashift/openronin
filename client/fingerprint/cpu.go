@@ -7,12 +7,12 @@ import (
 	"fmt"
 	"strconv"
 
-	"github.com/hashicorp/nomad/lib/cpuset"
+	"github.com/infrashift/openronin/lib/cpuset"
 
 	"github.com/hashicorp/go-hclog"
-	"github.com/hashicorp/nomad/client/stats"
-	shelpers "github.com/hashicorp/nomad/helper/stats"
-	"github.com/hashicorp/nomad/nomad/structs"
+	"github.com/infrashift/openronin/client/stats"
+	shelpers "github.com/infrashift/openronin/helper/stats"
+	"github.com/infrashift/openronin/nomad/structs"
 )
 
 const (

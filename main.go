@@ -16,13 +16,13 @@ import (
 	// into their command logic. This is because they are run as separate
 	// processes along side of a task. By early importing them we can avoid
 	// additional code being imported and thus reserving memory.
-	_ "github.com/hashicorp/nomad/client/allocrunner/taskrunner/getter"
-	_ "github.com/hashicorp/nomad/client/logmon"
-	_ "github.com/hashicorp/nomad/drivers/shared/executor"
+	_ "github.com/infrashift/openronin/client/allocrunner/taskrunner/getter"
+	_ "github.com/infrashift/openronin/client/logmon"
+	_ "github.com/infrashift/openronin/drivers/shared/executor"
 
 	// Don't move any other code imports above the import block above!
-	"github.com/hashicorp/nomad/command"
-	"github.com/hashicorp/nomad/version"
+	"github.com/infrashift/openronin/command"
+	"github.com/infrashift/openronin/version"
 	"github.com/mitchellh/cli"
 )
 

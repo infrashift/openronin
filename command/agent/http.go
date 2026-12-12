@@ -28,13 +28,13 @@ import (
 	"github.com/rs/cors"
 	"golang.org/x/time/rate"
 
-	"github.com/hashicorp/nomad/acl"
-	"github.com/hashicorp/nomad/client"
-	"github.com/hashicorp/nomad/command/agent/event"
-	"github.com/hashicorp/nomad/helper/noxssrw"
-	"github.com/hashicorp/nomad/helper/tlsutil"
-	"github.com/hashicorp/nomad/nomad"
-	"github.com/hashicorp/nomad/nomad/structs"
+	"github.com/infrashift/openronin/acl"
+	"github.com/infrashift/openronin/client"
+	"github.com/infrashift/openronin/command/agent/event"
+	"github.com/infrashift/openronin/helper/noxssrw"
+	"github.com/infrashift/openronin/helper/tlsutil"
+	"github.com/infrashift/openronin/nomad"
+	"github.com/infrashift/openronin/nomad/structs"
 )
 
 const (

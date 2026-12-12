@@ -16,9 +16,9 @@ import (
 	"syscall"
 
 	hclog "github.com/hashicorp/go-hclog"
-	"github.com/hashicorp/nomad/client/lib/helperproc"
-	"github.com/hashicorp/nomad/helper/escapingfs"
-	"github.com/hashicorp/nomad/helper/sigpipe"
+	"github.com/infrashift/openronin/client/lib/helperproc"
+	"github.com/infrashift/openronin/helper/escapingfs"
+	"github.com/infrashift/openronin/helper/sigpipe"
 )
 
 const (

@@ -14,13 +14,13 @@ import (
 
 	log "github.com/hashicorp/go-hclog"
 
-	sframer "github.com/hashicorp/nomad/client/lib/streamframer"
-	cstructs "github.com/hashicorp/nomad/client/structs"
-	"github.com/hashicorp/nomad/command/agent/host"
-	"github.com/hashicorp/nomad/command/agent/monitor"
-	"github.com/hashicorp/nomad/command/agent/pprof"
-	"github.com/hashicorp/nomad/helper/pointer"
-	"github.com/hashicorp/nomad/nomad/structs"
+	sframer "github.com/infrashift/openronin/client/lib/streamframer"
+	cstructs "github.com/infrashift/openronin/client/structs"
+	"github.com/infrashift/openronin/command/agent/host"
+	"github.com/infrashift/openronin/command/agent/monitor"
+	"github.com/infrashift/openronin/command/agent/pprof"
+	"github.com/infrashift/openronin/helper/pointer"
+	"github.com/infrashift/openronin/nomad/structs"
 
 	"github.com/hashicorp/go-msgpack/codec"
 )

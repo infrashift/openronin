@@ -9,10 +9,10 @@ import (
 	"time"
 
 	hclog "github.com/hashicorp/go-hclog"
-	"github.com/hashicorp/nomad/client/allocrunner/interfaces"
-	cstructs "github.com/hashicorp/nomad/client/structs"
-	"github.com/hashicorp/nomad/nomad/structs"
-	bstructs "github.com/hashicorp/nomad/plugins/base/structs"
+	"github.com/infrashift/openronin/client/allocrunner/interfaces"
+	cstructs "github.com/infrashift/openronin/client/structs"
+	"github.com/infrashift/openronin/nomad/structs"
+	bstructs "github.com/infrashift/openronin/plugins/base/structs"
 )
 
 // StatsUpdater is the interface required by the StatsHook to update stats.

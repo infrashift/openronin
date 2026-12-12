@@ -11,9 +11,9 @@ import (
 	"strings"
 
 	"github.com/hashicorp/go-version"
-	"github.com/hashicorp/nomad/helper/constraints/semver"
-	"github.com/hashicorp/nomad/nomad/structs"
-	psstructs "github.com/hashicorp/nomad/plugins/shared/structs"
+	"github.com/infrashift/openronin/helper/constraints/semver"
+	"github.com/infrashift/openronin/nomad/structs"
+	psstructs "github.com/infrashift/openronin/plugins/shared/structs"
 	"golang.org/x/exp/constraints"
 )
 

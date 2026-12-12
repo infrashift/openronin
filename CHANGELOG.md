@@ -55,6 +55,9 @@ change it.
 
 ### Changed
 
+- The Go module path is `github.com/infrashift/openronin`. The `api` module is
+  `github.com/infrashift/openronin/api` (ADR-0028).
+
 - Podman driver: with rootful Podman, each container gets its own user
   namespace (`userns = "auto"`) by default. Root in the container is then not
   root on the host. Each node needs ranges for the `containers` user in

@@ -16,10 +16,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/hashicorp/nomad/ci"
-	"github.com/hashicorp/nomad/client/lib/fifo"
-	"github.com/hashicorp/nomad/client/logmon/tasklog"
-	"github.com/hashicorp/nomad/helper/testlog"
+	"github.com/infrashift/openronin/ci"
+	"github.com/infrashift/openronin/client/lib/fifo"
+	"github.com/infrashift/openronin/client/logmon/tasklog"
+	"github.com/infrashift/openronin/helper/testlog"
 	"github.com/shoenig/test/must"
 	"github.com/shoenig/test/wait"
 )

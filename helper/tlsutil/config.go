@@ -14,8 +14,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/hashicorp/nomad/helper/assert"
-	"github.com/hashicorp/nomad/nomad/structs/config"
+	"github.com/infrashift/openronin/helper/assert"
+	"github.com/infrashift/openronin/nomad/structs/config"
 )
 
 // signatureAlgorithm is the string representation of a signing algorithm

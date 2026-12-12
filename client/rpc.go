@@ -13,11 +13,11 @@ import (
 
 	metrics "github.com/armon/go-metrics"
 	"github.com/hashicorp/go-msgpack/codec"
-	"github.com/hashicorp/nomad/client/servers"
-	"github.com/hashicorp/nomad/helper"
-	inmem "github.com/hashicorp/nomad/helper/codec"
-	"github.com/hashicorp/nomad/helper/pool"
-	"github.com/hashicorp/nomad/nomad/structs"
+	"github.com/infrashift/openronin/client/servers"
+	"github.com/infrashift/openronin/helper"
+	inmem "github.com/infrashift/openronin/helper/codec"
+	"github.com/infrashift/openronin/helper/pool"
+	"github.com/infrashift/openronin/nomad/structs"
 )
 
 // rpcEndpoints holds the RPC endpoints

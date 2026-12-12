@@ -19,15 +19,15 @@ import (
 	"github.com/hashicorp/go-memdb"
 	"github.com/hashicorp/go-set"
 
-	policy "github.com/hashicorp/nomad/acl"
-	"github.com/hashicorp/nomad/helper"
-	"github.com/hashicorp/nomad/helper/uuid"
-	"github.com/hashicorp/nomad/lib/auth"
-	"github.com/hashicorp/nomad/lib/auth/jwt"
-	"github.com/hashicorp/nomad/lib/auth/oidc"
-	"github.com/hashicorp/nomad/nomad/state"
-	"github.com/hashicorp/nomad/nomad/state/paginator"
-	"github.com/hashicorp/nomad/nomad/structs"
+	policy "github.com/infrashift/openronin/acl"
+	"github.com/infrashift/openronin/helper"
+	"github.com/infrashift/openronin/helper/uuid"
+	"github.com/infrashift/openronin/lib/auth"
+	"github.com/infrashift/openronin/lib/auth/jwt"
+	"github.com/infrashift/openronin/lib/auth/oidc"
+	"github.com/infrashift/openronin/nomad/state"
+	"github.com/infrashift/openronin/nomad/state/paginator"
+	"github.com/infrashift/openronin/nomad/structs"
 )
 
 var (

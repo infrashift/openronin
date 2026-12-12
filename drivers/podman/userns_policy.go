@@ -10,9 +10,9 @@ import (
 	"os"
 	"strings"
 
-	"github.com/hashicorp/nomad/drivers/podman/api"
-	"github.com/hashicorp/nomad/helper/assert"
-	"github.com/hashicorp/nomad/plugins/drivers"
+	"github.com/infrashift/openronin/drivers/podman/api"
+	"github.com/infrashift/openronin/helper/assert"
+	"github.com/infrashift/openronin/plugins/drivers"
 	spec "github.com/opencontainers/runtime-spec/specs-go"
 )
 

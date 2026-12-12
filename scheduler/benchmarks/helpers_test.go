@@ -14,8 +14,8 @@ import (
 	"os"
 	"testing"
 
-	"github.com/hashicorp/nomad/helper/raftutil"
-	"github.com/hashicorp/nomad/scheduler"
+	"github.com/infrashift/openronin/helper/raftutil"
+	"github.com/infrashift/openronin/scheduler"
 	"github.com/stretchr/testify/require"
 )
 

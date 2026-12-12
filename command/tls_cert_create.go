@@ -12,9 +12,9 @@ import (
 
 	"github.com/posener/complete"
 
-	"github.com/hashicorp/nomad/helper/flags"
-	"github.com/hashicorp/nomad/helper/tlsutil"
-	"github.com/hashicorp/nomad/lib/file"
+	"github.com/infrashift/openronin/helper/flags"
+	"github.com/infrashift/openronin/helper/tlsutil"
+	"github.com/infrashift/openronin/lib/file"
 )
 
 type TLSCertCreateCommand struct {

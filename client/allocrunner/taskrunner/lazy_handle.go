@@ -10,8 +10,8 @@ import (
 	"time"
 
 	log "github.com/hashicorp/go-hclog"
-	cstructs "github.com/hashicorp/nomad/client/structs"
-	bstructs "github.com/hashicorp/nomad/plugins/base/structs"
+	cstructs "github.com/infrashift/openronin/client/structs"
+	bstructs "github.com/infrashift/openronin/plugins/base/structs"
 )
 
 const (

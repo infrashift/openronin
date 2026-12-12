@@ -6,8 +6,8 @@ import (
 	"crypto/tls"
 	"testing"
 
-	"github.com/hashicorp/nomad/ci"
-	"github.com/hashicorp/nomad/nomad/structs/config"
+	"github.com/infrashift/openronin/ci"
+	"github.com/infrashift/openronin/nomad/structs/config"
 	"github.com/shoenig/test/must"
 )
 

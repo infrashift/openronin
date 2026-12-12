@@ -12,9 +12,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/hashicorp/nomad/api"
-	"github.com/hashicorp/nomad/helper/assert"
-	"github.com/hashicorp/nomad/helper/pointer"
+	"github.com/infrashift/openronin/api"
+	"github.com/infrashift/openronin/helper/assert"
+	"github.com/infrashift/openronin/helper/pointer"
 	"github.com/posener/complete"
 )
 

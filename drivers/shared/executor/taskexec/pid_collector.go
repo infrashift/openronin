@@ -10,8 +10,8 @@ import (
 	"time"
 
 	hclog "github.com/hashicorp/go-hclog"
-	"github.com/hashicorp/nomad/client/lib/resources"
-	"github.com/hashicorp/nomad/helper/stats"
+	"github.com/infrashift/openronin/client/lib/resources"
+	"github.com/infrashift/openronin/helper/stats"
 	ps "github.com/mitchellh/go-ps"
 	"github.com/shirou/gopsutil/v3/process"
 )

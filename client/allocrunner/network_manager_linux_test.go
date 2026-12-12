@@ -6,11 +6,11 @@ package allocrunner
 import (
 	"testing"
 
-	"github.com/hashicorp/nomad/ci"
-	"github.com/hashicorp/nomad/client/pluginmanager"
-	"github.com/hashicorp/nomad/nomad/structs"
-	"github.com/hashicorp/nomad/plugins/drivers"
-	"github.com/hashicorp/nomad/plugins/drivers/testutils"
+	"github.com/infrashift/openronin/ci"
+	"github.com/infrashift/openronin/client/pluginmanager"
+	"github.com/infrashift/openronin/nomad/structs"
+	"github.com/infrashift/openronin/plugins/drivers"
+	"github.com/infrashift/openronin/plugins/drivers/testutils"
 	"github.com/stretchr/testify/require"
 )
 

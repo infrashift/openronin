@@ -4,7 +4,7 @@
 package state
 
 import (
-	"github.com/hashicorp/nomad/nomad/structs"
+	"github.com/infrashift/openronin/nomad/structs"
 )
 
 // quotaSpecExists on returns whether the quota exists

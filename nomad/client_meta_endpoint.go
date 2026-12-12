@@ -8,8 +8,7 @@ import (
 
 	metrics "github.com/armon/go-metrics"
 	log "github.com/hashicorp/go-hclog"
-	"github.com/hashicorp/nomad/nomad/structs"
-	nstructs "github.com/hashicorp/nomad/nomad/structs"
+	"github.com/infrashift/openronin/nomad/structs"
 )
 
 type NodeMeta struct {
@@ -36,9 +35,9 @@ func (n *NodeMeta) Apply(args *structs.NodeMetaApplyRequest, reply *structs.Node
 	if done, err := n.srv.forward(method, args, args, reply); done {
 		return err
 	}
-	n.srv.MeasureRPCRate("node_meta", nstructs.RateMetricRead, args)
+	n.srv.MeasureRPCRate("node_meta", structs.RateMetricRead, args)
 	if authErr != nil {
-		return nstructs.ErrPermissionDenied
+		return structs.ErrPermissionDenied
 	}
 	defer metrics.MeasureSince([]string{"nomad", "client_meta", "apply"}, time.Now())
 
@@ -46,7 +45,7 @@ func (n *NodeMeta) Apply(args *structs.NodeMetaApplyRequest, reply *structs.Node
 	if aclObj, err := n.srv.ResolveACL(args); err != nil {
 		return err
 	} else if aclObj != nil && !aclObj.AllowNodeWrite() {
-		return nstructs.ErrPermissionDenied
+		return structs.ErrPermissionDenied
 	}
 
 	return n.srv.forwardClientRPC(method, args.NodeID, args, reply)
@@ -63,9 +62,9 @@ func (n *NodeMeta) Read(args *structs.NodeSpecificRequest, reply *structs.NodeMe
 	if done, err := n.srv.forward(method, args, args, reply); done {
 		return err
 	}
-	n.srv.MeasureRPCRate("node_meta", nstructs.RateMetricRead, args)
+	n.srv.MeasureRPCRate("node_meta", structs.RateMetricRead, args)
 	if authErr != nil {
-		return nstructs.ErrPermissionDenied
+		return structs.ErrPermissionDenied
 	}
 	defer metrics.MeasureSince([]string{"nomad", "client_meta", "read"}, time.Now())
 
@@ -73,7 +72,7 @@ func (n *NodeMeta) Read(args *structs.NodeSpecificRequest, reply *structs.NodeMe
 	if aclObj, err := n.srv.ResolveACL(args); err != nil {
 		return err
 	} else if aclObj != nil && !aclObj.AllowNodeRead() {
-		return nstructs.ErrPermissionDenied
+		return structs.ErrPermissionDenied
 	}
 
 	return n.srv.forwardClientRPC(method, args.NodeID, args, reply)

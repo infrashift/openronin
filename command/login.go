@@ -14,8 +14,8 @@ import (
 	"github.com/mitchellh/cli"
 	"github.com/posener/complete"
 
-	"github.com/hashicorp/nomad/api"
-	"github.com/hashicorp/nomad/lib/auth/oidc"
+	"github.com/infrashift/openronin/api"
+	"github.com/infrashift/openronin/lib/auth/oidc"
 )
 
 // Ensure LoginCommand satisfies the cli.Command interface.

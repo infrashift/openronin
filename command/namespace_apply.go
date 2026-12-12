@@ -13,8 +13,8 @@ import (
 
 	"github.com/hashicorp/hcl"
 	"github.com/hashicorp/hcl/hcl/ast"
-	"github.com/hashicorp/nomad/api"
-	flaghelper "github.com/hashicorp/nomad/helper/flags"
+	"github.com/infrashift/openronin/api"
+	flaghelper "github.com/infrashift/openronin/helper/flags"
 	"github.com/mitchellh/mapstructure"
 	"github.com/posener/complete"
 )

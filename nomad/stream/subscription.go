@@ -8,8 +8,8 @@ import (
 	"errors"
 	"sync/atomic"
 
-	"github.com/hashicorp/nomad/acl"
-	"github.com/hashicorp/nomad/nomad/structs"
+	"github.com/infrashift/openronin/acl"
+	"github.com/infrashift/openronin/nomad/structs"
 )
 
 const (

@@ -6,7 +6,7 @@ package nomad
 import (
 	"errors"
 
-	"github.com/hashicorp/nomad/nomad/structs"
+	"github.com/infrashift/openronin/nomad/structs"
 )
 
 func (n *NodePool) validateLicense(pool *structs.NodePool) error {

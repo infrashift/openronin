@@ -8,7 +8,7 @@ package main
 import (
 	"os"
 
-	"github.com/hashicorp/nomad/drivers/shared/executor/taskexec"
+	"github.com/infrashift/openronin/drivers/shared/executor/taskexec"
 )
 
 func main() {
