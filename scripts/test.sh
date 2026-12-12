@@ -34,6 +34,8 @@ export CI="${CI:-true}"
 # depend on timing. This script runs it again up to 2 times. A test that
 # passes on a second run is flaky. The rerun report lists each flaky test. Add
 # each one to the bug register in the OKF wiki. A data race stops the reruns.
+# The JSON file keeps all test output. Read it when a test binary stops with
+# no message.
 gotestsum_cmd="${GOTESTSUM:-${TOOLS:-$root/.tools}/bin/gotestsum}"
 reports="bin/reports"
 mkdir -p "$reports"
@@ -46,6 +48,7 @@ status=0
   --rerun-fails=2 --rerun-fails-abort-on-data-race \
   --rerun-fails-report="$rerun_report" \
   --junitfile="$reports/junit-${*// /-}.xml" \
+  --jsonfile="$reports/test-${*// /-}.json" \
   --packages="${pkgs[*]}" -- \
   -count=1 -timeout=30m -tags "${GO_TAGS:-}" || status=$?
 
