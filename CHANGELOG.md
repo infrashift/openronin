@@ -98,6 +98,9 @@ change it.
   `containernetworking/cni` v1.3.1 and `containernetworking/plugins` v1.10.0
   (Phase 4). The agent binary grows by about 1.2 MB, because go-cni uses
   OpenTelemetry.
+- The OIDC and JWT auth methods use `hashicorp/cap` v0.16.0 and
+  `coreos/go-oidc` v3.11.0 (Phase 4). The old `square/go-jose.v2` module is
+  gone.
 - OpenRonin now uses the Go 1.27 language version (Phase 4). This changes the
   defaults of the Go runtime settings (GODEBUG). One change is visible: the HTTP
   API redirects a path with an empty segment, for example `/v1/job//scale`, and
