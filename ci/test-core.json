@@ -45,6 +45,7 @@
     "nomad/volumewatcher/...",
     "plugins/...",
     "scheduler/...",
-    "testutil/..."
+    "testutil/...",
+    "version/..."
   ]
 }

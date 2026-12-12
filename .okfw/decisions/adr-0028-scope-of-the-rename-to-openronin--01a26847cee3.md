@@ -37,7 +37,7 @@ Phase 3 does the rename in steps. Each step is one commit that passes the gates.
    - 6a: the text of the command line says OpenRonin and `ronin`.
    - 6b: the default names that other systems show change to `ronin`. These are the Consul service and check names, the `external-source` meta and the Circonus app. They are also the cgroup parents, the bridge, the CNI network, the iptables chain and the node attribute `ronin.bridge.hairpin_mode`. They also include the Envoy stats tags, the Podman labels (`com.github.infrashift.openronin.*`), the Podman log driver name and the default file names.
    - 6c: the TLS domain becomes `ronin`, for example `server.global.ronin`.
-   - 6d: the version becomes 0.1.0 ([ADR-0017](/decisions/adr-0017-first-release-is-v0-1-0--01a25e85a325.md)), and the README is new, in STE.
+   - 6d: the version becomes 0.1.0 ([ADR-0017](/decisions/adr-0017-first-release-is-v0-1-0--01a25e85a325.md)), and the README is new, in STE. The source has `0.1.0-dev` until the release commit.
 
 These names do not change:
 

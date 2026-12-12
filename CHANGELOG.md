@@ -55,6 +55,10 @@ change it.
 
 ### Changed
 
+- The version is now 0.1.0-dev, the version of the first OpenRonin release
+  (ADR-0017). `ronin version` shows `OpenRonin v0.1.0-dev`, not `Nomad v1.6.1`.
+- The README now describes OpenRonin, its differences from Nomad 1.6.1 and
+  its build, in ASD-STE100.
 - The TLS domain is now `ronin` (ADR-0028). Agent certificates have names such
   as `server.global.ronin` and `client.global.ronin`. The agents refuse the old
   `.nomad` names. Make new certificates with `ronin tls`.
