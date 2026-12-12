@@ -20,10 +20,8 @@ func artifactConfig(timeout time.Duration) *config.ArtifactConfig {
 	return &config.ArtifactConfig{
 		HTTPReadTimeout: timeout,
 		HTTPMaxBytes:    1e6,
-		GCSTimeout:      timeout,
 		GitTimeout:      timeout,
 		HgTimeout:       timeout,
-		S3Timeout:       timeout,
 	}
 }
 

@@ -42,10 +42,8 @@ func TestArtifactConfig_Merge(t *testing.T) {
 			source: &ArtifactConfig{
 				HTTPReadTimeout:             pointer.Of("30m"),
 				HTTPMaxSize:                 pointer.Of("100GB"),
-				GCSTimeout:                  pointer.Of("30m"),
 				GitTimeout:                  pointer.Of("30m"),
 				HgTimeout:                   pointer.Of("30m"),
-				S3Timeout:                   pointer.Of("30m"),
 				DecompressionFileCountLimit: pointer.Of(4096),
 				DecompressionSizeLimit:      pointer.Of("100GB"),
 				DisableFilesystemIsolation:  pointer.Of(false),
@@ -54,10 +52,8 @@ func TestArtifactConfig_Merge(t *testing.T) {
 			other: &ArtifactConfig{
 				HTTPReadTimeout:             pointer.Of("5m"),
 				HTTPMaxSize:                 pointer.Of("2GB"),
-				GCSTimeout:                  pointer.Of("1m"),
 				GitTimeout:                  pointer.Of("2m"),
 				HgTimeout:                   pointer.Of("3m"),
-				S3Timeout:                   pointer.Of("4m"),
 				DecompressionFileCountLimit: pointer.Of(100),
 				DecompressionSizeLimit:      pointer.Of("8GB"),
 				DisableFilesystemIsolation:  pointer.Of(true),
@@ -66,10 +62,8 @@ func TestArtifactConfig_Merge(t *testing.T) {
 			expected: &ArtifactConfig{
 				HTTPReadTimeout:             pointer.Of("5m"),
 				HTTPMaxSize:                 pointer.Of("2GB"),
-				GCSTimeout:                  pointer.Of("1m"),
 				GitTimeout:                  pointer.Of("2m"),
 				HgTimeout:                   pointer.Of("3m"),
-				S3Timeout:                   pointer.Of("4m"),
 				DecompressionFileCountLimit: pointer.Of(100),
 				DecompressionSizeLimit:      pointer.Of("8GB"),
 				DisableFilesystemIsolation:  pointer.Of(true),
@@ -82,10 +76,8 @@ func TestArtifactConfig_Merge(t *testing.T) {
 			other: &ArtifactConfig{
 				HTTPReadTimeout:             pointer.Of("5m"),
 				HTTPMaxSize:                 pointer.Of("2GB"),
-				GCSTimeout:                  pointer.Of("1m"),
 				GitTimeout:                  pointer.Of("2m"),
 				HgTimeout:                   pointer.Of("3m"),
-				S3Timeout:                   pointer.Of("4m"),
 				DecompressionFileCountLimit: pointer.Of(100),
 				DecompressionSizeLimit:      pointer.Of("8GB"),
 				DisableFilesystemIsolation:  pointer.Of(true),
@@ -94,10 +86,8 @@ func TestArtifactConfig_Merge(t *testing.T) {
 			expected: &ArtifactConfig{
 				HTTPReadTimeout:             pointer.Of("5m"),
 				HTTPMaxSize:                 pointer.Of("2GB"),
-				GCSTimeout:                  pointer.Of("1m"),
 				GitTimeout:                  pointer.Of("2m"),
 				HgTimeout:                   pointer.Of("3m"),
-				S3Timeout:                   pointer.Of("4m"),
 				DecompressionFileCountLimit: pointer.Of(100),
 				DecompressionSizeLimit:      pointer.Of("8GB"),
 				DisableFilesystemIsolation:  pointer.Of(true),
@@ -109,10 +99,8 @@ func TestArtifactConfig_Merge(t *testing.T) {
 			source: &ArtifactConfig{
 				HTTPReadTimeout:             pointer.Of("30m"),
 				HTTPMaxSize:                 pointer.Of("100GB"),
-				GCSTimeout:                  pointer.Of("30m"),
 				GitTimeout:                  pointer.Of("30m"),
 				HgTimeout:                   pointer.Of("30m"),
-				S3Timeout:                   pointer.Of("30m"),
 				DecompressionFileCountLimit: pointer.Of(4096),
 				DecompressionSizeLimit:      pointer.Of("100GB"),
 				DisableFilesystemIsolation:  pointer.Of(true),
@@ -122,10 +110,8 @@ func TestArtifactConfig_Merge(t *testing.T) {
 			expected: &ArtifactConfig{
 				HTTPReadTimeout:             pointer.Of("30m"),
 				HTTPMaxSize:                 pointer.Of("100GB"),
-				GCSTimeout:                  pointer.Of("30m"),
 				GitTimeout:                  pointer.Of("30m"),
 				HgTimeout:                   pointer.Of("30m"),
-				S3Timeout:                   pointer.Of("30m"),
 				DecompressionFileCountLimit: pointer.Of(4096),
 				DecompressionSizeLimit:      pointer.Of("100GB"),
 				DisableFilesystemIsolation:  pointer.Of(true),
@@ -226,41 +212,6 @@ func TestArtifactConfig_Validate(t *testing.T) {
 			expErr: "http_max_size not a valid size",
 		},
 		{
-			name: "gcs timeout is missing",
-			config: func(a *ArtifactConfig) {
-				a.GCSTimeout = nil
-			},
-			expErr: "gcs_timeout must be set",
-		},
-		{
-			name: "gcs timeout is invalid",
-			config: func(a *ArtifactConfig) {
-				a.GCSTimeout = pointer.Of("invalid")
-			},
-			expErr: "gcs_timeout not a valid duration",
-		},
-		{
-			name: "gcs timeout is empty",
-			config: func(a *ArtifactConfig) {
-				a.GCSTimeout = pointer.Of("")
-			},
-			expErr: "gcs_timeout not a valid duration",
-		},
-		{
-			name: "gcs timeout is zero",
-			config: func(a *ArtifactConfig) {
-				a.GCSTimeout = pointer.Of("0")
-			},
-			expErr: "",
-		},
-		{
-			name: "gcs timeout is negative",
-			config: func(a *ArtifactConfig) {
-				a.GCSTimeout = pointer.Of("-l0m")
-			},
-			expErr: "gcs_timeout not a valid duration",
-		},
-		{
 			name: "git timeout is missing",
 			config: func(a *ArtifactConfig) {
 				a.GitTimeout = nil
@@ -329,41 +280,6 @@ func TestArtifactConfig_Validate(t *testing.T) {
 				a.HgTimeout = pointer.Of("-l0m")
 			},
 			expErr: "hg_timeout not a valid duration",
-		},
-		{
-			name: "s3 timeout is missing",
-			config: func(a *ArtifactConfig) {
-				a.S3Timeout = nil
-			},
-			expErr: "s3_timeout must be set",
-		},
-		{
-			name: "s3 timeout is invalid",
-			config: func(a *ArtifactConfig) {
-				a.S3Timeout = pointer.Of("invalid")
-			},
-			expErr: "s3_timeout not a valid duration",
-		},
-		{
-			name: "s3 timeout is empty",
-			config: func(a *ArtifactConfig) {
-				a.S3Timeout = pointer.Of("")
-			},
-			expErr: "s3_timeout not a valid duration",
-		},
-		{
-			name: "s3 timeout is zero",
-			config: func(a *ArtifactConfig) {
-				a.S3Timeout = pointer.Of("0")
-			},
-			expErr: "",
-		},
-		{
-			name: "s3 timeout is negative",
-			config: func(a *ArtifactConfig) {
-				a.S3Timeout = pointer.Of("-l0m")
-			},
-			expErr: "s3_timeout not a valid duration",
 		},
 		{
 			name: "decompression file count limit is nil",

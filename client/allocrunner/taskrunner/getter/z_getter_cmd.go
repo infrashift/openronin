@@ -43,10 +43,8 @@ func init() {
 		// create the go-getter client
 		// options were already transformed into url query parameters
 		// headers were already replaced and are usable now
-		c := env.client(ctx)
-
 		// run the go-getter client
-		if err := c.Get(); err != nil {
+		if err := env.get(ctx); err != nil {
 			subproc.Print("failed to download artifact: %v", err)
 			return subproc.ExitFailure
 		}

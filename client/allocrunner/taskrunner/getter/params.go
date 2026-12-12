@@ -6,15 +6,18 @@ package getter
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"io/fs"
 	"maps"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"time"
 
 	"github.com/hashicorp/go-cleanhttp"
-	"github.com/hashicorp/go-getter"
+	getter "github.com/hashicorp/go-getter/v2"
 )
 
 // parameters is encoded by the Nomad client and decoded by the getter sub-process
@@ -25,17 +28,15 @@ type parameters struct {
 	// Config
 	HTTPReadTimeout             time.Duration `json:"http_read_timeout"`
 	HTTPMaxBytes                int64         `json:"http_max_bytes"`
-	GCSTimeout                  time.Duration `json:"gcs_timeout"`
 	GitTimeout                  time.Duration `json:"git_timeout"`
 	HgTimeout                   time.Duration `json:"hg_timeout"`
-	S3Timeout                   time.Duration `json:"s3_timeout"`
 	DecompressionLimitFileCount int           `json:"decompression_limit_file_count"`
 	DecompressionLimitSize      int64         `json:"decompression_limit_size"`
 	DisableFilesystemIsolation  bool          `json:"disable_filesystem_isolation"`
 	SetEnvironmentVariables     string        `json:"set_environment_variables"`
 
 	// Artifact
-	Mode        getter.ClientMode   `json:"artifact_mode"`
+	Mode        getter.Mode         `json:"artifact_mode"`
 	Source      string              `json:"artifact_source"`
 	Destination string              `json:"artifact_destination"`
 	Headers     map[string][]string `json:"artifact_headers"`
@@ -64,7 +65,7 @@ func (p *parameters) read(r io.Reader) error {
 // terminated via signal.
 func (p *parameters) deadline() time.Duration {
 	const minimum = 30 * time.Minute
-	longest := max(minimum, p.HTTPReadTimeout, p.GCSTimeout, p.GitTimeout, p.HgTimeout, p.S3Timeout)
+	longest := max(minimum, p.HTTPReadTimeout, p.GitTimeout, p.HgTimeout)
 	return longest + 1*time.Minute
 }
 
@@ -79,13 +80,9 @@ func (p *parameters) Equal(o *parameters) bool {
 		return false
 	case p.HTTPMaxBytes != o.HTTPMaxBytes:
 		return false
-	case p.GCSTimeout != o.GCSTimeout:
-		return false
 	case p.GitTimeout != o.GitTimeout:
 		return false
 	case p.HgTimeout != o.HgTimeout:
-		return false
-	case p.S3Timeout != o.S3Timeout:
 		return false
 	case p.DecompressionLimitFileCount != o.DecompressionLimitFileCount:
 		return false
@@ -116,7 +113,9 @@ const (
 	umask = fs.ModeSetuid | fs.ModeSetgid
 )
 
-func (p *parameters) client(ctx context.Context) *getter.Client {
+// client returns the go-getter client of p. It knows the http, https, git
+// and hg sources (ADR-0029).
+func (p *parameters) client() *getter.Client {
 	httpGetter := &getter.HttpGetter{
 		Netrc:  true,
 		Client: cleanhttp.DefaultClient(),
@@ -147,29 +146,47 @@ func (p *parameters) client(ctx context.Context) *getter.Client {
 	)
 
 	return &getter.Client{
-		Ctx:             ctx,
-		Src:             p.Source,
-		Dst:             p.Destination,
-		Mode:            p.Mode,
-		Umask:           umask,
-		Insecure:        false,
 		DisableSymlinks: true,
 		Decompressors:   decompressors,
-		Getters: map[string]getter.Getter{
-			"git": &getter.GitGetter{
-				Timeout: p.GitTimeout,
-			},
-			"hg": &getter.HgGetter{
-				Timeout: p.HgTimeout,
-			},
-			"gcs": &getter.GCSGetter{
-				Timeout: p.GCSTimeout,
-			},
-			"s3": &getter.S3Getter{
-				Timeout: p.S3Timeout,
-			},
-			"http":  httpGetter,
-			"https": httpGetter,
+		Getters: []getter.Getter{
+			&getter.GitGetter{Timeout: p.GitTimeout},
+			&getter.HgGetter{Timeout: p.HgTimeout},
+			httpGetter,
 		},
 	}
+}
+
+// request returns the go-getter request that gets src to dst in mode.
+func (p *parameters) request(src, dst string, mode getter.Mode) *getter.Request {
+	return &getter.Request{
+		Src:             src,
+		Dst:             dst,
+		GetMode:         mode,
+		Umask:           umask,
+		DisableSymlinks: true,
+	}
+}
+
+// get downloads the artifact of p to the path that p gives. go-getter v2 copies a
+// subdirectory of the source ("//sub") without the link check of
+// CVE-2025-8959. So get downloads the whole source to a temporary directory
+// in the task directory, and copySubdir copies the subdirectory.
+func (p *parameters) get(ctx context.Context) (err error) {
+	src, subDir := getter.SourceDirSubdir(p.Source)
+	if subDir == "" {
+		_, err = p.client().Get(ctx, p.request(p.Source, p.Destination, p.Mode))
+		return err
+	}
+
+	tmp, err := os.MkdirTemp(p.TaskDir, ".artifact-")
+	if err != nil {
+		return err
+	}
+	defer func() { err = errors.Join(err, os.RemoveAll(tmp)) }()
+
+	download := filepath.Join(tmp, "src")
+	if _, err = p.client().Get(ctx, p.request(src, download, getter.ModeAny)); err != nil {
+		return err
+	}
+	return copySubdir(download, subDir, p.Destination)
 }

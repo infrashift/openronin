@@ -8,7 +8,7 @@ import (
 	"fmt"
 	"testing"
 
-	"github.com/hashicorp/go-getter"
+	getter "github.com/hashicorp/go-getter/v2"
 	"github.com/infrashift/openronin/ci"
 	"github.com/infrashift/openronin/client/testutil"
 	"github.com/infrashift/openronin/nomad/structs"
@@ -94,11 +94,11 @@ func TestUtil_getMode(t *testing.T) {
 
 	cases := []struct {
 		mode string
-		exp  getter.ClientMode
+		exp  getter.Mode
 	}{
-		{mode: structs.GetterModeFile, exp: getter.ClientModeFile},
-		{mode: structs.GetterModeDir, exp: getter.ClientModeDir},
-		{mode: structs.GetterModeAny, exp: getter.ClientModeAny},
+		{mode: structs.GetterModeFile, exp: getter.ModeFile},
+		{mode: structs.GetterModeDir, exp: getter.ModeDir},
+		{mode: structs.GetterModeAny, exp: getter.ModeAny},
 	}
 
 	for _, tc := range cases {

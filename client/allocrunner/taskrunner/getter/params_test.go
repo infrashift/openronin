@@ -4,13 +4,12 @@
 package getter
 
 import (
-	"context"
 	"io"
 	"strings"
 	"testing"
 	"time"
 
-	"github.com/hashicorp/go-getter"
+	getter "github.com/hashicorp/go-getter/v2"
 	"github.com/shoenig/test/must"
 )
 
@@ -18,10 +17,8 @@ const paramsAsJSON = `
 {
   "http_read_timeout": 1000000000,
   "http_max_bytes": 2000,
-  "gcs_timeout": 2000000000,
   "git_timeout": 3000000000,
   "hg_timeout": 4000000000,
-  "s3_timeout": 5000000000,
   "decompression_limit_file_count": 3,
   "decompression_limit_size": 98765,
   "disable_filesystem_isolation": true,
@@ -39,15 +36,13 @@ const paramsAsJSON = `
 var paramsAsStruct = &parameters{
 	HTTPReadTimeout:             1 * time.Second,
 	HTTPMaxBytes:                2000,
-	GCSTimeout:                  2 * time.Second,
 	GitTimeout:                  3 * time.Second,
 	HgTimeout:                   4 * time.Second,
-	S3Timeout:                   5 * time.Second,
 	DecompressionLimitFileCount: 3,
 	DecompressionLimitSize:      98765,
 	DisableFilesystemIsolation:  true,
 
-	Mode:        getter.ClientModeFile,
+	Mode:        getter.ModeFile,
 	Source:      "https://example.com/file.txt",
 	Destination: "local/out.txt",
 	AllocDir:    "/path/to/alloc",
@@ -82,29 +77,29 @@ func TestParameters_deadline(t *testing.T) {
 	t.Run("long", func(t *testing.T) {
 		params := &parameters{
 			HTTPReadTimeout: 1 * time.Hour,
-			GCSTimeout:      2 * time.Hour,
 			GitTimeout:      3 * time.Hour,
 			HgTimeout:       4 * time.Hour,
-			S3Timeout:       5 * time.Hour,
 		}
 		dur := params.deadline()
-		must.Eq(t, 5*time.Hour+1*time.Minute, dur)
+		must.Eq(t, 4*time.Hour+1*time.Minute, dur)
 	})
 }
 
 func TestParameters_client(t *testing.T) {
-	ctx := context.Background()
-	c := paramsAsStruct.client(ctx)
+	c := paramsAsStruct.client()
 	must.NotNil(t, c)
 
 	// security options
-	must.False(t, c.Insecure)
 	must.True(t, c.DisableSymlinks)
-	must.Eq(t, umask, c.Umask)
+	must.Len(t, 3, c.Getters)
 
 	// artifact options
-	must.Eq(t, "https://example.com/file.txt", c.Src)
-	must.Eq(t, "local/out.txt", c.Dst)
+	r := paramsAsStruct.request(paramsAsStruct.Source, paramsAsStruct.Destination, paramsAsStruct.Mode)
+	must.True(t, r.DisableSymlinks)
+	must.Eq(t, umask, r.Umask)
+	must.Eq(t, "https://example.com/file.txt", r.Src)
+	must.Eq(t, "local/out.txt", r.Dst)
+	must.Eq(t, getter.ModeFile, r.GetMode)
 
 	// decompression limits
 	const fileCountLimit = 3

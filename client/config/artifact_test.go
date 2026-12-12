@@ -28,10 +28,8 @@ func TestArtifactConfigFromAgent(t *testing.T) {
 			exp: &ArtifactConfig{
 				HTTPReadTimeout:             30 * time.Minute,
 				HTTPMaxBytes:                100_000_000_000,
-				GCSTimeout:                  30 * time.Minute,
 				GitTimeout:                  30 * time.Minute,
 				HgTimeout:                   30 * time.Minute,
-				S3Timeout:                   30 * time.Minute,
 				DecompressionLimitFileCount: 4096,
 				DecompressionLimitSize:      100_000_000_000,
 			},
@@ -41,10 +39,8 @@ func TestArtifactConfigFromAgent(t *testing.T) {
 			config: &config.ArtifactConfig{
 				HTTPReadTimeout: pointer.Of("invalid"),
 				HTTPMaxSize:     pointer.Of("100GB"),
-				GCSTimeout:      pointer.Of("30m"),
 				GitTimeout:      pointer.Of("30m"),
 				HgTimeout:       pointer.Of("30m"),
-				S3Timeout:       pointer.Of("30m"),
 			},
 			expErr: "error parsing HTTPReadTimeout",
 		},
@@ -53,34 +49,18 @@ func TestArtifactConfigFromAgent(t *testing.T) {
 			config: &config.ArtifactConfig{
 				HTTPReadTimeout: pointer.Of("30m"),
 				HTTPMaxSize:     pointer.Of("invalid"),
-				GCSTimeout:      pointer.Of("30m"),
 				GitTimeout:      pointer.Of("30m"),
 				HgTimeout:       pointer.Of("30m"),
-				S3Timeout:       pointer.Of("30m"),
 			},
 			expErr: "error parsing HTTPMaxSize",
-		},
-		{
-			name: "invalid gcs timeout",
-			config: &config.ArtifactConfig{
-				HTTPReadTimeout: pointer.Of("30m"),
-				HTTPMaxSize:     pointer.Of("100GB"),
-				GCSTimeout:      pointer.Of("invalid"),
-				GitTimeout:      pointer.Of("30m"),
-				HgTimeout:       pointer.Of("30m"),
-				S3Timeout:       pointer.Of("30m"),
-			},
-			expErr: "error parsing GCSTimeout",
 		},
 		{
 			name: "invalid git timeout",
 			config: &config.ArtifactConfig{
 				HTTPReadTimeout: pointer.Of("30m"),
 				HTTPMaxSize:     pointer.Of("100GB"),
-				GCSTimeout:      pointer.Of("30m"),
 				GitTimeout:      pointer.Of("invalid"),
 				HgTimeout:       pointer.Of("30m"),
-				S3Timeout:       pointer.Of("30m"),
 			},
 			expErr: "error parsing GitTimeout",
 		},
@@ -89,24 +69,10 @@ func TestArtifactConfigFromAgent(t *testing.T) {
 			config: &config.ArtifactConfig{
 				HTTPReadTimeout: pointer.Of("30m"),
 				HTTPMaxSize:     pointer.Of("100GB"),
-				GCSTimeout:      pointer.Of("30m"),
 				GitTimeout:      pointer.Of("30m"),
 				HgTimeout:       pointer.Of("invalid"),
-				S3Timeout:       pointer.Of("30m"),
 			},
 			expErr: "error parsing HgTimeout",
-		},
-		{
-			name: "invalid s3 timeout",
-			config: &config.ArtifactConfig{
-				HTTPReadTimeout: pointer.Of("30m"),
-				HTTPMaxSize:     pointer.Of("100GB"),
-				GCSTimeout:      pointer.Of("30m"),
-				GitTimeout:      pointer.Of("30m"),
-				HgTimeout:       pointer.Of("30m"),
-				S3Timeout:       pointer.Of("invalid"),
-			},
-			expErr: "error parsing S3Timeout",
 		},
 	}
 
@@ -131,10 +97,8 @@ func TestArtifactConfig_Copy(t *testing.T) {
 	ac := &ArtifactConfig{
 		HTTPReadTimeout:            time.Minute,
 		HTTPMaxBytes:               1000,
-		GCSTimeout:                 2 * time.Minute,
 		GitTimeout:                 time.Second,
 		HgTimeout:                  time.Hour,
-		S3Timeout:                  5 * time.Minute,
 		DisableFilesystemIsolation: true,
 		SetEnvironmentVariables:    "FOO,BAR",
 	}
@@ -146,20 +110,16 @@ func TestArtifactConfig_Copy(t *testing.T) {
 	// modify copy and make sure original doesn't change.
 	configCopy.HTTPReadTimeout = 5 * time.Minute
 	configCopy.HTTPMaxBytes = 2000
-	configCopy.GCSTimeout = 5 * time.Second
 	configCopy.GitTimeout = 3 * time.Second
 	configCopy.HgTimeout = 2 * time.Hour
-	configCopy.S3Timeout = 10 * time.Minute
 	configCopy.DisableFilesystemIsolation = false
 	configCopy.SetEnvironmentVariables = "BAZ"
 
 	must.Eq(t, &ArtifactConfig{
 		HTTPReadTimeout:            time.Minute,
 		HTTPMaxBytes:               1000,
-		GCSTimeout:                 2 * time.Minute,
 		GitTimeout:                 time.Second,
 		HgTimeout:                  time.Hour,
-		S3Timeout:                  5 * time.Minute,
 		DisableFilesystemIsolation: true,
 		SetEnvironmentVariables:    "FOO,BAR",
 	}, ac)

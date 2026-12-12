@@ -62,6 +62,8 @@ change it.
 
 ### Changed
 
+- Task artifacts and the CLI use go-getter v2 (ADR-0029). The artifact
+  sources are http, https, git and hg. The CLI also reads local job files.
 - OpenRonin uses runc 1.6.0 and the `opencontainers/cgroups` module in place of
   runc 1.1.12 for the `exec` driver and the task cgroups.
 - The `exec` driver finds the task user in `etc/passwd` and `etc/group` of the
@@ -173,6 +175,9 @@ change it.
 
 ### Removed
 
+- The `s3::` and `gcs::` artifact sources and the `gcs_timeout` and
+  `s3_timeout` settings of the `artifact` block. A configuration with these
+  settings does not load. Use an https URL in place of an S3 or GCS source.
 - OpenRonin does not release `.deb`, `.rpm` or zip packages, or a container
   image (ADR-0025). The HashiCorp release files in `.release/` (the package
   scripts, the packaged configuration and the systemd unit), the `Dockerfile`
@@ -383,6 +388,11 @@ change it.
 
 ### Security
 
+- Fix CVE-2025-8959: an artifact subdirectory (`//sub`) that is a link to a
+  directory out of the download stops the download. OpenRonin copies the
+  subdirectory itself, because go-getter v2 does not have the fix.
+- The go-getter v2 upgrade closes CVE-2024-3817, CVE-2024-6257,
+  CVE-2026-4660, CVE-2026-88922 and CVE-2026-19585.
 - A template does not write or read through a symbolic link that goes out of
   the task directory or the alloc directory (CVE-2024-1329). This applies when
   the template sandbox is on, which is the default.
