@@ -18,7 +18,7 @@ import (
 	"github.com/shoenig/test/must"
 )
 
-const helperEnv = "NOMAD_TEST_SIGPIPE_HELPER"
+const helperEnv = "RONIN_TEST_SIGPIPE_HELPER"
 
 // TestHelperProcess is not a test. The other tests run the test binary with
 // this function as a helper process.

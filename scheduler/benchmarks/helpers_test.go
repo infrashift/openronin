@@ -22,18 +22,18 @@ import (
 // NewBenchmarkingHarness creates a starting test harness with state
 // store. The starting contents of the state store depends on which
 // env var is set:
-// - NOMAD_BENCHMARK_DATADIR: path to data directory
-// - NOMAD_BENCHMARK_SNAPSHOT: path to raft snapshot
+// - RONIN_BENCHMARK_DATADIR: path to data directory
+// - RONIN_BENCHMARK_SNAPSHOT: path to raft snapshot
 // - neither: empty starting state
 func NewBenchmarkingHarness(t testing.TB) *scheduler.Harness {
 	// create the Harness and starting state.
-	datadir := os.Getenv("NOMAD_BENCHMARK_DATADIR")
+	datadir := os.Getenv("RONIN_BENCHMARK_DATADIR")
 	if datadir != "" {
 		h, err := NewHarnessFromDataDir(t, datadir)
 		require.NoError(t, err)
 		return h
 	} else {
-		snapshotPath := os.Getenv("NOMAD_BENCHMARK_SNAPSHOT")
+		snapshotPath := os.Getenv("RONIN_BENCHMARK_SNAPSHOT")
 		if snapshotPath != "" {
 			h, err := NewHarnessFromSnapshot(t, snapshotPath)
 			require.NoError(t, err)

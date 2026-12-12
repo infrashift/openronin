@@ -29,7 +29,9 @@ import (
 )
 
 const (
-	EnvoyBootstrapPath = "${NOMAD_SECRETS_DIR}/envoy_bootstrap.json"
+	// EnvoyBootstrapPath is the path of the Envoy bootstrap file in the
+	// secrets directory of a task.
+	EnvoyBootstrapPath = "${RONIN_SECRETS_DIR}/envoy_bootstrap.json"
 
 	ServiceCheckHTTP   = "http"
 	ServiceCheckTCP    = "tcp"

@@ -246,8 +246,8 @@ func TestScript_TaskEnvInterpolation(t *testing.T) {
 	alloc := mock.ConnectAlloc()
 	task := alloc.Job.TaskGroups[0].Tasks[0]
 
-	task.Services[0].Name = "${NOMAD_JOB_NAME}-${TASK}-${SVC_NAME}"
-	task.Services[0].Checks[0].Name = "${NOMAD_JOB_NAME}-${SVC_NAME}-check"
+	task.Services[0].Name = "${RONIN_JOB_NAME}-${TASK}-${SVC_NAME}"
+	task.Services[0].Checks[0].Name = "${RONIN_JOB_NAME}-${SVC_NAME}-check"
 	alloc.Job.Canonicalize() // need to re-canonicalize b/c the mock already did it
 
 	env := taskenv.NewBuilder(mock.Node(), alloc, task, "global").SetHookEnv(

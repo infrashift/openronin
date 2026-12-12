@@ -99,7 +99,7 @@ func TestEnvoyVersionHook_tweakImage(t *testing.T) {
 	})
 
 	t.Run("custom image", func(t *testing.T) {
-		custom := "custom-${NOMAD_envoy_version}/envoy:${NOMAD_envoy_version}"
+		custom := "custom-${RONIN_envoy_version}/envoy:${RONIN_envoy_version}"
 		result, err := (*envoyVersionHook)(nil).tweakImage(custom, map[string][]string{
 			"envoy": {"1.15.0", "1.14.4", "1.13.4", "1.12.6"},
 		})
@@ -202,7 +202,7 @@ func TestEnvoyVersionHook_skip(t *testing.T) {
 				Driver: "docker",
 				Kind:   structs.NewTaskKind(structs.ConnectProxyPrefix, "task"),
 				Config: map[string]interface{}{
-					"image": "custom/envoy:v${NOMAD_envoy_version}",
+					"image": "custom/envoy:v${RONIN_envoy_version}",
 				},
 			},
 		})
@@ -272,7 +272,7 @@ func TestTaskRunner_EnvoyVersionHook_Prestart_custom(t *testing.T) {
 	alloc := mock.ConnectAlloc()
 	alloc.Job.TaskGroups[0].Tasks[0] = mock.ConnectSidecarTask()
 	alloc.Job.TaskGroups[0].Tasks[0].Driver = "podman"
-	alloc.Job.TaskGroups[0].Tasks[0].Config["image"] = "custom-${NOMAD_envoy_version}:latest"
+	alloc.Job.TaskGroups[0].Tasks[0].Config["image"] = "custom-${RONIN_envoy_version}:latest"
 	allocDir, cleanupDir := allocdir.TestAllocDir(t, logger, "EnvoyVersionHook", alloc.ID)
 	defer cleanupDir()
 

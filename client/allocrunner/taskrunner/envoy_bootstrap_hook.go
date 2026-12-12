@@ -106,8 +106,8 @@ func newEnvoyBootstrapHookConfig(alloc *structs.Allocation, consul *config.Consu
 const (
 	envoyBaseAdminPort      = 19000 // Consul default (bridge only)
 	envoyBaseReadyPort      = 19100 // Consul default (bridge only)
-	envoyAdminBindEnvPrefix = "NOMAD_ENVOY_ADMIN_ADDR_"
-	envoyReadyBindEnvPrefix = "NOMAD_ENVOY_READY_ADDR_"
+	envoyAdminBindEnvPrefix = "RONIN_ENVOY_ADMIN_ADDR_"
+	envoyReadyBindEnvPrefix = "RONIN_ENVOY_READY_ADDR_"
 )
 
 const (

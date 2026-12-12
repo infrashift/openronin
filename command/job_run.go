@@ -53,7 +53,7 @@ Alias: nomad run
   exit code will be 2. Any other errors, including client connection
   issues or internal errors, are indicated by exit code 1.
 
-  If the job has specified the region, the -region flag and NOMAD_REGION
+  If the job has specified the region, the -region flag and RONIN_REGION
   environment variable are overridden and the job's region is used.
 
   The run command will set the consul_token of the job based on the following

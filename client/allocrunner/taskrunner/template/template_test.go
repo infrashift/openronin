@@ -43,7 +43,7 @@ import (
 
 const (
 	// TestTaskName is the name of the injected task. It should appear in the
-	// environment variable $NOMAD_TASK_NAME
+	// environment variable $RONIN_TASK_NAME
 	TestTaskName = "test-task"
 )
 
@@ -459,7 +459,7 @@ func TestTaskTemplateManager_HostPath(t *testing.T) {
 	task.Name = TestTaskName
 	task.Meta = map[string]string{"ESCAPE": "../"}
 
-	template.SourcePath = "${NOMAD_META_ESCAPE}${NOMAD_META_ESCAPE}${NOMAD_META_ESCAPE}${NOMAD_META_ESCAPE}${NOMAD_META_ESCAPE}${NOMAD_META_ESCAPE}" + file
+	template.SourcePath = "${RONIN_META_ESCAPE}${RONIN_META_ESCAPE}${RONIN_META_ESCAPE}${RONIN_META_ESCAPE}${RONIN_META_ESCAPE}${RONIN_META_ESCAPE}" + file
 	harness = newTestHarness(t, []*structs.Template{template}, false, false)
 	harness.envBuilder = taskenv.NewBuilder(harness.node, a, task, "global")
 	err = harness.startWithErr()
@@ -563,7 +563,7 @@ func TestTaskTemplateManager_Permissions(t *testing.T) {
 func TestTaskTemplateManager_Unblock_Static_NomadEnv(t *testing.T) {
 	ci.Parallel(t)
 	// Make a template that will render immediately
-	content := `Hello Nomad Task: {{env "NOMAD_TASK_NAME"}}`
+	content := `Hello Nomad Task: {{env "RONIN_TASK_NAME"}}`
 	expected := fmt.Sprintf("Hello Nomad Task: %s", TestTaskName)
 	file := "my.tmpl"
 	template := &structs.Template{
@@ -1507,13 +1507,13 @@ COMMON={{key "common"}}
 // are to be treated the same as not found environment variables.
 func TestTaskTemplateManager_FiltersEnvVars(t *testing.T) {
 
-	t.Setenv("NOMAD_TASK_NAME", "should be overridden by task")
+	t.Setenv("RONIN_TASK_NAME", "should be overridden by task")
 
 	testenv := "TESTENV_" + strings.ReplaceAll(uuid.Generate(), "-", "")
 	t.Setenv(testenv, "MY_TEST_VALUE")
 
 	// Make a template that will render immediately
-	content := `Hello Nomad Task: {{env "NOMAD_TASK_NAME"}}
+	content := `Hello Nomad Task: {{env "RONIN_TASK_NAME"}}
 TEST_ENV: {{ env "` + testenv + `" }}
 TEST_ENV_NOT_FOUND: {{env "` + testenv + `_NOTFOUND" }}`
 	expected := fmt.Sprintf("Hello Nomad Task: %s\nTEST_ENV: \nTEST_ENV_NOT_FOUND: ", TestTaskName)
@@ -1635,15 +1635,15 @@ func TestTaskTemplateManager_Env_InterpolatedDest(t *testing.T) {
 	templates := []*structs.Template{
 		{
 			EmbeddedTmpl: "FOO=bar\n",
-			DestPath:     "${NOMAD_META_path}.env",
+			DestPath:     "${RONIN_META_path}.env",
 			Envvars:      true,
 		},
 	}
 
 	// Build the env
 	taskEnv := taskenv.NewTaskEnv(
-		map[string]string{"NOMAD_META_path": "exists"},
-		map[string]string{"NOMAD_META_path": "exists"},
+		map[string]string{"RONIN_META_path": "exists"},
+		map[string]string{"RONIN_META_path": "exists"},
 		map[string]string{},
 		map[string]string{},
 		d, "")
@@ -1936,8 +1936,8 @@ func TestTaskTemplateManager_Escapes(t *testing.T) {
 					EnvBuilder:   containerEnv(),
 					Templates: []*structs.Template{
 						{
-							SourcePath: "${NOMAD_TASK_DIR}/src",
-							DestPath:   "${NOMAD_SECRETS_DIR}/dst",
+							SourcePath: "${RONIN_TASK_DIR}/src",
+							DestPath:   "${RONIN_SECRETS_DIR}/dst",
 						},
 					},
 				}
@@ -1955,7 +1955,7 @@ func TestTaskTemplateManager_Escapes(t *testing.T) {
 					Templates: []*structs.Template{
 						{
 							SourcePath: "/etc/src_escapes",
-							DestPath:   "${NOMAD_SECRETS_DIR}/dst",
+							DestPath:   "${RONIN_SECRETS_DIR}/dst",
 						},
 					},
 				}
@@ -1974,7 +1974,7 @@ func TestTaskTemplateManager_Escapes(t *testing.T) {
 					Templates: []*structs.Template{
 						{
 							SourcePath: "/etc/src_escapes_ok",
-							DestPath:   "${NOMAD_SECRETS_DIR}/dst",
+							DestPath:   "${RONIN_SECRETS_DIR}/dst",
 						},
 					},
 				}
@@ -1991,7 +1991,7 @@ func TestTaskTemplateManager_Escapes(t *testing.T) {
 					EnvBuilder:   containerEnv(),
 					Templates: []*structs.Template{
 						{
-							SourcePath: "${NOMAD_TASK_DIR}/src",
+							SourcePath: "${RONIN_TASK_DIR}/src",
 							DestPath:   "/etc/absolutely_relative",
 						},
 					},
@@ -2009,7 +2009,7 @@ func TestTaskTemplateManager_Escapes(t *testing.T) {
 					EnvBuilder:   containerEnv(),
 					Templates: []*structs.Template{
 						{
-							SourcePath: "${NOMAD_TASK_DIR}/src",
+							SourcePath: "${RONIN_TASK_DIR}/src",
 							DestPath:   "../escapes",
 						},
 					},
@@ -2028,7 +2028,7 @@ func TestTaskTemplateManager_Escapes(t *testing.T) {
 					EnvBuilder:   containerEnv(),
 					Templates: []*structs.Template{
 						{
-							SourcePath: "${NOMAD_TASK_DIR}/src",
+							SourcePath: "${RONIN_TASK_DIR}/src",
 							DestPath:   "../escapes",
 						},
 					},
@@ -2049,8 +2049,8 @@ func TestTaskTemplateManager_Escapes(t *testing.T) {
 					EnvBuilder:   rawExecEnv(),
 					Templates: []*structs.Template{
 						{
-							SourcePath: "${NOMAD_TASK_DIR}/src",
-							DestPath:   "${NOMAD_SECRETS_DIR}/dst",
+							SourcePath: "${RONIN_TASK_DIR}/src",
+							DestPath:   "${RONIN_SECRETS_DIR}/dst",
 						},
 					},
 				}
@@ -2068,7 +2068,7 @@ func TestTaskTemplateManager_Escapes(t *testing.T) {
 					Templates: []*structs.Template{
 						{
 							SourcePath: "/etc/src_escapes",
-							DestPath:   "${NOMAD_SECRETS_DIR}/dst",
+							DestPath:   "${RONIN_SECRETS_DIR}/dst",
 						},
 					},
 				}
@@ -2084,7 +2084,7 @@ func TestTaskTemplateManager_Escapes(t *testing.T) {
 					EnvBuilder:   rawExecEnv(),
 					Templates: []*structs.Template{
 						{
-							SourcePath: "${NOMAD_TASK_DIR}/src",
+							SourcePath: "${RONIN_TASK_DIR}/src",
 							DestPath:   "/etc/absolutely_relative",
 						},
 					},

@@ -19,7 +19,7 @@ import (
 )
 
 func TestMain(m *testing.M) {
-	if os.Getenv("NOMAD_ENV_TEST") != "1" {
+	if os.Getenv("RONIN_ENV_TEST") != "1" {
 		os.Exit(m.Run())
 	}
 
@@ -153,7 +153,7 @@ func TestConsulConfig_Exec(t *testing.T) {
 
 	cmd := exec.Command(self)
 	cmd.Env = []string{
-		"NOMAD_ENV_TEST=1",
+		"RONIN_ENV_TEST=1",
 		"CONSUL_CACERT=cacert",
 		"CONSUL_HTTP_ADDR=addr",
 		"CONSUL_HTTP_SSL=1",

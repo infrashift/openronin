@@ -59,3 +59,5 @@ allowlist: fingerprints: "whac1:7dd903cb01314ffc2e065d58e9963fbe4f396b2451ca8e4b
 allowlist: fingerprints: "whac1:dee3735b15c176b89f962fbf7733a8ffee609b431494b7e2f51288d8138f0b15": "Field name, not a value, in nomad/replication_delete.go: the line gives the configured replication token (s.ReplicationToken()) to QueryOptions.AuthToken."
 
 allowlist: fingerprints: "whac1:39830a3543f8d198a2571bceef0cd59d6597ae4246ed7f0662834262caf81873": "Constant name, not a value, in nomad/replication_filtered_test.go: the line uses structs.AnonymousACLToken, the built-in anonymous token, in a test case."
+
+allowlist: fingerprints: "whac1:ff7ae52dd2d63cf640ebcb3002d4ec080460c3205b8bc1d84dbfbc6867369820": "Name, not a value, in client/taskenv/env.go:36: SecretsDir is the name of the environment variable RONIN_SECRETS_DIR. The Phase 3 rename changed the line."

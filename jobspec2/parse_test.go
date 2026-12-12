@@ -107,8 +107,8 @@ job "example" {
 			Path: "input.hcl",
 			Body: []byte(hcl),
 			Envs: []string{
-				"NOMAD_VAR_dc_var=set_dc",
-				"NOMAD_VAR_region_var=set_region",
+				"RONIN_VAR_dc_var=set_dc",
+				"RONIN_VAR_region_var=set_region",
 			},
 			AllowFS: true,
 		})

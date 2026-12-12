@@ -58,7 +58,7 @@ Alias: nomad plan
   A structured diff between the local and remote job is displayed to
   give insight into what the scheduler will attempt to do and why.
 
-  If the job has specified the region, the -region flag and NOMAD_REGION
+  If the job has specified the region, the -region flag and RONIN_REGION
   environment variable are overridden and the job's region is used.
 
   Plan will return one of the following exit codes:

@@ -493,7 +493,7 @@ func looksLikeSentences(s string) bool {
 
 // Prefix your environment variables with VarEnvPrefix so that Packer can see
 // them.
-const VarEnvPrefix = "NOMAD_VAR_"
+const VarEnvPrefix = "RONIN_VAR_"
 
 func (c *jobConfig) collectInputVariableValues(env []string, files []*hcl.File, argv map[string]string) hcl.Diagnostics {
 	var diags hcl.Diagnostics

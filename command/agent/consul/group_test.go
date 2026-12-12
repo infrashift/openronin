@@ -73,7 +73,7 @@ func TestConsul_Connect(t *testing.T) {
 			Name:      "testconnect",
 			PortLabel: "9999",
 			Meta: map[string]string{
-				"alloc_id": "${NOMAD_ALLOC_ID}",
+				"alloc_id": "${RONIN_ALLOC_ID}",
 			},
 			Connect: &structs.ConsulConnect{
 				SidecarService: &structs.ConsulSidecarService{

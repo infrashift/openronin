@@ -55,6 +55,10 @@ change it.
 
 ### Changed
 
+- Each `NOMAD_*` environment variable is now `RONIN_*` (ADR-0028). This
+  applies to the command line, for example `RONIN_ADDR` and `RONIN_TOKEN`. It
+  also applies to the task environment, for example `RONIN_ALLOC_DIR`, to
+  `${RONIN_envoy_version}` and to the `RONIN_VAR_*` job variables.
 - The binary of the agent and the command line is `ronin`. The tests look for
   `ronin`, not `nomad` (ADR-0028).
 - The Go module path is `github.com/infrashift/openronin`. The `api` module is

@@ -88,7 +88,7 @@ func TestVolumeHook_Interpolation(t *testing.T) {
 		},
 		{
 			Volume:          "foo",
-			Destination:     "/bar-${NOMAD_JOB_NAME}",
+			Destination:     "/bar-${RONIN_JOB_NAME}",
 			ReadOnly:        false,
 			PropagationMode: "bidirectional",
 		},

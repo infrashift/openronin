@@ -105,7 +105,7 @@ func testTaskRunnerConfig(t *testing.T, alloc *structs.Allocation, taskName stri
 	// skip or fail without root. The other tests run without it.
 	makeCgroup := cgutil.UseV2 && os.Geteuid() == 0
 	if makeCgroup {
-		if err := os.MkdirAll(cgroup, 0755); err != nil {
+		if err := os.MkdirAll(cgroup, 0o750); err != nil {
 			t.Fatalf("failed to setup v2 cgroup for test: %v:", err)
 		}
 	}
@@ -262,9 +262,9 @@ func TestTaskRunner_Stop_ExitCode(t *testing.T) {
 		"args":    []string{"1000"},
 	}
 	task.Env = map[string]string{
-		"NOMAD_PARENT_CGROUP": "nomad.slice",
-		"NOMAD_ALLOC_ID":      alloc.ID,
-		"NOMAD_TASK_NAME":     task.Name,
+		"RONIN_PARENT_CGROUP": "nomad.slice",
+		"RONIN_ALLOC_ID":      alloc.ID,
+		"RONIN_TASK_NAME":     task.Name,
 	}
 
 	conf, cleanup := testTaskRunnerConfig(t, alloc, task.Name)
@@ -298,7 +298,6 @@ func TestTaskRunner_Stop_ExitCode(t *testing.T) {
 
 	require.Equal(t, 143, exitEvent.ExitCode)
 	require.Equal(t, 15, exitEvent.Signal)
-
 }
 
 // TestTaskRunner_Restore_Running asserts restoring a running task does not
@@ -448,9 +447,9 @@ func setupRestoreFailureTest(t *testing.T, alloc *structs.Allocation) (*TaskRunn
 		"args":    []string{"30"},
 	}
 	task.Env = map[string]string{
-		"NOMAD_PARENT_CGROUP": "nomad.slice",
-		"NOMAD_ALLOC_ID":      alloc.ID,
-		"NOMAD_TASK_NAME":     task.Name,
+		"RONIN_PARENT_CGROUP": "nomad.slice",
+		"RONIN_ALLOC_ID":      alloc.ID,
+		"RONIN_TASK_NAME":     task.Name,
 	}
 	conf, cleanup1 := testTaskRunnerConfig(t, alloc, task.Name)
 	conf.StateDB = cstate.NewMemDB(conf.Logger) // "persist" state between runs
@@ -601,9 +600,9 @@ func TestTaskRunner_Restore_System(t *testing.T) {
 		"args":    []string{"30"},
 	}
 	task.Env = map[string]string{
-		"NOMAD_PARENT_CGROUP": "nomad.slice",
-		"NOMAD_ALLOC_ID":      alloc.ID,
-		"NOMAD_TASK_NAME":     task.Name,
+		"RONIN_PARENT_CGROUP": "nomad.slice",
+		"RONIN_ALLOC_ID":      alloc.ID,
+		"RONIN_TASK_NAME":     task.Name,
 	}
 	conf, cleanup := testTaskRunnerConfig(t, alloc, task.Name)
 	defer cleanup()
@@ -738,7 +737,7 @@ func TestTaskRunner_TaskEnv_Interpolated(t *testing.T) {
 	// Use interpolation from both node attributes and meta vars
 	task.Config = map[string]interface{}{
 		"run_for":       "1ms",
-		"stdout_string": `${node.region} ${NOMAD_META_foo} ${NOMAD_META_common_user}`,
+		"stdout_string": `${node.region} ${RONIN_META_foo} ${RONIN_META_common_user}`,
 	}
 
 	tr, conf, cleanup := runTestTaskRunner(t, alloc, task.Name)
@@ -769,16 +768,17 @@ func TestTaskRunner_TaskEnv_None(t *testing.T) {
 	task.Driver = "raw_exec"
 	task.Config = map[string]interface{}{
 		"command": "sh",
-		"args": []string{"-c", "echo $NOMAD_ALLOC_DIR; " +
-			"echo $NOMAD_TASK_DIR; " +
-			"echo $NOMAD_SECRETS_DIR; " +
-			"echo $PATH",
+		"args": []string{
+			"-c", "echo $RONIN_ALLOC_DIR; " +
+				"echo $RONIN_TASK_DIR; " +
+				"echo $RONIN_SECRETS_DIR; " +
+				"echo $PATH",
 		},
 	}
 	task.Env = map[string]string{
-		"NOMAD_PARENT_CGROUP": "nomad.slice",
-		"NOMAD_ALLOC_ID":      alloc.ID,
-		"NOMAD_TASK_NAME":     task.Name,
+		"RONIN_PARENT_CGROUP": "nomad.slice",
+		"RONIN_ALLOC_ID":      alloc.ID,
+		"RONIN_TASK_NAME":     task.Name,
 	}
 	tr, conf, cleanup := runTestTaskRunner(t, alloc, task.Name)
 	defer cleanup()
@@ -1504,7 +1504,6 @@ func TestTaskRunner_DeriveSIToken_Retry(t *testing.T) {
 	deriveCount := 0
 	deriveFn := func(*structs.Allocation, []string) (map[string]string, error) {
 		if deriveCount > 0 {
-
 			return map[string]string{task.Name: token}, nil
 		}
 		deriveCount++
@@ -1863,9 +1862,9 @@ func TestTaskRunner_Download_RawExec(t *testing.T) {
 		"command": "noop.sh",
 	}
 	task.Env = map[string]string{
-		"NOMAD_PARENT_CGROUP": "nomad.slice",
-		"NOMAD_ALLOC_ID":      alloc.ID,
-		"NOMAD_TASK_NAME":     task.Name,
+		"RONIN_PARENT_CGROUP": "nomad.slice",
+		"RONIN_ALLOC_ID":      alloc.ID,
+		"RONIN_TASK_NAME":     task.Name,
 	}
 	task.Artifacts = []*structs.TaskArtifact{
 		{
@@ -2075,7 +2074,6 @@ func TestTaskRunner_DriverNetwork(t *testing.T) {
 			default:
 				return false, fmt.Errorf("unexpected service: %q", s.Service)
 			}
-
 		}
 
 		checks := consulAgent.CheckRegs()
@@ -2311,7 +2309,6 @@ func TestTaskRunner_Template_BlockingPreStart(t *testing.T) {
 		}
 
 		return false, fmt.Errorf("no missing vault secret template event yet: %#v", ts.Events)
-
 	}, func(err error) {
 		require.NoError(t, err)
 	})
@@ -2410,7 +2407,6 @@ func TestTaskRunner_Template_NewVaultToken(t *testing.T) {
 	}, func(err error) {
 		require.NoError(t, err)
 	})
-
 }
 
 // TestTaskRunner_VaultManager_Restart asserts that the alloc is restarted when the alloc
@@ -2547,7 +2543,6 @@ func TestTaskRunner_VaultManager_Signal(t *testing.T) {
 	}, func(err error) {
 		require.NoError(t, err)
 	})
-
 }
 
 // TestTaskRunner_UnregisterConsul_Retries asserts a task is unregistered from
@@ -2682,7 +2677,7 @@ func TestTaskRunner_IdentityHook_Enabled(t *testing.T) {
 
 	// Assert the token is built into the task env
 	taskEnv := tr.envBuilder.Build()
-	must.Eq(t, "foo", taskEnv.EnvMap["NOMAD_TOKEN"])
+	must.Eq(t, "foo", taskEnv.EnvMap["RONIN_TOKEN"])
 }
 
 // TestTaskRunner_IdentityHook_Disabled asserts that the identity hook does not
@@ -2710,5 +2705,5 @@ func TestTaskRunner_IdentityHook_Disabled(t *testing.T) {
 
 	// Assert the token is built into the task env
 	taskEnv := tr.envBuilder.Build()
-	must.MapNotContainsKey(t, taskEnv.EnvMap, "NOMAD_TOKEN")
+	must.MapNotContainsKey(t, taskEnv.EnvMap, "RONIN_TOKEN")
 }

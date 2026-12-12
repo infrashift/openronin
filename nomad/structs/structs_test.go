@@ -3386,7 +3386,7 @@ func TestInvalidServiceCheck(t *testing.T) {
 	}
 
 	s = Service{
-		Name:      "my-service-${NOMAD_META_FOO}",
+		Name:      "my-service-${RONIN_META_FOO}",
 		Provider:  "consul",
 		PortLabel: "bar",
 	}
@@ -3395,7 +3395,7 @@ func TestInvalidServiceCheck(t *testing.T) {
 	}
 
 	s = Service{
-		Name:      "my_service-${NOMAD_META_FOO}",
+		Name:      "my_service-${RONIN_META_FOO}",
 		Provider:  "consul",
 		PortLabel: "bar",
 	}

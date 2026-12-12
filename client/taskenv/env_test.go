@@ -32,9 +32,9 @@ const (
 	nodeClass = "test class"
 
 	// Environment variable values that tests can rely on
-	envOneKey = "NOMAD_IP"
+	envOneKey = "RONIN_IP"
 	envOneVal = "127.0.0.1"
-	envTwoKey = "NOMAD_PORT_WEB"
+	envTwoKey = "RONIN_PORT_WEB"
 	envTwoVal = ":80"
 )
 
@@ -178,52 +178,52 @@ func TestEnvironment_AsList(t *testing.T) {
 	act := env.Build().List()
 	exp := []string{
 		"taskEnvKey=taskEnvVal",
-		"NOMAD_ADDR_http=127.0.0.1:80",
-		"NOMAD_HOST_ADDR_http=127.0.0.1:80",
-		"NOMAD_PORT_http=80",
-		"NOMAD_ALLOC_PORT_http=80",
-		"NOMAD_IP_http=127.0.0.1",
-		"NOMAD_HOST_IP_http=127.0.0.1",
-		"NOMAD_HOST_PORT_http=80",
-		"NOMAD_ADDR_https=127.0.0.1:8080",
-		"NOMAD_HOST_ADDR_https=127.0.0.1:8080",
-		"NOMAD_PORT_https=443",
-		"NOMAD_ALLOC_PORT_https=443",
-		"NOMAD_IP_https=127.0.0.1",
-		"NOMAD_HOST_IP_https=127.0.0.1",
-		"NOMAD_HOST_PORT_https=8080",
-		"NOMAD_ADDR_ipv6=[fd12:3456:789a:1::1]:2222",
-		"NOMAD_HOST_ADDR_ipv6=[fd12:3456:789a:1::1]:2222",
-		"NOMAD_PORT_ipv6=2222",
-		"NOMAD_ALLOC_PORT_ipv6=2222",
-		"NOMAD_IP_ipv6=fd12:3456:789a:1::1",
-		"NOMAD_HOST_IP_ipv6=fd12:3456:789a:1::1",
-		"NOMAD_HOST_PORT_ipv6=2222",
-		"NOMAD_TASK_NAME=web",
-		"NOMAD_GROUP_NAME=web",
-		"NOMAD_CPU_LIMIT=500",
-		"NOMAD_CPU_CORES=0,5-7",
-		"NOMAD_DC=dc1",
-		"NOMAD_NAMESPACE=not-default",
-		"NOMAD_REGION=global",
-		"NOMAD_MEMORY_LIMIT=256",
-		"NOMAD_MEMORY_MAX_LIMIT=512",
-		"NOMAD_META_ELB_CHECK_INTERVAL=30s",
-		"NOMAD_META_ELB_CHECK_MIN=3",
-		"NOMAD_META_ELB_CHECK_TYPE=http",
-		"NOMAD_META_FOO=bar",
-		"NOMAD_META_OWNER=armon",
-		"NOMAD_META_elb_check_interval=30s",
-		"NOMAD_META_elb_check_min=3",
-		"NOMAD_META_elb_check_type=http",
-		"NOMAD_META_foo=bar",
-		"NOMAD_META_owner=armon",
-		fmt.Sprintf("NOMAD_JOB_ID=%s", a.Job.ID),
-		"NOMAD_JOB_NAME=my-job",
-		fmt.Sprintf("NOMAD_JOB_PARENT_ID=%s", a.Job.ParentID),
-		fmt.Sprintf("NOMAD_ALLOC_ID=%s", a.ID),
-		fmt.Sprintf("NOMAD_SHORT_ALLOC_ID=%s", a.ID[:8]),
-		"NOMAD_ALLOC_INDEX=0",
+		"RONIN_ADDR_http=127.0.0.1:80",
+		"RONIN_HOST_ADDR_http=127.0.0.1:80",
+		"RONIN_PORT_http=80",
+		"RONIN_ALLOC_PORT_http=80",
+		"RONIN_IP_http=127.0.0.1",
+		"RONIN_HOST_IP_http=127.0.0.1",
+		"RONIN_HOST_PORT_http=80",
+		"RONIN_ADDR_https=127.0.0.1:8080",
+		"RONIN_HOST_ADDR_https=127.0.0.1:8080",
+		"RONIN_PORT_https=443",
+		"RONIN_ALLOC_PORT_https=443",
+		"RONIN_IP_https=127.0.0.1",
+		"RONIN_HOST_IP_https=127.0.0.1",
+		"RONIN_HOST_PORT_https=8080",
+		"RONIN_ADDR_ipv6=[fd12:3456:789a:1::1]:2222",
+		"RONIN_HOST_ADDR_ipv6=[fd12:3456:789a:1::1]:2222",
+		"RONIN_PORT_ipv6=2222",
+		"RONIN_ALLOC_PORT_ipv6=2222",
+		"RONIN_IP_ipv6=fd12:3456:789a:1::1",
+		"RONIN_HOST_IP_ipv6=fd12:3456:789a:1::1",
+		"RONIN_HOST_PORT_ipv6=2222",
+		"RONIN_TASK_NAME=web",
+		"RONIN_GROUP_NAME=web",
+		"RONIN_CPU_LIMIT=500",
+		"RONIN_CPU_CORES=0,5-7",
+		"RONIN_DC=dc1",
+		"RONIN_NAMESPACE=not-default",
+		"RONIN_REGION=global",
+		"RONIN_MEMORY_LIMIT=256",
+		"RONIN_MEMORY_MAX_LIMIT=512",
+		"RONIN_META_ELB_CHECK_INTERVAL=30s",
+		"RONIN_META_ELB_CHECK_MIN=3",
+		"RONIN_META_ELB_CHECK_TYPE=http",
+		"RONIN_META_FOO=bar",
+		"RONIN_META_OWNER=armon",
+		"RONIN_META_elb_check_interval=30s",
+		"RONIN_META_elb_check_min=3",
+		"RONIN_META_elb_check_type=http",
+		"RONIN_META_foo=bar",
+		"RONIN_META_owner=armon",
+		fmt.Sprintf("RONIN_JOB_ID=%s", a.Job.ID),
+		"RONIN_JOB_NAME=my-job",
+		fmt.Sprintf("RONIN_JOB_PARENT_ID=%s", a.Job.ParentID),
+		fmt.Sprintf("RONIN_ALLOC_ID=%s", a.ID),
+		fmt.Sprintf("RONIN_SHORT_ALLOC_ID=%s", a.ID[:8]),
+		"RONIN_ALLOC_INDEX=0",
 	}
 	sort.Strings(act)
 	sort.Strings(exp)
@@ -260,7 +260,7 @@ func TestEnvironment_AllValues(t *testing.T) {
 		".":                 "c",
 	}
 	task.Meta = map[string]string{
-		"taskMetaKey-${NOMAD_TASK_NAME}": "taskMetaVal-${node.unique.id}",
+		"taskMetaKey-${RONIN_TASK_NAME}": "taskMetaVal-${node.unique.id}",
 		"foo":                            "bar",
 	}
 	env := NewBuilder(n, a, task, "global")
@@ -311,50 +311,50 @@ func TestEnvironment_AllValues(t *testing.T) {
 
 		// Env
 		"taskEnvKey":                    "taskEnvVal",
-		"NOMAD_ADDR_http":               "127.0.0.1:80",
-		"NOMAD_PORT_http":               "80",
-		"NOMAD_IP_http":                 "127.0.0.1",
-		"NOMAD_HOST_PORT_http":          "80",
-		"NOMAD_TASK_NAME":               "web",
-		"NOMAD_GROUP_NAME":              "web",
-		"NOMAD_CPU_LIMIT":               "500",
-		"NOMAD_CPU_CORES":               "0,5-7",
-		"NOMAD_DC":                      "dc1",
-		"NOMAD_PARENT_CGROUP":           "abc.slice",
-		"NOMAD_NAMESPACE":               "default",
-		"NOMAD_REGION":                  "global",
-		"NOMAD_MEMORY_LIMIT":            "256",
-		"NOMAD_META_ELB_CHECK_INTERVAL": "30s",
-		"NOMAD_META_ELB_CHECK_MIN":      "3",
-		"NOMAD_META_ELB_CHECK_TYPE":     "http",
-		"NOMAD_META_FOO":                "bar",
-		"NOMAD_META_OWNER":              "armon",
-		"NOMAD_META_elb_check_interval": "30s",
-		"NOMAD_META_elb_check_min":      "3",
-		"NOMAD_META_elb_check_type":     "http",
-		"NOMAD_META_foo":                "bar",
-		"NOMAD_META_owner":              "armon",
-		"NOMAD_META_taskMetaKey_web":    "taskMetaVal-" + n.ID,
-		"NOMAD_JOB_ID":                  a.Job.ID,
-		"NOMAD_JOB_NAME":                "my-job",
-		"NOMAD_JOB_PARENT_ID":           a.Job.ParentID,
-		"NOMAD_ALLOC_ID":                a.ID,
-		"NOMAD_SHORT_ALLOC_ID":          a.ID[:8],
-		"NOMAD_ALLOC_INDEX":             "0",
-		"NOMAD_ADDR_admin":              "127.0.0.1:32000",
-		"NOMAD_HOST_ADDR_admin":         "127.0.0.1:32000",
-		"NOMAD_IP_admin":                "127.0.0.1",
-		"NOMAD_HOST_IP_admin":           "127.0.0.1",
-		"NOMAD_PORT_admin":              "9000",
-		"NOMAD_ALLOC_PORT_admin":        "9000",
-		"NOMAD_HOST_PORT_admin":         "32000",
+		"RONIN_ADDR_http":               "127.0.0.1:80",
+		"RONIN_PORT_http":               "80",
+		"RONIN_IP_http":                 "127.0.0.1",
+		"RONIN_HOST_PORT_http":          "80",
+		"RONIN_TASK_NAME":               "web",
+		"RONIN_GROUP_NAME":              "web",
+		"RONIN_CPU_LIMIT":               "500",
+		"RONIN_CPU_CORES":               "0,5-7",
+		"RONIN_DC":                      "dc1",
+		"RONIN_PARENT_CGROUP":           "abc.slice",
+		"RONIN_NAMESPACE":               "default",
+		"RONIN_REGION":                  "global",
+		"RONIN_MEMORY_LIMIT":            "256",
+		"RONIN_META_ELB_CHECK_INTERVAL": "30s",
+		"RONIN_META_ELB_CHECK_MIN":      "3",
+		"RONIN_META_ELB_CHECK_TYPE":     "http",
+		"RONIN_META_FOO":                "bar",
+		"RONIN_META_OWNER":              "armon",
+		"RONIN_META_elb_check_interval": "30s",
+		"RONIN_META_elb_check_min":      "3",
+		"RONIN_META_elb_check_type":     "http",
+		"RONIN_META_foo":                "bar",
+		"RONIN_META_owner":              "armon",
+		"RONIN_META_taskMetaKey_web":    "taskMetaVal-" + n.ID,
+		"RONIN_JOB_ID":                  a.Job.ID,
+		"RONIN_JOB_NAME":                "my-job",
+		"RONIN_JOB_PARENT_ID":           a.Job.ParentID,
+		"RONIN_ALLOC_ID":                a.ID,
+		"RONIN_SHORT_ALLOC_ID":          a.ID[:8],
+		"RONIN_ALLOC_INDEX":             "0",
+		"RONIN_ADDR_admin":              "127.0.0.1:32000",
+		"RONIN_HOST_ADDR_admin":         "127.0.0.1:32000",
+		"RONIN_IP_admin":                "127.0.0.1",
+		"RONIN_HOST_IP_admin":           "127.0.0.1",
+		"RONIN_PORT_admin":              "9000",
+		"RONIN_ALLOC_PORT_admin":        "9000",
+		"RONIN_HOST_PORT_admin":         "32000",
 
 		// Env vars from the host.
 		"LC_CTYPE": "C.UTF-8",
 
 		// 0.9 style env map
 		`env["taskEnvKey"]`:        "taskEnvVal",
-		`env["NOMAD_ADDR_http"]`:   "127.0.0.1:80",
+		`env["RONIN_ADDR_http"]`:   "127.0.0.1:80",
 		`env["nested.task.key"]`:   "x",
 		`env["invalid...taskkey"]`: "y",
 		`env[".a"]`:                "a",
@@ -590,15 +590,15 @@ func TestEnvironment_DashesInTaskName(t *testing.T) {
 	task := a.Job.TaskGroups[0].Tasks[0]
 	task.Env = map[string]string{
 		"test-one-two":       "three-four",
-		"NOMAD_test_one_two": "three-five",
+		"RONIN_test_one_two": "three-five",
 	}
 	envMap := NewBuilder(mock.Node(), a, task, "global").Build().Map()
 
 	if envMap["test-one-two"] != "three-four" {
 		t.Fatalf("Expected test-one-two=three-four in TaskEnv; found:\n%#v", envMap)
 	}
-	if envMap["NOMAD_test_one_two"] != "three-five" {
-		t.Fatalf("Expected NOMAD_test_one_two=three-five in TaskEnv; found:\n%#v", envMap)
+	if envMap["RONIN_test_one_two"] != "three-five" {
+		t.Fatalf("Expected RONIN_test_one_two=three-five in TaskEnv; found:\n%#v", envMap)
 	}
 }
 
@@ -616,17 +616,17 @@ func TestEnvironment_UpdateTask(t *testing.T) {
 	builder := NewBuilder(mock.Node(), a, task, "global")
 
 	origMap := builder.Build().Map()
-	if origMap["NOMAD_TASK_NAME"] != "orig" {
-		t.Errorf("Expected NOMAD_TASK_NAME=orig but found %q", origMap["NOMAD_TASK_NAME"])
+	if origMap["RONIN_TASK_NAME"] != "orig" {
+		t.Errorf("Expected RONIN_TASK_NAME=orig but found %q", origMap["RONIN_TASK_NAME"])
 	}
-	if origMap["NOMAD_META_taskmeta"] != "taskmetaval" {
-		t.Errorf("Expected NOMAD_META_taskmeta=taskmetaval but found %q", origMap["NOMAD_META_taskmeta"])
+	if origMap["RONIN_META_taskmeta"] != "taskmetaval" {
+		t.Errorf("Expected RONIN_META_taskmeta=taskmetaval but found %q", origMap["RONIN_META_taskmeta"])
 	}
 	if origMap["env"] != "envval" {
 		t.Errorf("Expected env=envva but found %q", origMap["env"])
 	}
-	if origMap["NOMAD_META_tgmeta"] != "tgmetaval" {
-		t.Errorf("Expected NOMAD_META_tgmeta=tgmetaval but found %q", origMap["NOMAD_META_tgmeta"])
+	if origMap["RONIN_META_tgmeta"] != "tgmetaval" {
+		t.Errorf("Expected RONIN_META_tgmeta=tgmetaval but found %q", origMap["RONIN_META_tgmeta"])
 	}
 
 	a.Job.TaskGroups[0].Meta = map[string]string{"tgmeta2": "tgmetaval2"}
@@ -635,20 +635,20 @@ func TestEnvironment_UpdateTask(t *testing.T) {
 	task.Meta = map[string]string{"taskmeta2": "taskmetaval2"}
 
 	newMap := builder.UpdateTask(a, task).Build().Map()
-	if newMap["NOMAD_TASK_NAME"] != "new" {
-		t.Errorf("Expected NOMAD_TASK_NAME=new but found %q", newMap["NOMAD_TASK_NAME"])
+	if newMap["RONIN_TASK_NAME"] != "new" {
+		t.Errorf("Expected RONIN_TASK_NAME=new but found %q", newMap["RONIN_TASK_NAME"])
 	}
-	if newMap["NOMAD_META_taskmeta2"] != "taskmetaval2" {
-		t.Errorf("Expected NOMAD_META_taskmeta=taskmetaval but found %q", newMap["NOMAD_META_taskmeta2"])
+	if newMap["RONIN_META_taskmeta2"] != "taskmetaval2" {
+		t.Errorf("Expected RONIN_META_taskmeta=taskmetaval but found %q", newMap["RONIN_META_taskmeta2"])
 	}
 	if newMap["env2"] != "envval2" {
 		t.Errorf("Expected env=envva but found %q", newMap["env2"])
 	}
-	if newMap["NOMAD_META_tgmeta2"] != "tgmetaval2" {
-		t.Errorf("Expected NOMAD_META_tgmeta=tgmetaval but found %q", newMap["NOMAD_META_tgmeta2"])
+	if newMap["RONIN_META_tgmeta2"] != "tgmetaval2" {
+		t.Errorf("Expected RONIN_META_tgmeta=tgmetaval but found %q", newMap["RONIN_META_tgmeta2"])
 	}
-	if v, ok := newMap["NOMAD_META_taskmeta"]; ok {
-		t.Errorf("Expected NOMAD_META_taskmeta to be unset but found: %q", v)
+	if v, ok := newMap["RONIN_META_taskmeta"]; ok {
+		t.Errorf("Expected RONIN_META_taskmeta to be unset but found: %q", v)
 	}
 }
 
@@ -667,8 +667,8 @@ func TestEnvironment_InterpolateEmptyOptionalMeta(t *testing.T) {
 	task := a.Job.TaskGroups[0].Tasks[0]
 	task.Meta = map[string]string{"metaopt1": "metaopt1val"}
 	env := NewBuilder(mock.Node(), a, task, "global").Build()
-	require.Equal("metaopt1val", env.ReplaceEnv("${NOMAD_META_metaopt1}"))
-	require.Empty(env.ReplaceEnv("${NOMAD_META_metaopt2}"))
+	require.Equal("metaopt1val", env.ReplaceEnv("${RONIN_META_metaopt1}"))
+	require.Empty(env.ReplaceEnv("${RONIN_META_metaopt2}"))
 }
 
 // TestEnvironment_Upsteams asserts that group.service.upstreams entries are
@@ -708,17 +708,17 @@ func TestEnvironment_Upstreams(t *testing.T) {
 
 	// Ensure the upstreams can be interpolated
 	tg.Tasks[0].Env = map[string]string{
-		"foo": "${NOMAD_UPSTREAM_ADDR_foo_bar}",
-		"bar": "${NOMAD_UPSTREAM_PORT_foo-bar}",
+		"foo": "${RONIN_UPSTREAM_ADDR_foo_bar}",
+		"bar": "${RONIN_UPSTREAM_PORT_foo-bar}",
 	}
 
 	env := NewBuilder(mock.Node(), a, tg.Tasks[0], "global").Build().Map()
-	require.Equal(t, "127.0.0.1:1234", env["NOMAD_UPSTREAM_ADDR_foo_bar"])
-	require.Equal(t, "127.0.0.1", env["NOMAD_UPSTREAM_IP_foo_bar"])
-	require.Equal(t, "1234", env["NOMAD_UPSTREAM_PORT_foo_bar"])
-	require.Equal(t, "127.0.0.1:5678", env["NOMAD_UPSTREAM_ADDR_bar"])
-	require.Equal(t, "127.0.0.1", env["NOMAD_UPSTREAM_IP_bar"])
-	require.Equal(t, "5678", env["NOMAD_UPSTREAM_PORT_bar"])
+	require.Equal(t, "127.0.0.1:1234", env["RONIN_UPSTREAM_ADDR_foo_bar"])
+	require.Equal(t, "127.0.0.1", env["RONIN_UPSTREAM_IP_foo_bar"])
+	require.Equal(t, "1234", env["RONIN_UPSTREAM_PORT_foo_bar"])
+	require.Equal(t, "127.0.0.1:5678", env["RONIN_UPSTREAM_ADDR_bar"])
+	require.Equal(t, "127.0.0.1", env["RONIN_UPSTREAM_IP_bar"])
+	require.Equal(t, "5678", env["RONIN_UPSTREAM_PORT_bar"])
 	require.Equal(t, "127.0.0.1:1234", env["foo"])
 	require.Equal(t, "1234", env["bar"])
 }
@@ -728,7 +728,7 @@ func TestEnvironment_SetPortMapEnvs(t *testing.T) {
 
 	envs := map[string]string{
 		"foo":            "bar",
-		"NOMAD_PORT_ssh": "2342",
+		"RONIN_PORT_ssh": "2342",
 	}
 	ports := map[string]int{
 		"ssh":  22,
@@ -739,8 +739,8 @@ func TestEnvironment_SetPortMapEnvs(t *testing.T) {
 
 	expected := map[string]string{
 		"foo":             "bar",
-		"NOMAD_PORT_ssh":  "22",
-		"NOMAD_PORT_http": "80",
+		"RONIN_PORT_ssh":  "22",
+		"RONIN_PORT_http": "80",
 	}
 	require.Equal(t, expected, envs)
 }
@@ -758,8 +758,8 @@ func TestEnvironment_TasklessBuilder(t *testing.T) {
 		taskEnv = NewBuilder(node, alloc, nil, "global").SetAllocDir("/tmp/alloc").Build()
 	})
 
-	require.Equal("foo", taskEnv.ReplaceEnv("${NOMAD_META_jobt}"))
-	require.Equal("bar", taskEnv.ReplaceEnv("${NOMAD_META_groupt}"))
+	require.Equal("foo", taskEnv.ReplaceEnv("${RONIN_META_jobt}"))
+	require.Equal("bar", taskEnv.ReplaceEnv("${RONIN_META_groupt}"))
 }
 
 func TestTaskEnv_ClientPath(t *testing.T) {
@@ -817,21 +817,21 @@ func TestTaskEnv_ClientPath(t *testing.T) {
 		},
 		{
 			label:        "interpolate shared alloc dir",
-			input:        "${NOMAD_ALLOC_DIR}/somefile",
+			input:        "${RONIN_ALLOC_DIR}/somefile",
 			joinOnEscape: false,
 			expected:     "/tmp/testAlloc/alloc/somefile",
 			escapes:      false,
 		},
 		{
 			label:        "interpolate task local dir",
-			input:        "${NOMAD_TASK_DIR}/somefile",
+			input:        "${RONIN_TASK_DIR}/somefile",
 			joinOnEscape: false,
 			expected:     "/tmp/testAlloc/testTask/local/somefile",
 			escapes:      false,
 		},
 		{
 			label:        "interpolate task secrts dir",
-			input:        "${NOMAD_SECRETS_DIR}/somefile",
+			input:        "${RONIN_SECRETS_DIR}/somefile",
 			joinOnEscape: false,
 			expected:     "/tmp/testAlloc/testTask/secrets/somefile",
 			escapes:      false,

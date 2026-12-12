@@ -86,13 +86,13 @@ func TestJobEndpointConnect_groupConnectHook(t *testing.T) {
 			Mode: "bridge",
 		}},
 		Services: []*structs.Service{{
-			Name:      "${NOMAD_META_backend_name}",
+			Name:      "${RONIN_META_backend_name}",
 			PortLabel: "8080",
 			Connect: &structs.ConsulConnect{
 				SidecarService: &structs.ConsulSidecarService{},
 			},
 		}, {
-			Name:      "${NOMAD_META_admin_name}",
+			Name:      "${RONIN_META_admin_name}",
 			PortLabel: "9090",
 			Connect: &structs.ConsulConnect{
 				SidecarService: &structs.ConsulSidecarService{},
@@ -139,7 +139,7 @@ func TestJobEndpointConnect_groupConnectHook_IngressGateway_BridgeNetwork(t *tes
 	job.Meta = map[string]string{
 		"gateway_name": "my-gateway",
 	}
-	job.TaskGroups[0].Services[0].Name = "${NOMAD_META_gateway_name}"
+	job.TaskGroups[0].Services[0].Name = "${RONIN_META_gateway_name}"
 	job.TaskGroups[0].Services[0].Connect.Gateway.Ingress.TLS = &structs.ConsulGatewayTLSConfig{
 		Enabled:       true,
 		TLSMinVersion: "TLSv1_2",
@@ -182,7 +182,7 @@ func TestJobEndpointConnect_groupConnectHook_IngressGateway_HostNetwork(t *testi
 	job.Meta = map[string]string{
 		"gateway_name": "my-gateway",
 	}
-	job.TaskGroups[0].Services[0].Name = "${NOMAD_META_gateway_name}"
+	job.TaskGroups[0].Services[0].Name = "${RONIN_META_gateway_name}"
 
 	// setup expectations
 	expTG := job.TaskGroups[0].Copy()
@@ -215,7 +215,7 @@ func TestJobEndpointConnect_groupConnectHook_IngressGateway_CustomTask(t *testin
 	job.Meta = map[string]string{
 		"gateway_name": "my-gateway",
 	}
-	job.TaskGroups[0].Services[0].Name = "${NOMAD_META_gateway_name}"
+	job.TaskGroups[0].Services[0].Name = "${RONIN_META_gateway_name}"
 	job.TaskGroups[0].Services[0].Connect.SidecarTask = &structs.SidecarTask{
 		Driver: "raw_exec",
 		User:   "sidecars",
@@ -284,7 +284,7 @@ func TestJobEndpointConnect_groupConnectHook_TerminatingGateway(t *testing.T) {
 	job.Meta = map[string]string{
 		"gateway_name": "my-gateway",
 	}
-	job.TaskGroups[0].Services[0].Name = "${NOMAD_META_gateway_name}"
+	job.TaskGroups[0].Services[0].Name = "${RONIN_META_gateway_name}"
 
 	// setup expectations
 	expTG := job.TaskGroups[0].Copy()
@@ -318,7 +318,7 @@ func TestJobEndpointConnect_groupConnectHook_MeshGateway(t *testing.T) {
 	job.Meta = map[string]string{
 		"gateway_name": "my-gateway",
 	}
-	job.TaskGroups[0].Services[0].Name = "${NOMAD_META_gateway_name}"
+	job.TaskGroups[0].Services[0].Name = "${RONIN_META_gateway_name}"
 
 	// setup expectations
 	expTG := job.TaskGroups[0].Copy()

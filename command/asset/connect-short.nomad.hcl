@@ -54,7 +54,7 @@ job "countdash" {
       driver = "podman"
 
       env {
-        COUNTING_SERVICE_URL = "http://${NOMAD_UPSTREAM_ADDR_count_api}"
+        COUNTING_SERVICE_URL = "http://${RONIN_UPSTREAM_ADDR_count_api}"
       }
 
       config {

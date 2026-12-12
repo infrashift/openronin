@@ -302,7 +302,7 @@ job "example" {
   datacenters = ["${var.var1}", "${var.var2}", "${var.var3}", "${var.var4}"]
 }
 `
-	t.Setenv("NOMAD_VAR_var4", "from-envvar")
+	t.Setenv("RONIN_VAR_var4", "from-envvar")
 
 	cliArgs := []string{`var2=from-cli`}
 	fileVars := `var3 = "from-varfile"`
@@ -352,7 +352,7 @@ job "example" {
 }
 `
 
-	t.Setenv("NOMAD_VAR_var4", "from-envvar")
+	t.Setenv("RONIN_VAR_var4", "from-envvar")
 
 	// Both the CLI and var file contain variables that are not used with the
 	// template and therefore would error, if hcl2-strict was true.

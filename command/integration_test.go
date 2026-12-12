@@ -32,7 +32,7 @@ func TestIntegration_Command_NomadInit(t *testing.T) {
 	{
 		cmd := exec.Command("nomad", "job", "validate", "example.nomad.hcl")
 		cmd.Dir = tmpDir
-		cmd.Env = []string{`NOMAD_ADDR=http://127.0.0.1:0`}
+		cmd.Env = []string{`RONIN_ADDR=http://127.0.0.1:0`}
 		if err := cmd.Run(); err != nil {
 			t.Fatalf("error validating example.nomad.hcl: %v", err)
 		}
@@ -54,7 +54,7 @@ func nomadCommand(t *testing.T, dir, addr string, args ...string) *exec.Cmd {
 	t.Cleanup(cancel)
 	cmd := exec.CommandContext(ctx, "nomad", args...) //nolint:gosec // G204: the tests give fixed arguments.
 	cmd.Dir = dir
-	cmd.Env = []string{"NOMAD_ADDR=" + addr}
+	cmd.Env = []string{"RONIN_ADDR=" + addr}
 	return cmd
 }
 

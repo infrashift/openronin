@@ -24,100 +24,100 @@ import (
 const (
 	// AllocDir is the environment variable with the path to the alloc directory
 	// that is shared across tasks within a task group.
-	AllocDir = "NOMAD_ALLOC_DIR"
+	AllocDir = "RONIN_ALLOC_DIR"
 
 	// TaskLocalDir is the environment variable with the path to the tasks local
 	// directory where it can store data that is persisted to the alloc is
 	// removed.
-	TaskLocalDir = "NOMAD_TASK_DIR"
+	TaskLocalDir = "RONIN_TASK_DIR"
 
 	// SecretsDir is the environment variable with the path to the tasks secret
 	// directory where it can store sensitive data.
-	SecretsDir = "NOMAD_SECRETS_DIR"
+	SecretsDir = "RONIN_SECRETS_DIR"
 
 	// MemLimit is the environment variable with the tasks memory limit in MBs.
-	MemLimit = "NOMAD_MEMORY_LIMIT"
+	MemLimit = "RONIN_MEMORY_LIMIT"
 
 	// MemMaxLimit is the environment variable with the tasks maximum memory limit in MBs.
-	MemMaxLimit = "NOMAD_MEMORY_MAX_LIMIT"
+	MemMaxLimit = "RONIN_MEMORY_MAX_LIMIT"
 
-	// CpuLimit is the environment variable with the tasks CPU limit in MHz.
-	CpuLimit = "NOMAD_CPU_LIMIT"
+	// CPULimit is the environment variable with the tasks CPU limit in MHz.
+	CPULimit = "RONIN_CPU_LIMIT"
 
-	// CpuCores is the environment variable for passing the task's reserved cpu cores
-	CpuCores = "NOMAD_CPU_CORES"
+	// CPUCores is the environment variable with the reserved CPU cores of the task.
+	CPUCores = "RONIN_CPU_CORES"
 
 	// AllocID is the environment variable for passing the allocation ID.
-	AllocID = "NOMAD_ALLOC_ID"
+	AllocID = "RONIN_ALLOC_ID"
 
 	// ShortAllocID is the environment variable for passing the short version
 	// of the allocation ID.
-	ShortAllocID = "NOMAD_SHORT_ALLOC_ID"
+	ShortAllocID = "RONIN_SHORT_ALLOC_ID"
 
 	// AllocName is the environment variable for passing the allocation name.
-	AllocName = "NOMAD_ALLOC_NAME"
+	AllocName = "RONIN_ALLOC_NAME"
 
 	// TaskName is the environment variable for passing the task name.
-	TaskName = "NOMAD_TASK_NAME"
+	TaskName = "RONIN_TASK_NAME"
 
 	// GroupName is the environment variable for passing the task group name.
-	GroupName = "NOMAD_GROUP_NAME"
+	GroupName = "RONIN_GROUP_NAME"
 
 	// JobID is the environment variable for passing the job ID.
-	JobID = "NOMAD_JOB_ID"
+	JobID = "RONIN_JOB_ID"
 
 	// JobName is the environment variable for passing the job name.
-	JobName = "NOMAD_JOB_NAME"
+	JobName = "RONIN_JOB_NAME"
 
 	// JobParentID is the environment variable for passing the ID of the parnt of the job
-	JobParentID = "NOMAD_JOB_PARENT_ID"
+	JobParentID = "RONIN_JOB_PARENT_ID"
 
 	// AllocIndex is the environment variable for passing the allocation index.
-	AllocIndex = "NOMAD_ALLOC_INDEX"
+	AllocIndex = "RONIN_ALLOC_INDEX"
 
 	// Datacenter is the environment variable for passing the datacenter in which the alloc is running.
-	Datacenter = "NOMAD_DC"
+	Datacenter = "RONIN_DC"
 
 	// CgroupParent is the environment variable for passing the cgroup parent in which cgroups are made.
-	CgroupParent = "NOMAD_PARENT_CGROUP"
+	CgroupParent = "RONIN_PARENT_CGROUP"
 
 	// Namespace is the environment variable for passing the namespace in which the alloc is running.
-	Namespace = "NOMAD_NAMESPACE"
+	Namespace = "RONIN_NAMESPACE"
 
 	// Region is the environment variable for passing the region in which the alloc is running.
-	Region = "NOMAD_REGION"
+	Region = "RONIN_REGION"
 
 	// AddrPrefix is the prefix for passing both dynamic and static port
 	// allocations to tasks.
-	// E.g $NOMAD_ADDR_http=127.0.0.1:80
+	// E.g $RONIN_ADDR_http=127.0.0.1:80
 	//
 	// The ip:port are always the host's.
-	AddrPrefix = "NOMAD_ADDR_"
+	AddrPrefix = "RONIN_ADDR_"
 
-	HostAddrPrefix = "NOMAD_HOST_ADDR_"
+	HostAddrPrefix = "RONIN_HOST_ADDR_"
 
-	// IpPrefix is the prefix for passing the host IP of a port allocation
-	// to a task.
-	IpPrefix = "NOMAD_IP_"
+	// IPPrefix is the prefix of the environment variables that give the host
+	// IP of a port allocation to a task.
+	IPPrefix = "RONIN_IP_"
 
-	HostIpPrefix = "NOMAD_HOST_IP_"
+	HostIPPrefix = "RONIN_HOST_IP_"
 
 	// PortPrefix is the prefix for passing the port allocation to a task.
 	// It will be the task's port if a port map is specified. Task's should
 	// bind to this port.
-	PortPrefix = "NOMAD_PORT_"
+	PortPrefix = "RONIN_PORT_"
 
-	AllocPortPrefix = "NOMAD_ALLOC_PORT_"
+	AllocPortPrefix = "RONIN_ALLOC_PORT_"
 
 	// HostPortPrefix is the prefix for passing the host port when a port
 	// map is specified.
-	HostPortPrefix = "NOMAD_HOST_PORT_"
+	HostPortPrefix = "RONIN_HOST_PORT_"
 
 	// MetaPrefix is the prefix for passing task meta data.
-	MetaPrefix = "NOMAD_META_"
+	MetaPrefix = "RONIN_META_"
 
 	// UpstreamPrefix is the prefix for passing upstream IP and ports to the alloc
-	UpstreamPrefix = "NOMAD_UPSTREAM_"
+	UpstreamPrefix = "RONIN_UPSTREAM_"
 
 	// VaultToken is the environment variable for passing the Vault token
 	VaultToken = "VAULT_TOKEN"
@@ -126,7 +126,7 @@ const (
 	VaultNamespace = "VAULT_NAMESPACE"
 
 	// WorkloadToken is the environment variable for passing the Nomad Workload Identity token
-	WorkloadToken = "NOMAD_TOKEN"
+	WorkloadToken = "RONIN_TOKEN"
 )
 
 // The node values that can be interpreted.
@@ -332,9 +332,9 @@ func (t *TaskEnv) ReplaceEnv(arg string) string {
 // passed map it is replaced, otherwise the original string is returned.
 // The difference from ReplaceEnv client is potentially different values for
 // the following variables:
-// * NOMAD_ALLOC_DIR
-// * NOMAD_TASK_DIR
-// * NOMAD_SECRETS_DIR
+// * RONIN_ALLOC_DIR
+// * RONIN_TASK_DIR
+// * RONIN_SECRETS_DIR
 // and anything that was interpolated using them.
 //
 // See https://github.com/hashicorp/nomad/pull/9671
@@ -499,10 +499,10 @@ func (b *Builder) buildEnv(allocDir, localDir, secretsDir string,
 		envMap[MemMaxLimit] = strconv.FormatInt(b.memMaxLimit, 10)
 	}
 	if b.cpuLimit != 0 {
-		envMap[CpuLimit] = strconv.FormatInt(b.cpuLimit, 10)
+		envMap[CPULimit] = strconv.FormatInt(b.cpuLimit, 10)
 	}
 	if b.cpuCores != "" {
-		envMap[CpuCores] = b.cpuCores
+		envMap[CPUCores] = b.cpuCores
 	}
 
 	// Add the task metadata
@@ -609,7 +609,7 @@ func (b *Builder) buildEnv(allocDir, localDir, secretsDir string,
 	}
 
 	// Clean keys (see #2405)
-	prefixesToClean := [...]string{AddrPrefix, IpPrefix, PortPrefix, HostPortPrefix, MetaPrefix}
+	prefixesToClean := [...]string{AddrPrefix, IPPrefix, PortPrefix, HostPortPrefix, MetaPrefix}
 	cleanedEnv := make(map[string]string, len(envMap))
 	for k, v := range envMap {
 		cleanedK := k
@@ -862,7 +862,7 @@ func (b *Builder) setUpstreamsLocked(upstreams []structs.ConsulUpstream) *Builde
 	return b
 }
 
-// buildUpstreamsEnv builds NOMAD_UPSTREAM_{IP,PORT,ADDR}_{destination} vars
+// buildUpstreamsEnv adds the RONIN_UPSTREAM_{IP,PORT,ADDR}_<name> variables of each upstream.
 func buildUpstreamsEnv(envMap map[string]string, upstreams []structs.ConsulUpstream) {
 	// Proxy sidecars always bind to localhost
 	const ip = "127.0.0.1"
@@ -950,8 +950,8 @@ func addPorts(m map[string]string, ports structs.AllocatedPorts) {
 		port := strconv.Itoa(p.Value)
 		m[AddrPrefix+p.Label] = net.JoinHostPort(p.HostIP, port)
 		m[HostAddrPrefix+p.Label] = net.JoinHostPort(p.HostIP, port)
-		m[IpPrefix+p.Label] = p.HostIP
-		m[HostIpPrefix+p.Label] = p.HostIP
+		m[IPPrefix+p.Label] = p.HostIP
+		m[HostIPPrefix+p.Label] = p.HostIP
 		if p.To > 0 {
 			val := strconv.Itoa(p.To)
 			m[PortPrefix+p.Label] = val

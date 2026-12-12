@@ -700,8 +700,8 @@ func TestPodmanDriver_PortMap(t *testing.T) {
 	must.NoError(t, err)
 
 	// Verify that the port environment variables are set
-	must.SliceContains(t, inspectData.Config.Env, "NOMAD_PORT_main=8888")
-	must.SliceContains(t, inspectData.Config.Env, "NOMAD_PORT_REDIS=6379")
+	must.SliceContains(t, inspectData.Config.Env, "RONIN_PORT_main=8888")
+	must.SliceContains(t, inspectData.Config.Env, "RONIN_PORT_REDIS=6379")
 
 	// Verify that the correct ports are bound
 	expectedPortBindings := map[string][]api.InspectHostPort{
@@ -789,7 +789,7 @@ func TestPodmanDriver_Ports(t *testing.T) {
 
 	inspectData, err := getPodmanDriver(t, d).podman.ContainerInspect(context.Background(), containerName)
 	must.NoError(t, err)
-	must.SliceContains(t, inspectData.Config.Env, fmt.Sprintf("NOMAD_PORT_redis=%d", ports[0]))
+	must.SliceContains(t, inspectData.Config.Env, fmt.Sprintf("RONIN_PORT_redis=%d", ports[0]))
 
 	must.MapLen(t, 4, inspectData.HostConfig.PortBindings)
 	expectedPortBindings := map[string][]api.InspectHostPort{

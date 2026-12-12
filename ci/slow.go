@@ -9,9 +9,9 @@ import (
 	"testing"
 )
 
-// SkipSlow skips a slow test unless NOMAD_SLOW_TEST is set to a true value.
+// SkipSlow skips a slow test unless RONIN_SLOW_TEST has a true value.
 func SkipSlow(t *testing.T, reason string) {
-	value := os.Getenv("NOMAD_SLOW_TEST")
+	value := os.Getenv("RONIN_SLOW_TEST")
 	run, err := strconv.ParseBool(value)
 	if !run || err != nil {
 		t.Skipf("Skipping slow test: %s", reason)

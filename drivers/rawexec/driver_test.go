@@ -36,7 +36,7 @@ func defaultEnv() map[string]string {
 		// normally the taskenv.Builder will set this automatically from the
 		// Node object which gets created via Client configuration, but none of
 		// that exists in the test harness so just set it here.
-		m["NOMAD_PARENT_CGROUP"] = "nomad.slice"
+		m["RONIN_PARENT_CGROUP"] = "nomad.slice"
 	}
 	return m
 }
@@ -456,7 +456,7 @@ func TestRawExecDriver_ParentCgroup(t *testing.T) {
 		ID:      uuid.Generate(),
 		Name:    "sleep",
 		Env: map[string]string{
-			"NOMAD_PARENT_CGROUP": "custom.slice",
+			"RONIN_PARENT_CGROUP": "custom.slice",
 		},
 	}
 

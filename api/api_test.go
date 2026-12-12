@@ -120,11 +120,11 @@ func TestDefaultConfig_env(t *testing.T) {
 	namespace := "dev"
 	token := "foobar"
 
-	t.Setenv("NOMAD_ADDR", testURL)
-	t.Setenv("NOMAD_REGION", region)
-	t.Setenv("NOMAD_NAMESPACE", namespace)
-	t.Setenv("NOMAD_HTTP_AUTH", strings.Join(auth, ":"))
-	t.Setenv("NOMAD_TOKEN", token)
+	t.Setenv("RONIN_ADDR", testURL)
+	t.Setenv("RONIN_REGION", region)
+	t.Setenv("RONIN_NAMESPACE", namespace)
+	t.Setenv("RONIN_HTTP_AUTH", strings.Join(auth, ":"))
+	t.Setenv("RONIN_TOKEN", token)
 
 	config := DefaultConfig()
 
