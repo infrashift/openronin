@@ -172,3 +172,21 @@ func TestExecutor_TaskSignals(t *testing.T) {
 		must.Zero(t, mask&(1<<(uint(sig)-1)), must.Sprintf("the task ignores %v", sig))
 	}
 }
+
+// TestExecutor_CommandOnPath checks that the helper finds a command without a
+// path, as the executor of Nomad 1.6.1 did. The helper starts with an empty
+// environment, so the agent gives it its PATH.
+func TestExecutor_CommandOnPath(t *testing.T) {
+	ci.Parallel(t)
+	exec, _, cmd := testExecutor(t)
+	cmd.Cmd = "sh"
+	cmd.Args = []string{"-c", "exit 5"}
+	_, err := exec.Launch(cmd)
+	must.NoError(t, err)
+
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	ps, err := exec.Wait(ctx)
+	must.NoError(t, err)
+	must.Eq(t, 5, ps.ExitCode)
+}

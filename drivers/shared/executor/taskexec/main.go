@@ -51,6 +51,11 @@ type Config struct {
 	// LogLevel is the log level of the helper.
 	LogLevel string
 
+	// Path is the PATH of the agent. The helper starts with an empty
+	// environment. It uses this value to find a task command that has no
+	// directory, as the executor of Nomad 1.6.1 did.
+	Path string
+
 	// FSIsolation selects the libcontainer executor. Without it, the helper
 	// uses the universal executor.
 	FSIsolation bool
@@ -100,6 +105,9 @@ func ReadConfig(r io.Reader) (*Config, error) {
 // Run starts the executor of cfg, writes helperproc.ReadyLine to ready when
 // the socket accepts connections, and serves calls until ctx ends.
 func Run(ctx context.Context, cfg *Config, ready io.Writer) error {
+	if err := os.Setenv("PATH", cfg.Path); err != nil {
+		return fmt.Errorf("set PATH: %w", err)
+	}
 	// The log file is in the task directory, and the task can put a
 	// symbolic link there. Do not write through it (CVE-2026-107347).
 	f, err := escapingfs.OpenAppendNoFollow(cfg.LogFile, 0o666)

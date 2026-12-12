@@ -8,6 +8,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"os"
 
 	hclog "github.com/hashicorp/go-hclog"
 	"github.com/hashicorp/nomad/client/lib/helperproc"
@@ -74,6 +75,7 @@ func CreateExecutor(logger hclog.Logger, executorConfig *Config) (Executor, *Hel
 		Socket:        socket,
 		LogFile:       executorConfig.LogFile,
 		LogLevel:      executorConfig.LogLevel,
+		Path:          os.Getenv("PATH"),
 		FSIsolation:   executorConfig.FSIsolation,
 		CPUTotalTicks: executorConfig.CPUTotalTicks,
 	}

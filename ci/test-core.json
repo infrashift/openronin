@@ -26,6 +26,7 @@
     "client/stats/...",
     "client/structs/...",
     "client/taskenv/...",
+    "cmd/...",
     "command/agent/...",
     "command/raft_tools/...",
     "command/ui/...",
