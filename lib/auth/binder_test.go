@@ -210,3 +210,36 @@ func Test_doesSelectorMatch(t *testing.T) {
 		})
 	}
 }
+
+// Test_interpolateBindName checks the ${name} form of a bind name, which
+// replaces HIL (ADR-0036).
+func Test_interpolateBindName(t *testing.T) {
+	ci.Parallel(t)
+
+	vars := map[string]string{"value.user": "Alice", "value.team": "Eng", "value.empty": ""}
+	for _, tc := range []struct {
+		in, want, err string
+		lower         bool
+	}{
+		{in: "plain-role", want: "plain-role"},
+		{in: "${value.user}-role", want: "alice-role", lower: true},
+		{in: "${value.user}-role", want: "Alice-role"},
+		{in: "${ value.team }/${value.user}", want: "eng/alice", lower: true},
+		{in: "x${value.empty}y", want: "xy"},
+		{in: "$${value.user}", want: "${value.user}"},
+		{in: "a$${b}${value.team}", want: "a${b}Eng"},
+		{in: "${value.nope}", err: `unknown variable "value.nope"`},
+		{in: "${}", err: `unknown variable ""`},
+		{in: "${value.user", err: `without a "}"`},
+		{in: `${"lit"}`, err: "unknown variable"},
+		{in: "${upper(value.user)}", err: "unknown variable"},
+	} {
+		got, err := interpolateBindName(tc.in, vars, tc.lower)
+		if tc.err != "" {
+			must.ErrorContains(t, err, tc.err, must.Sprintf("input %q", tc.in))
+			continue
+		}
+		must.NoError(t, err, must.Sprintf("input %q", tc.in))
+		must.Eq(t, tc.want, got, must.Sprintf("input %q", tc.in))
+	}
+}

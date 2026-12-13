@@ -39,4 +39,5 @@
 * [ADR-0033: Driver configuration decodes into Go structs](adr-0033-driver-configuration-decodes-into-go-structs--01a27050bd57.md) - Drivers give Go structs with defaults in place of hclspec schemas. confdecode decodes the task and plugin config into them.
 * [ADR-0034: ACL policy rules are JSON](adr-0034-acl-policy-rules-are-json--01a270ad18fa.md) - ACL policy rules are strict JSON on the server; the CLI reads CUE or JSON policy files.
 * [ADR-0035: Namespace and node pool specs are CUE](adr-0035-namespace-and-node-pool-specs-are-cue--01a270df761b.md) - Namespace and node pool spec files are CUE or JSON with a top-level Namespace or NodePool field.
+* [ADR-0036: No HCL2 or HIL at run time](adr-0036-no-hcl2-or-hil-at-run-time--01a2710573d0.md) - Local code replaces hclsyntax for node meta keys and HIL for bind names.
 

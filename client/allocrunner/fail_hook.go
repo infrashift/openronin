@@ -11,9 +11,6 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"os"
-
-	"github.com/hashicorp/hcl/v2/hclsimple"
 
 	"github.com/infrashift/openronin/client/allocrunner/interfaces"
 	"github.com/infrashift/openronin/helper/logging"
@@ -33,30 +30,21 @@ func NewFailHook(l *slog.Logger, name string) *FailHook {
 type FailHook struct {
 	name   string
 	logger *slog.Logger
-	Fail   struct {
-		Prerun         bool `hcl:"prerun,optional"`
-		PreKill        bool `hcl:"prekill,optional"`
-		Postrun        bool `hcl:"postrun,optional"`
-		Destroy        bool `hcl:"destroy,optional"`
-		Update         bool `hcl:"update,optional"`
-		PreTaskRestart bool `hcl:"pretaskrestart,optional"`
-		Shutdown       bool `hcl:"shutdown,optional"`
+	// Fail tells which steps of the hook fail. A test sets the fields
+	// (ADR-0036).
+	Fail struct {
+		Prerun         bool
+		PreKill        bool
+		Postrun        bool
+		Destroy        bool
+		Update         bool
+		PreTaskRestart bool
+		Shutdown       bool
 	}
 }
 
 func (h *FailHook) Name() string {
 	return h.name
-}
-
-func (h *FailHook) LoadConfig(path string) *FailHook {
-	if _, err := os.Stat(path); os.IsNotExist(err) {
-		h.logger.Error("couldn't load config", "error", err)
-		return h
-	}
-	if err := hclsimple.DecodeFile(path, nil, &h.Fail); err != nil {
-		h.logger.Error("error parsing config", "path", path, "error", err)
-	}
-	return h
 }
 
 var _ interfaces.RunnerPrerunHook = &FailHook{}

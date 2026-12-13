@@ -9,8 +9,7 @@ import (
 
 	"github.com/hashicorp/go-bexpr"
 	"github.com/hashicorp/go-memdb"
-	"github.com/hashicorp/hil"
-	"github.com/hashicorp/hil/ast"
+	"github.com/infrashift/openronin/helper/assert"
 	"github.com/infrashift/openronin/nomad/structs"
 )
 
@@ -124,14 +123,14 @@ func (b *Binder) Bind(authMethod *structs.ACLAuthMethod, identity *Identity) (*B
 	return &bindings, nil
 }
 
-// computeBindName processes the HIL for the provided bind type+name using the
-// projected variables.
+// computeBindName fills in the variables of the bind name with the projected
+// variables, and checks the result for the bind type. It returns:
 //
-// - If the HIL is invalid ("", false, AN_ERROR) is returned.
-// - If the computed name is not valid for the type ("INVALID_NAME", false, nil) is returned.
-// - If the computed name is valid for the type ("VALID_NAME", true, nil) is returned.
+// - ("", false, AN_ERROR) for an invalid bind name.
+// - ("INVALID_NAME", false, nil) when the name is not valid for the type.
+// - ("VALID_NAME", true, nil) when the name is valid for the type.
 func computeBindName(bindType, bindName string, claimMappings map[string]string) (string, bool, error) {
-	bindName, err := interpolateHIL(bindName, claimMappings, true)
+	bindName, err := interpolateBindName(bindName, claimMappings, true)
 	if err != nil {
 		return "", false, err
 	}
@@ -170,44 +169,45 @@ func doesSelectorMatch(selector string, selectableVars interface{}) bool {
 	return result
 }
 
-// interpolateHIL processes the string as if it were HIL and interpolates only
-// the provided string->string map as possible variables.
-func interpolateHIL(s string, vars map[string]string, lowercase bool) (string, error) {
+// interpolateBindName replaces each ${name} in s with the value of name in
+// vars (ADR-0036). "$${" gives the text "${". An unknown name, an empty name
+// and a "${" without a "}" are errors. With lowercase, the values become lower
+// case.
+func interpolateBindName(s string, vars map[string]string, lowercase bool) (string, error) {
 	if !strings.Contains(s, "${") {
-		// Skip going to the trouble of parsing something that has no HIL.
 		return s, nil
 	}
-
-	tree, err := hil.Parse(s)
-	if err != nil {
-		return "", err
-	}
-
-	vm := make(map[string]ast.Variable)
-	for k, v := range vars {
+	var out strings.Builder
+	rest := s
+	// Each pass removes at least one byte from rest, so len(s)+1 passes are
+	// enough.
+	for range len(s) + 1 {
+		i := strings.Index(rest, "${")
+		if i < 0 {
+			out.WriteString(rest)
+			return out.String(), nil
+		}
+		if i > 0 && rest[i-1] == '$' {
+			out.WriteString(rest[:i-1] + "${")
+			rest = rest[i+2:]
+			continue
+		}
+		out.WriteString(rest[:i])
+		end := strings.IndexByte(rest[i+2:], '}')
+		if end < 0 {
+			return "", fmt.Errorf("the bind name %q has a \"${\" without a \"}\"", s)
+		}
+		name := strings.TrimSpace(rest[i+2 : i+2+end])
+		val, ok := vars[name]
+		if !ok {
+			return "", fmt.Errorf("the bind name %q has the unknown variable %q", s, name)
+		}
 		if lowercase {
-			v = strings.ToLower(v)
+			val = strings.ToLower(val)
 		}
-		vm[k] = ast.Variable{
-			Type:  ast.TypeString,
-			Value: v,
-		}
+		out.WriteString(val)
+		rest = rest[i+2+end+1:]
 	}
-
-	config := &hil.EvalConfig{
-		GlobalScope: &ast.BasicScope{
-			VarMap: vm,
-		},
-	}
-
-	result, err := hil.Eval(tree, config)
-	if err != nil {
-		return "", err
-	}
-
-	if result.Type != hil.TypeString {
-		return "", fmt.Errorf("generated unexpected hil type: %s", result.Type)
-	}
-
-	return result.Value.(string), nil
+	assert.That(false, "interpolateBindName: the loop must end before its bound")
+	return "", nil
 }

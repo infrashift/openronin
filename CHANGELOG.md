@@ -62,6 +62,9 @@ change it.
 
 ### Changed
 
+- The bind name of an ACL binding rule takes only `${name}` values, for
+  example `${value.user}-role` (ADR-0036). `$${` gives the text `${`. A HIL
+  expression or function is an error.
 - Namespace and node pool spec files are CUE or JSON (ADR-0035). A file has
   a top-level `Namespace` or `NodePool` field with the names of the API JSON.
   `ronin node pool init` writes `pool.cue`.

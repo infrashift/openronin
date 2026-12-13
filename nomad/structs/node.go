@@ -8,8 +8,7 @@ import (
 	"maps"
 	"strings"
 	"time"
-
-	"github.com/hashicorp/hcl/v2/hclsyntax"
+	"unicode"
 )
 
 // DriverInfo is the current state of a single driver. This is updated
@@ -80,6 +79,30 @@ type NodeMetaApplyRequest struct {
 	Meta map[string]*string
 }
 
+// ValidMetaKeyPart reports whether part is one part of a dotted node meta
+// key (ADR-0036). The rule is the identifier rule of HCL2: a part starts with
+// "_" or a Unicode ID_Start character. The other characters can also be "-"
+// or a Unicode ID_Continue character.
+func ValidMetaKeyPart(part string) bool {
+	if part == "" {
+		return false
+	}
+	for i, r := range part {
+		if i == 0 && !isMetaKeyStart(r) {
+			return false
+		}
+		if i > 0 && !isMetaKeyStart(r) && r != '-' && !unicode.In(r, unicode.Mn, unicode.Mc, unicode.Nd, unicode.Pc, unicode.Other_ID_Continue) {
+			return false
+		}
+	}
+	return true
+}
+
+// isMetaKeyStart reports whether r can start a part of a node meta key.
+func isMetaKeyStart(r rune) bool {
+	return r == '_' || unicode.IsLetter(r) || unicode.In(r, unicode.Nl, unicode.Other_ID_Start)
+}
+
 func (n *NodeMetaApplyRequest) Validate() error {
 	if len(n.Meta) == 0 {
 		return fmt.Errorf("missing required Meta object")
@@ -90,11 +113,10 @@ func (n *NodeMetaApplyRequest) Validate() error {
 		}
 
 		// Validate keys are dotted identifiers since their primary use case is in
-		// constraints as interpolated hcl variables.
-		// https://github.com/hashicorp/hcl/blob/v2.16.0/hclsyntax/spec.md#identifiers
+		// constraints as interpolated variables (ADR-0036).
 		for _, part := range strings.Split(k, ".") {
-			if !hclsyntax.ValidIdentifier(part) {
-				return fmt.Errorf("%q is invalid; metadata keys must be valid dotted hcl identifiers", k)
+			if !ValidMetaKeyPart(part) {
+				return fmt.Errorf("%q is invalid; metadata keys must be valid dotted identifiers", k)
 			}
 		}
 	}
