@@ -101,6 +101,10 @@ change it.
 - The OIDC and JWT auth methods use `hashicorp/cap` v0.16.0 and
   `coreos/go-oidc` v3.11.0 (Phase 4). The old `square/go-jose.v2` module is
   gone.
+- `retry_join` uses go-discover v1.5.0 with the `aws`, `azure`, `gce`, `mdns`
+  and `srv` providers (ADR-0030). The agent checks each `provider=` entry at
+  start, and stops with an error when the entry does not parse or names a
+  different provider. Before, the agent wrote the error on each retry.
 - OpenRonin now uses the Go 1.27 language version (Phase 4). This changes the
   defaults of the Go runtime settings (GODEBUG). One change is visible: the HTTP
   API redirects a path with an empty segment, for example `/v1/job//scale`, and
@@ -187,6 +191,10 @@ change it.
   networks: use `ports` with the `network` block of the group.
 
 ### Removed
+
+- The `aliyun`, `digitalocean`, `linode`, `os`, `packet`, `scaleway`,
+  `softlayer`, `tencentcloud`, `triton` and `vsphere` providers of
+  `retry_join` (ADR-0030). Use the `srv` provider or a list of addresses.
 
 - The `s3::` and `gcs::` artifact sources and the `gcs_timeout` and
   `s3_timeout` settings of the `artifact` block. A configuration with these

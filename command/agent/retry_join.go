@@ -12,8 +12,8 @@ import (
 	log "github.com/hashicorp/go-hclog"
 )
 
-// DiscoverInterface is an interface for the Discover type in the go-discover
-// library. Using an interface allows for ease of testing.
+// DiscoverInterface finds the addresses of servers for retry_join. The agent
+// uses joinDiscover; the tests use a mock.
 type DiscoverInterface interface {
 	// Addrs discovers ip addresses of nodes that match the given filter
 	// criteria.
@@ -45,8 +45,7 @@ type retryJoiner struct {
 	// clientEnabled indicates whether the nomad agent will run in client mode
 	clientEnabled bool
 
-	// discover is of type Discover, where this is either the go-discover
-	// implementation or a mock used for testing
+	// discover is joinDiscover, or a mock in the tests
 	discover DiscoverInterface
 
 	// errCh is used to communicate with the agent when the max retry attempt
@@ -75,6 +74,19 @@ func (r *retryJoiner) Validate(config *Config) error {
 	if config.Client != nil && config.Client.ServerJoin != nil {
 		if config.Client.ServerJoin.StartJoin != nil {
 			return fmt.Errorf("start_join is not supported for Nomad clients")
+		}
+	}
+
+	// Each "provider=" entry must parse and must name a provider of
+	// OpenRonin, so the agent stops at start and does not retry for ever.
+	for _, join := range []*ServerJoin{serverJoinOf(config.Server), clientJoinOf(config.Client)} {
+		if join == nil {
+			continue
+		}
+		for _, entry := range join.RetryJoin {
+			if err := validateJoinEntry(entry); err != nil {
+				return err
+			}
 		}
 	}
 
@@ -142,4 +154,22 @@ func (r *retryJoiner) RetryJoin(serverJoin *ServerJoin) {
 		}
 		time.Sleep(serverJoin.RetryInterval)
 	}
+}
+
+// serverJoinOf returns the server_join block of a server configuration, or
+// nil.
+func serverJoinOf(c *ServerConfig) *ServerJoin {
+	if c == nil {
+		return nil
+	}
+	return c.ServerJoin
+}
+
+// clientJoinOf returns the server_join block of a client configuration, or
+// nil.
+func clientJoinOf(c *ClientConfig) *ServerJoin {
+	if c == nil {
+		return nil
+	}
+	return c.ServerJoin
 }

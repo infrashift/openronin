@@ -754,7 +754,7 @@ type ServerJoin struct {
 	StartJoin []string `hcl:"start_join"`
 
 	// RetryJoin is a list of addresses to join with retry enabled, or a single
-	// value to find multiple servers using go-discover syntax.
+	// value to find multiple servers with the provider syntax of retry_join.
 	RetryJoin []string `hcl:"retry_join"`
 
 	// RetryMaxAttempts specifies the maximum number of times to retry joining a

@@ -278,3 +278,45 @@ func TestRetryJoin_Validate(t *testing.T) {
 		})
 	}
 }
+
+// TestRetryJoin_Validate_Providers makes sure that the configuration check
+// refuses a retry_join entry with an unknown provider. It also refuses an
+// entry that does not parse.
+func TestRetryJoin_Validate_Providers(t *testing.T) {
+	ci.Parallel(t)
+
+	cases := map[string]struct {
+		join    string
+		wantErr string
+	}{
+		"aws":             {join: "provider=aws tag_key=role tag_value=server"},
+		"azure":           {join: "provider=azure tag_name=role tag_value=server"},
+		"gce":             {join: "provider=gce tag_value=server"},
+		"mdns":            {join: "provider=mdns service=ronin"},
+		"srv":             {join: "provider=srv name=_ronin._tcp.example.com"},
+		"address":         {join: "10.0.0.1"},
+		"removed vsphere": {join: "provider=vsphere tag_name=x", wantErr: `unknown provider "vsphere"`},
+		"removed linode":  {join: "provider=linode tag_name=x", wantErr: `unknown provider "linode"`},
+		"bad string":      {join: `provider=aws tag_value="open`, wantErr: "tag_value"},
+	}
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			for _, mode := range []string{"server", "client"} {
+				config := &Config{Server: &ServerConfig{}, Client: &ClientConfig{}}
+				join := &ServerJoin{RetryJoin: []string{tc.join}}
+				if mode == "server" {
+					config.Server.ServerJoin = join
+				} else {
+					config.Client.ServerJoin = join
+				}
+				joiner := retryJoiner{discover: &MockDiscover{}, logger: testlog.HCLogger(t)}
+				err := joiner.Validate(config)
+				if tc.wantErr == "" {
+					require.NoError(t, err, mode)
+					continue
+				}
+				require.ErrorContains(t, err, tc.wantErr, mode)
+			}
+		})
+	}
+}

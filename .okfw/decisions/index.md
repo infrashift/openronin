@@ -33,4 +33,5 @@
 * [ADR-0027: Agent logs use log/slog](adr-0027-agent-logs-use-log-slog--01a2631732b0.md) - Phase 4b moves the agent code from hclog to log/slog, with an adapter for the dependencies that need hclog.
 * [ADR-0028: Scope of the rename to OpenRonin](adr-0028-scope-of-the-rename-to-openronin--01a26847cee3.md) - Phase 3 renames the module, binary, environment variables, headers, metric prefix and text to OpenRonin, in steps.
 * [ADR-0029: Artifacts use go-getter v2 without S3 and GCS](adr-0029-artifacts-use-go-getter-v2-without-s3-and-gcs--01a26ac239bb.md) - Artifacts use go-getter v2 with http, https, git and hg. OpenRonin copies the artifact subdirectory itself (CVE-2025-8959).
+* [ADR-0030: retry_join has the aws, azure, gce, mdns and srv providers](adr-0030-retry-join-has-the-aws-azure-gce-mdns-and-srv-providers--01a26d3321c7.md) - retry_join links five go-discover providers, so the agent is 17 MB smaller.
 
