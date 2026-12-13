@@ -1393,14 +1393,14 @@ func TestJobs_JobSubmission_Canonicalize(t *testing.T) {
 		must.Nil(t, js)
 	})
 
-	t.Run("empty variable flags", func(t *testing.T) {
+	t.Run("empty tags", func(t *testing.T) {
 		js := &JobSubmission{
-			Source:        "abc123",
-			Format:        "hcl2",
-			VariableFlags: make(map[string]string),
+			Source: "abc123",
+			Format: "cue",
+			Tags:   make(map[string]string),
 		}
 		js.Canonicalize()
-		must.Nil(t, js.VariableFlags)
+		must.Nil(t, js.Tags)
 	})
 }
 
@@ -1415,21 +1415,18 @@ func TestJobs_JobSubmission_Copy(t *testing.T) {
 
 	t.Run("copy", func(t *testing.T) {
 		js := &JobSubmission{
-			Source:        "source",
-			Format:        "format",
-			VariableFlags: map[string]string{"foo": "bar"},
-			Variables:     "variables",
+			Source: "source",
+			Format: "format",
+			Tags:   map[string]string{"foo": "bar"},
 		}
 		c := js.Copy()
 		c.Source = "source2"
 		c.Format = "format2"
-		c.VariableFlags["foo"] = "baz"
-		c.Variables = "variables2"
+		c.Tags["foo"] = "baz"
 		must.Eq(t, &JobSubmission{
-			Source:        "source",
-			Format:        "format",
-			VariableFlags: map[string]string{"foo": "bar"},
-			Variables:     "variables",
+			Source: "source",
+			Format: "format",
+			Tags:   map[string]string{"foo": "bar"},
 		}, js)
 	})
 }
@@ -1454,36 +1451,33 @@ func TestJobs_Submission_versions(t *testing.T) {
 	job.Meta = map[string]string{"v": "0"}
 	_, wm, regErr := jobs.RegisterOpts(job, &RegisterOptions{
 		Submission: &JobSubmission{
-			Source:        "the job source v0",
-			Format:        "hcl2",
-			VariableFlags: map[string]string{"X": "x", "Y": "42", "Z": "true"},
-			Variables:     "var file content",
+			Source: "the job source v0",
+			Format: "cue",
+			Tags:   map[string]string{"X": "x", "Y": "42", "Z": "true"},
 		},
 	}, nil)
 	must.NoError(t, regErr)
 	assertWriteMeta(t, wm)
 
-	expectSubmission := func(sub *JobSubmission, format, source, vars string, flags map[string]string) {
+	expectSubmission := func(sub *JobSubmission, format, source string, tags map[string]string) {
 		must.NotNil(t, sub, must.Sprintf("expected a non-nil job submission for job %s @ version %d", jobID, 0))
 		must.Eq(t, format, sub.Format)
 		must.Eq(t, source, sub.Source)
-		must.Eq(t, vars, sub.Variables)
-		must.MapEq(t, flags, sub.VariableFlags)
+		must.MapEq(t, tags, sub.Tags)
 	}
 
 	// we should have a version 0 now
 	sub, _, err := jobs.Submission(jobID, 0, nil)
 	must.NoError(t, err)
-	expectSubmission(sub, "hcl2", "the job source v0", "var file content", map[string]string{"X": "x", "Y": "42", "Z": "true"})
+	expectSubmission(sub, "cue", "the job source v0", map[string]string{"X": "x", "Y": "42", "Z": "true"})
 
 	// register our test job at version 1
 	job.Meta = map[string]string{"v": "1"}
 	_, wm, regErr = jobs.RegisterOpts(job, &RegisterOptions{
 		Submission: &JobSubmission{
-			Source:        "the job source v1",
-			Format:        "hcl2",
-			VariableFlags: nil,
-			Variables:     "different var content",
+			Source: "the job source v1",
+			Format: "cue",
+			Tags:   nil,
 		},
 	}, nil)
 	must.NoError(t, regErr)
@@ -1492,12 +1486,12 @@ func TestJobs_Submission_versions(t *testing.T) {
 	// we should have a version 1 now
 	sub, _, err = jobs.Submission(jobID, 1, nil)
 	must.NoError(t, err)
-	expectSubmission(sub, "hcl2", "the job source v1", "different var content", nil)
+	expectSubmission(sub, "cue", "the job source v1", nil)
 
 	// if we query for version 0 we should still have it
 	sub, _, err = jobs.Submission(jobID, 0, nil)
 	must.NoError(t, err)
-	expectSubmission(sub, "hcl2", "the job source v0", "var file content", map[string]string{"X": "x", "Y": "42", "Z": "true"})
+	expectSubmission(sub, "cue", "the job source v0", map[string]string{"X": "x", "Y": "42", "Z": "true"})
 
 	// deregister (and purge) the job
 	_, _, err = jobs.Deregister(jobID, true, &WriteOptions{Namespace: "default"})
@@ -1551,7 +1545,7 @@ func TestJobs_Submission_namespaces(t *testing.T) {
 	_, wm, err := jobs.RegisterOpts(job, &RegisterOptions{
 		Submission: &JobSubmission{
 			Source: "the job source",
-			Format: "hcl2",
+			Format: "cue",
 		},
 	}, &WriteOptions{Namespace: "first"})
 	must.NoError(t, err)
@@ -1639,7 +1633,7 @@ func TestJobs_Submission_delete(t *testing.T) {
 	_, wm, err := jobs.RegisterOpts(job, &RegisterOptions{
 		Submission: &JobSubmission{
 			Source: "the job source v0",
-			Format: "hcl2",
+			Format: "cue",
 		},
 	}, &WriteOptions{Namespace: "first"})
 	must.NoError(t, err)
@@ -1650,7 +1644,7 @@ func TestJobs_Submission_delete(t *testing.T) {
 	_, wm, err = jobs.RegisterOpts(job, &RegisterOptions{
 		Submission: &JobSubmission{
 			Source: "the job source v1",
-			Format: "hcl2",
+			Format: "cue",
 		},
 	}, &WriteOptions{Namespace: "first"})
 	must.NoError(t, err)
@@ -2438,55 +2432,4 @@ func TestJobs_ScaleStatus(t *testing.T) {
 
 func TestJobs_Services(t *testing.T) {
 	// TODO(jrasell) add tests once registration process is in place.
-}
-
-// TestJobs_Parse asserts ParseHCL and ParseHCLOpts use the API to parse HCL.
-func TestJobs_Parse(t *testing.T) {
-	testutil.Parallel(t)
-
-	jobspec := `job "example" {}`
-
-	// Assert ParseHCL returns an error if Nomad is not running to ensure
-	// that parsing is done server-side and not via the jobspec package.
-	{
-		c, err := NewClient(DefaultConfig())
-		must.NoError(t, err)
-
-		_, err = c.Jobs().ParseHCL(jobspec, false)
-		must.ErrorContains(t, err, "Put")
-	}
-
-	c, s := makeClient(t, nil, nil)
-	defer s.Stop()
-
-	// Test ParseHCL
-	job1, err := c.Jobs().ParseHCL(jobspec, false)
-	must.NoError(t, err)
-	must.Eq(t, "example", *job1.Name)
-	must.Nil(t, job1.Namespace)
-
-	job1Canonicalized, err := c.Jobs().ParseHCL(jobspec, true)
-	must.NoError(t, err)
-	must.Eq(t, "example", *job1Canonicalized.Name)
-	must.Eq(t, "default", *job1Canonicalized.Namespace)
-	must.NotEq(t, job1, job1Canonicalized)
-
-	// Test ParseHCLOpts
-	req := &JobsParseRequest{
-		JobHCL:       jobspec,
-		Canonicalize: false,
-	}
-
-	job2, err := c.Jobs().ParseHCLOpts(req)
-	must.NoError(t, err)
-	must.Eq(t, job1, job2)
-
-	// Test ParseHCLOpts with Canonicalize=true
-	req = &JobsParseRequest{
-		JobHCL:       jobspec,
-		Canonicalize: true,
-	}
-	job2Canonicalized, err := c.Jobs().ParseHCLOpts(req)
-	must.NoError(t, err)
-	must.Eq(t, job1Canonicalized, job2Canonicalized)
 }

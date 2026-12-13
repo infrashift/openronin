@@ -62,6 +62,17 @@ change it.
 
 ### Changed
 
+- Job files are CUE or JSON (ADR-0032). A file has a top-level `Job` field
+  with the names of the API JSON, for example `TaskGroups` and `MemoryMB`. A
+  duration is a number of nanoseconds; a file can import the CUE `time`
+  package and write `10 * time.Second`. An unknown field, or a name with a
+  different case, is an error.
+- `job run`, `job plan` and `job validate` take `-t key=value`. A tag sets a
+  field of the job file that has the attribute `@tag(key)`. A tag that the
+  file does not declare is an error.
+- A job submission stores the tags in `Tags` and the format `cue`. The
+  `VariableFlags` and `Variables` fields are gone.
+- `job init` writes `example.cue`. `ronin fmt` formats `.cue` files.
 - The agent writes its logs with `log/slog` (ADR-0027). The text format is
   `time=... level=INFO msg="..." logger=agent.client key=value`. The JSON keys
   are `time`, `level`, `msg` and `logger`, in place of `@timestamp`, `@level`,
@@ -205,6 +216,11 @@ change it.
 
 ### Removed
 
+- HCL job files, `-var`, `-var-file`, `-json` and `-hcl2-strict` of `job run`,
+  `job plan` and `job validate` (ADR-0032).
+- The `/v1/jobs/parse` endpoint, the `ParseHCL` and `ParseHCLOpts` API
+  functions and the `parse-job` ACL capability.
+- `ronin fmt` for HCL files.
 - The `aliyun`, `digitalocean`, `linode`, `os`, `packet`, `scaleway`,
   `softlayer`, `tencentcloud`, `triton` and `vsphere` providers of
   `retry_join` (ADR-0030). Use the `srv` provider or a list of addresses.

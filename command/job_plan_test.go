@@ -50,7 +50,7 @@ func TestPlanCommand_Fails(t *testing.T) {
 	}
 	ui.ErrorWriter.Reset()
 
-	// Fails on invalid HCL
+	// Fails on a file that is not CUE
 	fh1, err := os.CreateTemp("", "nomad")
 	if err != nil {
 		t.Fatalf("err: %s", err)
@@ -73,7 +73,11 @@ func TestPlanCommand_Fails(t *testing.T) {
 		t.Fatalf("err: %s", err)
 	}
 	defer os.Remove(fh2.Name())
-	if _, err := fh2.WriteString(`job "job1" {}`); err != nil {
+	if _, err = fh2.WriteString(`Job: {
+	ID:   "job1"
+	Name: "job1"
+}
+`); err != nil {
 		t.Fatalf("err: %s", err)
 	}
 	if code := cmd.Run([]string{fh2.Name()}); code != 255 {
@@ -91,20 +95,25 @@ func TestPlanCommand_Fails(t *testing.T) {
 	}
 	defer os.Remove(fh3.Name())
 	_, err = fh3.WriteString(`
-job "job1" {
-	type = "service"
-	datacenters = [ "dc1" ]
-	group "group1" {
-		count = 1
-		task "task1" {
-			driver = "exec"
-			resources {
-				cpu = 1000
-				memory = 512
+Job: {
+	ID:          "job1"
+	Name:        "job1"
+	Type:        "service"
+	Datacenters: ["dc1"]
+	TaskGroups: [{
+		Name:  "group1"
+		Count: 1
+		Tasks: [{
+			Name:   "task1"
+			Driver: "exec"
+			Resources: {
+				CPU:      1000
+				MemoryMB: 512
 			}
-		}
-	}
-}`)
+		}]
+	}]
+}
+`)
 	if err != nil {
 		t.Fatalf("err: %s", err)
 	}
@@ -136,20 +145,25 @@ func TestPlanCommand_From_STDIN(t *testing.T) {
 
 	go func() {
 		stdinW.WriteString(`
-job "job1" {
-	datacenters = ["dc1"]
-  type = "service"
-	group "group1" {
-    count = 1
-		task "task1" {
-      driver = "exec"
-			resources {
-        cpu    = 100
-        memory = 100
-      }
-    }
-  }
-}`)
+Job: {
+	ID:          "job1"
+	Name:        "job1"
+	Type:        "service"
+	Datacenters: ["dc1"]
+	TaskGroups: [{
+		Name:  "group1"
+		Count: 1
+		Tasks: [{
+			Name:   "task1"
+			Driver: "exec"
+			Resources: {
+				CPU:      100
+				MemoryMB: 100
+			}
+		}]
+	}]
+}
+`)
 		stdinW.Close()
 	}()
 
@@ -177,7 +191,7 @@ func TestPlanCommand_From_Files(t *testing.T) {
 	t.Run("fail to place", func(t *testing.T) {
 		ui := cli.NewMockUi()
 		cmd := &JobPlanCommand{Meta: Meta{Ui: ui}}
-		args := []string{"-address", "http://" + s.HTTPAddr, "testdata/example-basic.nomad"}
+		args := []string{"-address", "http://" + s.HTTPAddr, "testdata/example-basic.cue"}
 		code := cmd.Run(args)
 		require.Equal(t, 1, code) // no client running, fail to place
 		must.StrContains(t, ui.OutputWriter.String(), "WARNING: Failed to place all allocations.")
@@ -186,7 +200,7 @@ func TestPlanCommand_From_Files(t *testing.T) {
 	t.Run("vault no token", func(t *testing.T) {
 		ui := cli.NewMockUi()
 		cmd := &JobPlanCommand{Meta: Meta{Ui: ui}}
-		args := []string{"-address", "http://" + s.HTTPAddr, "testdata/example-vault.nomad"}
+		args := []string{"-address", "http://" + s.HTTPAddr, "testdata/example-vault.cue"}
 		code := cmd.Run(args)
 		must.Eq(t, 255, code)
 		must.StrContains(t, ui.ErrorWriter.String(), "* Vault used in the job but missing Vault token")
@@ -195,7 +209,7 @@ func TestPlanCommand_From_Files(t *testing.T) {
 	t.Run("vault bad token via flag", func(t *testing.T) {
 		ui := cli.NewMockUi()
 		cmd := &JobPlanCommand{Meta: Meta{Ui: ui}}
-		args := []string{"-address", "http://" + s.HTTPAddr, "-vault-token=abc123", "testdata/example-vault.nomad"}
+		args := []string{"-address", "http://" + s.HTTPAddr, "-vault-token=abc123", "testdata/example-vault.cue"}
 		code := cmd.Run(args)
 		must.Eq(t, 255, code)
 		must.StrContains(t, ui.ErrorWriter.String(), "* bad token")
@@ -205,7 +219,7 @@ func TestPlanCommand_From_Files(t *testing.T) {
 		t.Setenv("VAULT_TOKEN", "abc123")
 		ui := cli.NewMockUi()
 		cmd := &JobPlanCommand{Meta: Meta{Ui: ui}}
-		args := []string{"-address", "http://" + s.HTTPAddr, "testdata/example-vault.nomad"}
+		args := []string{"-address", "http://" + s.HTTPAddr, "testdata/example-vault.cue"}
 		code := cmd.Run(args)
 		must.Eq(t, 255, code)
 		must.StrContains(t, ui.ErrorWriter.String(), "* bad token")
@@ -320,7 +334,6 @@ func TestPlanCommand_JSON(t *testing.T) {
 
 	args := []string{
 		"-address=http://nope",
-		"-json",
 		"testdata/example-short.json",
 	}
 	code := cmd.Run(args)

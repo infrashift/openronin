@@ -83,16 +83,6 @@ Plan Options:
     Determines whether the diff between the remote job and planned job is shown.
     Defaults to true.
 
-  -json
-    Parses the job file as JSON. If the outer object has a Job field, such as
-    from "ronin job inspect" or "ronin run -output", the value of the field is
-    used as the job.
-
-  -hcl2-strict
-    Whether an error should be produced from the HCL2 parser where a variable
-    has been supplied which is not defined within the root variables. Defaults
-    to true.
-
   -policy-override
     Sets the flag to force override any soft mandatory Sentinel policies.
 
@@ -113,11 +103,10 @@ Plan Options:
     If set, the passed Vault namespace is stored in the job before sending to the
     OpenRonin servers.
 
-  -var 'key=value'
-    Variable for template, can be used multiple times.
-
-  -var-file=path
-    Path to HCL2 file containing user variables.
+  -t 'key=value'
+    Sets the value of a field of the job file that has the attribute
+    @tag(key). Use the flag one time for each tag. A tag that the job file
+    does not declare is an error.
 
   -verbose
     Increase diff verbosity.
@@ -135,19 +124,15 @@ func (c *JobPlanCommand) AutocompleteFlags() complete.Flags {
 			"-diff":            complete.PredictNothing,
 			"-policy-override": complete.PredictNothing,
 			"-verbose":         complete.PredictNothing,
-			"-json":            complete.PredictNothing,
-			"-hcl2-strict":     complete.PredictNothing,
 			"-vault-token":     complete.PredictAnything,
 			"-vault-namespace": complete.PredictAnything,
-			"-var":             complete.PredictAnything,
-			"-var-file":        complete.PredictFiles("*.var"),
+			"-t":               complete.PredictAnything,
 		})
 }
 
 func (c *JobPlanCommand) AutocompleteArgs() complete.Predictor {
 	return complete.PredictOr(
-		complete.PredictFiles("*.nomad"),
-		complete.PredictFiles("*.hcl"),
+		complete.PredictFiles("*.cue"),
 		complete.PredictFiles("*.json"),
 	)
 }
@@ -162,12 +147,9 @@ func (c *JobPlanCommand) Run(args []string) int {
 	flagSet.BoolVar(&diff, "diff", true, "")
 	flagSet.BoolVar(&policyOverride, "policy-override", false, "")
 	flagSet.BoolVar(&verbose, "verbose", false, "")
-	flagSet.BoolVar(&c.JobGetter.JSON, "json", false, "")
-	flagSet.BoolVar(&c.JobGetter.Strict, "hcl2-strict", true, "")
 	flagSet.StringVar(&vaultToken, "vault-token", "", "")
 	flagSet.StringVar(&vaultNamespace, "vault-namespace", "", "")
-	flagSet.Var(&c.JobGetter.Vars, "var", "")
-	flagSet.Var(&c.JobGetter.VarFiles, "var-file", "")
+	flagSet.Var(&c.Tags, "t", "")
 
 	if err := flagSet.Parse(args); err != nil {
 		return 255
@@ -181,14 +163,9 @@ func (c *JobPlanCommand) Run(args []string) int {
 		return 255
 	}
 
-	if err := c.JobGetter.Validate(); err != nil {
-		c.Ui.Error(fmt.Sprintf("Invalid job options: %s", err))
-		return 255
-	}
-
 	path := args[0]
 	// Get Job struct from Jobfile
-	_, job, err := c.JobGetter.Get(path)
+	_, job, err := c.Get(path)
 	if err != nil {
 		c.Ui.Error(fmt.Sprintf("Error getting job struct: %s", err))
 		return 255
@@ -244,12 +221,8 @@ func (c *JobPlanCommand) Run(args []string) int {
 	}
 
 	runArgs := strings.Builder{}
-	for _, varArg := range c.JobGetter.Vars {
-		runArgs.WriteString(fmt.Sprintf("-var=%q ", varArg))
-	}
-
-	for _, varFile := range c.JobGetter.VarFiles {
-		runArgs.WriteString(fmt.Sprintf("-var-file=%q ", varFile))
+	for _, tag := range c.Tags {
+		fmt.Fprintf(&runArgs, "-t=%q ", tag)
 	}
 
 	if c.namespace != "" {

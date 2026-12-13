@@ -67,43 +67,9 @@ type Jobs struct {
 	client *Client
 }
 
-// JobsParseRequest is used for arguments of the /v1/jobs/parse endpoint
-type JobsParseRequest struct {
-	// JobHCL is an hcl jobspec
-	JobHCL string
-
-	// Variables are HCL2 variables associated with the job. Only works with hcl2.
-	//
-	// Interpreted as if it were the content of a variables file.
-	Variables string
-
-	// Canonicalize is a flag as to if the server should return default values
-	// for unset fields
-	Canonicalize bool
-}
-
 // Jobs returns a handle on the jobs endpoints.
 func (c *Client) Jobs() *Jobs {
 	return &Jobs{client: c}
-}
-
-// ParseHCL is used to convert the HCL representation of a Job to JSON server side.
-// To parse the HCL client side see package github.com/hashicorp/nomad/jobspec
-// Use ParseHCLOpts if you need to customize JobsParseRequest.
-func (j *Jobs) ParseHCL(jobHCL string, canonicalize bool) (*Job, error) {
-	req := &JobsParseRequest{
-		JobHCL:       jobHCL,
-		Canonicalize: canonicalize,
-	}
-	return j.ParseHCLOpts(req)
-}
-
-// ParseHCLOpts is used to request the server convert the HCL representation of a
-// Job to JSON on our behalf. Accepts HCL2 jobs as input.
-func (j *Jobs) ParseHCLOpts(req *JobsParseRequest) (*Job, error) {
-	var job Job
-	_, err := j.client.put("/v1/jobs/parse", req, &job, nil)
-	return &job, err
 }
 
 func (j *Jobs) Validate(job *Job, q *WriteOptions) (*JobValidateResponse, *WriteMeta, error) {
@@ -810,20 +776,15 @@ type ParameterizedJobConfig struct {
 // At any time a JobSubmission may be nil, indicating no information is known about
 // the job submission.
 type JobSubmission struct {
-	// Source contains the original job definition (may be in the format of
-	// hcl2 or json).
+	// Source holds the text of the job file.
 	Source string
 
-	// Format indicates what the Source content was (hcl2 or json).
+	// Format is the format of Source. The CLI sends "cue" (ADR-0032).
 	Format string
 
-	// VariableFlags contains the CLI "-var" flag arguments as submitted with the
-	// job (hcl2 only).
-	VariableFlags map[string]string
-
-	// Variables contains the opaque variables configuration as coming from
-	// a var-file or the WebUI variables input (hcl2 only).
-	Variables string
+	// Tags holds the values of the CUE tags that the CLI applies to Source,
+	// for example the values of the -t flags of job run.
+	Tags map[string]string
 }
 
 func (js *JobSubmission) Canonicalize() {
@@ -831,8 +792,8 @@ func (js *JobSubmission) Canonicalize() {
 		return
 	}
 
-	if len(js.VariableFlags) == 0 {
-		js.VariableFlags = nil
+	if len(js.Tags) == 0 {
+		js.Tags = nil
 	}
 }
 
@@ -842,10 +803,9 @@ func (js *JobSubmission) Copy() *JobSubmission {
 	}
 
 	return &JobSubmission{
-		Source:        js.Source,
-		Format:        js.Format,
-		VariableFlags: maps.Clone(js.VariableFlags),
-		Variables:     js.Variables,
+		Source: js.Source,
+		Format: js.Format,
+		Tags:   maps.Clone(js.Tags),
 	}
 }
 

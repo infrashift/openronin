@@ -13,9 +13,9 @@ import (
 )
 
 const (
-	// DefaultInitName is the default name we use when
-	// initializing the example file
-	DefaultInitName = "example.nomad.hcl"
+	// DefaultInitName is the name of the example job file when the command
+	// gets no file name.
+	DefaultInitName = "example.cue"
 )
 
 // JobInitCommand generates a new job template that you can customize to your
@@ -29,16 +29,16 @@ func (c *JobInitCommand) Help() string {
 Usage: ronin job init <filename>
 Alias: ronin init <filename>
 
-  Creates an example job file that can be used as a starting point to customize
-  further. If no filename is given, the default of "example.nomad.hcl" will be used.
+  Creates an example job file in CUE. Change the file to make your job. If
+  you give no file name, the command writes "example.cue".
 
 Init Options:
 
   -short
-    If the short flag is set, a minimal jobspec without comments is emitted.
+    Writes a short job file with no comments.
 
   -connect
-    If the connect flag is set, the jobspec includes Consul Connect integration.
+    Writes a job file that uses the Consul service mesh.
 `
 	return strings.TrimSpace(helpText)
 }

@@ -316,11 +316,10 @@ func (j *Job) submissionController(args *structs.JobRegisterRequest) error {
 	}
 	maxSize := j.srv.GetConfig().JobMaxSourceSize
 	submission := args.Submission
-	// discard the submission if the source + variables is larger than the maximum
-	// allowable size as set by client config
+	// Discard the submission when the source and the tags are larger than
+	// the maximum size in the server configuration.
 	totalSize := len(submission.Source)
-	totalSize += len(submission.Variables)
-	for key, value := range submission.VariableFlags {
+	for key, value := range submission.Tags {
 		totalSize += len(key)
 		totalSize += len(value)
 	}

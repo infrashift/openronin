@@ -20,10 +20,9 @@ func TestFSM_SnapshotRestore_JobSubmissions(t *testing.T) {
 	fsm := testFSM(t)
 	job := mock.Job()
 	sub := &structs.JobSubmission{
-		Source:        `job "example" {}`,
-		Format:        "hcl2",
-		VariableFlags: map[string]string{"one": "1"},
-		Variables:     "two = 2",
+		Source: `job "example" {}`,
+		Format: "cue",
+		Tags:   map[string]string{"one": "1"},
 	}
 	must.NoError(t, fsm.State().UpsertJob(structs.MsgTypeTestSetup, 1000, sub, job))
 

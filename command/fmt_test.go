@@ -20,8 +20,8 @@ import (
 func TestFmtCommand(t *testing.T) {
 	ci.Parallel(t)
 
-	const inSuffix = ".in.hcl"
-	const expectedSuffix = ".out.hcl"
+	const inSuffix = ".in.cue"
+	const expectedSuffix = ".out.cue"
 
 	tests := []struct {
 		name        string
@@ -32,13 +32,13 @@ func TestFmtCommand(t *testing.T) {
 	}{
 		{
 			name:       "config with check",
-			testFile:   "nomad",
+			testFile:   "agent",
 			flags:      []string{"-check"},
 			expectCode: 1,
 		},
 		{
 			name:        "config without check",
-			testFile:    "nomad",
+			testFile:    "agent",
 			flags:       []string{},
 			expectWrite: true,
 			expectCode:  0,
@@ -66,7 +66,7 @@ func TestFmtCommand(t *testing.T) {
 			tmpDir := t.TempDir()
 			inFile := filepath.Join("testdata", "fmt", tc.testFile+inSuffix)
 			expectedFile := filepath.Join("testdata", "fmt", tc.testFile+expectedSuffix)
-			fmtFile := filepath.Join(tmpDir, tc.testFile+".hcl")
+			fmtFile := filepath.Join(tmpDir, tc.testFile+".cue")
 
 			expected, err := os.ReadFile(expectedFile)
 			must.NoError(t, err)
@@ -250,14 +250,14 @@ func TestFmtCommand_FileDoesNotExist(t *testing.T) {
 		Meta: Meta{Ui: ui},
 	}
 
-	code := cmd.Run([]string{"file/does/not/exist.hcl"})
+	code := cmd.Run([]string{"file/does/not/exist.cue"})
 	assert.Equal(t, 1, code)
 }
 
 func TestFmtCommand_InvalidSyntax(t *testing.T) {
 	ci.Parallel(t)
 
-	stdinFake := bytes.NewBufferString(`client {enabled true }`)
+	stdinFake := bytes.NewBufferString(`client {enabled true }`) // HCL is not CUE
 
 	ui := cli.NewMockUi()
 	cmd := &FormatCommand{
@@ -283,7 +283,7 @@ var fmtFixture = struct {
 	input    []byte
 	golden   []byte
 }{
-	filename: "nomad.hcl",
-	input:    []byte("client   {enabled = true}"),
-	golden:   []byte("client { enabled = true }\n\n"),
+	filename: "job.cue",
+	input:    []byte(`Job:   {ID: "web"}`),
+	golden:   []byte("Job: ID: \"web\"\n\n"),
 }

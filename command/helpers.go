@@ -7,7 +7,7 @@ import (
 	"bufio"
 	"bytes"
 	"context"
-	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -19,17 +19,12 @@ import (
 	gg "github.com/hashicorp/go-getter/v2"
 	"github.com/infrashift/openronin/api"
 	flaghelper "github.com/infrashift/openronin/helper/flags"
-	"github.com/infrashift/openronin/jobspec2"
+	"github.com/infrashift/openronin/internal/cueconfig"
 	"github.com/kr/text"
 	"github.com/mitchellh/cli"
 	vaultapi "github.com/openbao/openbao/api/v2"
 	"github.com/posener/complete"
 	"github.com/ryanuber/columnize"
-)
-
-const (
-	formatJSON = "json"
-	formatHCL2 = "hcl2"
 )
 
 // maxLineLength is the maximum width of any line.
@@ -395,199 +390,136 @@ READ:
 	return l.ReadCloser.Read(p)
 }
 
-// JobGetter provides helpers for retrieving and parsing a jobpsec.
+// JobGetter reads a job file in CUE or JSON (ADR-0032). The file has the
+// shape of the body of a job register request: a top-level Job field with
+// the API JSON names.
 type JobGetter struct {
-	Vars     flaghelper.StringFlag
-	VarFiles flaghelper.StringFlag
-	Strict   bool
-	JSON     bool
+	// Tags holds the values of the -t flags, in the form key=value. A tag
+	// sets a field of the job file that has a @tag attribute.
+	Tags flaghelper.StringFlag
 
-	// The fields below can be overwritten for tests
+	// testStdin replaces the standard input in tests.
 	testStdin io.Reader
 }
 
-func (j *JobGetter) Validate() error {
-	if len(j.Vars) > 0 && j.JSON {
-		return fmt.Errorf("cannot use variables with JSON files.")
-	}
-	if len(j.VarFiles) > 0 && j.JSON {
-		return fmt.Errorf("cannot use variables with JSON files.")
-	}
-	return nil
-}
+// formatCUE is the format of the job source in a job submission.
+const formatCUE = "cue"
 
-// ApiJob returns the Job struct from jobfile.
+// ApiJob returns the job submission and the job of the job file at jpath.
 func (j *JobGetter) ApiJob(jpath string) (*api.JobSubmission, *api.Job, error) {
 	return j.Get(jpath)
 }
 
+// Get reads the job file at jpath and returns the job submission and the job.
+// The path "-" reads the standard input. Other paths can be a URL that
+// go-getter reads.
 func (j *JobGetter) Get(jpath string) (*api.JobSubmission, *api.Job, error) {
-	var jobfile io.Reader
-	pathName := filepath.Base(jpath)
-	switch jpath {
-	case "-":
-		if j.testStdin != nil {
-			jobfile = j.testStdin
-		} else {
-			jobfile = os.Stdin
-		}
-		pathName = "stdin"
-	default:
-		if len(jpath) == 0 {
-			return nil, nil, fmt.Errorf("Error jobfile path has to be specified.")
-		}
-
-		jobFile, err := os.CreateTemp("", "jobfile")
-		if err != nil {
-			return nil, nil, err
-		}
-		defer os.Remove(jobFile.Name())
-
-		if err := jobFile.Close(); err != nil {
-			return nil, nil, err
-		}
-
-		// Get the pwd
-		pwd, err := os.Getwd()
-		if err != nil {
-			return nil, nil, err
-		}
-
-		// The client knows the file, http, https, git and hg sources
-		// (ADR-0029). It does not copy or write files through symlinks.
-		client := &gg.Client{
-			DisableSymlinks: true,
-			Getters: []gg.Getter{
-				new(gg.FileGetter),
-				new(gg.GitGetter),
-				new(gg.HgGetter),
-				new(gg.HttpGetter),
-			},
-		}
-		req := &gg.Request{
-			Src:             jpath,
-			Pwd:             pwd,
-			Dst:             jobFile.Name(),
-			GetMode:         gg.ModeFile,
-			DisableSymlinks: true,
-		}
-
-		if _, err := client.Get(context.Background(), req); err != nil {
-			return nil, nil, fmt.Errorf("Error getting jobfile from %q: %v", jpath, err)
-		} else {
-			file, err := os.Open(jobFile.Name())
-			if err != nil {
-				return nil, nil, fmt.Errorf("Error opening file %q: %v", jpath, err)
-			}
-			defer file.Close()
-			jobfile = file
-		}
-	}
-
-	// Parse the JobFile
-	var jobStruct *api.Job               // deserialized destination
-	var source bytes.Buffer              // tee the original
-	var jobSubmission *api.JobSubmission // store the original and format
-	jobfile = io.TeeReader(jobfile, &source)
-	var err error
-	switch {
-	case j.JSON:
-
-		// Support JSON files with both a top-level Job key as well as
-		// ones without.
-		eitherJob := struct {
-			NestedJob *api.Job `json:"Job"`
-			api.Job
-		}{}
-
-		if err := json.NewDecoder(jobfile).Decode(&eitherJob); err != nil {
-			return nil, nil, fmt.Errorf("Failed to parse JSON job: %w", err)
-		}
-
-		if eitherJob.NestedJob != nil {
-			jobStruct = eitherJob.NestedJob
-		} else {
-			jobStruct = &eitherJob.Job
-		}
-
-		// include the json source as the submission
-		jobSubmission = &api.JobSubmission{
-			Source: source.String(),
-			Format: formatJSON,
-		}
-	default:
-		// we are parsing HCL2
-
-		// make a copy of the job file (or stdio)
-		if _, err = io.Copy(&source, jobfile); err != nil {
-			return nil, nil, fmt.Errorf("Failed to parse HCL job: %w", err)
-		}
-
-		// we are parsing HCL2, whether from a file or stdio
-		jobStruct, err = jobspec2.ParseWithConfig(&jobspec2.ParseConfig{
-			Path:     pathName,
-			Body:     source.Bytes(),
-			ArgVars:  j.Vars,
-			AllowFS:  true,
-			VarFiles: j.VarFiles,
-			Envs:     os.Environ(),
-			Strict:   j.Strict,
-		})
-
-		var varFileCat string
-		var readVarFileErr error
-		if err == nil {
-			// combine any -var-file data into one big blob
-			varFileCat, readVarFileErr = extractVarFiles([]string(j.VarFiles))
-			if readVarFileErr != nil {
-				return nil, nil, fmt.Errorf("Failed to read var file(s): %w", readVarFileErr)
-			}
-		}
-
-		// submit the job with the submission with content from -var flags
-		jobSubmission = &api.JobSubmission{
-			VariableFlags: extractVarFlags(j.Vars),
-			Variables:     varFileCat,
-			Source:        source.String(),
-			Format:        formatHCL2,
-		}
-	}
-
+	name, src, err := j.read(jpath)
 	if err != nil {
-		return nil, nil, fmt.Errorf("Error parsing job file from %s:\n%v", jpath, err)
+		return nil, nil, err
 	}
-
-	return jobSubmission, jobStruct, nil
+	tags, err := cueconfig.ParseTags(j.Tags)
+	if err != nil {
+		return nil, nil, err
+	}
+	job, err := decodeJob(name, src, j.Tags)
+	if err != nil {
+		return nil, nil, fmt.Errorf("Error parsing job file from %s:\n%w", jpath, err)
+	}
+	if len(tags) == 0 {
+		tags = nil
+	}
+	sub := &api.JobSubmission{Source: src, Format: formatCUE, Tags: tags}
+	return sub, job, nil
 }
 
-// extractVarFiles concatenates the content of each file in filenames and
-// returns it all as one big content blob
-func extractVarFiles(filenames []string) (string, error) {
-	var sb strings.Builder
-	for _, filename := range filenames {
-		b, err := os.ReadFile(filename)
-		if err != nil {
-			return "", err
-		}
-		sb.WriteString(string(b))
-		sb.WriteString("\n")
+// decodeJob decodes the CUE or JSON text src, with the tags, into a job.
+func decodeJob(name, src string, tags []string) (*api.Job, error) {
+	var file struct {
+		Job *api.Job
 	}
-	return sb.String(), nil
+	texts := []cueconfig.Text{{Name: name, Data: src}}
+	if err := cueconfig.Decode(name, texts, tags, &file); err != nil {
+		return nil, err
+	}
+	if file.Job == nil {
+		return nil, fmt.Errorf("%s: the file must have a Job field", name)
+	}
+	return file.Job, nil
 }
 
-// extractVarFlags is used to parse the values of -var command line arguments
-// and turn them into a map to be used for submission. The result is never
-// nil for convenience.
-func extractVarFlags(slice []string) map[string]string {
-	m := make(map[string]string, len(slice))
-	for _, s := range slice {
-		if tokens := strings.SplitN(s, "=", 2); len(tokens) == 1 {
-			m[tokens[0]] = ""
-		} else {
-			m[tokens[0]] = tokens[1]
+// read returns the name and the text of the job file at jpath.
+func (j *JobGetter) read(jpath string) (name, src string, err error) {
+	if jpath == "-" {
+		in := j.testStdin
+		if in == nil {
+			in = os.Stdin
 		}
+		src, err = readJobText(in)
+		return "stdin", src, err
 	}
-	return m
+	if jpath == "" {
+		return "", "", errors.New("a job file path is necessary")
+	}
+	src, err = fetchJobFile(jpath)
+	return filepath.Base(jpath), src, err
+}
+
+// fetchJobFile copies the job file at jpath to a temporary file with
+// go-getter, and returns its text.
+func fetchJobFile(jpath string) (src string, err error) {
+	tmp, err := os.CreateTemp("", "jobfile")
+	if err != nil {
+		return "", err
+	}
+	defer func() { err = errors.Join(err, os.Remove(tmp.Name())) }()
+	if cerr := tmp.Close(); cerr != nil {
+		return "", cerr
+	}
+	pwd, err := os.Getwd()
+	if err != nil {
+		return "", err
+	}
+	// The client knows the file, http, https, git and hg sources
+	// (ADR-0029). It does not copy or write files through symlinks.
+	client := &gg.Client{
+		DisableSymlinks: true,
+		Getters: []gg.Getter{
+			new(gg.FileGetter),
+			new(gg.GitGetter),
+			new(gg.HgGetter),
+			new(gg.HttpGetter),
+		},
+	}
+	req := &gg.Request{
+		Src:             jpath,
+		Pwd:             pwd,
+		Dst:             tmp.Name(),
+		GetMode:         gg.ModeFile,
+		DisableSymlinks: true,
+	}
+	if _, err = client.Get(context.Background(), req); err != nil {
+		return "", fmt.Errorf("Error getting jobfile from %q: %w", jpath, err)
+	}
+	f, err := os.Open(tmp.Name())
+	if err != nil {
+		return "", fmt.Errorf("Error opening file %q: %w", jpath, err)
+	}
+	defer func() { err = errors.Join(err, f.Close()) }()
+	return readJobText(f)
+}
+
+// readJobText reads the text of a job file from r. A text that is larger than
+// cueconfig.MaxTextBytes is an error.
+func readJobText(r io.Reader) (string, error) {
+	data, err := io.ReadAll(io.LimitReader(r, cueconfig.MaxTextBytes+1))
+	if err != nil {
+		return "", fmt.Errorf("Error reading the job file: %w", err)
+	}
+	if len(data) > cueconfig.MaxTextBytes {
+		return "", fmt.Errorf("Error reading the job file: it is larger than %d bytes", cueconfig.MaxTextBytes)
+	}
+	return string(data), nil
 }
 
 // mergeAutocompleteFlags is used to join multiple flag completion sets.

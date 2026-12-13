@@ -42,7 +42,7 @@ func TestStopCommand_multi(t *testing.T) {
 	}
 
 	jobFilePath := func(jobID string) string {
-		return filepath.Join(os.TempDir(), jobID+".nomad")
+		return filepath.Join(os.TempDir(), jobID+".json")
 	}
 
 	// cleanup job files we will create
@@ -64,7 +64,8 @@ func TestStopCommand_multi(t *testing.T) {
 			"run_for": "30s",
 		}
 
-		jobJSON, err := json.MarshalIndent(job, "", " ")
+		// A job file has a top-level "Job" field (ADR-0032).
+		jobJSON, err := json.MarshalIndent(map[string]any{"Job": job}, "", " ")
 		must.NoError(t, err)
 
 		jobFile := jobFilePath(jobID)
@@ -72,7 +73,7 @@ func TestStopCommand_multi(t *testing.T) {
 		must.NoError(t, err)
 
 		cmd := &JobRunCommand{Meta: Meta{Ui: ui}}
-		code := cmd.Run([]string{"-address", addr, "-json", jobFile})
+		code := cmd.Run([]string{"-address", addr, jobFile})
 		must.Zero(t, code,
 			must.Sprintf("job stop stdout: %s", ui.OutputWriter.String()),
 			must.Sprintf("job stop stderr: %s", ui.ErrorWriter.String()),

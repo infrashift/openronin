@@ -9,7 +9,6 @@ import (
 	"io"
 	"net/http"
 	"os"
-	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
@@ -17,9 +16,9 @@ import (
 
 	"github.com/infrashift/openronin/api"
 	"github.com/infrashift/openronin/ci"
-	"github.com/infrashift/openronin/client/testutil"
 	"github.com/infrashift/openronin/helper/flatmap"
 	"github.com/infrashift/openronin/helper/pointer"
+	"github.com/infrashift/openronin/internal/cueconfig"
 	"github.com/kr/pretty"
 	"github.com/mitchellh/cli"
 	"github.com/shoenig/test/must"
@@ -214,51 +213,55 @@ func TestHelpers_LineLimitReader_TimeLimit(t *testing.T) {
 }
 
 const (
-	job1 = `job "job1" {
-  type        = "service"
-  datacenters = ["dc1"]
-  group "group1" {
-    count = 1
-    task "task1" {
-      driver = "exec"
-      resources {}
-    }
-    restart {
-      attempts = 10
-      mode     = "delay"
-      interval = "15s"
-    }
-  }
+	job1 = `import "time"
+
+Job: {
+	ID:          "job1"
+	Name:        "job1"
+	Type:        "service"
+	Datacenters: ["dc1"]
+	TaskGroups: [{
+		Name:  "group1"
+		Count: 1
+		Tasks: [{
+			Driver:    "exec"
+			Name:      "task1"
+			Resources: {}
+		}]
+		RestartPolicy: {
+			Attempts: 10
+			Mode:     "delay"
+			Interval: 15 * time.Second
+		}
+	}]
 }`
 )
 
-var (
-	expectedApiJob = &api.Job{
-		ID:          pointer.Of("job1"),
-		Name:        pointer.Of("job1"),
-		Type:        pointer.Of("service"),
-		Datacenters: []string{"dc1"},
-		TaskGroups: []*api.TaskGroup{
-			{
-				Name:  pointer.Of("group1"),
-				Count: pointer.Of(1),
-				RestartPolicy: &api.RestartPolicy{
-					Attempts: pointer.Of(10),
-					Interval: pointer.Of(15 * time.Second),
-					Mode:     pointer.Of("delay"),
-				},
+var expectedAPIJob = &api.Job{
+	ID:          pointer.Of("job1"),
+	Name:        pointer.Of("job1"),
+	Type:        pointer.Of("service"),
+	Datacenters: []string{"dc1"},
+	TaskGroups: []*api.TaskGroup{
+		{
+			Name:  pointer.Of("group1"),
+			Count: pointer.Of(1),
+			RestartPolicy: &api.RestartPolicy{
+				Attempts: pointer.Of(10),
+				Interval: pointer.Of(15 * time.Second),
+				Mode:     pointer.Of("delay"),
+			},
 
-				Tasks: []*api.Task{
-					{
-						Driver:    "exec",
-						Name:      "task1",
-						Resources: &api.Resources{},
-					},
+			Tasks: []*api.Task{
+				{
+					Driver:    "exec",
+					Name:      "task1",
+					Resources: &api.Resources{},
 				},
 			},
 		},
-	}
-)
+	},
+}
 
 // Test APIJob with local jobfile
 func TestJobGetter_LocalFile(t *testing.T) {
@@ -279,117 +282,67 @@ func TestJobGetter_LocalFile(t *testing.T) {
 		t.Fatalf("err: %s", err)
 	}
 
-	if !reflect.DeepEqual(expectedApiJob, aj) {
-		eflat := flatmap.Flatten(expectedApiJob, nil, false)
+	if !reflect.DeepEqual(expectedAPIJob, aj) {
+		eflat := flatmap.Flatten(expectedAPIJob, nil, false)
 		aflat := flatmap.Flatten(aj, nil, false)
 		t.Fatalf("got:\n%v\nwant:\n%v", aflat, eflat)
 	}
 }
 
-// TestJobGetter_HCL2_Variables asserts variable arguments from CLI
-// and varfiles are both honored
-func TestJobGetter_HCL2_Variables(t *testing.T) {
+// TestJobGetter_Tags asserts that the -t values set the fields with a @tag
+// attribute and go in the job submission.
+func TestJobGetter_Tags(t *testing.T) {
+	ci.Parallel(t)
+	src := `Job: {
+	ID:       "web" @tag(id)
+	Priority: *50 | int @tag(priority,type=int)
+	Meta: env: string @tag(env)
+}`
+	jg := &JobGetter{testStdin: strings.NewReader(src), Tags: []string{"env=prod", "priority=70"}}
+	sub, job, err := jg.Get("-")
+	must.NoError(t, err)
+	must.Eq(t, "web", *job.ID)
+	must.Eq(t, 70, *job.Priority)
+	must.Eq(t, "prod", job.Meta["env"])
+	must.Eq(t, "cue", sub.Format)
+	must.Eq(t, src, sub.Source)
+	must.Eq(t, map[string]string{"env": "prod", "priority": "70"}, sub.Tags)
 
-	hcl := `
-variables {
-  var1 = "default-val"
-  var2 = "default-val"
-  var3 = "default-val"
-  var4 = "default-val"
+	jg = &JobGetter{testStdin: strings.NewReader(src), Tags: []string{"region=eu"}}
+	_, _, err = jg.Get("-")
+	must.ErrorContains(t, err, `the tag "region" is not declared`)
 }
 
-job "example" {
-  datacenters = ["${var.var1}", "${var.var2}", "${var.var3}", "${var.var4}"]
-}
-`
-	t.Setenv("RONIN_VAR_var4", "from-envvar")
-
-	cliArgs := []string{`var2=from-cli`}
-	fileVars := `var3 = "from-varfile"`
-	expected := []string{"default-val", "from-cli", "from-varfile", "from-envvar"}
-
-	hclf, err := os.CreateTemp("", "hcl")
-	require.NoError(t, err)
-	defer os.Remove(hclf.Name())
-	defer hclf.Close()
-
-	_, err = hclf.WriteString(hcl)
-	require.NoError(t, err)
-
-	vf, err := os.CreateTemp("", "var.hcl")
-	require.NoError(t, err)
-	defer os.Remove(vf.Name())
-	defer vf.Close()
-
-	_, err = vf.WriteString(fileVars + "\n")
-	require.NoError(t, err)
-
-	jg := &JobGetter{
-		Vars:     cliArgs,
-		VarFiles: []string{vf.Name()},
-		Strict:   true,
+// TestJobGetter_Errors asserts the errors of job files that are not good.
+func TestJobGetter_Errors(t *testing.T) {
+	ci.Parallel(t)
+	cases := map[string]struct {
+		src  string
+		want string
+	}{
+		"hcl":      {src: `job "web" {}`, want: "the text must be CUE or JSON"},
+		"no job":   {src: `ID: "web"`, want: `unknown field "ID"`},
+		"empty":    {src: `{}`, want: "the file must have a Job field"},
+		"case":     {src: `Job: {id: "web"}`, want: `unknown field "id"; use "ID"`},
+		"too long": {src: "Job: ID: \"" + strings.Repeat("a", cueconfig.MaxTextBytes) + "\"", want: "larger than"},
 	}
-
-	_, j, err := jg.Get(hclf.Name())
-	require.NoError(t, err)
-
-	require.NotNil(t, j)
-	require.Equal(t, expected, j.Datacenters)
-}
-
-func TestJobGetter_HCL2_Variables_StrictFalse(t *testing.T) {
-
-	hcl := `
-variables {
-  var1 = "default-val"
-  var2 = "default-val"
-  var3 = "default-val"
-  var4 = "default-val"
-}
-
-job "example" {
-  datacenters = ["${var.var1}", "${var.var2}", "${var.var3}", "${var.var4}"]
-}
-`
-
-	t.Setenv("RONIN_VAR_var4", "from-envvar")
-
-	// Both the CLI and var file contain variables that are not used with the
-	// template and therefore would error, if hcl2-strict was true.
-	cliArgs := []string{`var2=from-cli`, `unsedVar1=from-cli`}
-	fileVars := `
-var3 = "from-varfile"
-unsedVar2 = "from-varfile"
-`
-	expected := []string{"default-val", "from-cli", "from-varfile", "from-envvar"}
-
-	hclf, err := os.CreateTemp("", "hcl")
-	require.NoError(t, err)
-	defer os.Remove(hclf.Name())
-	defer hclf.Close()
-
-	_, err = hclf.WriteString(hcl)
-	require.NoError(t, err)
-
-	vf, err := os.CreateTemp("", "var.hcl")
-	require.NoError(t, err)
-	defer os.Remove(vf.Name())
-	defer vf.Close()
-
-	_, err = vf.WriteString(fileVars + "\n")
-	require.NoError(t, err)
-
-	jg := &JobGetter{
-		Vars:     cliArgs,
-		VarFiles: []string{vf.Name()},
-		Strict:   false,
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			jg := &JobGetter{testStdin: strings.NewReader(tc.src)}
+			_, _, err := jg.Get("-")
+			must.ErrorContains(t, err, tc.want)
+		})
 	}
+}
 
-	_, j, err := jg.Get(hclf.Name())
-	require.NoError(t, err)
-
-	require.NotNil(t, j)
-	require.Equal(t, expected, j.Datacenters)
+// TestJobGetter_JSON asserts that a JSON job file works.
+func TestJobGetter_JSON(t *testing.T) {
+	ci.Parallel(t)
+	jg := &JobGetter{testStdin: strings.NewReader(`{"Job": {"ID": "web", "Datacenters": ["dc1"]}}`)}
+	_, job, err := jg.Get("-")
+	must.NoError(t, err)
+	must.Eq(t, "web", *job.ID)
+	must.Eq(t, []string{"dc1"}, job.Datacenters)
 }
 
 // Test StructJob with jobfile from HTTP Server
@@ -408,57 +361,11 @@ func TestJobGetter_HTTPServer(t *testing.T) {
 	if err != nil {
 		t.Fatalf("err: %s", err)
 	}
-	if !reflect.DeepEqual(expectedApiJob, aj) {
-		for _, d := range pretty.Diff(expectedApiJob, aj) {
+	if !reflect.DeepEqual(expectedAPIJob, aj) {
+		for _, d := range pretty.Diff(expectedAPIJob, aj) {
 			t.Log(d)
 		}
 		t.Fatalf("Unexpected file")
-	}
-}
-
-func TestJobGetter_Validate(t *testing.T) {
-	cases := []struct {
-		name        string
-		jg          JobGetter
-		errContains string
-	}{
-		{
-			"VarsAndJSON",
-			JobGetter{
-				JSON: true,
-				Vars: []string{"foo"},
-			},
-			"variables with JSON",
-		},
-		{
-			"VarFilesAndJSON",
-			JobGetter{
-				JSON:     true,
-				VarFiles: []string{"foo.var"},
-			},
-			"variables with JSON files",
-		},
-		{
-			"JSON_OK",
-			JobGetter{
-				JSON: true,
-			},
-			"",
-		},
-	}
-
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			err := tc.jg.Validate()
-
-			switch tc.errContains {
-			case "":
-				require.NoError(t, err)
-			default:
-				require.ErrorContains(t, err, tc.errContains)
-			}
-
-		})
 	}
 }
 
@@ -500,7 +407,6 @@ func TestPrettyTimeDiff(t *testing.T) {
 	if out != "" {
 		t.Fatalf("Expected empty output but got:%v", out)
 	}
-
 }
 
 // TestUiErrorWriter asserts that writer buffers and
@@ -549,59 +455,6 @@ func TestUiErrorWriter(t *testing.T) {
 
 	expectedErr += "and thensome more\n"
 	require.Equal(t, expectedErr, errBuf.String())
-}
-
-func Test_extractVarFiles(t *testing.T) {
-	ci.Parallel(t)
-
-	t.Run("none", func(t *testing.T) {
-		result, err := extractVarFiles(nil)
-		must.NoError(t, err)
-		must.Eq(t, "", result)
-	})
-
-	t.Run("files", func(t *testing.T) {
-		d := t.TempDir()
-		fileOne := filepath.Join(d, "one.hcl")
-		fileTwo := filepath.Join(d, "two.hcl")
-
-		must.NoError(t, os.WriteFile(fileOne, []byte(`foo = "bar"`), 0o644))
-		must.NoError(t, os.WriteFile(fileTwo, []byte(`baz = 42`), 0o644))
-
-		result, err := extractVarFiles([]string{fileOne, fileTwo})
-		must.NoError(t, err)
-		must.Eq(t, "foo = \"bar\"\nbaz = 42\n", result)
-	})
-
-	t.Run("unreadble", func(t *testing.T) {
-		testutil.RequireNonRoot(t)
-
-		d := t.TempDir()
-		fileOne := filepath.Join(d, "one.hcl")
-
-		must.NoError(t, os.WriteFile(fileOne, []byte(`foo = "bar"`), 0o200))
-
-		_, err := extractVarFiles([]string{fileOne})
-		must.ErrorContains(t, err, "permission denied")
-	})
-}
-
-func Test_extractVarFlags(t *testing.T) {
-	ci.Parallel(t)
-
-	t.Run("nil", func(t *testing.T) {
-		result := extractVarFlags(nil)
-		must.MapEmpty(t, result)
-	})
-
-	t.Run("complete", func(t *testing.T) {
-		result := extractVarFlags([]string{"one=1", "two=2", "three"})
-		must.Eq(t, map[string]string{
-			"one":   "1",
-			"two":   "2",
-			"three": "",
-		}, result)
-	})
 }
 
 // TestVaultTokenFromEnv checks that the CLI reads BAO_TOKEN first and

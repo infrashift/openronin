@@ -657,9 +657,8 @@ func TestJob_submissionController(t *testing.T) {
 	ci.Parallel(t)
 	args := &structs.JobRegisterRequest{
 		Submission: &structs.JobSubmission{
-			Source:    "this is some hcl content",
-			Format:    "hcl2",
-			Variables: "variables",
+			Source: "this is some cue content",
+			Format: "cue",
 		},
 	}
 	t.Run("nil", func(t *testing.T) {
@@ -685,7 +684,7 @@ func TestJob_submissionController(t *testing.T) {
 			config: &Config{JobMaxSourceSize: 1},
 		}}
 		err := j.submissionController(args)
-		must.ErrorContains(t, err, "job source size of 33 B exceeds maximum of 1 B and will be discarded")
+		must.ErrorContains(t, err, "job source size of 24 B exceeds maximum of 1 B and will be discarded")
 		must.Nil(t, args.Submission)
 	})
 }

@@ -63,8 +63,12 @@ func NewDriverHarness(t testing.T, d drivers.DriverPlugin) *DriverHarness {
 // create the cgroup, but at least put it under 'testing.slice'.
 //
 // tl;dr raw_exec tests should ignore this cgroup.
+//
+// Only root can make the cgroup. Without root the harness makes no cgroup.
+// The tests that need it need root for other steps too, and they skip or
+// fail without root. The other tests run without it (ADR-0011).
 func (h *DriverHarness) setupCgroupV2(allocID, task string) {
-	if cgutil.UseV2 {
+	if cgutil.UseV2 && os.Geteuid() == 0 {
 		h.cgroup = filepath.Join(cgutil.CgroupRoot, "testing.slice", cgutil.CgroupScope(allocID, task))
 		logging.Trace(h.logger, "create cgroup for test", "parent", "testing.slice", "id", allocID, "task", task, "path", h.cgroup)
 		if err := os.MkdirAll(h.cgroup, 0755); err != nil {
