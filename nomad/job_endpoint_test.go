@@ -949,13 +949,13 @@ func TestJobEndpoint_Register_ACL(t *testing.T) {
 
 	volumesPolicyReadWrite := mock.HostVolumePolicy("prod-*", "", []string{acl.HostVolumeCapabilityMountReadWrite})
 
-	submitJobWithVolumesReadWriteToken := mock.CreatePolicyAndToken(t, s1.State(), 1002, "test-submit-volumes", submitJobPolicy+
-		volumesPolicyReadWrite)
+	submitJobWithVolumesReadWriteToken := mock.CreatePolicyAndToken(t, s1.State(), 1002, "test-submit-volumes",
+		mock.JoinPolicies(submitJobPolicy, volumesPolicyReadWrite))
 
 	volumesPolicyReadOnly := mock.HostVolumePolicy("prod-*", "", []string{acl.HostVolumeCapabilityMountReadOnly})
 
-	submitJobWithVolumesReadOnlyToken := mock.CreatePolicyAndToken(t, s1.State(), 1003, "test-submit-volumes-readonly", submitJobPolicy+
-		volumesPolicyReadOnly)
+	submitJobWithVolumesReadOnlyToken := mock.CreatePolicyAndToken(t, s1.State(), 1003, "test-submit-volumes-readonly",
+		mock.JoinPolicies(submitJobPolicy, volumesPolicyReadOnly))
 
 	cases := []struct {
 		Name        string
@@ -2282,20 +2282,14 @@ func TestJobEndpoint_Register_ACL_Namespace(t *testing.T) {
 	policy := &structs.ACLPolicy{
 		Name:        fmt.Sprintf("policy-%s", uuid.Generate()),
 		Description: "Super cool policy!",
-		Rules: `
-		namespace "default" {
-			policy = "read"
-		}
-		namespace "test" {
-			policy = "write"
-		}
-		node {
-			policy = "read"
-		}
-		agent {
-			policy = "read"
-		}
-		`,
+		Rules: `{
+	"namespace": {
+		"default": {"policy": "read"},
+		"test": {"policy": "write"}
+	},
+	"node": {"policy": "read"},
+	"agent": {"policy": "read"}
+}`,
 		CreateIndex: 10,
 		ModifyIndex: 20,
 	}

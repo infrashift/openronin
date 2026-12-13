@@ -75,3 +75,5 @@ allowlist: fingerprints: "whac1:082d4e9cff75c415dff33a59a0fb99239ac3471418dfd369
 allowlist: fingerprints: "whac1:46f0ecf019f2f8d299f90f2c851b484de44dffd8530f93cfaf14cea0ebd6b75f": "Name, not a value, in client/fingerprint/ec2_metadata.go: ec2TokenHeader is the name of the IMDSv2 HTTP header X-aws-ec2-metadata-token."
 
 allowlist: fingerprints: "whac1:3bdb9bc0b4987187d3100c2052329c92cbe0c21aeb520f6bd2dda4cf028815b9": "Function call, not a value, in client/fingerprint/ec2_metadata.go: m.token = strings.TrimSpace(token) keeps the IMDSv2 session token that the metadata service returns at run time."
+
+allowlist: fingerprints: "whac1:01feb250ac9247d77598ae7f37b771eecd8ae68bf267f480bad88e2bcc8a46a1": "Variable name, not a value, in nomad/node_endpoint_test.go (two tests): validDefaultToken gets the result of mock.CreatePolicyAndToken; it is not a secret."

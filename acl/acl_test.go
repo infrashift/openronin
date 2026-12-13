@@ -211,68 +211,44 @@ func TestACLMerge(t *testing.T) {
 	must.False(t, acl.AllowQuotaWrite())
 }
 
-var readAll = `
-namespace "default" {
-	policy = "read"
-}
-node_pool "my-pool" {
-	policy = "read"
-}
-agent {
-	policy = "read"
-}
-node {
-	policy = "read"
-}
-operator {
-	policy = "read"
-}
-quota {
-	policy = "read"
-}
-`
+var readAll = `{
+	"namespace": {
+		"default": {"policy": "read"}
+	},
+	"node_pool": {
+		"my-pool": {"policy": "read"}
+	},
+	"agent": {"policy": "read"},
+	"node": {"policy": "read"},
+	"operator": {"policy": "read"},
+	"quota": {"policy": "read"}
+}`
 
-var writeAll = `
-namespace "default" {
-	policy = "write"
-}
-node_pool "my-pool" {
-	policy = "write"
-}
-agent {
-	policy = "write"
-}
-node {
-	policy = "write"
-}
-operator {
-	policy = "write"
-}
-quota {
-	policy = "write"
-}
-`
+var writeAll = `{
+	"namespace": {
+		"default": {"policy": "write"}
+	},
+	"node_pool": {
+		"my-pool": {"policy": "write"}
+	},
+	"agent": {"policy": "write"},
+	"node": {"policy": "write"},
+	"operator": {"policy": "write"},
+	"quota": {"policy": "write"}
+}`
 
-var denyAll = `
-namespace "default" {
-	policy = "deny"
-}
-node_pool "my-pool" {
-	policy = "deny"
-}
-agent {
-	policy = "deny"
-}
-node {
-	policy = "deny"
-}
-operator {
-	policy = "deny"
-}
-quota {
-	policy = "deny"
-}
-`
+var denyAll = `{
+	"namespace": {
+		"default": {"policy": "deny"}
+	},
+	"node_pool": {
+		"my-pool": {"policy": "deny"}
+	},
+	"agent": {"policy": "deny"},
+	"node": {"policy": "deny"},
+	"operator": {"policy": "deny"},
+	"quota": {"policy": "deny"}
+}`
 
 func TestAllowNamespace(t *testing.T) {
 	ci.Parallel(t)
@@ -285,67 +261,101 @@ func TestAllowNamespace(t *testing.T) {
 	}{
 		{
 			name:      "foo namespace - no capabilities",
-			policy:    `namespace "foo" {}`,
+			policy:    `{"namespace": {"foo": {}}}`,
 			allow:     false,
 			namespace: "foo",
 		},
 		{
-			name:      "foo namespace - deny policy",
-			policy:    `namespace "foo" { policy = "deny" }`,
+			name: "foo namespace - deny policy",
+			policy: `{
+	"namespace": {
+		"foo": {"policy": "deny"}
+	}
+}`,
 			allow:     false,
 			namespace: "foo",
 		},
 		{
-			name:      "foo namespace - deny capability",
-			policy:    `namespace "foo" { capabilities = ["deny"] }`,
+			name: "foo namespace - deny capability",
+			policy: `{
+	"namespace": {
+		"foo": {"capabilities": ["deny"]}
+	}
+}`,
 			allow:     false,
 			namespace: "foo",
 		},
 		{
-			name:      "foo namespace - with capability",
-			policy:    `namespace "foo" { capabilities = ["list-jobs"] }`,
+			name: "foo namespace - with capability",
+			policy: `{
+	"namespace": {
+		"foo": {"capabilities": ["list-jobs"]}
+	}
+}`,
 			allow:     true,
 			namespace: "foo",
 		},
 		{
-			name:      "foo namespace - with policy",
-			policy:    `namespace "foo" { policy = "read" }`,
+			name: "foo namespace - with policy",
+			policy: `{
+	"namespace": {
+		"foo": {"policy": "read"}
+	}
+}`,
 			allow:     true,
 			namespace: "foo",
 		},
 		{
 			name:      "wildcard namespace - no capabilities",
-			policy:    `namespace "foo" {}`,
+			policy:    `{"namespace": {"foo": {}}}`,
 			allow:     false,
 			namespace: "*",
 		},
 		{
-			name:      "wildcard namespace - deny policy",
-			policy:    `namespace "foo" { policy = "deny" }`,
+			name: "wildcard namespace - deny policy",
+			policy: `{
+	"namespace": {
+		"foo": {"policy": "deny"}
+	}
+}`,
 			allow:     false,
 			namespace: "*",
 		},
 		{
-			name:      "wildcard namespace - deny capability",
-			policy:    `namespace "foo" { capabilities = ["deny"] }`,
+			name: "wildcard namespace - deny capability",
+			policy: `{
+	"namespace": {
+		"foo": {"capabilities": ["deny"]}
+	}
+}`,
 			allow:     false,
 			namespace: "*",
 		},
 		{
-			name:      "wildcard namespace - with capability",
-			policy:    `namespace "foo" { capabilities = ["list-jobs"] }`,
+			name: "wildcard namespace - with capability",
+			policy: `{
+	"namespace": {
+		"foo": {"capabilities": ["list-jobs"]}
+	}
+}`,
 			allow:     true,
 			namespace: "*",
 		},
 		{
-			name:      "wildcard namespace - with policy",
-			policy:    `namespace "foo" { policy = "read" }`,
+			name: "wildcard namespace - with policy",
+			policy: `{
+	"namespace": {
+		"foo": {"policy": "read"}
+	}
+}`,
 			allow:     true,
 			namespace: "*",
 		},
 		{
-			name:      "wildcard namespace - no namespace rule",
-			policy:    `agent { policy = "read" }`,
+			name: "wildcard namespace - no namespace rule",
+			policy: `{
+	"agent": {"policy": "read"}
+}`,
 			allow:     false,
 			namespace: "*",
 		},
@@ -375,49 +385,77 @@ func TestWildcardNamespaceMatching(t *testing.T) {
 		namespace string
 	}{
 		{
-			name:      "wildcard matches",
-			policy:    `namespace "prod-api-*" { policy = "write" }`,
+			name: "wildcard matches",
+			policy: `{
+	"namespace": {
+		"prod-api-*": {"policy": "write"}
+	}
+}`,
 			allow:     true,
 			namespace: "prod-api-services",
 		},
 		{
-			name:      "non globbed namespaces are not wildcards",
-			policy:    `namespace "prod-api" { policy = "write" }`,
+			name: "non globbed namespaces are not wildcards",
+			policy: `{
+	"namespace": {
+		"prod-api": {"policy": "write"}
+	}
+}`,
 			allow:     false,
 			namespace: "prod-api-services",
 		},
 		{
 			name: "concrete matches take precedence",
-			policy: `namespace "prod-api-services" { policy = "deny" }
-			         namespace "prod-api-*" { policy = "write" }`,
+			policy: `{
+	"namespace": {
+		"prod-api-services": {"policy": "deny"},
+		"prod-api-*": {"policy": "write"}
+	}
+}`,
 			allow:     false,
 			namespace: "prod-api-services",
 		},
 		{
 			name: "glob match",
-			policy: `namespace "prod-api-*" { policy = "deny" }
-			         namespace "prod-api-services" { policy = "write" }`,
+			policy: `{
+	"namespace": {
+		"prod-api-*": {"policy": "deny"},
+		"prod-api-services": {"policy": "write"}
+	}
+}`,
 			allow:     true,
 			namespace: "prod-api-services",
 		},
 		{
 			name: "closest character match wins - suffix",
-			policy: `namespace "*-api-services" { policy = "deny" }
-			         namespace "prod-api-*" { policy = "write" }`, // 4 vs 8 chars
+			policy: `{
+	"namespace": {
+		"*-api-services": {"policy": "deny"},
+		"prod-api-*": {"policy": "write"}
+	}
+}`, // 4 vs 8 chars
 			allow:     false,
 			namespace: "prod-api-services",
 		},
 		{
 			name: "closest character match wins - prefix",
-			policy: `namespace "prod-api-*" { policy = "write" }
-               namespace "*-api-services" { policy = "deny" }`, // 4 vs 8 chars
+			policy: `{
+	"namespace": {
+		"prod-api-*": {"policy": "write"},
+		"*-api-services": {"policy": "deny"}
+	}
+}`, // 4 vs 8 chars
 			allow:     false,
 			namespace: "prod-api-services",
 		},
 		{
 			name: "wildcard namespace with glob match",
-			policy: `namespace "prod-api-*" { policy = "deny" }
-			         namespace "prod-api-services" { policy = "write" }`,
+			policy: `{
+	"namespace": {
+		"prod-api-*": {"policy": "deny"},
+		"prod-api-services": {"policy": "write"}
+	}
+}`,
 			allow:     true,
 			namespace: "*",
 		},
@@ -451,11 +489,11 @@ func TestNodePool(t *testing.T) {
 	}{
 		{
 			name: "policy read",
-			policy: `
-node_pool "my-pool" {
-	policy = "read"
-}
-`,
+			policy: `{
+	"node_pool": {
+		"my-pool": {"policy": "read"}
+	}
+}`,
 			pool:     "my-pool",
 			allowOps: []string{NodePoolCapabilityRead},
 			denyOps: []string{
@@ -466,11 +504,11 @@ node_pool "my-pool" {
 		},
 		{
 			name: "policy write",
-			policy: `
-node_pool "my-pool" {
-	policy = "write"
-}
-`,
+			policy: `{
+	"node_pool": {
+		"my-pool": {"policy": "write"}
+	}
+}`,
 			pool: "my-pool",
 			allowOps: []string{
 				NodePoolCapabilityDelete,
@@ -482,11 +520,11 @@ node_pool "my-pool" {
 		},
 		{
 			name: "capability write",
-			policy: `
-node_pool "my-pool" {
-	capabilities = ["write"]
-}
-`,
+			policy: `{
+	"node_pool": {
+		"my-pool": {"capabilities": ["write"]}
+	}
+}`,
 			pool: "my-pool",
 			allowOps: []string{
 				NodePoolCapabilityWrite,
@@ -499,11 +537,11 @@ node_pool "my-pool" {
 		},
 		{
 			name: "multiple capabilities",
-			policy: `
-node_pool "my-pool" {
-	capabilities = ["read", "delete"]
-}
-`,
+			policy: `{
+	"node_pool": {
+		"my-pool": {"capabilities": ["read","delete"]}
+	}
+}`,
 			pool: "my-pool",
 			allowOps: []string{
 				NodePoolCapabilityRead,
@@ -516,12 +554,11 @@ node_pool "my-pool" {
 		},
 		{
 			name: "policy deny takes precedence",
-			policy: `
-node_pool "my-pool" {
-	policy = "deny"
-	capabilities = ["write", "delete"]
-}
-`,
+			policy: `{
+	"node_pool": {
+		"my-pool": {"policy": "deny", "capabilities": ["write","delete"]}
+	}
+}`,
 			pool:     "my-pool",
 			allowOps: []string{},
 			denyOps: []string{
@@ -533,11 +570,11 @@ node_pool "my-pool" {
 		},
 		{
 			name: "capability deny takes precedence",
-			policy: `
-node_pool "my-pool" {
-	capabilities = ["write", "delete", "deny"]
-}
-`,
+			policy: `{
+	"node_pool": {
+		"my-pool": {"capabilities": ["write","delete","deny"]}
+	}
+}`,
 			pool:     "my-pool",
 			allowOps: []string{},
 			denyOps: []string{
@@ -549,11 +586,11 @@ node_pool "my-pool" {
 		},
 		{
 			name: "wildcard matches all",
-			policy: `
-node_pool "*" {
-	policy = "read"
-}
-`,
+			policy: `{
+	"node_pool": {
+		"*": {"policy": "read"}
+	}
+}`,
 			pool:     "my-pool",
 			allowOps: []string{NodePoolCapabilityRead},
 			denyOps: []string{
@@ -564,11 +601,11 @@ node_pool "*" {
 		},
 		{
 			name: "wildcard matches subset",
-			policy: `
-node_pool "my-pool-*" {
-	policy = "read"
-}
-`,
+			policy: `{
+	"node_pool": {
+		"my-pool-*": {"policy": "read"}
+	}
+}`,
 			pool:     "my-pool-1",
 			allowOps: []string{NodePoolCapabilityRead},
 			denyOps: []string{
@@ -579,11 +616,11 @@ node_pool "my-pool-*" {
 		},
 		{
 			name: "wildcard doesn't match subset",
-			policy: `
-node_pool "my-pool-*" {
-	policy = "read"
-}
-`,
+			policy: `{
+	"node_pool": {
+		"my-pool-*": {"policy": "read"}
+	}
+}`,
 			pool:     "your-pool-1",
 			allowOps: []string{},
 			denyOps: []string{
@@ -595,19 +632,13 @@ node_pool "my-pool-*" {
 		},
 		{
 			name: "wildcard matches closest",
-			policy: `
-node_pool "my-pool-dev-*" {
-	policy = "read"
-}
-
-node_pool "my-pool-*" {
-	policy = "write"
-}
-
-node_pool "*" {
-	policy = "deny"
-}
-`,
+			policy: `{
+	"node_pool": {
+		"my-pool-dev-*": {"policy": "read"},
+		"my-pool-*": {"policy": "write"},
+		"*": {"policy": "deny"}
+	}
+}`,
 			pool:     "my-pool-dev-1",
 			allowOps: []string{NodePoolCapabilityRead},
 			denyOps: []string{
@@ -654,31 +685,55 @@ func TestWildcardHostVolumeMatching(t *testing.T) {
 		Allow  bool
 	}{
 		{ // Wildcard matches
-			Policy: `host_volume "prod-api-*" { policy = "write" }`,
-			Allow:  true,
+			Policy: `{
+	"host_volume": {
+		"prod-api-*": {"policy": "write"}
+	}
+}`,
+			Allow: true,
 		},
 		{ // Non globbed volumes are not wildcards
-			Policy: `host_volume "prod-api" { policy = "write" }`,
-			Allow:  false,
+			Policy: `{
+	"host_volume": {
+		"prod-api": {"policy": "write"}
+	}
+}`,
+			Allow: false,
 		},
 		{ // Concrete matches take precedence
-			Policy: `host_volume "prod-api-services" { policy = "deny" }
-			         host_volume "prod-api-*" { policy = "write" }`,
+			Policy: `{
+	"host_volume": {
+		"prod-api-services": {"policy": "deny"},
+		"prod-api-*": {"policy": "write"}
+	}
+}`,
 			Allow: false,
 		},
 		{
-			Policy: `host_volume "prod-api-*" { policy = "deny" }
-			         host_volume "prod-api-services" { policy = "write" }`,
+			Policy: `{
+	"host_volume": {
+		"prod-api-*": {"policy": "deny"},
+		"prod-api-services": {"policy": "write"}
+	}
+}`,
 			Allow: true,
 		},
 		{ // The closest character match wins
-			Policy: `host_volume "*-api-services" { policy = "deny" }
-			         host_volume "prod-api-*" { policy = "write" }`, // 4 vs 8 chars
+			Policy: `{
+	"host_volume": {
+		"*-api-services": {"policy": "deny"},
+		"prod-api-*": {"policy": "write"}
+	}
+}`, // 4 vs 8 chars
 			Allow: false,
 		},
 		{
-			Policy: `host_volume "prod-api-*" { policy = "write" }
-               host_volume "*-api-services" { policy = "deny" }`, // 4 vs 8 chars
+			Policy: `{
+	"host_volume": {
+		"prod-api-*": {"policy": "write"},
+		"*-api-services": {"policy": "deny"}
+	}
+}`, // 4 vs 8 chars
 			Allow: false,
 		},
 	}
@@ -708,18 +763,30 @@ func TestACL_matchingCapabilitySet_returnsAllMatches(t *testing.T) {
 		MatchingGlobs []string
 	}{
 		{
-			Policy:        `namespace "production-*" { policy = "write" }`,
+			Policy: `{
+	"namespace": {
+		"production-*": {"policy": "write"}
+	}
+}`,
 			NS:            "production-api",
 			MatchingGlobs: []string{"production-*"},
 		},
 		{
-			Policy:        `namespace "prod-*" { policy = "write" }`,
+			Policy: `{
+	"namespace": {
+		"prod-*": {"policy": "write"}
+	}
+}`,
 			NS:            "production-api",
 			MatchingGlobs: nil,
 		},
 		{
-			Policy: `namespace "production-*" { policy = "write" }
-							 namespace "production-*-api" { policy = "deny" }`,
+			Policy: `{
+	"namespace": {
+		"production-*": {"policy": "write"},
+		"production-*-api": {"policy": "deny"}
+	}
+}`,
 
 			NS:            "production-admin-api",
 			MatchingGlobs: []string{"production-*", "production-*-api"},
@@ -756,27 +823,47 @@ func TestACL_matchingCapabilitySet_difference(t *testing.T) {
 		Difference int
 	}{
 		{
-			Policy:     `namespace "production-*" { policy = "write" }`,
+			Policy: `{
+	"namespace": {
+		"production-*": {"policy": "write"}
+	}
+}`,
 			NS:         "production-api",
 			Difference: 3,
 		},
 		{
-			Policy:     `namespace "production-*" { policy = "write" }`,
+			Policy: `{
+	"namespace": {
+		"production-*": {"policy": "write"}
+	}
+}`,
 			NS:         "production-admin-api",
 			Difference: 9,
 		},
 		{
-			Policy:     `namespace "production-**" { policy = "write" }`,
+			Policy: `{
+	"namespace": {
+		"production-**": {"policy": "write"}
+	}
+}`,
 			NS:         "production-admin-api",
 			Difference: 9,
 		},
 		{
-			Policy:     `namespace "*" { policy = "write" }`,
+			Policy: `{
+	"namespace": {
+		"*": {"policy": "write"}
+	}
+}`,
 			NS:         "production-admin-api",
 			Difference: 20,
 		},
 		{
-			Policy:     `namespace "*admin*" { policy = "write" }`,
+			Policy: `{
+	"namespace": {
+		"*admin*": {"policy": "write"}
+	}
+}`,
 			NS:         "production-admin-api",
 			Difference: 15,
 		},

@@ -689,17 +689,13 @@ func TestACLPolicyListHash(t *testing.T) {
 	p1 := &ACLPolicy{
 		Name:        fmt.Sprintf("policy-%s", uuid.Generate()),
 		Description: "Super cool policy!",
-		Rules: `
-		namespace "default" {
-			policy = "write"
-		}
-		node {
-			policy = "read"
-		}
-		agent {
-			policy = "read"
-		}
-		`,
+		Rules: `{
+	"namespace": {
+		"default": {"policy": "write"}
+	},
+	"node": {"policy": "read"},
+	"agent": {"policy": "read"}
+}`,
 		CreateIndex: 10,
 		ModifyIndex: 20,
 	}
@@ -734,17 +730,13 @@ func TestCompileACLObject(t *testing.T) {
 	p1 := &ACLPolicy{
 		Name:        fmt.Sprintf("policy-%s", uuid.Generate()),
 		Description: "Super cool policy!",
-		Rules: `
-		namespace "default" {
-			policy = "write"
-		}
-		node {
-			policy = "read"
-		}
-		agent {
-			policy = "read"
-		}
-		`,
+		Rules: `{
+	"namespace": {
+		"default": {"policy": "write"}
+	},
+	"node": {"policy": "read"},
+	"agent": {"policy": "read"}
+}`,
 		CreateIndex: 10,
 		ModifyIndex: 20,
 	}

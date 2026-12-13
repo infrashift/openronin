@@ -4,13 +4,8 @@
 package acl
 
 import (
-	"errors"
 	"fmt"
 	"regexp"
-
-	"github.com/hashicorp/hcl"
-	"github.com/hashicorp/hcl/hcl/ast"
-	"github.com/infrashift/openronin/helper/assert"
 )
 
 const (
@@ -86,16 +81,16 @@ var (
 	validVolume = regexp.MustCompile("^[a-zA-Z0-9-*]{1,128}$")
 )
 
-// Policy represents a parsed HCL or JSON policy.
+// Policy represents a parsed JSON policy (ADR-0034).
 type Policy struct {
-	Namespaces  []*NamespacePolicy  `hcl:"namespace,expand"`
-	NodePools   []*NodePoolPolicy   `hcl:"node_pool,expand"`
-	HostVolumes []*HostVolumePolicy `hcl:"host_volume,expand"`
-	Agent       *AgentPolicy        `hcl:"agent"`
-	Node        *NodePolicy         `hcl:"node"`
-	Operator    *OperatorPolicy     `hcl:"operator"`
-	Quota       *QuotaPolicy        `hcl:"quota"`
-	Raw         string              `hcl:"-"`
+	Namespaces  []*NamespacePolicy
+	NodePools   []*NodePoolPolicy
+	HostVolumes []*HostVolumePolicy
+	Agent       *AgentPolicy
+	Node        *NodePolicy
+	Operator    *OperatorPolicy
+	Quota       *QuotaPolicy
+	Raw         string
 }
 
 // IsEmpty checks to make sure that at least one policy has been set and is not
@@ -112,21 +107,21 @@ func (p *Policy) IsEmpty() bool {
 
 // NamespacePolicy is the policy for a specific namespace
 type NamespacePolicy struct {
-	Name         string `hcl:",key"`
+	Name         string
 	Policy       string
 	Capabilities []string
 }
 
 // NodePoolPolicy is the policfy for a specific node pool.
 type NodePoolPolicy struct {
-	Name         string `hcl:",key"`
+	Name         string
 	Policy       string
 	Capabilities []string
 }
 
 // HostVolumePolicy is the policy for a specific named host volume
 type HostVolumePolicy struct {
-	Name         string `hcl:",key"`
+	Name         string
 	Policy       string
 	Capabilities []string
 }
@@ -279,7 +274,7 @@ func Parse(rules string) (*Policy, error) {
 	}
 
 	// Attempt to parse
-	if err := hclDecode(p, rules); err != nil {
+	if err := decodeRules(p, rules); err != nil {
 		return nil, fmt.Errorf("Failed to parse ACL Policy: %v", err)
 	}
 
@@ -368,88 +363,4 @@ func Parse(rules string) (*Policy, error) {
 		return nil, fmt.Errorf("Invalid quota policy: %#v", p.Quota)
 	}
 	return p, nil
-}
-
-// hclDecode wraps hcl.Decode function but handles any unexpected panics
-func hclDecode(p *Policy, rules string) (err error) {
-	defer func() {
-		if rerr := recover(); rerr != nil {
-			err = fmt.Errorf("invalid acl policy: %v", rerr)
-		}
-	}()
-
-	if err = hcl.Decode(p, rules); err != nil {
-		return err
-	}
-
-	// Manually parse the policy to fix blocks without labels.
-	//
-	// Due to a bug in the way HCL decodes files, a block without a label may
-	// return an incorrect key value and make it impossible to determine if the
-	// key was set by the user or incorrectly set by the decoder.
-	//
-	// By manually parsing the file we are able to determine if the label is
-	// missing in the file and set them to an empty string so the policy
-	// validation can return the appropriate errors.
-	root, err := hcl.Parse(rules)
-	if err != nil {
-		return fmt.Errorf("failed to parse policy: %w", err)
-	}
-
-	list, ok := root.Node.(*ast.ObjectList)
-	if !ok {
-		return errors.New("error parsing: root should be an object")
-	}
-
-	// hcl.Decode ignores unknown keys. Refuse the plugin block of Nomad 1.6.1,
-	// because OpenRonin has no CSI plugins (ADR-0022).
-	if plugins := list.Filter("plugin"); len(plugins.Items) > 0 {
-		return errors.New("the plugin block is not supported: OpenRonin has no CSI plugins")
-	}
-
-	nsList := list.Filter("namespace")
-	for i, nsObj := range nsList.Items {
-		// Fix missing namespace key.
-		if len(nsObj.Keys) == 0 {
-			p.Namespaces[i].Name = ""
-		}
-
-		// hcl.Decode ignores unknown keys. Refuse the variables block of
-		// Nomad 1.6.1, because OpenRonin has no Variables (ADR-0006).
-		if err := rejectVariablesBlock(nsObj); err != nil {
-			return err
-		}
-	}
-
-	npList := list.Filter("node_pool")
-	for i, npObj := range npList.Items {
-		// Fix missing node pool key.
-		if len(npObj.Keys) == 0 {
-			p.NodePools[i].Name = ""
-		}
-	}
-
-	hvList := list.Filter("host_volume")
-	for i, hvObj := range hvList.Items {
-		// Fix missing host volume key.
-		if len(hvObj.Keys) == 0 {
-			p.HostVolumes[i].Name = ""
-		}
-	}
-
-	return nil
-}
-
-// rejectVariablesBlock returns an error when the namespace rule has a
-// variables block.
-func rejectVariablesBlock(nsObj *ast.ObjectItem) error {
-	assert.That(nsObj != nil, "rejectVariablesBlock: the namespace rule is nil")
-	nsOT, ok := nsObj.Val.(*ast.ObjectType)
-	if !ok {
-		return nil
-	}
-	if vars := nsOT.List.Filter("variables"); len(vars.Items) > 0 {
-		return errors.New("the variables block is not supported: OpenRonin has no Variables")
-	}
-	return nil
 }

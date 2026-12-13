@@ -62,6 +62,11 @@ change it.
 
 ### Changed
 
+- ACL policy rules are JSON (ADR-0034). The server refuses HCL rules, an
+  unknown key, and a key that occurs two times. `ronin acl policy apply` reads
+  a CUE or JSON file and sends JSON. `namespace`, `node_pool` and
+  `host_volume` are objects keyed by name, for example
+  `{"namespace": {"default": {"policy": "read"}}}`.
 - A driver decodes its plugin block and the `config` of a task into its Go
   struct (ADR-0033). An unknown key, or a required key without a value, is an
   error that names the key. A string can give a number or a bool, so
@@ -223,6 +228,7 @@ change it.
 
 ### Removed
 
+- HCL ACL policy rules, and the list form of HCL1 JSON rules (ADR-0034).
 - HCL functions (for example `upper` and `jsonencode`), the `${env["..."]}`
   form and `%{ }` directives in a task `config` (ADR-0033). A CUE job file can
   compute these values.

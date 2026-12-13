@@ -31,13 +31,17 @@ func TestLeader_Replicate_WeakTokenDoesNotDelete(t *testing.T) {
 
 	// A client token that can read the built-in objects and the objects with
 	// the name "a", but not the objects with the name "b".
-	weak := mock.CreatePolicyAndToken(t, s1.State(), 100, "a", `
-namespace "default" { policy = "read" }
-namespace "a" { policy = "read" }
-node_pool "all" { policy = "read" }
-node_pool "default" { policy = "read" }
-node_pool "a" { policy = "read" }
-`)
+	weak := mock.CreatePolicyAndToken(t, s1.State(), 100, "a", `{
+	"namespace": {
+		"default": {"policy": "read"},
+		"a": {"policy": "read"}
+	},
+	"node_pool": {
+		"all": {"policy": "read"},
+		"default": {"policy": "read"},
+		"a": {"policy": "read"}
+	}
+}`)
 
 	nsA, nsB := mock.Namespace(), mock.Namespace()
 	nsA.Name, nsB.Name = "a", "b"

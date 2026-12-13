@@ -512,12 +512,18 @@ func fetchJobFile(jpath string) (src string, err error) {
 // readJobText reads the text of a job file from r. A text that is larger than
 // cueconfig.MaxTextBytes is an error.
 func readJobText(r io.Reader) (string, error) {
+	return readText(r, "job")
+}
+
+// readText reads the text of a file of the kind from r, for example "job" or
+// "policy". A text that is larger than cueconfig.MaxTextBytes is an error.
+func readText(r io.Reader, kind string) (string, error) {
 	data, err := io.ReadAll(io.LimitReader(r, cueconfig.MaxTextBytes+1))
 	if err != nil {
-		return "", fmt.Errorf("Error reading the job file: %w", err)
+		return "", fmt.Errorf("Error reading the %s file: %w", kind, err)
 	}
 	if len(data) > cueconfig.MaxTextBytes {
-		return "", fmt.Errorf("Error reading the job file: it is larger than %d bytes", cueconfig.MaxTextBytes)
+		return "", fmt.Errorf("Error reading the %s file: it is larger than %d bytes", kind, cueconfig.MaxTextBytes)
 	}
 	return string(data), nil
 }

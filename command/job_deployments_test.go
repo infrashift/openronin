@@ -194,39 +194,39 @@ func TestJobDeploymentsCommand_ACL(t *testing.T) {
 		},
 		{
 			name: "missing read-job",
-			aclPolicy: `
-namespace "default" {
-	capabilities = ["alloc-lifecycle"]
-}
-`,
+			aclPolicy: `{
+	"namespace": {
+		"default": {"capabilities": ["alloc-lifecycle"]}
+	}
+}`,
 			expectedErr: api.PermissionDeniedErrorContent,
 		},
 		{
 			name: "read-job allowed",
-			aclPolicy: `
-namespace "default" {
-	capabilities = ["read-job"]
-}
-`,
+			aclPolicy: `{
+	"namespace": {
+		"default": {"capabilities": ["read-job"]}
+	}
+}`,
 		},
 		{
 			name:      "job prefix requires list-job",
 			jobPrefix: true,
-			aclPolicy: `
-namespace "default" {
-	capabilities = ["read-job"]
-}
-`,
+			aclPolicy: `{
+	"namespace": {
+		"default": {"capabilities": ["read-job"]}
+	}
+}`,
 			expectedOut: "No deployments",
 		},
 		{
 			name:      "job prefix works with list-job",
 			jobPrefix: true,
-			aclPolicy: `
-namespace "default" {
-	capabilities = ["read-job", "list-jobs"]
-}
-`,
+			aclPolicy: `{
+	"namespace": {
+		"default": {"capabilities": ["read-job","list-jobs"]}
+	}
+}`,
 		},
 	}
 

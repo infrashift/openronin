@@ -544,15 +544,23 @@ func TestResolveACLToken(t *testing.T) {
 				// Generate two policies, each with a different namespace
 				// permission set.
 				policy1 := &structs.ACLPolicy{
-					Name:        "policy-" + uuid.Generate(),
-					Rules:       `namespace "platform" { policy = "write"}`,
+					Name: "policy-" + uuid.Generate(),
+					Rules: `{
+	"namespace": {
+		"platform": {"policy": "write"}
+	}
+}`,
 					CreateIndex: 10,
 					ModifyIndex: 10,
 				}
 				policy1.SetHash()
 				policy2 := &structs.ACLPolicy{
-					Name:        "policy-" + uuid.Generate(),
-					Rules:       `namespace "web" { policy = "write"}`,
+					Name: "policy-" + uuid.Generate(),
+					Rules: `{
+	"namespace": {
+		"web": {"policy": "write"}
+	}
+}`,
 					CreateIndex: 10,
 					ModifyIndex: 10,
 				}

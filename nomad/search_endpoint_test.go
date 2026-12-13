@@ -167,10 +167,10 @@ func TestSearch_PrefixSearch_ACL(t *testing.T) {
 
 	// Try with a valid token for node:read and namespace:read-job
 	{
-		validToken := mock.CreatePolicyAndToken(t, store, 1011, "test-valid3", strings.Join([]string{
+		validToken := mock.CreatePolicyAndToken(t, store, 1011, "test-valid3", mock.JoinPolicies(
 			mock.NamespacePolicy(structs.DefaultNamespace, "", []string{acl.NamespaceCapabilityReadJob}),
 			mock.NodePolicy(acl.PolicyRead),
-		}, "\n"))
+		))
 		req.AuthToken = validToken.SecretID
 		var resp structs.SearchResponse
 		must.NoError(t, msgpackrpc.CallWithCodec(codec, "Search.PrefixSearch", req, &resp))
@@ -1032,10 +1032,10 @@ func TestSearch_PrefixSearch_Namespace_ACL(t *testing.T) {
 
 	// Try with a valid token for node:read and default namespace:read-job
 	{
-		validToken := mock.CreatePolicyAndToken(t, store, 1011, "test-valid3", strings.Join([]string{
+		validToken := mock.CreatePolicyAndToken(t, store, 1011, "test-valid3", mock.JoinPolicies(
 			mock.NamespacePolicy(structs.DefaultNamespace, "", []string{acl.NamespaceCapabilityReadJob}),
 			mock.NodePolicy(acl.PolicyRead),
-		}, "\n"))
+		))
 		req.Context = structs.All
 		req.AuthToken = validToken.SecretID
 		req.Namespace = structs.DefaultNamespace

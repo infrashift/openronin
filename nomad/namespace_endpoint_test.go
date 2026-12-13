@@ -4,7 +4,6 @@
 package nomad
 
 import (
-	"fmt"
 	"testing"
 	"time"
 
@@ -358,7 +357,7 @@ func TestNamespaceEndpoint_List_ACL(t *testing.T) {
 
 	validDefToken := mock.CreatePolicyAndToken(t, state, 1001, "test-def-valid",
 		mock.NamespacePolicy(structs.DefaultNamespace, "", []string{acl.NamespaceCapabilityReadFS}))
-	validMultiToken := mock.CreatePolicyAndToken(t, state, 1002, "test-multi-valid", fmt.Sprintf("%s\n%s",
+	validMultiToken := mock.CreatePolicyAndToken(t, state, 1002, "test-multi-valid", mock.JoinPolicies(
 		mock.NamespacePolicy(ns1.Name, "", []string{acl.NamespaceCapabilityReadJob}),
 		mock.NamespacePolicy(structs.DefaultNamespace, "", []string{acl.NamespaceCapabilityReadJob})))
 	invalidToken := mock.CreatePolicyAndToken(t, state, 1003, "test-invalid",

@@ -1029,8 +1029,12 @@ func TestEventBroker_NodePool_ACL(t *testing.T) {
 				Policies:   []string{"node-pool-read"},
 			},
 			policy: &structs.ACLPolicy{
-				Name:  "node-pool-read",
-				Rules: `node_pool "*" { policy = "read" }`,
+				Name: "node-pool-read",
+				Rules: `{
+	"node_pool": {
+		"*": {"policy": "read"}
+	}
+}`,
 			},
 			expectedErr: structs.ErrPermissionDenied.Error(),
 		},
@@ -1043,8 +1047,12 @@ func TestEventBroker_NodePool_ACL(t *testing.T) {
 				Policies:   []string{"node-pool-write"},
 			},
 			policy: &structs.ACLPolicy{
-				Name:  "node-pool-write",
-				Rules: `node_pool "*" { policy = "write" }`,
+				Name: "node-pool-write",
+				Rules: `{
+	"node_pool": {
+		"*": {"policy": "write"}
+	}
+}`,
 			},
 			expectedErr: structs.ErrPermissionDenied.Error(),
 		},
@@ -1137,8 +1145,12 @@ func TestEventBroker_AllNamespaces_ACL(t *testing.T) {
 	t.Cleanup(cancel)
 
 	policy := &structs.ACLPolicy{
-		Name:        "read-default",
-		Rules:       `namespace "default" { policy = "read" }`,
+		Name: "read-default",
+		Rules: `{
+	"namespace": {
+		"default": {"policy": "read"}
+	}
+}`,
 		ModifyIndex: 10,
 	}
 	policy.SetHash()
@@ -1182,8 +1194,12 @@ func TestEventBroker_AllNamespaces_ACL(t *testing.T) {
 	// Change the policy to the namespace "other" and wait for the broker to
 	// apply the change to the subscription.
 	newPolicy := &structs.ACLPolicy{
-		Name:        policy.Name,
-		Rules:       `namespace "other" { policy = "read" }`,
+		Name: policy.Name,
+		Rules: `{
+	"namespace": {
+		"other": {"policy": "read"}
+	}
+}`,
 		ModifyIndex: 11,
 	}
 	newPolicy.SetHash()

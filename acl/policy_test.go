@@ -22,11 +22,11 @@ func TestParse(t *testing.T) {
 	}
 	tcases := []tcase{
 		{
-			`
-			namespace "default" {
-				policy = "read"
-			}
-			`,
+			`{
+	"namespace": {
+		"default": {"policy": "read"}
+	}
+}`,
 			"",
 			&Policy{
 				Namespaces: []*NamespacePolicy{
@@ -45,47 +45,39 @@ func TestParse(t *testing.T) {
 			},
 		},
 		{
-			`
-			namespace "default" {
-				policy = "read"
-			}
-			namespace "other" {
-				policy = "write"
-			}
-			namespace "secret" {
-				capabilities = ["deny", "read-logs"]
-			}
-			namespace "autoscaler" {
-				policy = "scale"
-			}
-			host_volume "production-tls-*" {
-				capabilities = ["mount-readonly"]
-			}
-			host_volume "staging-tls-*" {
-				policy = "write"
-			}
-			node_pool "prod" {
-				capabilities = ["read"]
-			}
-			node_pool "dev" {
-				policy = "write"
-			}
-			agent {
-				policy = "read"
-			}
-			node {
-				policy = "write"
-			}
-			operator {
-				policy = "deny"
-			}
-			quota {
-				policy = "read"
-			}
-			`,
+			`{
+	"namespace": {
+		"default": {"policy": "read"},
+		"other": {"policy": "write"},
+		"secret": {"capabilities": ["deny","read-logs"]},
+		"autoscaler": {"policy": "scale"}
+	},
+	"host_volume": {
+		"production-tls-*": {"capabilities": ["mount-readonly"]},
+		"staging-tls-*": {"policy": "write"}
+	},
+	"node_pool": {
+		"prod": {"capabilities": ["read"]},
+		"dev": {"policy": "write"}
+	},
+	"agent": {"policy": "read"},
+	"node": {"policy": "write"},
+	"operator": {"policy": "deny"},
+	"quota": {"policy": "read"}
+}`,
 			"",
 			&Policy{
 				Namespaces: []*NamespacePolicy{
+					{
+						Name:   "autoscaler",
+						Policy: PolicyScale,
+						Capabilities: []string{
+							NamespaceCapabilityListScalingPolicies,
+							NamespaceCapabilityReadScalingPolicy,
+							NamespaceCapabilityReadJobScaling,
+							NamespaceCapabilityScaleJob,
+						},
+					},
 					{
 						Name:   "default",
 						Policy: PolicyRead,
@@ -123,16 +115,6 @@ func TestParse(t *testing.T) {
 							NamespaceCapabilityReadLogs,
 						},
 					},
-					{
-						Name:   "autoscaler",
-						Policy: PolicyScale,
-						Capabilities: []string{
-							NamespaceCapabilityListScalingPolicies,
-							NamespaceCapabilityReadScalingPolicy,
-							NamespaceCapabilityReadJobScaling,
-							NamespaceCapabilityScaleJob,
-						},
-					},
 				},
 				HostVolumes: []*HostVolumePolicy{
 					{
@@ -150,13 +132,13 @@ func TestParse(t *testing.T) {
 				},
 				NodePools: []*NodePoolPolicy{
 					{
-						Name:         "prod",
-						Capabilities: []string{"read"},
-					},
-					{
 						Name:         "dev",
 						Policy:       "write",
 						Capabilities: []string{"delete", "read", "write"},
+					},
+					{
+						Name:         "prod",
+						Capabilities: []string{"read"},
 					},
 				},
 				Agent: &AgentPolicy{
@@ -174,281 +156,109 @@ func TestParse(t *testing.T) {
 			},
 		},
 		{
-			`
-			{
-				"namespace": [
-					{
-						"default": {
-							"policy": "read"
-						},
-					},
-					{
-						"other": {
-							"policy": "write"
-						},
-					},
-					{
-						"secret": {
-							"capabilities": [
-								"deny",
-								"read-logs"
-							]
-						}
-					},
-					{
-						"autoscaler": {
-							"policy": "scale"
-						},
-					},
-				],
-				"host_volume": [
-					{
-						"production-tls-*": {
-							"capabilities": ["mount-readonly"]
-						}
-					},
-					{
-						"staging-tls-*": {
-							"policy": "write"
-						}
-					}
-				],
-				"node_pool": [
-					{
-						"prod": {
-							"capabilities": ["read"]
-						}
-					},
-					{
-						"dev": {
-							"policy": "write"
-						}
-					}
-				],
-				"agent": {
-					"policy": "read"
-				},
-				"node": {
-					"policy": "write"
-				},
-				"operator": {
-					"policy": "deny"
-				},
-				"quota": {
-					"policy": "read"
-				}
-			}`,
-			"",
-			&Policy{
-				Namespaces: []*NamespacePolicy{
-					{
-						Name:   "default",
-						Policy: PolicyRead,
-						Capabilities: []string{
-							NamespaceCapabilityListJobs,
-							NamespaceCapabilityReadJob,
-							NamespaceCapabilityReadJobScaling,
-							NamespaceCapabilityListScalingPolicies,
-							NamespaceCapabilityReadScalingPolicy,
-						},
-					},
-					{
-						Name:   "other",
-						Policy: PolicyWrite,
-						Capabilities: []string{
-							NamespaceCapabilityListJobs,
-							NamespaceCapabilityReadJob,
-							NamespaceCapabilityReadJobScaling,
-							NamespaceCapabilityListScalingPolicies,
-							NamespaceCapabilityReadScalingPolicy,
-							NamespaceCapabilityScaleJob,
-							NamespaceCapabilitySubmitJob,
-							NamespaceCapabilityDispatchJob,
-							NamespaceCapabilityReadLogs,
-							NamespaceCapabilityReadFS,
-							NamespaceCapabilityAllocExec,
-							NamespaceCapabilityAllocLifecycle,
-							NamespaceCapabilitySubmitRecommendation,
-						},
-					},
-					{
-						Name: "secret",
-						Capabilities: []string{
-							NamespaceCapabilityDeny,
-							NamespaceCapabilityReadLogs,
-						},
-					},
-					{
-						Name:   "autoscaler",
-						Policy: PolicyScale,
-						Capabilities: []string{
-							NamespaceCapabilityListScalingPolicies,
-							NamespaceCapabilityReadScalingPolicy,
-							NamespaceCapabilityReadJobScaling,
-							NamespaceCapabilityScaleJob,
-						},
-					},
-				},
-				HostVolumes: []*HostVolumePolicy{
-					{
-						Name:         "production-tls-*",
-						Capabilities: []string{"mount-readonly"},
-					},
-					{
-						Name:   "staging-tls-*",
-						Policy: "write",
-						Capabilities: []string{
-							"mount-readonly",
-							"mount-readwrite",
-						},
-					},
-				},
-				NodePools: []*NodePoolPolicy{
-					{
-						Name:         "prod",
-						Capabilities: []string{"read"},
-					},
-					{
-						Name:         "dev",
-						Policy:       "write",
-						Capabilities: []string{"delete", "read", "write"},
-					},
-				},
-				Agent: &AgentPolicy{
-					Policy: PolicyRead,
-				},
-				Node: &NodePolicy{
-					Policy: PolicyWrite,
-				},
-				Operator: &OperatorPolicy{
-					Policy: PolicyDeny,
-				},
-				Quota: &QuotaPolicy{
-					Policy: PolicyRead,
-				},
-			},
+			`{"namespace": [{"default": {"policy": "read"}}]}`,
+			"namespace: a JSON object is required",
+			nil,
 		},
 		{
-			`
-			namespace "default" {
-				policy = "foo"
-			}
-			`,
+			`{
+	"namespace": {
+		"default": {"policy": "foo"}
+	}
+}`,
 			"Invalid namespace policy",
 			nil,
 		},
 		{
-			`
-			namespace {
-				policy = "read"
-			}
-			`,
+			`{"namespace": {"policy": "read"}}`,
+			`namespace["policy"]: a JSON object is required`,
+			nil,
+		},
+		{
+			`{"namespace": {"": {"policy": "read"}}}`,
 			"Invalid namespace name",
 			nil,
 		},
 		{
-			`
-			{
-				"namespace": [
-					{
-						"": {
-							"policy": "read"
-						}
-					}
-				]
-			}
-			`,
-			"Invalid namespace name",
-			nil,
-		},
-		{
-			`
-			namespace "dev" {
-				policy = "read"
-
-				variables {
-					path "nomad/jobs/example" {
-						capabilities = ["read"]
-					}
+			`{
+	"namespace": {
+		"dev": {
+			"policy": "read",
+			"variables": {
+				"path": {
+					"nomad/jobs/example": {"capabilities": ["read"]}
 				}
 			}
-			`,
-			"the variables block is not supported",
+		}
+	}
+}`,
+			`namespace["dev"].variables: unknown key`,
 			nil,
 		},
 		{
-			`
-			{
-				"namespace": [
-					{
-						"dev": {
-							"policy": "read",
-							"variables": [
-								{
-									"path": [
-										{
-											"nomad/jobs/example": {
-												"capabilities": ["read"]
-											}
-										}
-									]
-								}
-							]
-						}
-					}
-				]
-			}
-			`,
-			"the variables block is not supported",
+			`{"namespace": {"default": {"policy": "read"}, "default": {"policy": "write"}}}`,
+			`namespace: the key "default" occurs more than one time`,
 			nil,
 		},
 		{
-			`
-			namespace "default" {
-				capabilities = ["deny", "foo"]
-			}
-			`,
+			`{
+	"namespace": {
+		"default": {"capabilities": ["deny","foo"]}
+	}
+}`,
 			"Invalid namespace capability",
 			nil,
 		},
 		{
 			`namespace {}`,
-			"invalid acl policy",
+			"policy: invalid character",
 			nil,
 		},
 		{
-			`
-			agent {
-				policy = "foo"
-			}
-			`,
+			`{"namespace": null}`,
+			"namespace: a JSON object is required",
+			nil,
+		},
+		{
+			`{"Namespace": {"default": {"policy": "read"}}}`,
+			`policy: unknown key "Namespace"`,
+			nil,
+		},
+		{
+			`{"agent": {"policy": "read"}} {}`,
+			"policy: the text has more than one JSON value",
+			nil,
+		},
+		{
+			`{"agent": {"policy": "read", "capabilities": ["read"]}}`,
+			"agent.capabilities: unknown key",
+			nil,
+		},
+		{
+			`{
+	"agent": {"policy": "foo"}
+}`,
 			"Invalid agent policy",
 			nil,
 		},
 		{
-			`
-			node {
-				policy = "foo"
-			}
-			`,
+			`{
+	"node": {"policy": "foo"}
+}`,
 			"Invalid node policy",
 			nil,
 		},
 		{
-			`
-			operator {
-				policy = "foo"
-			}
-			`,
+			`{
+	"operator": {"policy": "foo"}
+}`,
 			"Invalid operator policy",
 			nil,
 		},
 		{
-			`
-			quota {
-				policy = "foo"
-			}
-			`,
+			`{
+	"quota": {"policy": "foo"}
+}`,
 			"Invalid quota policy",
 			nil,
 		},
@@ -460,24 +270,24 @@ func TestParse(t *testing.T) {
 				"Rules": "anything"
 			}
 			`,
-			"Invalid policy",
+			`policy: unknown key "Description"`,
 			nil,
 		},
 		{
-			`
-			namespace "has a space"{
-				policy = "read"
-			}
-			`,
+			`{
+	"namespace": {
+		"has a space": {"policy": "read"}
+	}
+}`,
 			"Invalid namespace name",
 			nil,
 		},
 		{
-			`
-			namespace "default" {
-				capabilities = ["sentinel-override"]
-			}
-			`,
+			`{
+	"namespace": {
+		"default": {"capabilities": ["sentinel-override"]}
+	}
+}`,
 			"",
 			&Policy{
 				Namespaces: []*NamespacePolicy{
@@ -492,71 +302,32 @@ func TestParse(t *testing.T) {
 			},
 		},
 		{
-			`
-			node_pool "pool-read-only" {
-				policy = "read"
-			}
-
-			node_pool "pool-read-write" {
-				policy = "write"
-			}
-
-			node_pool "pool-read-upsert" {
-				policy = "read"
-				capabilities = ["write"]
-			}
-
-			node_pool "pool-multiple-capabilities" {
-				policy = "read"
-				capabilities = ["write", "delete"]
-			}
-
-			node_pool "pool-deny-policy" {
-				policy = "deny"
-				capabilities = ["write"]
-			}
-
-			node_pool "pool-deny-capability" {
-				capabilities = ["deny", "read"]
-			}
-
-			node_pool "pool-*" {
-				policy = "read"
-			}
-			`,
+			`{
+	"node_pool": {
+		"pool-read-only": {"policy": "read"},
+		"pool-read-write": {"policy": "write"},
+		"pool-read-upsert": {"policy": "read", "capabilities": ["write"]},
+		"pool-multiple-capabilities": {"policy": "read", "capabilities": ["write","delete"]},
+		"pool-deny-policy": {"policy": "deny", "capabilities": ["write"]},
+		"pool-deny-capability": {"capabilities": ["deny","read"]},
+		"pool-*": {"policy": "read"}
+	}
+}`,
 			"",
 			&Policy{
 				NodePools: []*NodePoolPolicy{
 					{
-						Name:   "pool-read-only",
+						Name:   "pool-*",
 						Policy: PolicyRead,
 						Capabilities: []string{
 							NodePoolCapabilityRead,
 						},
 					},
 					{
-						Name:   "pool-read-write",
-						Policy: PolicyWrite,
+						Name:   "pool-deny-capability",
+						Policy: "",
 						Capabilities: []string{
-							NodePoolCapabilityDelete,
-							NodePoolCapabilityRead,
-							NodePoolCapabilityWrite,
-						},
-					},
-					{
-						Name:   "pool-read-upsert",
-						Policy: PolicyRead,
-						Capabilities: []string{
-							NodePoolCapabilityWrite,
-							NodePoolCapabilityRead,
-						},
-					},
-					{
-						Name:   "pool-multiple-capabilities",
-						Policy: PolicyRead,
-						Capabilities: []string{
-							NodePoolCapabilityWrite,
-							NodePoolCapabilityDelete,
+							NodePoolCapabilityDeny,
 							NodePoolCapabilityRead,
 						},
 					},
@@ -569,78 +340,76 @@ func TestParse(t *testing.T) {
 						},
 					},
 					{
-						Name:   "pool-deny-capability",
-						Policy: "",
+						Name:   "pool-multiple-capabilities",
+						Policy: PolicyRead,
 						Capabilities: []string{
-							NodePoolCapabilityDeny,
+							NodePoolCapabilityWrite,
+							NodePoolCapabilityDelete,
 							NodePoolCapabilityRead,
 						},
 					},
 					{
-						Name:   "pool-*",
+						Name:   "pool-read-only",
 						Policy: PolicyRead,
 						Capabilities: []string{
 							NodePoolCapabilityRead,
+						},
+					},
+					{
+						Name:   "pool-read-upsert",
+						Policy: PolicyRead,
+						Capabilities: []string{
+							NodePoolCapabilityWrite,
+							NodePoolCapabilityRead,
+						},
+					},
+					{
+						Name:   "pool-read-write",
+						Policy: PolicyWrite,
+						Capabilities: []string{
+							NodePoolCapabilityDelete,
+							NodePoolCapabilityRead,
+							NodePoolCapabilityWrite,
 						},
 					},
 				},
 			},
 		},
 		{
-			`
-			node_pool "" {
-			}
-			`,
+			`{"node_pool": {"": {}}}`,
 			"Invalid node pool name",
 			nil,
 		},
 		{
-			`
-			node_pool "pool%" {
-			}
-			`,
+			`{"node_pool": {"pool%": {}}}`,
 			"Invalid node pool name",
 			nil,
 		},
 		{
-			`
-			node_pool "my-pool" {
-				capabilities = ["read", "invalid"]
-			}
-			`,
+			`{
+	"node_pool": {
+		"my-pool": {"capabilities": ["read","invalid"]}
+	}
+}`,
 			"Invalid node pool capability",
 			nil,
 		},
 		{
-			`
-			node_pool {
-				policy = "read"
-			}
-			`,
+			`{"node_pool": {"policy": "read"}}`,
+			`node_pool["policy"]: a JSON object is required`,
+			nil,
+		},
+		{
+			`{"node_pool": {"": {"policy": "read"}}}`,
 			"Invalid node pool name",
 			nil,
 		},
 		{
-			`
-			{
-				"node_pool": [
-					{
-						"": {
-							"policy": "read"
-						}
-					}
-				]
-			}
-			`,
-			"Invalid node pool name",
-			nil,
-		},
-		{
-			`
-			host_volume "production-tls-*" {
-				capabilities = ["mount-readonly"]
-			}
-			`,
+			`{
+	"host_volume": {
+		"production-tls-*": {"capabilities": ["mount-readonly"]}
+	}
+}`,
 			"",
 			&Policy{
 				HostVolumes: []*HostVolumePolicy{
@@ -655,11 +424,11 @@ func TestParse(t *testing.T) {
 			},
 		},
 		{
-			`
-			host_volume "production-tls-*" {
-				capabilities = ["mount-readwrite"]
-			}
-			`,
+			`{
+	"host_volume": {
+		"production-tls-*": {"capabilities": ["mount-readwrite"]}
+	}
+}`,
 			"",
 			&Policy{
 				HostVolumes: []*HostVolumePolicy{
@@ -674,58 +443,42 @@ func TestParse(t *testing.T) {
 			},
 		},
 		{
-			`
-			host_volume "volume has a space" {
-				capabilities = ["mount-readwrite"]
-			}
-			`,
+			`{
+	"host_volume": {
+		"volume has a space": {"capabilities": ["mount-readwrite"]}
+	}
+}`,
 			"Invalid host volume name",
 			nil,
 		},
 		{
-			`
-			host_volume {
-				policy = "read"
-			}
-			`,
+			`{"host_volume": {"policy": "read"}}`,
+			`host_volume["policy"]: a JSON object is required`,
+			nil,
+		},
+		{
+			`{"host_volume": {"": {"policy": "read"}}}`,
 			"Invalid host volume name",
 			nil,
 		},
 		{
-			`
-			{
-				"host_volume": [
-					{
-						"": {
-							"policy": "read"
-						}
-					}
-				]
-			}
-			`,
-			"Invalid host volume name",
-			nil,
-		},
-		{
-			`
-			plugin {
-				policy = "read"
-			}
-			`,
-			"the plugin block is not supported",
+			`{
+	"plugin": {"policy": "read"}
+}`,
+			`policy: unknown key "plugin"`,
 			nil,
 		},
 		{
 			`{"plugin": {"policy": "read"}}`,
-			"the plugin block is not supported",
+			`policy: unknown key "plugin"`,
 			nil,
 		},
 		{
-			`
-			namespace "default" {
-				capabilities = ["csi-mount-volume"]
-			}
-			`,
+			`{
+	"namespace": {
+		"default": {"capabilities": ["csi-mount-volume"]}
+	}
+}`,
 			"Invalid namespace capability",
 			nil,
 		},

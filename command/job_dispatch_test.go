@@ -122,58 +122,58 @@ func TestJobDispatchCommand_ACL(t *testing.T) {
 		},
 		{
 			name: "missing dispatch-job",
-			aclPolicy: `
-namespace "default" {
-	capabilities = ["read-job"]
-}
-`,
+			aclPolicy: `{
+	"namespace": {
+		"default": {"capabilities": ["read-job"]}
+	}
+}`,
 			expectedErr: api.PermissionDeniedErrorContent,
 		},
 		{
 			name: "dispatch-job allowed but can't monitor eval without read-job",
-			aclPolicy: `
-namespace "default" {
-	capabilities = ["dispatch-job"]
-}
-`,
+			aclPolicy: `{
+	"namespace": {
+		"default": {"capabilities": ["dispatch-job"]}
+	}
+}`,
 			expectedErr: "No evaluation with id",
 		},
 		{
 			name: "dispatch-job allowed and can monitor eval with read-job",
-			aclPolicy: `
-namespace "default" {
-	capabilities = ["dispatch-job", "read-job"]
-}
-`,
+			aclPolicy: `{
+	"namespace": {
+		"default": {"capabilities": ["dispatch-job","read-job"]}
+	}
+}`,
 		},
 		{
 			name:      "job prefix requires list-job",
 			jobPrefix: true,
-			aclPolicy: `
-namespace "default" {
-	capabilities = ["dispatch-job"]
-}
-`,
+			aclPolicy: `{
+	"namespace": {
+		"default": {"capabilities": ["dispatch-job"]}
+	}
+}`,
 			expectedErr: "job not found",
 		},
 		{
 			name:      "job prefix works with list-job but can't monitor eval without read-job",
 			jobPrefix: true,
-			aclPolicy: `
-namespace "default" {
-	capabilities = ["dispatch-job", "list-jobs"]
-}
-`,
+			aclPolicy: `{
+	"namespace": {
+		"default": {"capabilities": ["dispatch-job","list-jobs"]}
+	}
+}`,
 			expectedErr: "No evaluation with id",
 		},
 		{
 			name:      "job prefix works with list-job and can monitor eval with read-job",
 			jobPrefix: true,
-			aclPolicy: `
-namespace "default" {
-	capabilities = ["read-job", "dispatch-job", "list-jobs"]
-}
-`,
+			aclPolicy: `{
+	"namespace": {
+		"default": {"capabilities": ["read-job","dispatch-job","list-jobs"]}
+	}
+}`,
 		},
 	}
 

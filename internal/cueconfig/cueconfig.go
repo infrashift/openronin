@@ -120,6 +120,27 @@ func DecodeValue(name string, v cue.Value, out any) error {
 	return nil
 }
 
+// JSON unifies the texts with the tags, as Unify does, and returns the JSON
+// text of the result. Each value must be concrete, and the top level must be a
+// struct. The receiver of the JSON checks the field names.
+func JSON(name string, texts []Text, tags []string) ([]byte, error) {
+	v, err := Unify(name, texts, tags)
+	if err != nil {
+		return nil, err
+	}
+	if err = v.Validate(cue.Concrete(true)); err != nil {
+		return nil, errors.New(details(err))
+	}
+	if v.IncompleteKind() != cue.StructKind {
+		return nil, fmt.Errorf("%s: the top level must be a struct, not %s", name, v.IncompleteKind())
+	}
+	data, err := v.MarshalJSON()
+	if err != nil {
+		return nil, fmt.Errorf("%s: %s", name, details(err))
+	}
+	return data, nil
+}
+
 // details returns the text of a CUE error with the position of each part.
 func details(err error) string {
 	return strings.TrimSpace(cueerrors.Details(err, nil))
