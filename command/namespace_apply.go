@@ -4,18 +4,13 @@
 package command
 
 import (
-	"bytes"
-	"encoding/json"
+	"errors"
 	"fmt"
-	"io"
 	"os"
 	"strings"
 
-	"github.com/hashicorp/hcl"
-	"github.com/hashicorp/hcl/hcl/ast"
 	"github.com/infrashift/openronin/api"
 	flaghelper "github.com/infrashift/openronin/helper/flags"
-	"github.com/mitchellh/mapstructure"
 	"github.com/posener/complete"
 )
 
@@ -29,7 +24,7 @@ Usage: ronin namespace apply [options] <input>
 
   Apply is used to create or update a namespace. The specification file
   will be read from stdin by specifying "-", otherwise a path to the file is
-  expected.
+  expected. The file is CUE or JSON, with a top-level "Namespace" field.
 
   Instead of a file, you may instead pass the namespace name to create
   or update as the only argument.
@@ -46,9 +41,6 @@ Apply Options:
 
   -description
     An optional description for the namespace.
-
-  -json
-    Parse the input as a JSON namespace specification.
 `
 	return strings.TrimSpace(helpText)
 }
@@ -64,7 +56,7 @@ func (c *NamespaceApplyCommand) AutocompleteFlags() complete.Flags {
 func (c *NamespaceApplyCommand) AutocompleteArgs() complete.Predictor {
 	return complete.PredictOr(
 		NamespacePredictor(c.Meta.Client, nil),
-		complete.PredictFiles("*.hcl"),
+		complete.PredictFiles("*.cue"),
 		complete.PredictFiles("*.json"),
 	)
 }
@@ -76,7 +68,6 @@ func (c *NamespaceApplyCommand) Synopsis() string {
 func (c *NamespaceApplyCommand) Name() string { return "namespace apply" }
 
 func (c *NamespaceApplyCommand) Run(args []string) int {
-	var jsonInput bool
 	var description *string
 
 	flags := c.Meta.FlagSet(c.Name(), FlagSetClient)
@@ -85,7 +76,6 @@ func (c *NamespaceApplyCommand) Run(args []string) int {
 		description = &s
 		return nil
 	}), "description", "")
-	flags.BoolVar(&jsonInput, "json", false, "")
 
 	if err := flags.Parse(args); err != nil {
 		return 1
@@ -100,8 +90,6 @@ func (c *NamespaceApplyCommand) Run(args []string) int {
 	}
 
 	file := args[0]
-	var rawNamespace []byte
-	var err error
 	var namespace *api.Namespace
 
 	// Get the HTTP client
@@ -111,67 +99,23 @@ func (c *NamespaceApplyCommand) Run(args []string) int {
 		return 1
 	}
 
-	if fi, err := os.Stat(file); (file == "-" || err == nil) && !fi.IsDir() {
-		if description != nil {
-			c.Ui.Warn("Flags are ignored when a file is specified!")
-		}
-
-		if file == "-" {
-			rawNamespace, err = io.ReadAll(os.Stdin)
-			if err != nil {
-				c.Ui.Error(fmt.Sprintf("Failed to read stdin: %v", err))
-				return 1
-			}
-		} else {
-			rawNamespace, err = os.ReadFile(file)
-			if err != nil {
-				c.Ui.Error(fmt.Sprintf("Failed to read file: %v", err))
-				return 1
-			}
-		}
-		if jsonInput {
-			var jsonSpec api.Namespace
-			dec := json.NewDecoder(bytes.NewBuffer(rawNamespace))
-			if err := dec.Decode(&jsonSpec); err != nil {
-				c.Ui.Error(fmt.Sprintf("Failed to parse namespace: %v", err))
-				return 1
-			}
-			namespace = &jsonSpec
-		} else {
-			hclSpec, err := parseNamespaceSpec(rawNamespace)
-			if err != nil {
-				c.Ui.Error(fmt.Sprintf("Error parsing namespace specification: %s", err))
-				return 1
-			}
-
-			namespace = hclSpec
-		}
+	// A path to a file, or "-" for stdin, gives a spec. Other values are a
+	// namespace name.
+	fromFile := file == "-"
+	if fi, serr := os.Stat(file); serr == nil && !fi.IsDir() {
+		fromFile = true
+	}
+	if fromFile && description != nil {
+		c.Ui.Warn("Flags are ignored when a file is specified!")
+	}
+	if fromFile {
+		namespace, err = readNamespaceSpec(file)
 	} else {
-		name := args[0]
-
-		// Validate we have at-least a name
-		if name == "" {
-			c.Ui.Error("Namespace name required")
-			return 1
-		}
-
-		// Lookup the given namespace
-		namespace, _, err = client.Namespaces().Info(name, nil)
-		if err != nil && !strings.Contains(err.Error(), "404") {
-			c.Ui.Error(fmt.Sprintf("Error looking up namespace: %s", err))
-			return 1
-		}
-
-		if namespace == nil {
-			namespace = &api.Namespace{
-				Name: name,
-			}
-		}
-
-		// Add what is set
-		if description != nil {
-			namespace.Description = *description
-		}
+		namespace, err = namespaceByName(client, file, description)
+	}
+	if err != nil {
+		c.Ui.Error(err.Error())
+		return 1
 	}
 	_, err = client.Namespaces().Register(namespace, nil)
 	if err != nil {
@@ -184,87 +128,37 @@ func (c *NamespaceApplyCommand) Run(args []string) int {
 	return 0
 }
 
-// parseNamespaceSpec is used to parse the namespace specification from HCL
-func parseNamespaceSpec(input []byte) (*api.Namespace, error) {
-	root, err := hcl.ParseBytes(input)
-	if err != nil {
+// readNamespaceSpec reads the CUE or JSON namespace spec file at path, or
+// stdin when path is "-" (ADR-0035).
+func readNamespaceSpec(path string) (*api.Namespace, error) {
+	var spec struct {
+		Namespace *api.Namespace
+	}
+	if err := decodeSpecFile(path, "namespace", &spec); err != nil {
 		return nil, err
 	}
-
-	// Top-level item should be a list
-	list, ok := root.Node.(*ast.ObjectList)
-	if !ok {
-		return nil, fmt.Errorf("error parsing: root should be an object")
+	if spec.Namespace == nil {
+		return nil, fmt.Errorf("%s: the file must have a Namespace field", path)
 	}
-
-	var spec api.Namespace
-	if err := parseNamespaceSpecImpl(&spec, list); err != nil {
-		return nil, err
-	}
-
-	return &spec, nil
+	return spec.Namespace, nil
 }
 
-// parseNamespaceSpec parses the quota namespace taking as input the AST tree
-func parseNamespaceSpecImpl(result *api.Namespace, list *ast.ObjectList) error {
-	// Decode the full thing into a map[string]interface for ease
-	var m map[string]interface{}
-	if err := hcl.DecodeObject(&m, list); err != nil {
-		return err
+// namespaceByName returns the namespace with the name, or a new namespace
+// when the name is not known. A description that is not nil replaces the
+// description of the namespace.
+func namespaceByName(client *api.Client, name string, description *string) (*api.Namespace, error) {
+	if name == "" {
+		return nil, errors.New("Namespace name required") //nolint:staticcheck // ST1005: the CLI prints the error as a sentence.
 	}
-
-	delete(m, "capabilities")
-	delete(m, "meta")
-	delete(m, "node_pool_config")
-
-	// Decode the rest
-	if err := mapstructure.WeakDecode(m, result); err != nil {
-		return err
+	namespace, _, err := client.Namespaces().Info(name, nil)
+	if err != nil && !strings.Contains(err.Error(), "404") {
+		return nil, fmt.Errorf("Error looking up namespace: %w", err)
 	}
-
-	cObj := list.Filter("capabilities")
-	if len(cObj.Items) > 0 {
-		for _, o := range cObj.Elem().Items {
-			ot, ok := o.Val.(*ast.ObjectType)
-			if !ok {
-				break
-			}
-			var opts *api.NamespaceCapabilities
-			if err := hcl.DecodeObject(&opts, ot.List); err != nil {
-				return err
-			}
-			result.Capabilities = opts
-			break
-		}
+	if namespace == nil {
+		namespace = &api.Namespace{Name: name}
 	}
-
-	npObj := list.Filter("node_pool_config")
-	if len(npObj.Items) > 0 {
-		for _, o := range npObj.Elem().Items {
-			ot, ok := o.Val.(*ast.ObjectType)
-			if !ok {
-				break
-			}
-			var npConfig *api.NamespaceNodePoolConfiguration
-			if err := hcl.DecodeObject(&npConfig, ot.List); err != nil {
-				return err
-			}
-			result.NodePoolConfiguration = npConfig
-			break
-		}
+	if description != nil {
+		namespace.Description = *description
 	}
-
-	if metaO := list.Filter("meta"); len(metaO.Items) > 0 {
-		for _, o := range metaO.Elem().Items {
-			var m map[string]interface{}
-			if err := hcl.DecodeObject(&m, o.Val); err != nil {
-				return err
-			}
-			if err := mapstructure.WeakDecode(m, &result.Meta); err != nil {
-				return err
-			}
-		}
-	}
-
-	return nil
+	return namespace, nil
 }

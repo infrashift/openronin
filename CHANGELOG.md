@@ -62,6 +62,9 @@ change it.
 
 ### Changed
 
+- Namespace and node pool spec files are CUE or JSON (ADR-0035). A file has
+  a top-level `Namespace` or `NodePool` field with the names of the API JSON.
+  `ronin node pool init` writes `pool.cue`.
 - ACL policy rules are JSON (ADR-0034). The server refuses HCL rules, an
   unknown key, and a key that occurs two times. `ronin acl policy apply` reads
   a CUE or JSON file and sends JSON. `namespace`, `node_pool` and
@@ -228,6 +231,9 @@ change it.
 
 ### Removed
 
+- HCL namespace and node pool specs, the `-json` flag of `ronin namespace
+  apply` and `ronin node pool apply`, and the `-out` flag of `ronin node pool
+  init` (ADR-0035).
 - HCL ACL policy rules, and the list form of HCL1 JSON rules (ADR-0034).
 - HCL functions (for example `upper` and `jsonencode`), the `${env["..."]}`
   form and `%{ }` directives in a task `config` (ADR-0033). A CUE job file can
@@ -377,6 +383,7 @@ change it.
 
 ### Fixed
 
+- `ronin namespace apply -` panicked. It now reads the spec from stdin.
 - Syslog now gets the error messages of the agent at the error priority.
   Before, they had the notice priority.
 - A `git::` artifact now downloads in the sandbox. The download sets

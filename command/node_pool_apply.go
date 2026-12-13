@@ -4,13 +4,9 @@
 package command
 
 import (
-	"encoding/json"
 	"fmt"
-	"io"
-	"os"
 	"strings"
 
-	"github.com/hashicorp/hcl/v2/hclsimple"
 	"github.com/infrashift/openronin/api"
 	"github.com/posener/complete"
 )
@@ -32,7 +28,8 @@ func (c *NodePoolApplyCommand) Help() string {
 Usage: ronin node pool apply [options] <input>
 
   Apply is used to create or update a node pool. The specification file is read
-  from stdin by specifying "-", otherwise a path to the file is expected.
+  from stdin by specifying "-", otherwise a path to the file is expected. The
+  file is CUE or JSON, with a top-level "NodePool" field.
 
   If ACLs are enabled, this command requires a token with the 'write' capability
   in a 'node_pool' policy that matches the node pool being targeted. In
@@ -42,35 +39,24 @@ Usage: ronin node pool apply [options] <input>
 General Options:
 
   ` + generalOptionsUsage(usageOptsDefault) + `
-
-Apply Options:
-
-  -json
-    Parse the input as a JSON node pool specification.
 `
 	return strings.TrimSpace(helpText)
 }
 
 func (c *NodePoolApplyCommand) AutocompleteFlags() complete.Flags {
-	return mergeAutocompleteFlags(c.Meta.AutocompleteFlags(FlagSetClient),
-		complete.Flags{
-			"-json": complete.PredictNothing,
-		})
+	return c.Meta.AutocompleteFlags(FlagSetClient)
 }
 
 func (c *NodePoolApplyCommand) AutocompleteArgs() complete.Predictor {
 	return complete.PredictOr(
-		complete.PredictFiles("*.hcl"),
+		complete.PredictFiles("*.cue"),
 		complete.PredictFiles("*.json"),
 	)
 }
 
 func (c *NodePoolApplyCommand) Run(args []string) int {
-	var jsonInput bool
-
 	flags := c.Meta.FlagSet(c.Name(), FlagSetClient)
 	flags.Usage = func() { c.Ui.Output(c.Help()) }
-	flags.BoolVar(&jsonInput, "json", false, "")
 
 	if err := flags.Parse(args); err != nil {
 		return 1
@@ -84,38 +70,14 @@ func (c *NodePoolApplyCommand) Run(args []string) int {
 		return 1
 	}
 
-	// Read input content.
-	path := args[0]
-	var content []byte
-	var err error
-	switch path {
-	case "-":
-		content, err = io.ReadAll(os.Stdin)
-		if err != nil {
-			c.Ui.Error(fmt.Sprintf("Failed to read stdin: %v", err))
-			return 1
-		}
-		// Set .hcl extension so the decoder doesn't fail.
-		if !jsonInput {
-			path = "stdin.nomad.hcl"
-		}
-	default:
-		content, err = os.ReadFile(path)
-		if err != nil {
-			c.Ui.Error(fmt.Sprintf("Failed to read file %q: %v", path, err))
-			return 1
-		}
-	}
-
-	// Parse input.
+	// Read and parse the input.
 	var poolSpec nodePoolSpec
-	if jsonInput {
-		err = json.Unmarshal(content, &poolSpec.NodePool)
-	} else {
-		err = hclsimple.Decode(path, content, nil, &poolSpec)
+	if err := decodeSpecFile(args[0], "node pool", &poolSpec); err != nil {
+		c.Ui.Error(err.Error())
+		return 1
 	}
-	if err != nil {
-		c.Ui.Error(fmt.Sprintf("Failed to parse input content: %v", err))
+	if poolSpec.NodePool == nil {
+		c.Ui.Error(fmt.Sprintf("%s: the file must have a NodePool field", args[0]))
 		return 1
 	}
 
@@ -136,6 +98,7 @@ func (c *NodePoolApplyCommand) Run(args []string) int {
 	return 0
 }
 
+// nodePoolSpec is the shape of a node pool spec file (ADR-0035).
 type nodePoolSpec struct {
-	NodePool *api.NodePool `hcl:"node_pool,block"`
+	NodePool *api.NodePool
 }

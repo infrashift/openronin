@@ -17,8 +17,5 @@ var JobConnect []byte
 //go:embed connect-short.cue
 var JobConnectShort []byte
 
-//go:embed pool.nomad.hcl
+//go:embed pool.cue
 var NodePoolSpec []byte
-
-//go:embed pool.nomad.json
-var NodePoolSpecJSON []byte

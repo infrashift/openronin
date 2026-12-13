@@ -509,6 +509,37 @@ func fetchJobFile(jpath string) (src string, err error) {
 	return readJobText(f)
 }
 
+// readTextFile reads the text of the local file of the kind at path, or of
+// stdin when path is "-". It returns the name of the text for errors.
+func readTextFile(path, kind string) (name, src string, err error) {
+	name, r := "stdin", io.Reader(os.Stdin)
+	if path != "-" {
+		f, oerr := os.Open(path) //nolint:gosec // G304: the user names the file.
+		if oerr != nil {
+			return "", "", fmt.Errorf("Failed to read file: %w", oerr) //nolint:staticcheck // ST1005: the CLI prints the error as a sentence.
+		}
+		defer func() { err = errors.Join(err, f.Close()) }()
+		name, r = path, f
+	}
+	src, err = readText(r, kind)
+	return name, src, err
+}
+
+// decodeSpecFile reads the CUE or JSON spec file of the kind at path, or
+// stdin when path is "-", and decodes it into out (ADR-0035). out is a
+// pointer to a struct with one top-level field, for example Namespace.
+func decodeSpecFile(path, kind string, out any) error {
+	name, src, err := readTextFile(path, kind)
+	if err != nil {
+		return err
+	}
+	texts := []cueconfig.Text{{Name: name, Data: src}}
+	if err = cueconfig.Decode(name, texts, nil, out); err != nil {
+		return fmt.Errorf("Failed to parse the %s file: %w", kind, err) //nolint:staticcheck // ST1005: the CLI prints the error as a sentence.
+	}
+	return nil
+}
+
 // readJobText reads the text of a job file from r. A text that is larger than
 // cueconfig.MaxTextBytes is an error.
 func readJobText(r io.Reader) (string, error) {

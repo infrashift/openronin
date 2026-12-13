@@ -4,10 +4,7 @@
 package command
 
 import (
-	"errors"
 	"fmt"
-	"io"
-	"os"
 	"strings"
 
 	"github.com/infrashift/openronin/api"
@@ -158,17 +155,8 @@ func (c *ACLPolicyApplyCommand) Run(args []string) int {
 
 // readPolicyFile reads the CUE or JSON policy file at path, or stdin when
 // path is "-". It returns the rules as JSON (ADR-0034).
-func readPolicyFile(path string) (rules string, err error) {
-	name, r := "stdin", io.Reader(os.Stdin)
-	if path != "-" {
-		f, oerr := os.Open(path) //nolint:gosec // G304: the user names the policy file.
-		if oerr != nil {
-			return "", fmt.Errorf("Failed to read file: %w", oerr) //nolint:staticcheck // ST1005: the CLI prints the error as a sentence.
-		}
-		defer func() { err = errors.Join(err, f.Close()) }()
-		name, r = path, f
-	}
-	src, err := readText(r, "policy")
+func readPolicyFile(path string) (string, error) {
+	name, src, err := readTextFile(path, "policy")
 	if err != nil {
 		return "", err
 	}

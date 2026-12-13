@@ -14,15 +14,9 @@ import (
 	"github.com/posener/complete"
 )
 
-const (
-	// DefaultHclNodePoolInitName is the default name we use when initializing
-	// the example node pool spec file in HCL format
-	DefaultHclNodePoolInitName = "pool.nomad.hcl"
-
-	// DefaultJsonNodePoolInitName is the default name we use when initializing
-	// the example node pool spec in JSON format
-	DefaultJsonNodePoolInitName = "pool.nomad.json"
-)
+// DefaultNodePoolInitName is the name of the example node pool spec file
+// when the command gets no file name (ADR-0035).
+const DefaultNodePoolInitName = "pool.cue"
 
 // NodePoolInitCommand generates a new variable specification
 type NodePoolInitCommand struct {
@@ -34,14 +28,10 @@ func (c *NodePoolInitCommand) Help() string {
 Usage: ronin node pool init <filename>
 
   Creates an example node pool specification file that can be used as a starting
-  point to customize further. When no filename is supplied, a default filename
-  of "pool.nomad.hcl" or "pool.nomad.json" will be used depending on the output
-  format.
+  point to customize further. The file is CUE. When no filename is supplied,
+  the command writes "pool.cue".
 
 Init Options:
-
-  -out (hcl | json)
-    Format of generated node pool specification. Defaults to "hcl".
 
   -quiet
     Do not print success message.
@@ -56,7 +46,6 @@ func (c *NodePoolInitCommand) Synopsis() string {
 
 func (c *NodePoolInitCommand) AutocompleteFlags() complete.Flags {
 	return complete.Flags{
-		"-out":   complete.PredictSet("hcl", "json"),
 		"-quiet": complete.PredictNothing,
 	}
 }
@@ -68,12 +57,10 @@ func (c *NodePoolInitCommand) AutocompleteArgs() complete.Predictor {
 func (c *NodePoolInitCommand) Name() string { return "node pool init" }
 
 func (c *NodePoolInitCommand) Run(args []string) int {
-	var outFmt string
 	var quiet bool
 
 	flags := c.Meta.FlagSet(c.Name(), FlagSetClient)
 	flags.Usage = func() { c.Ui.Output(c.Help()) }
-	flags.StringVar(&outFmt, "out", "hcl", "")
 	flags.BoolVar(&quiet, "quiet", false, "")
 
 	if err := flags.Parse(args); err != nil {
@@ -87,17 +74,8 @@ func (c *NodePoolInitCommand) Run(args []string) int {
 		c.Ui.Error(commandErrorText(c))
 		return 1
 	}
-	var fileName string
-	var fileContent []byte
-	switch outFmt {
-	case "hcl":
-		fileName = DefaultHclNodePoolInitName
-		fileContent = asset.NodePoolSpec
-	case "json":
-		fileName = DefaultJsonNodePoolInitName
-		fileContent = asset.NodePoolSpecJSON
-	}
-
+	fileName := DefaultNodePoolInitName
+	fileContent := asset.NodePoolSpec
 	if len(args) == 1 {
 		fileName = args[0]
 	}
