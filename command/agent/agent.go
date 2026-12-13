@@ -30,6 +30,7 @@ import (
 	"github.com/infrashift/openronin/command/agent/event"
 	"github.com/infrashift/openronin/helper/bufconndialer"
 	"github.com/infrashift/openronin/helper/escapingfs"
+	"github.com/infrashift/openronin/helper/logging"
 	"github.com/infrashift/openronin/helper/pluginutils/loader"
 	"github.com/infrashift/openronin/helper/pointer"
 	"github.com/infrashift/openronin/helper/uuid"
@@ -70,7 +71,8 @@ type Agent struct {
 	config     *Config
 	configLock sync.Mutex
 
-	logger     log.InterceptLogger
+	logger     log.Logger
+	logSinks   *logging.Sinks
 	auditor    event.Auditor
 	httpLogger log.Logger
 	logOutput  io.Writer
@@ -124,10 +126,11 @@ type Agent struct {
 }
 
 // NewAgent is used to create a new agent with the given configuration
-func NewAgent(config *Config, logger log.InterceptLogger, logOutput io.Writer, inmem *metrics.InmemSink) (*Agent, error) {
+func NewAgent(agentConfig *Config, logger log.Logger, logSinks *logging.Sinks, logOutput io.Writer, inmem *metrics.InmemSink) (*Agent, error) {
 	a := &Agent{
-		config:     config,
+		config:     agentConfig,
 		logOutput:  logOutput,
+		logSinks:   logSinks,
 		shutdownCh: make(chan struct{}),
 		inmemSink:  inmem,
 	}
@@ -139,7 +142,7 @@ func NewAgent(config *Config, logger log.InterceptLogger, logOutput io.Writer, i
 	// Global logger should match internal logger as much as possible
 	golog.SetFlags(golog.LstdFlags | golog.Lmicroseconds)
 
-	if err := a.setupConsul(config.Consul); err != nil {
+	if err := a.setupConsul(agentConfig.Consul); err != nil {
 		return nil, fmt.Errorf("Failed to initialize Consul client: %v", err)
 	}
 
@@ -568,6 +571,7 @@ func (a *Agent) serverConfig() (*nomad.Config, error) {
 func (a *Agent) finalizeServerConfig(c *nomad.Config) {
 	// Setup the logging
 	c.Logger = a.logger
+	c.LogSinks = a.logSinks
 	c.LogOutput = a.logOutput
 	c.AgentShutdown = func() error { return a.Shutdown() }
 }
@@ -592,6 +596,7 @@ func (a *Agent) clientConfig() (*clientconfig.Config, error) {
 func (a *Agent) finalizeClientConfig(c *clientconfig.Config) error {
 	// Setup the logging
 	c.Logger = a.logger
+	c.LogSinks = a.logSinks
 
 	// If we are running a server, append both its bind and advertise address so
 	// we are able to at least talk to the local server even if that isn't

@@ -16,6 +16,7 @@ import (
 	"github.com/hashicorp/memberlist"
 	"github.com/hashicorp/raft"
 	"github.com/hashicorp/serf/serf"
+	"github.com/infrashift/openronin/helper/logging"
 	"github.com/infrashift/openronin/helper/pointer"
 	"github.com/infrashift/openronin/helper/uuid"
 	"github.com/infrashift/openronin/nomad/deploymentwatcher"
@@ -77,7 +78,11 @@ type Config struct {
 	LogOutput io.Writer
 
 	// Logger is the logger used by the server.
-	Logger log.InterceptLogger
+	Logger log.Logger
+
+	// LogSinks are the log sinks of the agent. The monitor endpoint adds a
+	// sink to them for each stream. It can be nil.
+	LogSinks *logging.Sinks
 
 	// RPCAddr is the RPC address used by Nomad. This should be reachable
 	// by the other servers and clients
@@ -398,7 +403,7 @@ func (c *Config) Copy() *Config {
 
 	// Can't deep copy interfaces
 	// LogOutput io.Writer
-	// Logger log.InterceptLogger
+	// Logger log.Logger
 	// PluginLoader loader.PluginCatalog
 	// PluginSingletonLoader loader.PluginCatalog
 

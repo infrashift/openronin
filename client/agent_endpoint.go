@@ -15,10 +15,10 @@ import (
 	"github.com/infrashift/openronin/command/agent/host"
 	"github.com/infrashift/openronin/command/agent/monitor"
 	"github.com/infrashift/openronin/command/agent/pprof"
+	"github.com/infrashift/openronin/helper/logging"
 	"github.com/infrashift/openronin/helper/pointer"
 	"github.com/infrashift/openronin/nomad/structs"
 
-	log "github.com/hashicorp/go-hclog"
 	metrics "github.com/hashicorp/go-metrics"
 
 	sframer "github.com/infrashift/openronin/client/lib/streamframer"
@@ -105,12 +105,12 @@ func (a *Agent) monitor(conn io.ReadWriteCloser) {
 		return
 	}
 
-	logLevel := log.LevelFromString(args.LogLevel)
-	if args.LogLevel == "" {
-		logLevel = log.LevelFromString("INFO")
+	levelName := args.LogLevel
+	if levelName == "" {
+		levelName = "info"
 	}
-
-	if logLevel == log.NoLevel {
+	logLevel, err := logging.ParseLevel(levelName)
+	if err != nil {
 		handleStreamResultError(errors.New("Unknown log level"), pointer.Of(int64(400)), encoder)
 		return
 	}
@@ -118,10 +118,7 @@ func (a *Agent) monitor(conn io.ReadWriteCloser) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 
-	monitor := monitor.New(512, a.c.logger, &log.LoggerOptions{
-		JSONFormat: args.LogJSON,
-		Level:      logLevel,
-	})
+	mon := monitor.New(512, a.c.GetConfig().LogSinks, logLevel, args.LogJSON)
 
 	frames := make(chan *sframer.StreamFrame, streamFramesBuffer)
 	errCh := make(chan error)
@@ -143,8 +140,12 @@ func (a *Agent) monitor(conn io.ReadWriteCloser) {
 		<-ctx.Done()
 	}()
 
-	logCh := monitor.Start()
-	defer monitor.Stop()
+	logCh, err := mon.Start()
+	if err != nil {
+		handleStreamResultError(err, pointer.Of(int64(503)), encoder)
+		return
+	}
+	defer mon.Stop()
 	initialOffset := int64(0)
 
 	// receive logs and build frames

@@ -158,7 +158,7 @@ type Client struct {
 	// at runtime it may be accessed outside of locks.
 	metaStatic map[string]string
 
-	logger    hclog.InterceptLogger
+	logger    hclog.Logger
 	rpcLogger hclog.Logger
 
 	connPool *pool.ConnPool
@@ -331,7 +331,7 @@ func NewClient(cfg *config.Config, consulCatalog consul.CatalogAPI, consulProxie
 	}
 
 	// Create the logger
-	logger := cfg.Logger.ResetNamedIntercept("client")
+	logger := cfg.Logger.ResetNamed("client")
 
 	// Create the client
 	c := &Client{

@@ -99,7 +99,7 @@ func TestMonitor_Monitor_Remote_Client(t *testing.T) {
 	require.Nil(encoder.Encode(req))
 
 	timeout := time.After(3 * time.Second)
-	expected := "[DEBUG]"
+	expected := "level=DEBUG"
 	received := ""
 
 OUTER:
@@ -167,7 +167,7 @@ func TestMonitor_Monitor_RemoteServer(t *testing.T) {
 		desc        string
 		serverID    string
 		expectedLog string
-		logger      hclog.InterceptLogger
+		logger      hclog.Logger
 		origin      *Server
 		region      string
 		expectedErr string
@@ -380,7 +380,7 @@ func TestMonitor_MonitorServer(t *testing.T) {
 	require.Nil(encoder.Encode(req))
 
 	timeout := time.After(1 * time.Second)
-	expected := "[DEBUG]"
+	expected := "level=DEBUG"
 	received := ""
 
 	done := make(chan struct{})

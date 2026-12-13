@@ -8,10 +8,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/hashicorp/go-hclog"
 	"github.com/infrashift/openronin/ci"
 	"github.com/infrashift/openronin/client/allocrunner/interfaces"
 	"github.com/infrashift/openronin/client/config"
+	"github.com/infrashift/openronin/helper/testlog"
 	"github.com/infrashift/openronin/nomad/mock"
 	"github.com/infrashift/openronin/nomad/structs"
 	"github.com/shoenig/test/must"
@@ -108,7 +108,7 @@ func TestClient_WatchAllocations_IgnoresStaleServer(t *testing.T) {
 			Node:       mock.Node(),
 			RPCHandler: server,
 		},
-		logger:        hclog.NewInterceptLogger(&hclog.LoggerOptions{Name: "client", Output: hclog.DefaultOutput, Level: hclog.Debug}),
+		logger:        testlog.HCLogger(t),
 		allocs:        map[string]interfaces.AllocRunner{},
 		invalidAllocs: map[string]struct{}{},
 		registeredCh:  make(chan struct{}),

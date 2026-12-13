@@ -81,7 +81,7 @@ func TestMonitor_Monitor(t *testing.T) {
 	require.Nil(encoder.Encode(req))
 
 	timeout := time.After(5 * time.Second)
-	expected := "[DEBUG]"
+	expected := "level=DEBUG"
 	received := ""
 
 OUTER:

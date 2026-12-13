@@ -21,6 +21,7 @@ import (
 	client "github.com/infrashift/openronin/client/config"
 	"github.com/infrashift/openronin/client/fingerprint"
 	"github.com/infrashift/openronin/helper"
+	"github.com/infrashift/openronin/helper/logging"
 	"github.com/infrashift/openronin/helper/testlog"
 	"github.com/infrashift/openronin/nomad"
 	"github.com/infrashift/openronin/nomad/mock"
@@ -54,7 +55,8 @@ type TestAgent struct {
 	Config *Config
 
 	// logger is used for logging
-	logger hclog.InterceptLogger
+	logger   hclog.Logger
+	logSinks *logging.Sinks
 
 	// DataDir is the data directory which is used when Config.DataDir
 	// is not set. It is created automatically and removed when
@@ -91,13 +93,14 @@ type TestAgent struct {
 // configuration. The caller should call Shutdown() to stop the agent and
 // remove temporary directories.
 func NewTestAgent(t testing.TB, name string, configCallback func(*Config)) *TestAgent {
-	logger := testlog.HCLogger(t)
+	logger, logSinks := testlog.HCLoggerSinks(t)
 	logger.SetLevel(testlog.HCLoggerTestLevel())
 	a := &TestAgent{
 		T:              t,
 		Name:           name,
 		ConfigCallback: configCallback,
 		logger:         logger,
+		logSinks:       logSinks,
 	}
 	a.Start()
 	return a
@@ -236,7 +239,7 @@ func (a *TestAgent) start() (*Agent, error) {
 		return nil, fmt.Errorf("unable to set up in memory metrics needed for agent initialization")
 	}
 
-	agent, err := NewAgent(a.Config, a.logger, testlog.NewWriter(a.T), inm)
+	agent, err := NewAgent(a.Config, a.logger, a.logSinks, testlog.NewWriter(a.T), inm)
 	if err != nil {
 		return nil, err
 	}

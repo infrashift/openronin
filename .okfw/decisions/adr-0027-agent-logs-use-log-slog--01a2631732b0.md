@@ -43,3 +43,15 @@ Phase 4b moves the agent code from `hclog.Logger` to `*slog.Logger`. The phase c
 - The agent code uses the logger of the standard library and has one log path.
 - The text format and the JSON keys change. For example, `hclog` writes `@level`, `@message` and `@module`, and `slog` writes `level` and `msg`. Log parsers must change. OpenRonin has no compatibility promise.
 - The binary does not become much smaller. The `go-hclog` module stays, because the dependencies use it.
+
+## Progress
+
+### Steps 1 and 2: done on 2026-12-13
+
+- `helper/logging` has the adapter. `NewHCLog` gives an `hclog.Logger` that sends each message to a `slog.Handler`. The logger name is the `logger` attribute, and the arguments of `With` are attributes. `SetLevel` changes a shared `slog.LevelVar`. `StandardWriter` finds the level from a `[LEVEL]` mark, so the messages of the `log` package and of the helper programs keep their level.
+- `helper/logging.Sinks` is a `slog.Handler` for the `monitor` streams. Each stream adds a sink with its own level and format, and removes it at the end. A handler from `WithAttrs` or `WithGroup` shares the set of sinks, so a new stream also gets the messages of loggers that exist before it. The set holds at most 256 sinks.
+- The agent root handler is a `slog.MultiHandler` of the console, the log file, syslog and the sinks. All outputs share one level, and a reload sets it. The text level filter (`hashicorp/logutils`) is gone from `go.mod`.
+- The server and the client get an `hclog.Logger` and the sinks (`LogSinks`) in place of the `hclog` intercept logger.
+- A logger writes a level when the agent output or a sink wants that level. So `IsDebug` is true while a debug stream runs, and the stream gets the debug messages that code writes only after an `IsDebug` check.
+
+Step 3 changes the packages from `hclog.Logger` to `*slog.Logger`, one at a time.

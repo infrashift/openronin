@@ -100,7 +100,7 @@ const (
 type Server struct {
 	config *Config
 
-	logger log.InterceptLogger
+	logger log.Logger
 
 	// Connection pool to other Nomad servers
 	connPool *pool.ConnPool
@@ -309,7 +309,7 @@ func NewServer(config *Config, consulCatalog consul.CatalogAPI, consulConfigEntr
 	aclCache := structs.NewACLCache[*acl.ACL](aclCacheSize)
 
 	// Create the logger
-	logger := config.Logger.ResetNamedIntercept("nomad")
+	logger := config.Logger.ResetNamed("nomad")
 
 	// Create the server
 	s := &Server{
@@ -1477,7 +1477,7 @@ func (s *Server) setupSerf(conf *serf.Config, ch chan serf.Event, path string) (
 	if s.config.UpgradeVersion != "" {
 		conf.Tags[AutopilotVersionTag] = s.config.UpgradeVersion
 	}
-	logger := s.logger.StandardLoggerIntercept(&log.StandardLoggerOptions{InferLevels: true})
+	logger := s.logger.StandardLogger(&log.StandardLoggerOptions{InferLevels: true})
 	conf.MemberlistConfig.Logger = logger
 	conf.Logger = logger
 	conf.MemberlistConfig.LogOutput = nil

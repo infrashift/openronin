@@ -11,9 +11,12 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"log/slog"
 	"os"
 
 	hclog "github.com/hashicorp/go-hclog"
+	"github.com/infrashift/openronin/helper/assert"
+	"github.com/infrashift/openronin/helper/logging"
 )
 
 // LogPrinter is the methods of testing.T (or testing.B) needed by the test
@@ -53,7 +56,7 @@ func Logger(t LogPrinter) *log.Logger {
 // HCLogger returns a new test hc-logger.
 //
 // Default log level is TRACE. Set RONIN_TEST_LOG_LEVEL for custom log level.
-func HCLogger(t LogPrinter) hclog.InterceptLogger {
+func HCLogger(t LogPrinter) hclog.Logger {
 	logger, _ := HCLoggerNode(t, -1)
 	return logger
 }
@@ -74,17 +77,36 @@ func HCLoggerTestLevel() hclog.Level {
 // on each log line. Useful for TestServer in tests with more than one server.
 //
 // Default log level is TRACE. Set RONIN_TEST_LOG_LEVEL for custom log level.
-func HCLoggerNode(t LogPrinter, node int32) (hclog.InterceptLogger, io.Writer) {
+func HCLoggerNode(t LogPrinter, node int32) (hclog.Logger, io.Writer) {
+	logger, sinks, output := HCLoggerNodeSinks(t, node)
+	assert.That(sinks != nil, "testlog: the logger has sinks")
+	return logger, output
+}
+
+// HCLoggerSinks returns a new hc-logger and its log sinks. A test that
+// streams logs with the monitor gives the sinks to the agent.
+//
+// Default log level is TRACE. Set RONIN_TEST_LOG_LEVEL for custom log level.
+func HCLoggerSinks(t LogPrinter) (hclog.Logger, *logging.Sinks) {
+	logger, sinks, output := HCLoggerNodeSinks(t, -1)
+	assert.That(output != nil, "testlog: the logger has an output")
+	return logger, sinks
+}
+
+// HCLoggerNodeSinks returns a new hc-logger, its log sinks and its output.
+// A node of -1 adds no prefix.
+//
+// Default log level is TRACE. Set RONIN_TEST_LOG_LEVEL for custom log level.
+func HCLoggerNodeSinks(t LogPrinter, node int32) (hclog.Logger, *logging.Sinks, io.Writer) {
 	var output io.Writer = os.Stderr
 	if node > -1 {
 		output = NewPrefixWriter(t, fmt.Sprintf("node-%03d ", node))
 	}
-	opts := &hclog.LoggerOptions{
-		Level:           HCLoggerTestLevel(),
-		Output:          output,
-		IncludeLocation: true,
-	}
-	return hclog.NewInterceptLogger(opts), output
+	level := &slog.LevelVar{}
+	level.Set(logging.FromHCLog(HCLoggerTestLevel()))
+	sinks := logging.NewSinks()
+	handler := slog.NewMultiHandler(logging.NewHandler(output, false, level), sinks)
+	return logging.NewHCLog(handler, level, ""), sinks, output
 }
 
 type prefixStderr struct {

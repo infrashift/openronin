@@ -66,13 +66,13 @@ type rpcHandler struct {
 }
 
 func newRpcHandler(s *Server) *rpcHandler {
-	logger := s.logger.NamedIntercept("rpc")
+	logger := s.logger.Named("rpc")
 
 	r := rpcHandler{
 		Server:    s,
 		connLimit: s.config.RPCMaxConnsPerClient,
 		logger:    logger,
-		gologger:  logger.StandardLoggerIntercept(&log.StandardLoggerOptions{InferLevels: true}),
+		gologger:  logger.StandardLogger(&log.StandardLoggerOptions{InferLevels: true}),
 	}
 
 	// Setup connection limits

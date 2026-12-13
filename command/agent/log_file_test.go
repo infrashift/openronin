@@ -9,7 +9,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/hashicorp/logutils"
 	"github.com/infrashift/openronin/ci"
 	"github.com/stretchr/testify/require"
 )
@@ -25,12 +24,10 @@ func TestLogFile_timeRotation(t *testing.T) {
 
 	tempDir := t.TempDir()
 
-	filt := LevelFilter()
 	logFile := logFile{
-		logFilter: filt,
-		fileName:  testFileName,
-		logPath:   tempDir,
-		duration:  testDuration,
+		fileName: testFileName,
+		logPath:  tempDir,
+		duration: testDuration,
 	}
 	logFile.Write([]byte("Hello World"))
 	time.Sleep(2 * time.Second)
@@ -47,14 +44,11 @@ func TestLogFile_openNew(t *testing.T) {
 
 	tempDir := t.TempDir()
 
-	filt := LevelFilter()
-	filt.MinLevel = logutils.LogLevel("INFO")
 	logFile := logFile{
-		logFilter: filt,
-		fileName:  testFileName,
-		logPath:   tempDir,
-		MaxBytes:  testBytes,
-		duration:  24 * time.Hour,
+		fileName: testFileName,
+		logPath:  tempDir,
+		MaxBytes: testBytes,
+		duration: 24 * time.Hour,
 	}
 	require.NoError(logFile.openNew())
 
@@ -82,38 +76,14 @@ func TestLogFile_byteRotation(t *testing.T) {
 
 	tempDir := t.TempDir()
 
-	filt := LevelFilter()
-	filt.MinLevel = logutils.LogLevel("INFO")
 	logFile := logFile{
-		logFilter: filt,
-		fileName:  testFileName,
-		logPath:   tempDir,
-		MaxBytes:  testBytes,
-		duration:  24 * time.Hour,
+		fileName: testFileName,
+		logPath:  tempDir,
+		MaxBytes: testBytes,
+		duration: 24 * time.Hour,
 	}
 	logFile.Write([]byte("Hello World"))
 	logFile.Write([]byte("Second File"))
-	want := 2
-	tempFiles, _ := os.ReadDir(tempDir)
-	require.Equal(want, len(tempFiles))
-}
-
-func TestLogFile_logLevelFiltering(t *testing.T) {
-	ci.Parallel(t)
-	require := require.New(t)
-
-	tempDir := t.TempDir()
-	filt := LevelFilter()
-	logFile := logFile{
-		logFilter: filt,
-		fileName:  testFileName,
-		logPath:   tempDir,
-		MaxBytes:  testBytes,
-		duration:  testDuration,
-	}
-	logFile.Write([]byte("[INFO] This is an info message"))
-	logFile.Write([]byte("[DEBUG] This is a debug message"))
-	logFile.Write([]byte("[ERR] This is an error message"))
 	want := 2
 	tempFiles, _ := os.ReadDir(tempDir)
 	require.Equal(want, len(tempFiles))
@@ -125,15 +95,12 @@ func TestLogFile_deleteArchives(t *testing.T) {
 
 	tempDir := t.TempDir()
 
-	filt := LevelFilter()
-	filt.MinLevel = logutils.LogLevel("INFO")
 	logFile := logFile{
-		logFilter: filt,
-		fileName:  testFileName,
-		logPath:   tempDir,
-		MaxBytes:  testBytes,
-		duration:  24 * time.Hour,
-		MaxFiles:  1,
+		fileName: testFileName,
+		logPath:  tempDir,
+		MaxBytes: testBytes,
+		duration: 24 * time.Hour,
+		MaxFiles: 1,
 	}
 	logFile.Write([]byte("[INFO] Hello World"))
 	logFile.Write([]byte("[INFO] Second File"))
@@ -163,15 +130,12 @@ func TestLogFile_deleteArchivesDisabled(t *testing.T) {
 	require := require.New(t)
 	tempDir := t.TempDir()
 
-	filt := LevelFilter()
-	filt.MinLevel = logutils.LogLevel("INFO")
 	logFile := logFile{
-		logFilter: filt,
-		fileName:  testFileName,
-		logPath:   tempDir,
-		MaxBytes:  testBytes,
-		duration:  24 * time.Hour,
-		MaxFiles:  0,
+		fileName: testFileName,
+		logPath:  tempDir,
+		MaxBytes: testBytes,
+		duration: 24 * time.Hour,
+		MaxFiles: 0,
 	}
 	logFile.Write([]byte("[INFO] Hello World"))
 	logFile.Write([]byte("[INFO] Second File"))

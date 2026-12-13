@@ -41,8 +41,9 @@ func TestClientWithRPCs(t testing.T, cb func(c *config.Config), rpcs map[string]
 	}
 	conf.Options[fingerprint.TightenNetworkTimeoutsConfig] = "true"
 
-	logger := testlog.HCLogger(t)
+	logger, logSinks := testlog.HCLoggerSinks(t)
 	conf.Logger = logger
+	conf.LogSinks = logSinks
 
 	if cb != nil {
 		cb(conf)
