@@ -63,3 +63,7 @@ Phase 4b moves the agent code from `hclog.Logger` to `*slog.Logger`. The phase c
 - `go vet` checks the key and value pairs of slog calls. It found eight calls from Nomad 1.6.1 that have a value with no key, for example a printf verb in the message. They are in the bug register.
 - The ratchet made the changed code obey the gates. Three long functions became smaller functions: `evaluatePlanPlacements`, `proxyConn` and `snapshot.New`. Event loops, factory types and the driver registrations got `semscope: allow` comments with a reason.
 - `go-hclog` stays in `go.mod` for raft and raft-autopilot.
+
+### Step 4: done on 2026-12-13
+
+- The changelog has the new log format: the text format, the JSON keys, the durations in nanoseconds and the helper messages. The full test run passes. The test logger has no file and line of the caller. The line counts are in the [LOC and findings baseline](/metrics/loc-and-findings-baseline--01a25e197e1c.md).
