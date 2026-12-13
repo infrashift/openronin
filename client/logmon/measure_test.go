@@ -52,7 +52,7 @@ func TestMeasure_HelperMemory(t *testing.T) {
 // returns its process ID.
 func measureHelper(t *testing.T, path string) int {
 	cfg := testConfig(t)
-	h, err := helperproc.Start(path, helper.Name, cfg, testlog.HCLogger(t))
+	h, err := helperproc.Start(path, helper.Name, cfg, testlog.Logger(t))
 	must.NoError(t, err)
 	t.Cleanup(func() { must.NoError(t, h.Stop()) })
 	startWriters(t, cfg)

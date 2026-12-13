@@ -53,7 +53,7 @@ func TestAllocDir_BuildAlloc(t *testing.T) {
 
 	tmp := t.TempDir()
 
-	d := NewAllocDir(testlog.HCLogger(t), tmp, "test")
+	d := NewAllocDir(testlog.Logger(t), tmp, "test")
 	defer d.Destroy()
 	d.NewTaskDir(t1.Name)
 	d.NewTaskDir(t2.Name)
@@ -98,7 +98,7 @@ func TestAllocDir_MountSharedAlloc(t *testing.T) {
 
 	tmp := t.TempDir()
 
-	d := NewAllocDir(testlog.HCLogger(t), tmp, "test")
+	d := NewAllocDir(testlog.Logger(t), tmp, "test")
 	defer d.Destroy()
 	if err := d.Build(); err != nil {
 		t.Fatalf("Build() failed: %v", err)
@@ -141,7 +141,7 @@ func TestAllocDir_Snapshot(t *testing.T) {
 
 	tmp := t.TempDir()
 
-	d := NewAllocDir(testlog.HCLogger(t), tmp, "test")
+	d := NewAllocDir(testlog.Logger(t), tmp, "test")
 	defer d.Destroy()
 	if err := d.Build(); err != nil {
 		t.Fatalf("Build() failed: %v", err)
@@ -221,13 +221,13 @@ func TestAllocDir_Move(t *testing.T) {
 	tmp2 := t.TempDir()
 
 	// Create two alloc dirs
-	d1 := NewAllocDir(testlog.HCLogger(t), tmp1, "test")
+	d1 := NewAllocDir(testlog.Logger(t), tmp1, "test")
 	if err := d1.Build(); err != nil {
 		t.Fatalf("Build() failed: %v", err)
 	}
 	defer d1.Destroy()
 
-	d2 := NewAllocDir(testlog.HCLogger(t), tmp2, "test")
+	d2 := NewAllocDir(testlog.Logger(t), tmp2, "test")
 	if err := d2.Build(); err != nil {
 		t.Fatalf("Build() failed: %v", err)
 	}
@@ -280,7 +280,7 @@ func TestAllocDir_EscapeChecking(t *testing.T) {
 
 	tmp := t.TempDir()
 
-	d := NewAllocDir(testlog.HCLogger(t), tmp, "test")
+	d := NewAllocDir(testlog.Logger(t), tmp, "test")
 	if err := d.Build(); err != nil {
 		t.Fatalf("Build() failed: %v", err)
 	}
@@ -318,7 +318,7 @@ func TestAllocDir_ReadAt_SecretDir(t *testing.T) {
 	ci.Parallel(t)
 	tmp := t.TempDir()
 
-	d := NewAllocDir(testlog.HCLogger(t), tmp, "test")
+	d := NewAllocDir(testlog.Logger(t), tmp, "test")
 	err := d.Build()
 	require.NoError(t, err)
 	defer func() {
@@ -488,7 +488,7 @@ func TestAllocDir_SkipAllocDir(t *testing.T) {
 		rootDir: "/",
 	}
 
-	allocDir := NewAllocDir(testlog.HCLogger(t), clientAllocDir, "test")
+	allocDir := NewAllocDir(testlog.Logger(t), clientAllocDir, "test")
 	taskDir := allocDir.NewTaskDir("testtask")
 
 	require.NoError(t, allocDir.Build())

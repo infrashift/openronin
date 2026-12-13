@@ -9,6 +9,7 @@ import (
 	"github.com/dustin/go-humanize"
 	"github.com/hashicorp/go-multierror"
 	"github.com/infrashift/openronin/helper"
+	"github.com/infrashift/openronin/helper/logging"
 	"github.com/infrashift/openronin/nomad/structs"
 )
 
@@ -73,7 +74,7 @@ func (j *Job) admissionMutators(job *structs.Job) (_ *structs.Job, warnings []er
 	var w []error
 	for _, mutator := range j.mutators {
 		job, w, err = mutator.Mutate(job)
-		j.logger.Trace("job mutate results", "mutator", mutator.Name(), "warnings", w, "error", err)
+		logging.Trace(j.logger, "job mutate results", "mutator", mutator.Name(), "warnings", w, "error", err)
 		if err != nil {
 			return nil, nil, fmt.Errorf("error in job mutator %s: %v", mutator.Name(), err)
 		}
@@ -93,7 +94,7 @@ func (j *Job) admissionValidators(origJob *structs.Job) ([]error, error) {
 
 	for _, validator := range j.validators {
 		w, err := validator.Validate(job)
-		j.logger.Trace("job validate results", "validator", validator.Name(), "warnings", w, "error", err)
+		logging.Trace(j.logger, "job validate results", "validator", validator.Name(), "warnings", w, "error", err)
 		if err != nil {
 			errs = multierror.Append(errs, err)
 		}

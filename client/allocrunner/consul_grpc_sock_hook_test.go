@@ -39,7 +39,7 @@ func TestConsulGRPCSocketHook_PrerunPostrun_Ok(t *testing.T) {
 
 	alloc := mock.ConnectAlloc()
 
-	logger := testlog.HCLogger(t)
+	logger := testlog.Logger(t)
 
 	allocDir, cleanup := allocdir.TestAllocDir(t, logger, "EnvoyBootstrap", alloc.ID)
 	defer cleanup()
@@ -105,7 +105,7 @@ func TestConsulGRPCSocketHook_PrerunPostrun_Ok(t *testing.T) {
 func TestConsulGRPCSocketHook_Prerun_Error(t *testing.T) {
 	ci.Parallel(t)
 
-	logger := testlog.HCLogger(t)
+	logger := testlog.Logger(t)
 
 	// A config without an Addr or GRPCAddr is invalid.
 	consulConfig := &config.ConsulConfig{}
@@ -184,7 +184,7 @@ func TestConsulGRPCSocketHook_proxy_Unix(t *testing.T) {
 	wg.Add(1)
 	go func() {
 		defer wg.Done()
-		proxy(ctx, testlog.HCLogger(t), "unix://"+destFn, src)
+		proxy(ctx, testlog.Logger(t), "unix://"+destFn, src)
 	}()
 
 	// Fake Envoy

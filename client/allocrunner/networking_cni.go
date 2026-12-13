@@ -10,6 +10,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"log/slog"
 	"math/rand"
 	"os"
 	"path/filepath"
@@ -21,7 +22,6 @@ import (
 	cni "github.com/containerd/go-cni"
 	cnilibrary "github.com/containernetworking/cni/libcni"
 	"github.com/coreos/go-iptables/iptables"
-	log "github.com/hashicorp/go-hclog"
 	"github.com/infrashift/openronin/nomad/structs"
 	"github.com/infrashift/openronin/plugins/drivers"
 )
@@ -47,10 +47,10 @@ type cniNetworkConfigurator struct {
 	ignorePortMappingHostIP bool
 
 	rand   *rand.Rand
-	logger log.Logger
+	logger *slog.Logger
 }
 
-func newCNINetworkConfigurator(logger log.Logger, cniPath, cniInterfacePrefix, cniConfDir, networkName string, ignorePortMappingHostIP bool) (*cniNetworkConfigurator, error) {
+func newCNINetworkConfigurator(logger *slog.Logger, cniPath, cniInterfacePrefix, cniConfDir, networkName string, ignorePortMappingHostIP bool) (*cniNetworkConfigurator, error) {
 	cniConf, err := loadCNIConf(cniConfDir, networkName)
 	if err != nil {
 		return nil, fmt.Errorf("failed to load CNI config: %v", err)
@@ -59,7 +59,7 @@ func newCNINetworkConfigurator(logger log.Logger, cniPath, cniInterfacePrefix, c
 	return newCNINetworkConfiguratorWithConf(logger, cniPath, cniInterfacePrefix, ignorePortMappingHostIP, cniConf)
 }
 
-func newCNINetworkConfiguratorWithConf(logger log.Logger, cniPath, cniInterfacePrefix string, ignorePortMappingHostIP bool, cniConf []byte) (*cniNetworkConfigurator, error) {
+func newCNINetworkConfiguratorWithConf(logger *slog.Logger, cniPath, cniInterfacePrefix string, ignorePortMappingHostIP bool, cniConf []byte) (*cniNetworkConfigurator, error) {
 	conf := &cniNetworkConfigurator{
 		cniConf:                 cniConf,
 		rand:                    rand.New(rand.NewSource(time.Now().Unix())),
@@ -116,7 +116,7 @@ func (c *cniNetworkConfigurator) Setup(ctx context.Context, alloc *structs.Alloc
 		break
 	}
 
-	if c.logger.IsDebug() {
+	if c.logger.Enabled(ctx, slog.LevelDebug) {
 		resultJSON, _ := json.Marshal(res)
 		c.logger.Debug("received result from CNI", "result", string(resultJSON))
 	}

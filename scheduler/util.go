@@ -6,11 +6,11 @@ package scheduler
 import (
 	"encoding/binary"
 	"fmt"
+	"log/slog"
 	"maps"
 	"math/rand"
 	"slices"
 
-	log "github.com/hashicorp/go-hclog"
 	memdb "github.com/hashicorp/go-memdb"
 	"github.com/infrashift/openronin/helper"
 	"github.com/infrashift/openronin/nomad/structs"
@@ -484,7 +484,7 @@ func networkPortMap(n *structs.NetworkResource) structs.AllocatedPorts {
 }
 
 // setStatus is used to update the status of the evaluation
-func setStatus(logger log.Logger, planner Planner,
+func setStatus(logger *slog.Logger, planner Planner,
 	eval, nextEval, spawnedBlocked *structs.Evaluation,
 	tgMetrics map[string]*structs.AllocMetric, status, desc string,
 	queuedAllocs map[string]int, deploymentID string) error {
@@ -704,7 +704,7 @@ func desiredUpdates(diff *diffResult, inplaceUpdates,
 
 // adjustQueuedAllocations decrements the number of allocations pending per task
 // group based on the number of allocations successfully placed
-func adjustQueuedAllocations(logger log.Logger, result *structs.PlanResult, queuedAllocs map[string]int) {
+func adjustQueuedAllocations(logger *slog.Logger, result *structs.PlanResult, queuedAllocs map[string]int) {
 	if result == nil {
 		return
 	}

@@ -6,12 +6,12 @@ package consul_test
 import (
 	"context"
 	"io"
+	"log/slog"
 	"testing"
 	"time"
 
 	consulapi "github.com/hashicorp/consul/api"
 	"github.com/hashicorp/consul/sdk/testutil"
-	log "github.com/hashicorp/go-hclog"
 	"github.com/infrashift/openronin/ci"
 	"github.com/infrashift/openronin/client/allocdir"
 	"github.com/infrashift/openronin/client/allocrunner/taskrunner"
@@ -21,6 +21,7 @@ import (
 	"github.com/infrashift/openronin/client/state"
 	"github.com/infrashift/openronin/client/vaultclient"
 	"github.com/infrashift/openronin/command/agent/consul"
+	"github.com/infrashift/openronin/helper/logging"
 	"github.com/infrashift/openronin/helper/testlog"
 	"github.com/infrashift/openronin/nomad/mock"
 	"github.com/infrashift/openronin/nomad/structs"
@@ -28,11 +29,11 @@ import (
 )
 
 type mockUpdater struct {
-	logger log.Logger
+	logger *slog.Logger
 }
 
 func (m *mockUpdater) TaskStateUpdated() {
-	m.logger.Named("mock.updater").Debug("Update!")
+	logging.Named(m.logger, "mock.updater").Debug("Update!")
 }
 
 // TestConsul_Integration asserts TaskRunner properly registers and deregisters
@@ -127,7 +128,7 @@ func TestConsul_Integration(t *testing.T) {
 		},
 	}
 
-	logger := testlog.HCLogger(t)
+	logger := testlog.Logger(t)
 	logUpdate := &mockUpdater{logger}
 	allocDir := allocdir.NewAllocDir(logger, conf.AllocDir, alloc.ID)
 	if err := allocDir.Build(); err != nil {
@@ -142,7 +143,7 @@ func TestConsul_Integration(t *testing.T) {
 	r.Nil(err)
 
 	namespacesClient := consul.NewNamespacesClient(consulClient.Namespaces(), consulClient.Agent())
-	serviceClient := consul.NewServiceClient(consulClient.Agent(), namespacesClient, testlog.HCLogger(t), true)
+	serviceClient := consul.NewServiceClient(consulClient.Agent(), namespacesClient, testlog.Logger(t), true)
 	defer serviceClient.Shutdown() // just-in-case cleanup
 	consulRan := make(chan struct{})
 	go func() {

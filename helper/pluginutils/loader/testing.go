@@ -4,19 +4,21 @@
 package loader
 
 import (
+	"log/slog"
 	"sync"
 
-	log "github.com/hashicorp/go-hclog"
 	"github.com/infrashift/openronin/plugins/base"
 )
 
 // MockCatalog is a PluginCatalog for tests.
 type MockCatalog struct {
-	DispenseF func(name, pluginType string, cfg *base.AgentConfig, logger log.Logger) (PluginInstance, error)
+	// semscope: allow(NASA-P10-09) A test sets the behaviour of the mock with a function.
+	DispenseF func(name, pluginType string, cfg *base.AgentConfig, logger *slog.Logger) (PluginInstance, error)
 	CatalogF  func() map[string][]*base.PluginInfoResponse
 }
 
-func (m *MockCatalog) Dispense(name, pluginType string, cfg *base.AgentConfig, logger log.Logger) (PluginInstance, error) {
+// Dispense calls DispenseF.
+func (m *MockCatalog) Dispense(name, pluginType string, cfg *base.AgentConfig, logger *slog.Logger) (PluginInstance, error) {
 	return m.DispenseF(name, pluginType, cfg, logger)
 }
 

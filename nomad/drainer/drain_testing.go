@@ -127,7 +127,7 @@ func testNodeDrainWatcher(t *testing.T) (*nodeDrainWatcher, *state.StateStore, *
 	t.Helper()
 	store := state.TestStateStore(t)
 	limiter := rate.NewLimiter(100.0, 100)
-	logger := testlog.HCLogger(t)
+	logger := testlog.Logger(t)
 
 	drainer := &NodeDrainer{
 		enabled:          false,

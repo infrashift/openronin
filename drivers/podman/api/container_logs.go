@@ -10,6 +10,8 @@ import (
 	"io"
 	"net/http"
 	"time"
+
+	"github.com/infrashift/openronin/helper/logging"
 )
 
 // ContainerLogs gets stdout and stderr logs from a container.
@@ -30,6 +32,7 @@ func (c *API) ContainerLogs(ctx context.Context, name string, since time.Time, s
 		return fmt.Errorf("cannot get logs from container, status code: %d", res.StatusCode)
 	}
 	buffer := make([]byte, 1024)
+	// semscope: allow(NASA-P10-02) The loop ends at the end of the log stream or at an error.
 	for {
 		fd, l, err := DemuxHeader(res.Body, buffer)
 		if err != nil {
@@ -43,7 +46,7 @@ func (c *API) ContainerLogs(ctx context.Context, name string, since time.Time, s
 			return err
 		}
 
-		c.logger.Trace("logger", "frame", string(frame), "fd", fd)
+		c.logger.Log(ctx, logging.LevelTrace, "logger", "frame", string(frame), "fd", fd)
 
 		switch fd {
 		case 0:

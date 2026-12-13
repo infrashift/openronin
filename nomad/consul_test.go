@@ -28,7 +28,7 @@ func TestConsulConfigsAPI_SetCE(t *testing.T) {
 	ci.Parallel(t)
 
 	try := func(t *testing.T, expect error, f func(ConsulConfigsAPI) error) {
-		logger := testlog.HCLogger(t)
+		logger := testlog.Logger(t)
 		configsAPI := consul.NewMockConfigsAPI(logger)
 		configsAPI.SetError(expect)
 
@@ -147,7 +147,7 @@ func TestConsulACLsAPI_CreateToken(t *testing.T) {
 	ci.Parallel(t)
 
 	try := func(t *testing.T, expErr error) {
-		logger := testlog.HCLogger(t)
+		logger := testlog.Logger(t)
 		aclAPI := consul.NewMockACLsAPI(logger)
 		aclAPI.SetError(expErr)
 
@@ -189,7 +189,7 @@ func TestConsulACLsAPI_RevokeTokens(t *testing.T) {
 	ci.Parallel(t)
 
 	setup := func(t *testing.T, exp error) (context.Context, ConsulACLsAPI, *structs.SIToken) {
-		logger := testlog.HCLogger(t)
+		logger := testlog.Logger(t)
 		aclAPI := consul.NewMockACLsAPI(logger)
 
 		c := NewConsulACLsAPI(aclAPI, logger, nil)
@@ -243,7 +243,7 @@ func TestConsulACLsAPI_RevokeTokens(t *testing.T) {
 func TestConsulACLsAPI_MarkForRevocation(t *testing.T) {
 	ci.Parallel(t)
 
-	logger := testlog.HCLogger(t)
+	logger := testlog.Logger(t)
 	aclAPI := consul.NewMockACLsAPI(logger)
 
 	c := NewConsulACLsAPI(aclAPI, logger, nil)
@@ -275,7 +275,7 @@ func TestConsulACLsAPI_bgRetryRevoke(t *testing.T) {
 	// manually create so the bg daemon does not run, letting us explicitly
 	// call and test bgRetryRevoke
 	setup := func(t *testing.T) (*consulACLsAPI, *mockPurgingServer) {
-		logger := testlog.HCLogger(t)
+		logger := testlog.Logger(t)
 		aclAPI := consul.NewMockACLsAPI(logger)
 		server := new(mockPurgingServer)
 		shortWait := rate.Limit(1 * time.Millisecond)
@@ -334,7 +334,7 @@ func TestConsulACLsAPI_Stop(t *testing.T) {
 	ci.Parallel(t)
 
 	setup := func(t *testing.T) *consulACLsAPI {
-		logger := testlog.HCLogger(t)
+		logger := testlog.Logger(t)
 		return NewConsulACLsAPI(nil, logger, nil)
 	}
 

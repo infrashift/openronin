@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -14,13 +15,13 @@ import (
 	"time"
 
 	capOIDC "github.com/hashicorp/cap/oidc"
-	"github.com/hashicorp/go-hclog"
 	"github.com/hashicorp/go-memdb"
 	"github.com/hashicorp/go-metrics"
 	"github.com/hashicorp/go-set"
 
 	policy "github.com/infrashift/openronin/acl"
 	"github.com/infrashift/openronin/helper"
+	"github.com/infrashift/openronin/helper/logging"
 	"github.com/infrashift/openronin/helper/uuid"
 	"github.com/infrashift/openronin/lib/auth"
 	"github.com/infrashift/openronin/lib/auth/jwt"
@@ -58,7 +59,7 @@ const (
 type ACL struct {
 	srv    *Server
 	ctx    *RPCContext
-	logger hclog.Logger
+	logger *slog.Logger
 
 	// oidcProviderCache is a cache of OIDC providers as defined by the
 	// hashicorp/cap library. When performing an OIDC login flow, this cache
@@ -70,7 +71,7 @@ func NewACLEndpoint(srv *Server, ctx *RPCContext) *ACL {
 	return &ACL{
 		srv:               srv,
 		ctx:               ctx,
-		logger:            srv.logger.Named("acl"),
+		logger:            logging.Named(srv.logger, "acl"),
 		oidcProviderCache: srv.oidcProviderCache,
 	}
 }

@@ -32,7 +32,7 @@ func TestExecDriver_StartWaitStop(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 
-	d := NewExecDriver(ctx, testlog.HCLogger(t))
+	d := NewExecDriver(ctx, testlog.Logger(t))
 	harness := dtestutil.NewDriverHarness(t, d)
 	allocID := uuid.Generate()
 	task := &drivers.TaskConfig{
@@ -95,7 +95,7 @@ func TestExec_ExecTaskStreaming(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 
-	d := NewExecDriver(ctx, testlog.HCLogger(t))
+	d := NewExecDriver(ctx, testlog.Logger(t))
 	harness := dtestutil.NewDriverHarness(t, d)
 	defer harness.Kill()
 
@@ -135,7 +135,7 @@ func TestExec_dnsConfig(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 
-	d := NewExecDriver(ctx, testlog.HCLogger(t))
+	d := NewExecDriver(ctx, testlog.Logger(t))
 	harness := dtestutil.NewDriverHarness(t, d)
 	defer harness.Kill()
 
@@ -267,7 +267,7 @@ func TestExecDriver_Capabilities(t *testing.T) {
 			ctx, cancel := context.WithCancel(context.Background())
 			defer cancel()
 
-			d := NewExecDriver(ctx, testlog.HCLogger(t))
+			d := NewExecDriver(ctx, testlog.Logger(t))
 			harness := dtestutil.NewDriverHarness(t, d)
 			defer harness.Kill()
 

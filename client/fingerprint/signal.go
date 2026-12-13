@@ -4,21 +4,23 @@
 package fingerprint
 
 import (
+	"log/slog"
 	"strings"
 
 	"github.com/hashicorp/consul-template/signals"
-	log "github.com/hashicorp/go-hclog"
+
+	"github.com/infrashift/openronin/helper/logging"
 )
 
 // SignalFingerprint is used to fingerprint the available signals
 type SignalFingerprint struct {
 	StaticFingerprinter
-	logger log.Logger
+	logger *slog.Logger
 }
 
 // NewSignalFingerprint is used to create a Signal fingerprint
-func NewSignalFingerprint(logger log.Logger) Fingerprint {
-	f := &SignalFingerprint{logger: logger.Named("signals")}
+func NewSignalFingerprint(logger *slog.Logger) Fingerprint {
+	f := &SignalFingerprint{logger: logging.Named(logger, "signals")}
 	return f
 }
 

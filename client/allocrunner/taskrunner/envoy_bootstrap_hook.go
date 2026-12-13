@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"net"
 	"os"
 	"os/exec"
@@ -17,12 +18,12 @@ import (
 	"strings"
 	"time"
 
-	"github.com/hashicorp/go-hclog"
 	"github.com/infrashift/openronin/client/allocdir"
 	ifs "github.com/infrashift/openronin/client/allocrunner/interfaces"
 	"github.com/infrashift/openronin/client/serviceregistration"
 	"github.com/infrashift/openronin/client/taskenv"
 	"github.com/infrashift/openronin/helper"
+	"github.com/infrashift/openronin/helper/logging"
 	"github.com/infrashift/openronin/nomad/structs"
 	"github.com/infrashift/openronin/nomad/structs/config"
 	"oss.indeed.com/go/libtime/decay"
@@ -80,7 +81,7 @@ type envoyBootstrapHookConfig struct {
 	alloc           *structs.Allocation
 	consul          consulTransportConfig
 	consulNamespace string
-	logger          hclog.Logger
+	logger          *slog.Logger
 }
 
 func decodeTriState(b *bool) string {
@@ -94,7 +95,7 @@ func decodeTriState(b *bool) string {
 	}
 }
 
-func newEnvoyBootstrapHookConfig(alloc *structs.Allocation, consul *config.ConsulConfig, consulNamespace string, logger hclog.Logger) *envoyBootstrapHookConfig {
+func newEnvoyBootstrapHookConfig(alloc *structs.Allocation, consul *config.ConsulConfig, consulNamespace string, logger *slog.Logger) *envoyBootstrapHookConfig {
 	return &envoyBootstrapHookConfig{
 		alloc:           alloc,
 		consul:          newConsulTransportConfig(consul),
@@ -143,7 +144,7 @@ type envoyBootstrapHook struct {
 	envoyBootstrapExpSleep func(time.Duration)
 
 	// logger is used to log things
-	logger hclog.Logger
+	logger *slog.Logger
 }
 
 func newEnvoyBootstrapHook(c *envoyBootstrapHookConfig) *envoyBootstrapHook {
@@ -155,7 +156,7 @@ func newEnvoyBootstrapHook(c *envoyBootstrapHookConfig) *envoyBootstrapHook {
 		envoyBoostrapInitialGap: envoyBoostrapInitialGap,
 		envoyBootstrapMaxJitter: envoyBootstrapMaxJitter,
 		envoyBootstrapExpSleep:  time.Sleep,
-		logger:                  c.logger.Named(envoyBootstrapHookName),
+		logger:                  logging.Named(c.logger, envoyBootstrapHookName),
 	}
 }
 
@@ -596,9 +597,9 @@ func (h *envoyBootstrapHook) maybeLoadSIToken(task, dir string) (string, error) 
 			h.logger.Error("failed to load SI token", "task", task, "error", err)
 			return "", fmt.Errorf("failed to load SI token for %s: %w", task, err)
 		}
-		h.logger.Trace("no SI token to load", "task", task)
+		logging.Trace(h.logger, "no SI token to load", "task", task)
 		return "", nil // token file does not exist
 	}
-	h.logger.Trace("recovered pre-existing SI token", "task", task)
+	logging.Trace(h.logger, "recovered pre-existing SI token", "task", task)
 	return string(token), nil
 }

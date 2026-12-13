@@ -5,9 +5,9 @@ package command
 import (
 	"testing"
 
-	"github.com/hashicorp/go-hclog"
 	"github.com/infrashift/openronin/ci"
 	"github.com/infrashift/openronin/client/state"
+	"github.com/infrashift/openronin/helper/logging"
 	"github.com/infrashift/openronin/nomad/mock"
 	"github.com/mitchellh/cli"
 	"github.com/shoenig/test/must"
@@ -20,7 +20,7 @@ func TestOperatorClientStateCommand_NoTaskState(t *testing.T) {
 	ci.Parallel(t)
 
 	dir := t.TempDir()
-	db, err := state.NewBoltStateDB(hclog.NewNullLogger(), dir)
+	db, err := state.NewBoltStateDB(logging.Discard(), dir)
 	must.NoError(t, err)
 	alloc := mock.Alloc()
 	must.NoError(t, db.PutAllocation(alloc))

@@ -5,12 +5,13 @@ package nomad
 
 import (
 	"fmt"
+	"log/slog"
 	"time"
 
-	"github.com/hashicorp/go-hclog"
 	"github.com/hashicorp/go-metrics"
 	lru "github.com/hashicorp/golang-lru/v2"
 	"github.com/infrashift/openronin/helper"
+	"github.com/infrashift/openronin/helper/logging"
 	"golang.org/x/time/rate"
 )
 
@@ -38,7 +39,7 @@ func (n *NoopBadNodeTracker) Add(string) bool {
 // The tracker uses a fixed size cache that evicts old entries based on access
 // frequency and recency.
 type CachedBadNodeTracker struct {
-	logger    hclog.Logger
+	logger    *slog.Logger
 	cache     *lru.TwoQueueCache[string, *badNodeStats]
 	limiter   *rate.Limiter
 	window    time.Duration
@@ -70,8 +71,8 @@ func DefaultCachedBadNodeTrackerConfig() CachedBadNodeTrackerConfig {
 }
 
 // NewCachedBadNodeTracker returns a new CachedBadNodeTracker.
-func NewCachedBadNodeTracker(logger hclog.Logger, config CachedBadNodeTrackerConfig) (*CachedBadNodeTracker, error) {
-	log := logger.Named("bad_node_tracker").
+func NewCachedBadNodeTracker(logger *slog.Logger, config CachedBadNodeTrackerConfig) (*CachedBadNodeTracker, error) {
+	log := logging.Named(logger, "bad_node_tracker").
 		With("window", config.Window).
 		With("threshold", config.Threshold)
 
@@ -132,13 +133,13 @@ func (c *CachedBadNodeTracker) isBad(t time.Time, stats *badNodeStats) bool {
 	score := stats.score(t)
 	logger := c.logger.With("node_id", stats.id, "score", score)
 
-	logger.Trace("checking if node is bad")
+	logging.Trace(logger, "checking if node is bad")
 	if score >= c.threshold {
 		// Limit the number of nodes we report as bad to avoid mass assigning
 		// nodes as ineligible, but do it after Get to keep the cache entry
 		// fresh.
 		if !c.limiter.Allow() {
-			logger.Trace("node is bad, but returning false due to rate limiting")
+			logging.Trace(logger, "node is bad, but returning false due to rate limiting")
 			return false
 		}
 		return true

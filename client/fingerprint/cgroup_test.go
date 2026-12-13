@@ -69,7 +69,7 @@ func TestCgroup_MountPoint(t *testing.T) {
 
 	t.Run("mount-point fail", func(t *testing.T) {
 		f := &CGroupFingerprint{
-			logger:             testlog.HCLogger(t),
+			logger:             testlog.Logger(t),
 			lastState:          cgroupUnavailable,
 			mountPointDetector: new(MountPointDetectorMountPointFail),
 			versionDetector:    new(DefaultCgroupVersionDetector),
@@ -84,7 +84,7 @@ func TestCgroup_MountPoint(t *testing.T) {
 
 	t.Run("mount-point available", func(t *testing.T) {
 		f := &CGroupFingerprint{
-			logger:             testlog.HCLogger(t),
+			logger:             testlog.Logger(t),
 			lastState:          cgroupUnavailable,
 			mountPointDetector: new(MountPointDetectorValidMountPoint),
 			versionDetector:    new(DefaultCgroupVersionDetector),
@@ -99,7 +99,7 @@ func TestCgroup_MountPoint(t *testing.T) {
 
 	t.Run("mount-point empty", func(t *testing.T) {
 		f := &CGroupFingerprint{
-			logger:             testlog.HCLogger(t),
+			logger:             testlog.Logger(t),
 			lastState:          cgroupUnavailable,
 			mountPointDetector: new(MountPointDetectorEmptyMountPoint),
 			versionDetector:    new(DefaultCgroupVersionDetector),
@@ -113,7 +113,7 @@ func TestCgroup_MountPoint(t *testing.T) {
 
 	t.Run("mount-point already present", func(t *testing.T) {
 		f := &CGroupFingerprint{
-			logger:             testlog.HCLogger(t),
+			logger:             testlog.Logger(t),
 			lastState:          cgroupAvailable,
 			mountPointDetector: new(MountPointDetectorValidMountPoint),
 			versionDetector:    new(DefaultCgroupVersionDetector),
@@ -129,7 +129,7 @@ func TestCgroup_MountPoint(t *testing.T) {
 func TestCgroup_Version(t *testing.T) {
 	t.Run("version v1", func(t *testing.T) {
 		f := &CGroupFingerprint{
-			logger:             testlog.HCLogger(t),
+			logger:             testlog.Logger(t),
 			lastState:          cgroupUnavailable,
 			mountPointDetector: new(MountPointDetectorValidMountPoint),
 			versionDetector:    &FakeVersionDetector{version: "v1"},
@@ -143,7 +143,7 @@ func TestCgroup_Version(t *testing.T) {
 
 	t.Run("without mount-point", func(t *testing.T) {
 		f := &CGroupFingerprint{
-			logger:             testlog.HCLogger(t),
+			logger:             testlog.Logger(t),
 			lastState:          cgroupUnavailable,
 			mountPointDetector: new(MountPointDetectorEmptyMountPoint),
 			versionDetector:    &FakeVersionDetector{version: "v1"},

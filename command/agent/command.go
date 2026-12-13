@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"log/slog"
 	"os"
 	"os/signal"
 	"path/filepath"
@@ -18,13 +19,11 @@ import (
 	"syscall"
 	"time"
 
-	hclog "github.com/hashicorp/go-hclog"
 	metrics "github.com/hashicorp/go-metrics"
 	"github.com/hashicorp/go-metrics/circonus"
 	"github.com/hashicorp/go-metrics/datadog"
 	"github.com/hashicorp/go-metrics/prometheus"
 	gsyslog "github.com/hashicorp/go-syslog"
-	"github.com/hashicorp/logutils"
 	"github.com/infrashift/openronin/helper"
 	flaghelper "github.com/infrashift/openronin/helper/flags"
 	gatedwriter "github.com/infrashift/openronin/helper/gated-writer"
@@ -51,8 +50,7 @@ type Command struct {
 	args           []string
 	agent          *Agent
 	httpServers    []*HTTPServer
-	logFilter      *logutils.LevelFilter
-	logOutput      io.Writer
+	logLevel       *slog.LevelVar
 	retryJoinErrCh chan struct{}
 }
 
@@ -453,93 +451,89 @@ func (c *Command) IsValidConfig(config, cmdConfig *Config) bool {
 	return true
 }
 
-// SetupLoggers is used to set up the logGate, and our logOutput
-func SetupLoggers(ui cli.Ui, config *Config) (*logutils.LevelFilter, *gatedwriter.Writer, io.Writer) {
-	// Setup logging. First create the gated log writer, which will
-	// store logs until we're ready to show them. Then create the level
-	// filter, filtering logs of the specified level.
-	logGate := &gatedwriter.Writer{
-		Writer: &cli.UiWriter{Ui: ui},
-	}
+// agentLogs holds the log outputs of the agent.
+type agentLogs struct {
+	// level is the level of all outputs. A reload changes it.
+	level *slog.LevelVar
 
-	logFilter := LevelFilter()
-	logFilter.MinLevel = logutils.LogLevel(strings.ToUpper(config.LogLevel))
-	logFilter.Writer = logGate
-	if !ValidateLevelFilter(logFilter.MinLevel, logFilter) {
-		ui.Error(fmt.Sprintf(
-			"Invalid log level: %s. Valid log levels are: %v",
-			logFilter.MinLevel, logFilter.Levels))
-		return nil, nil, nil
-	}
+	// gate holds the console output until the agent starts.
+	gate *gatedwriter.Writer
 
-	// Create a log writer, and wrap a logOutput around it
-	writers := []io.Writer{logFilter}
-	logLevel := strings.ToUpper(config.LogLevel)
-	logLevelMap := map[string]gsyslog.Priority{
-		"ERROR": gsyslog.LOG_ERR,
-		"WARN":  gsyslog.LOG_WARNING,
-		"INFO":  gsyslog.LOG_INFO,
-		"DEBUG": gsyslog.LOG_DEBUG,
-		"TRACE": gsyslog.LOG_DEBUG,
+	// sinks are the monitor streams.
+	sinks *logging.Sinks
+
+	// handler writes to the console, syslog, the log file and the sinks.
+	handler slog.Handler
+}
+
+// setupLoggers makes the log outputs of the agent from config.
+func setupLoggers(ui cli.Ui, conf *Config) (*agentLogs, error) {
+	level, err := logging.ParseLevel(conf.LogLevel)
+	if err != nil {
+		return nil, err
 	}
-	if logLevel == "OFF" {
-		config.EnableSyslog = false
+	logs := &agentLogs{
+		level: &slog.LevelVar{},
+		gate:  &gatedwriter.Writer{Writer: &cli.UiWriter{Ui: ui}},
+		sinks: logging.NewSinks(),
 	}
-	// Check if syslog is enabled
-	if config.EnableSyslog {
-		ui.Output(fmt.Sprintf("Config enable_syslog is `true` with log_level=%v", config.LogLevel))
-		l, err := gsyslog.NewLogger(logLevelMap[logLevel], config.SyslogFacility, "ronin")
+	logs.level.Set(level)
+	handlers := []slog.Handler{logging.NewHandler(logs.gate, conf.LogJson, logs.level), logs.sinks}
+
+	if conf.EnableSyslog && level != logging.LevelOff {
+		ui.Output(fmt.Sprintf("Config enable_syslog is `true` with log_level=%v", conf.LogLevel))
+		l, err := gsyslog.NewLogger(gsyslog.LOG_NOTICE, conf.SyslogFacility, "ronin")
 		if err != nil {
-			ui.Error(fmt.Sprintf("Syslog setup failed: %v", err))
-			return nil, nil, nil
+			return nil, fmt.Errorf("syslog setup failed: %w", err)
 		}
-		writers = append(writers, &SyslogWrapper{l, logFilter})
+		handlers = append(handlers, newSyslogHandler(l, conf.LogJson, logs.level))
 	}
 
-	// Check if file logging is enabled
-	if config.LogFile != "" {
-		dir, fileName := filepath.Split(config.LogFile)
-
-		// if a path is provided, but has no filename, then a default is used.
-		if fileName == "" {
-			fileName = "ronin.log"
+	if conf.LogFile != "" {
+		file, err := newLogFile(conf)
+		if err != nil {
+			return nil, err
 		}
-
-		// Try to enter the user specified log rotation duration first
-		var logRotateDuration time.Duration
-		if config.LogRotateDuration != "" {
-			duration, err := time.ParseDuration(config.LogRotateDuration)
-			if err != nil {
-				ui.Error(fmt.Sprintf("Failed to parse log rotation duration: %v", err))
-				return nil, nil, nil
-			}
-			logRotateDuration = duration
-		} else {
-			// Default to 24 hrs if no rotation period is specified
-			logRotateDuration = 24 * time.Hour
-		}
-
-		logFile := &logFile{
-			logFilter: logFilter,
-			fileName:  fileName,
-			logPath:   dir,
-			duration:  logRotateDuration,
-			MaxBytes:  config.LogRotateBytes,
-			MaxFiles:  config.LogRotateMaxFiles,
-		}
-
-		writers = append(writers, logFile)
+		handlers = append(handlers, logging.NewHandler(file, conf.LogJson, logs.level))
 	}
 
-	logOutput := io.MultiWriter(writers...)
-	return logFilter, logGate, logOutput
+	logs.handler = slog.NewMultiHandler(handlers...)
+	return logs, nil
+}
+
+// newLogFile returns the rotated log file of config.
+func newLogFile(conf *Config) (*logFile, error) {
+	dir, fileName := filepath.Split(conf.LogFile)
+
+	// A path with no file name gets the default file name.
+	if fileName == "" {
+		fileName = "ronin.log"
+	}
+
+	// The default rotation period is 24 hours.
+	logRotateDuration := 24 * time.Hour
+	if conf.LogRotateDuration != "" {
+		duration, err := time.ParseDuration(conf.LogRotateDuration)
+		if err != nil {
+			return nil, fmt.Errorf("failed to parse log rotation duration: %w", err)
+		}
+		logRotateDuration = duration
+	}
+
+	return &logFile{
+		fileName: fileName,
+		logPath:  dir,
+		duration: logRotateDuration,
+		MaxBytes: conf.LogRotateBytes,
+		MaxFiles: conf.LogRotateMaxFiles,
+	}, nil
 }
 
 // setupAgent is used to start the agent and various interfaces
-func (c *Command) setupAgent(config *Config, logger hclog.InterceptLogger, logOutput io.Writer, inmem *metrics.InmemSink) error {
+func (c *Command) setupAgent(conf *Config, logger *slog.Logger, logSinks *logging.Sinks, logOutput io.Writer, inmem *metrics.InmemSink) error {
 	c.Ui.Output("Starting OpenRonin agent...")
 
-	agent, err := NewAgent(config, logger, logOutput, inmem)
+	agent, err := NewAgent(conf, logger, logSinks, logOutput, inmem)
 	if err != nil {
 		// log the error as well, so it appears at the end
 		logger.Error("error starting agent", "error", err)
@@ -549,7 +543,7 @@ func (c *Command) setupAgent(config *Config, logger hclog.InterceptLogger, logOu
 	c.agent = agent
 
 	// Setup the HTTP server
-	httpServers, err := NewHTTPServers(agent, config)
+	httpServers, err := NewHTTPServers(agent, conf)
 	if err != nil {
 		agent.Shutdown()
 		c.Ui.Error(fmt.Sprintf("Error starting http server: %s", err))
@@ -654,33 +648,29 @@ func (c *Command) Run(args []string) int {
 	}
 
 	// Setup the log outputs
-	logFilter, logGate, logOutput := SetupLoggers(c.Ui, config)
-	c.logFilter = logFilter
-	c.logOutput = logOutput
-	if logGate == nil {
+	logs, err := setupLoggers(c.Ui, config)
+	if err != nil {
+		c.Ui.Error(err.Error())
 		return 1
 	}
+	c.logLevel = logs.level
+	logGate := logs.gate
+	logger := logging.New(logs.handler, "agent")
 
-	// Create logger
-	logger := hclog.NewInterceptLogger(&hclog.LoggerOptions{
-		Name:       "agent",
-		Level:      hclog.LevelFromString(config.LogLevel),
-		Output:     logOutput,
-		JSONFormat: config.LogJson,
+	// Send the messages of the 'log' package to the agent logger. These
+	// usually come from external dependencies. Writers that raft and
+	// memberlist get go to the same place.
+	logOutput := logging.StandardWriter(logger, logging.StdOptions{
+		InferLevels:   true,
+		WithTimestamp: true,
 	})
-
-	// Wrap log messages emitted with the 'log' package.
-	// These usually come from external dependencies.
-	log.SetOutput(logger.StandardWriter(&hclog.StandardLoggerOptions{
-		InferLevels:              true,
-		InferLevelsWithTimestamp: true,
-	}))
+	log.SetOutput(logOutput)
 	log.SetPrefix("")
 	log.SetFlags(0)
 
 	// Swap out UI implementation if json logging is enabled
 	if config.LogJson {
-		c.Ui = &logging.HcLogUI{Log: logger}
+		c.Ui = &logging.LogUI{Log: logger}
 		// Don't buffer json logs because they aren't reordered anyway.
 		logGate.Flush()
 	}
@@ -700,7 +690,7 @@ func (c *Command) Run(args []string) int {
 	}
 
 	// Create the agent
-	if err := c.setupAgent(config, logger, logOutput, inmem); err != nil {
+	if err := c.setupAgent(config, logger, logs.sinks, logOutput, inmem); err != nil {
 		logGate.Flush()
 		return 1
 	}
@@ -785,7 +775,7 @@ func (c *Command) handleRetryJoin(config *Config) error {
 		joiner := retryJoiner{
 			discover:      newJoinDiscover(),
 			errCh:         c.retryJoinErrCh,
-			logger:        c.agent.logger.Named("joiner"),
+			logger:        logging.Named(c.agent.logger, "joiner"),
 			serverJoin:    c.agent.server.Join,
 			serverEnabled: true,
 		}
@@ -803,7 +793,7 @@ func (c *Command) handleRetryJoin(config *Config) error {
 		joiner := retryJoiner{
 			discover:      newJoinDiscover(),
 			errCh:         c.retryJoinErrCh,
-			logger:        c.agent.logger.Named("joiner"),
+			logger:        logging.Named(c.agent.logger, "joiner"),
 			clientJoin:    c.agent.client.SetServers,
 			clientEnabled: true,
 		}
@@ -911,13 +901,10 @@ func (c *Command) handleReload() {
 	}
 
 	// Change the log level
-	minLevel := logutils.LogLevel(strings.ToUpper(newConf.LogLevel))
-	if ValidateLevelFilter(minLevel, c.logFilter) {
-		c.logFilter.SetMinLevel(minLevel)
+	if level, err := logging.ParseLevel(newConf.LogLevel); err == nil {
+		c.logLevel.Set(level)
 	} else {
-		c.Ui.Error(fmt.Sprintf(
-			"Invalid log level: %s. Valid log levels are: %v",
-			minLevel, c.logFilter.Levels))
+		c.Ui.Error(err.Error())
 
 		// Keep the current log level
 		newConf.LogLevel = c.agent.GetConfig().LogLevel

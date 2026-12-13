@@ -6,9 +6,9 @@ package drivermanager
 import (
 	"context"
 	"fmt"
+	"log/slog"
 	"testing"
 
-	log "github.com/hashicorp/go-hclog"
 	"github.com/infrashift/openronin/helper/pluginutils/loader"
 	"github.com/infrashift/openronin/helper/testlog"
 	"github.com/infrashift/openronin/plugins/base"
@@ -21,7 +21,7 @@ type mockedCatalog struct {
 	mock.Mock
 }
 
-func (m *mockedCatalog) Dispense(name, pluginType string, cfg *base.AgentConfig, logger log.Logger) (loader.PluginInstance, error) {
+func (m *mockedCatalog) Dispense(name, pluginType string, cfg *base.AgentConfig, logger *slog.Logger) (loader.PluginInstance, error) {
 	args := m.Called(name, pluginType, cfg, logger)
 	return loader.MockBasicPlugin(&dtu.MockDriver{}, "0.1.0"), args.Error(0)
 }
@@ -43,7 +43,7 @@ func TestInstanceManager_dispense(t *testing.T) {
 	cat := new(mockedCatalog)
 	cat.Test(t)
 	i := &instanceManager{
-		logger:               testlog.HCLogger(t),
+		logger:               testlog.Logger(t),
 		ctx:                  ctx,
 		cancel:               cancel,
 		loader:               cat,

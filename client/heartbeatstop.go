@@ -4,10 +4,9 @@
 package client
 
 import (
+	"log/slog"
 	"sync"
 	"time"
-
-	hclog "github.com/hashicorp/go-hclog"
 
 	"github.com/infrashift/openronin/client/allocrunner/interfaces"
 	"github.com/infrashift/openronin/nomad/structs"
@@ -19,7 +18,7 @@ type heartbeatStop struct {
 	allocInterval map[string]time.Duration
 	allocHookCh   chan *structs.Allocation
 	getRunner     func(string) (interfaces.AllocRunner, error)
-	logger        hclog.InterceptLogger
+	logger        *slog.Logger
 	shutdownCh    chan struct{}
 	lock          *sync.RWMutex
 }
@@ -27,7 +26,7 @@ type heartbeatStop struct {
 func newHeartbeatStop(
 	getRunner func(string) (interfaces.AllocRunner, error),
 	timeout time.Duration,
-	logger hclog.InterceptLogger,
+	logger *slog.Logger,
 	shutdownCh chan struct{}) *heartbeatStop {
 
 	h := &heartbeatStop{

@@ -51,7 +51,7 @@ func TestLogmon_ReplacesSymlinkFIFO(t *testing.T) {
 	must.NoError(t, os.Symlink(secret, path))
 
 	rotator := &bufferCloser{}
-	w, err := newLogRotatorWrapper(path, testlog.HCLogger(t), rotator)
+	w, err := newLogRotatorWrapper(path, testlog.Logger(t), rotator)
 	must.NoError(t, err)
 
 	info, err := os.Lstat(path)

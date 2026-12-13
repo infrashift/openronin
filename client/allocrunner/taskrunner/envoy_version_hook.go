@@ -7,14 +7,15 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"strings"
 
-	"github.com/hashicorp/go-hclog"
 	"github.com/hashicorp/go-version"
 	ifs "github.com/infrashift/openronin/client/allocrunner/interfaces"
 	"github.com/infrashift/openronin/client/consul"
 	"github.com/infrashift/openronin/client/taskenv"
 	"github.com/infrashift/openronin/helper/envoy"
+	"github.com/infrashift/openronin/helper/logging"
 	"github.com/infrashift/openronin/nomad/structs"
 )
 
@@ -26,10 +27,10 @@ const (
 type envoyVersionHookConfig struct {
 	alloc         *structs.Allocation
 	proxiesClient consul.SupportedProxiesAPI
-	logger        hclog.Logger
+	logger        *slog.Logger
 }
 
-func newEnvoyVersionHookConfig(alloc *structs.Allocation, proxiesClient consul.SupportedProxiesAPI, logger hclog.Logger) *envoyVersionHookConfig {
+func newEnvoyVersionHookConfig(alloc *structs.Allocation, proxiesClient consul.SupportedProxiesAPI, logger *slog.Logger) *envoyVersionHookConfig {
 	return &envoyVersionHookConfig{
 		alloc:         alloc,
 		logger:        logger,
@@ -50,14 +51,14 @@ type envoyVersionHook struct {
 	proxiesClient consul.SupportedProxiesAPI
 
 	// logger is used to log things.
-	logger hclog.Logger
+	logger *slog.Logger
 }
 
 func newEnvoyVersionHook(c *envoyVersionHookConfig) *envoyVersionHook {
 	return &envoyVersionHook{
 		alloc:         c.alloc,
 		proxiesClient: c.proxiesClient,
-		logger:        c.logger.Named(envoyVersionHookName),
+		logger:        logging.Named(c.logger, envoyVersionHookName),
 	}
 }
 
@@ -65,7 +66,7 @@ func (_ *envoyVersionHook) Name() string {
 	return envoyVersionHookName
 }
 
-func (h *envoyVersionHook) Prestart(_ context.Context, request *ifs.TaskPrestartRequest, _ *ifs.TaskPrestartResponse) error {
+func (h *envoyVersionHook) Prestart(ctx context.Context, request *ifs.TaskPrestartRequest, _ *ifs.TaskPrestartResponse) error {
 	// First interpolation of the task image. Typically this turns the default
 	// ${meta.connect.sidecar_task} into docker.io/envoyproxy/envoy:v${RONIN_envoy_version}
 	// but could be a no-op or some other value if so configured.
@@ -95,7 +96,7 @@ func (h *envoyVersionHook) Prestart(_ context.Context, request *ifs.TaskPrestart
 	}
 
 	// Set the resulting image.
-	h.logger.Trace("setting task envoy image", "image", image)
+	h.logger.Log(ctx, logging.LevelTrace, "setting task envoy image", "image", image)
 	request.Task.Config["image"] = image
 	return nil
 }

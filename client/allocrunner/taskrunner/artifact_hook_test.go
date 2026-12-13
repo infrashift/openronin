@@ -43,7 +43,7 @@ func TestTaskRunner_ArtifactHook_Recoverable(t *testing.T) {
 
 	me := &mockEmitter{}
 	sbox := getter.TestSandbox(t)
-	artifactHook := newArtifactHook(me, sbox, testlog.HCLogger(t))
+	artifactHook := newArtifactHook(me, sbox, testlog.Logger(t))
 
 	req := &interfaces.TaskPrestartRequest{
 		TaskEnv: taskenv.NewEmptyTaskEnv(),
@@ -78,7 +78,7 @@ func TestTaskRunner_ArtifactHook_PartialDone(t *testing.T) {
 
 	me := &mockEmitter{}
 	sbox := getter.TestSandbox(t)
-	artifactHook := newArtifactHook(me, sbox, testlog.HCLogger(t))
+	artifactHook := newArtifactHook(me, sbox, testlog.Logger(t))
 
 	// Create a source directory with 1 of the 2 artifacts
 	srcdir := t.TempDir()
@@ -168,7 +168,7 @@ func TestTaskRunner_ArtifactHook_ConcurrentDownloadSuccess(t *testing.T) {
 
 	me := &mockEmitter{}
 	sbox := getter.TestSandbox(t)
-	artifactHook := newArtifactHook(me, sbox, testlog.HCLogger(t))
+	artifactHook := newArtifactHook(me, sbox, testlog.Logger(t))
 
 	// Create a source directory all 7 artifacts
 	srcdir := t.TempDir()
@@ -256,7 +256,7 @@ func TestTaskRunner_ArtifactHook_ConcurrentDownloadFailure(t *testing.T) {
 
 	me := &mockEmitter{}
 	sbox := getter.TestSandbox(t)
-	artifactHook := newArtifactHook(me, sbox, testlog.HCLogger(t))
+	artifactHook := newArtifactHook(me, sbox, testlog.Logger(t))
 
 	// Create a source directory with 3 of the 4 artifacts
 	srcdir := t.TempDir()

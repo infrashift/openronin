@@ -22,7 +22,7 @@ import (
 func TestClientConfig(t testing.T) (*Config, func()) {
 	conf := DefaultConfig()
 	conf.Node = mock.Node()
-	conf.Logger = testlog.HCLogger(t)
+	conf.Logger = testlog.Logger(t)
 
 	// On macOS, os.TempDir returns a symlinked path under /var which
 	// is outside of the directories shared into the VM used for Docker.

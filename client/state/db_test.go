@@ -31,7 +31,7 @@ var (
 func setupBoltStateDB(t *testing.T) *BoltStateDB {
 	dir := t.TempDir()
 
-	db, err := NewBoltStateDB(testlog.HCLogger(t), dir)
+	db, err := NewBoltStateDB(testlog.Logger(t), dir)
 	if err != nil {
 		if rmErr := os.RemoveAll(dir); rmErr != nil {
 			t.Logf("error removing boltdb dir: %v", rmErr)
@@ -51,7 +51,7 @@ func setupBoltStateDB(t *testing.T) *BoltStateDB {
 func testDB(t *testing.T, f func(*testing.T, StateDB)) {
 	dbs := []StateDB{
 		setupBoltStateDB(t),
-		NewMemDB(testlog.HCLogger(t)),
+		NewMemDB(testlog.Logger(t)),
 	}
 
 	for _, db := range dbs {

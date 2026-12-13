@@ -8,6 +8,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"reflect"
 	"slices"
 	"sort"
@@ -15,10 +16,10 @@ import (
 	"time"
 
 	"github.com/hashicorp/go-bexpr"
-	"github.com/hashicorp/go-hclog"
 	"github.com/hashicorp/go-memdb"
 	"github.com/hashicorp/go-multierror"
 	"github.com/hashicorp/go-set"
+	"github.com/infrashift/openronin/helper/logging"
 	"github.com/infrashift/openronin/helper/pointer"
 	"github.com/infrashift/openronin/lib/lang"
 	"github.com/infrashift/openronin/nomad/stream"
@@ -90,7 +91,7 @@ type IndexEntry struct {
 // StateStoreConfig is used to configure a new state store
 type StateStoreConfig struct {
 	// Logger is used to output the state store's logs
-	Logger hclog.Logger
+	Logger *slog.Logger
 
 	// Region is the region of the server embedding the state store.
 	Region string
@@ -110,7 +111,7 @@ type StateStoreConfig struct {
 // returned as a result of a read against the state store should be
 // considered a constant and NEVER modified in place.
 type StateStore struct {
-	logger hclog.Logger
+	logger *slog.Logger
 	db     *changeTrackerDB
 
 	// config is the passed in configuration
@@ -145,7 +146,7 @@ func NewStateStore(config *StateStoreConfig) (*StateStore, error) {
 	// Create the state store
 	ctx, cancel := context.WithCancel(context.TODO())
 	s := &StateStore{
-		logger:          config.Logger.Named("state_store"),
+		logger:          logging.Named(config.Logger, "state_store"),
 		config:          config,
 		abandonCh:       make(chan struct{}),
 		stopEventBroker: cancel,

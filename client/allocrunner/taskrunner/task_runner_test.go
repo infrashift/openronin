@@ -68,7 +68,7 @@ func (m *MockTaskStateUpdater) TaskStateUpdated() {
 // testTaskRunnerConfig returns a taskrunner.Config for the given alloc+task
 // plus a cleanup func.
 func testTaskRunnerConfig(t *testing.T, alloc *structs.Allocation, taskName string) (*Config, func()) {
-	logger := testlog.HCLogger(t)
+	logger := testlog.Logger(t)
 	clientConf, cleanup := config.TestClientConfig(t)
 
 	// Find the task

@@ -7,15 +7,16 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"net"
 	"time"
 
-	"github.com/hashicorp/go-hclog"
 	"github.com/hashicorp/go-metrics"
 	"github.com/hashicorp/go-msgpack/codec"
 
 	"github.com/infrashift/openronin/acl"
 	cstructs "github.com/infrashift/openronin/client/structs"
+	"github.com/infrashift/openronin/helper/logging"
 	"github.com/infrashift/openronin/helper/pointer"
 	"github.com/infrashift/openronin/nomad/structs"
 )
@@ -24,11 +25,11 @@ import (
 // Allocation endpoint.
 type ClientAllocations struct {
 	srv    *Server
-	logger hclog.Logger
+	logger *slog.Logger
 }
 
 func NewClientAllocationsEndpoint(srv *Server) *ClientAllocations {
-	return &ClientAllocations{srv: srv, logger: srv.logger.Named("client_allocs")}
+	return &ClientAllocations{srv: srv, logger: logging.Named(srv.logger, "client_allocs")}
 }
 
 func (a *ClientAllocations) register() {

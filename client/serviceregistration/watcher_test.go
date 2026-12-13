@@ -154,7 +154,7 @@ func testCheck() *structs.ServiceCheck {
 // testWatcherSetup sets up a fakeChecksAPI and a real checkWatcher with a test
 // logger and faster poll frequency.
 func testWatcherSetup(t *testing.T) (*fakeCheckStatusGetter, *UniversalCheckWatcher) {
-	logger := testlog.HCLogger(t)
+	logger := testlog.Logger(t)
 	getter := new(fakeCheckStatusGetter)
 	cw := NewCheckWatcher(logger, getter)
 	cw.pollFrequency = 10 * time.Millisecond
@@ -173,7 +173,7 @@ func TestCheckWatcher_SkipUnwatched(t *testing.T) {
 	check := testCheck()
 	check.CheckRestart = nil
 
-	logger := testlog.HCLogger(t)
+	logger := testlog.Logger(t)
 	getter := new(fakeCheckStatusGetter)
 
 	cw := NewCheckWatcher(logger, getter)

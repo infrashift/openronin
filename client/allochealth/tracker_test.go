@@ -161,7 +161,7 @@ func TestTracker_ConsulChecks_Interpolation(t *testing.T) {
 		},
 	}
 
-	logger := testlog.HCLogger(t)
+	logger := testlog.Logger(t)
 	b := cstructs.NewAllocBroadcaster(logger)
 	defer b.Close()
 
@@ -226,7 +226,7 @@ func TestTracker_ConsulChecks_Healthy(t *testing.T) {
 		},
 	}
 
-	logger := testlog.HCLogger(t)
+	logger := testlog.Logger(t)
 	b := cstructs.NewAllocBroadcaster(logger)
 	defer b.Close()
 
@@ -281,7 +281,7 @@ func TestTracker_Checks_PendingPostStop_Healthy(t *testing.T) {
 		},
 	}
 
-	logger := testlog.HCLogger(t)
+	logger := testlog.Logger(t)
 	b := cstructs.NewAllocBroadcaster(logger)
 	defer b.Close()
 
@@ -323,7 +323,7 @@ func TestTracker_Succeeded_PostStart_Healthy(t *testing.T) {
 		},
 	}
 
-	logger := testlog.HCLogger(t)
+	logger := testlog.Logger(t)
 	b := cstructs.NewAllocBroadcaster(logger)
 	defer b.Close()
 
@@ -389,7 +389,7 @@ func TestTracker_ConsulChecks_Unhealthy(t *testing.T) {
 		},
 	}
 
-	logger := testlog.HCLogger(t)
+	logger := testlog.Logger(t)
 	b := cstructs.NewAllocBroadcaster(logger)
 	defer b.Close()
 
@@ -482,7 +482,7 @@ func TestTracker_ConsulChecks_HealthyToUnhealthy(t *testing.T) {
 		},
 	}
 
-	logger := testlog.HCLogger(t)
+	logger := testlog.Logger(t)
 	b := cstructs.NewAllocBroadcaster(logger)
 	defer b.Close()
 
@@ -573,7 +573,7 @@ func TestTracker_ConsulChecks_SlowCheckRegistration(t *testing.T) {
 		},
 	}
 
-	logger := testlog.HCLogger(t)
+	logger := testlog.Logger(t)
 	b := cstructs.NewAllocBroadcaster(logger)
 	defer b.Close()
 
@@ -630,7 +630,7 @@ func TestTracker_Healthy_IfBothTasksAndConsulChecksAreHealthy(t *testing.T) {
 	ci.Parallel(t)
 
 	alloc := mock.Alloc()
-	logger := testlog.HCLogger(t)
+	logger := testlog.Logger(t)
 
 	ctx, cancelFn := context.WithCancel(context.Background())
 	defer cancelFn()
@@ -721,7 +721,7 @@ func TestTracker_Checks_Healthy_Before_TaskHealth(t *testing.T) {
 		},
 	}
 
-	logger := testlog.HCLogger(t)
+	logger := testlog.Logger(t)
 	b := cstructs.NewAllocBroadcaster(logger)
 	defer b.Close()
 
@@ -867,7 +867,7 @@ func TestTracker_ConsulChecks_OnUpdate(t *testing.T) {
 				},
 			}
 
-			logger := testlog.HCLogger(t)
+			logger := testlog.Logger(t)
 			b := cstructs.NewAllocBroadcaster(logger)
 			defer b.Close()
 

@@ -23,7 +23,7 @@ func TestDeviceHook_CorrectDevice(t *testing.T) {
 	require := require.New(t)
 
 	dm := devicemanager.NoopMockManager()
-	l := testlog.HCLogger(t)
+	l := testlog.Logger(t)
 	h := newDeviceHook(dm, l)
 
 	reqDev := &structs.AllocatedDeviceResource{
@@ -105,7 +105,7 @@ func TestDeviceHook_IncorrectDevice(t *testing.T) {
 	require := require.New(t)
 
 	dm := devicemanager.NoopMockManager()
-	l := testlog.HCLogger(t)
+	l := testlog.Logger(t)
 	h := newDeviceHook(dm, l)
 
 	reqDev := &structs.AllocatedDeviceResource{

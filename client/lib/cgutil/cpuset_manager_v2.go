@@ -6,14 +6,15 @@ package cgutil
 import (
 	"context"
 	"fmt"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"strings"
 	"sync"
 	"time"
 
-	"github.com/hashicorp/go-hclog"
 	"github.com/hashicorp/go-set"
+	"github.com/infrashift/openronin/helper/logging"
 	"github.com/infrashift/openronin/lib/cpuset"
 	"github.com/opencontainers/cgroups"
 	"github.com/opencontainers/cgroups/fs2"
@@ -40,7 +41,7 @@ type nothing struct{}
 var present = nothing{}
 
 type cpusetManagerV2 struct {
-	logger hclog.Logger
+	logger *slog.Logger
 
 	parent    string        // relative to cgroup root (e.g. "ronin.slice")
 	parentAbs string        // absolute path (e.g. "/sys/fs/cgroup/ronin.slice")
@@ -52,7 +53,10 @@ type cpusetManagerV2 struct {
 	isolating map[identity]cpuset.CPUSet // isolating tasks using cores from the pool + reserved cores
 }
 
-func NewCpusetManagerV2(parent string, reservable []uint16, logger hclog.Logger) CpusetManager {
+// NewCpusetManagerV2 returns a cpuset manager for cgroups v2 under the
+// cgroup parent. When the node cannot enable the cgroup controllers, it
+// returns a manager that does nothing.
+func NewCpusetManagerV2(parent string, reservable []uint16, logger *slog.Logger) CpusetManager {
 	if err := minimumRootControllers(); err != nil {
 		logger.Error("failed to enabled minimum set of cgroup controllers; disabling cpuset management", "error", err)
 		return new(NoopCpusetManager)
@@ -119,7 +123,7 @@ func (c *cpusetManagerV2) AddAlloc(alloc *AllocCores) {
 	if alloc == nil {
 		return
 	}
-	c.logger.Trace("add allocation", "name", alloc.Name, "id", alloc.ID)
+	logging.Trace(c.logger, "add allocation", "name", alloc.Name, "id", alloc.ID)
 
 	// grab write lock while we recompute and apply changes
 	c.lock.Lock()
@@ -145,7 +149,7 @@ func (c *cpusetManagerV2) AddAlloc(alloc *AllocCores) {
 }
 
 func (c *cpusetManagerV2) RemoveAlloc(allocID string) {
-	c.logger.Trace("remove allocation", "id", allocID)
+	logging.Trace(c.logger, "remove allocation", "id", allocID)
 
 	// grab write lock while we recompute and apply changes.
 	c.lock.Lock()

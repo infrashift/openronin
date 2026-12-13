@@ -73,7 +73,7 @@ func TestCNIFingerprint(t *testing.T) {
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			r := require.New(t)
-			fp := NewCNIFingerprint(testlog.HCLogger(t))
+			fp := NewCNIFingerprint(testlog.Logger(t))
 			resp := &FingerprintResponse{}
 			err := fp.Fingerprint(c.req, resp)
 			if c.err {

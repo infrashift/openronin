@@ -122,7 +122,7 @@ func TestPrevAlloc_StreamAllocDir_Ok(t *testing.T) {
 	dir1 := t.TempDir()
 
 	rc := io.NopCloser(buf)
-	prevAlloc := &remotePrevAlloc{logger: testlog.HCLogger(t)}
+	prevAlloc := &remotePrevAlloc{logger: testlog.Logger(t)}
 	if err := prevAlloc.streamAllocDir(context.Background(), rc, dir1); err != nil {
 		t.Fatalf("err: %v", err)
 	}

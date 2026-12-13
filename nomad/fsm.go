@@ -6,16 +6,17 @@ package nomad
 import (
 	"fmt"
 	"io"
+	"log/slog"
 	"reflect"
 	"sync"
 	"time"
 
 	"github.com/hashicorp/go-bexpr"
-	"github.com/hashicorp/go-hclog"
 	"github.com/hashicorp/go-memdb"
 	"github.com/hashicorp/go-metrics"
 	"github.com/hashicorp/go-msgpack/codec"
 	"github.com/hashicorp/raft"
+	"github.com/infrashift/openronin/helper/logging"
 	"github.com/infrashift/openronin/helper/pointer"
 	"github.com/infrashift/openronin/helper/uuid"
 	"github.com/infrashift/openronin/nomad/state"
@@ -84,7 +85,7 @@ type nomadFSM struct {
 	evalBroker         *EvalBroker
 	blockedEvals       *BlockedEvals
 	periodicDispatcher *PeriodicDispatch
-	logger             hclog.Logger
+	logger             *slog.Logger
 	state              *state.StateStore
 	timetable          *TimeTable
 
@@ -124,7 +125,7 @@ type FSMConfig struct {
 	Blocked *BlockedEvals
 
 	// Logger is the logger used by the FSM
-	Logger hclog.Logger
+	Logger *slog.Logger
 
 	// Region is the region of the server embedding the FSM
 	Region string
@@ -155,7 +156,7 @@ func NewFSM(config *FSMConfig) (*nomadFSM, error) {
 		evalBroker:         config.EvalBroker,
 		periodicDispatcher: config.Periodic,
 		blockedEvals:       config.Blocked,
-		logger:             config.Logger.Named("fsm"),
+		logger:             logging.Named(config.Logger, "fsm"),
 		config:             config,
 		state:              state,
 		timetable:          NewTimeTable(timeTableGranularity, timeTableLimit),
@@ -319,7 +320,7 @@ func (n *nomadFSM) applyClusterMetadata(buf []byte, index uint64) interface{} {
 		return err
 	}
 
-	n.logger.Trace("ClusterSetMetadata", "cluster_id", req.ClusterID, "create_time", req.CreateTime)
+	logging.Trace(n.logger, "ClusterSetMetadata", "cluster_id", req.ClusterID, "create_time", req.CreateTime)
 
 	return nil
 }

@@ -19,7 +19,7 @@ import (
 func testBlockedEvals(t *testing.T) (*BlockedEvals, *EvalBroker) {
 	broker := testBroker(t, 0)
 	broker.SetEnabled(true)
-	blocked := NewBlockedEvals(broker, testlog.HCLogger(t))
+	blocked := NewBlockedEvals(broker, testlog.Logger(t))
 	blocked.SetEnabled(true)
 	return blocked, broker
 }

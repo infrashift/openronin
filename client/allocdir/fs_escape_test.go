@@ -25,7 +25,7 @@ func TestAllocDir_FS_SymlinkOutside(t *testing.T) {
 	must.NoError(t, os.Mkdir(host, 0o750))
 	must.NoError(t, os.WriteFile(filepath.Join(host, "secret"), []byte("secret"), 0o600))
 
-	d := NewAllocDir(testlog.HCLogger(t), filepath.Join(root, "allocs"), "alloc")
+	d := NewAllocDir(testlog.Logger(t), filepath.Join(root, "allocs"), "alloc")
 	must.NoError(t, d.Build())
 	t.Cleanup(func() { must.NoError(t, d.Destroy()) })
 
@@ -60,7 +60,7 @@ func TestAllocDir_FS_SymlinkOutside(t *testing.T) {
 func TestAllocDir_FS_SecretsDir(t *testing.T) {
 	ci.Parallel(t)
 
-	d := NewAllocDir(testlog.HCLogger(t), t.TempDir(), "alloc")
+	d := NewAllocDir(testlog.Logger(t), t.TempDir(), "alloc")
 	must.NoError(t, d.Build())
 	t.Cleanup(func() { must.NoError(t, d.Destroy()) })
 	td := d.NewTaskDir("web")

@@ -6,11 +6,12 @@ package deploymentwatcher
 import (
 	"context"
 	"fmt"
+	"log/slog"
 	"sync"
 	"time"
 
-	log "github.com/hashicorp/go-hclog"
 	memdb "github.com/hashicorp/go-memdb"
+	"github.com/infrashift/openronin/helper/logging"
 	"github.com/infrashift/openronin/helper/pointer"
 	"github.com/infrashift/openronin/helper/uuid"
 	"github.com/infrashift/openronin/nomad/state"
@@ -93,7 +94,7 @@ type deploymentWatcher struct {
 	// by holding the lock or using the setter and getter methods.
 	latestEval uint64
 
-	logger log.Logger
+	logger *slog.Logger
 	ctx    context.Context
 	exitFn context.CancelFunc
 	l      sync.RWMutex
@@ -102,7 +103,7 @@ type deploymentWatcher struct {
 // newDeploymentWatcher returns a deployment watcher that is used to watch
 // deployments and trigger the scheduler as needed.
 func newDeploymentWatcher(parent context.Context, queryLimiter *rate.Limiter,
-	logger log.Logger, state *state.StateStore, d *structs.Deployment,
+	logger *slog.Logger, store *state.StateStore, d *structs.Deployment,
 	j *structs.Job, triggers deploymentTriggers,
 ) *deploymentWatcher {
 	ctx, exitFn := context.WithCancel(parent)
@@ -112,7 +113,7 @@ func newDeploymentWatcher(parent context.Context, queryLimiter *rate.Limiter,
 		deploymentUpdateCh: make(chan struct{}, 1),
 		d:                  d,
 		j:                  j,
-		state:              state,
+		state:              store,
 		deploymentTriggers: triggers,
 		logger:             logger.With("deployment_id", d.ID, "job", j.NamespacedID()),
 		ctx:                ctx,
@@ -447,6 +448,7 @@ func (w *deploymentWatcher) watch() {
 	rollback, deadlineHit := false, false
 
 FAIL:
+	// semscope: allow(NASA-P10-02) The loop ends when the watcher context ends.
 	for {
 		select {
 		case <-w.ctx.Done():
@@ -500,7 +502,7 @@ FAIL:
 				// to avoid resetting, causing a deployment failure.
 				if !next.IsZero() {
 					deadlineTimer.Reset(time.Until(next))
-					w.logger.Trace("resetting deadline")
+					logging.Trace(w.logger, "resetting deadline")
 				}
 			}
 

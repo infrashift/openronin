@@ -9,13 +9,13 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
-	hclog "github.com/hashicorp/go-hclog"
 	"github.com/infrashift/openronin/ci"
 	"github.com/infrashift/openronin/client/allocdir"
 	cstructs "github.com/infrashift/openronin/client/structs"
@@ -35,7 +35,7 @@ type fakeAllocRunner struct {
 
 // newFakeAllocRunner creates a new AllocRunnerMeta. Callers must call
 // AllocDir.Destroy() when finished.
-func newFakeAllocRunner(t *testing.T, logger hclog.Logger) *fakeAllocRunner {
+func newFakeAllocRunner(t *testing.T, logger *slog.Logger) *fakeAllocRunner {
 	alloc := mock.Alloc()
 	alloc.Job.TaskGroups[0].EphemeralDisk.Sticky = true
 	alloc.Job.TaskGroups[0].EphemeralDisk.Migrate = true
@@ -63,7 +63,7 @@ func (f *fakeAllocRunner) Alloc() *structs.Allocation {
 
 // newConfig returns a new Config and cleanup func
 func newConfig(t *testing.T) (Config, func()) {
-	logger := testlog.HCLogger(t)
+	logger := testlog.Logger(t)
 
 	prevAR := newFakeAllocRunner(t, logger)
 
@@ -216,7 +216,7 @@ func TestPrevAlloc_StreamAllocDir_Error(t *testing.T) {
 	// This test only unit tests streamAllocDir so we only need a partially
 	// complete remotePrevAlloc
 	prevAlloc := &remotePrevAlloc{
-		logger:      testlog.HCLogger(t),
+		logger:      testlog.Logger(t),
 		allocID:     "123",
 		prevAllocID: "abc",
 		migrate:     true,

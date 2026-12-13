@@ -196,7 +196,7 @@ func TestSyncLogic_agentServiceUpdateRequired(t *testing.T) {
 	type tweaker func(w asr) *asr // create a conveniently modifiable copy
 
 	s := &ServiceClient{
-		logger: testlog.HCLogger(t),
+		logger: testlog.Logger(t),
 	}
 
 	try := func(
@@ -492,7 +492,7 @@ func TestServiceRegistration_CheckOnUpdate(t *testing.T) {
 
 	mockAgent := NewMockAgent(ossFeatures)
 	namespacesClient := NewNamespacesClient(NewMockNamespaces(nil), mockAgent)
-	logger := testlog.HCLogger(t)
+	logger := testlog.Logger(t)
 	sc := NewServiceClient(mockAgent, namespacesClient, logger, true)
 
 	allocID := uuid.Generate()

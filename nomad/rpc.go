@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"io"
 	golog "log"
+	"log/slog"
 	"math/rand"
 	"net"
 	"net/rpc"
@@ -18,13 +19,13 @@ import (
 	"time"
 
 	"github.com/hashicorp/go-connlimit"
-	log "github.com/hashicorp/go-hclog"
 	memdb "github.com/hashicorp/go-memdb"
 	metrics "github.com/hashicorp/go-metrics"
 	"github.com/hashicorp/go-msgpack/codec"
 	"github.com/hashicorp/raft"
 	"github.com/hashicorp/yamux"
 	"github.com/infrashift/openronin/helper"
+	"github.com/infrashift/openronin/helper/logging"
 	"github.com/infrashift/openronin/helper/pool"
 	"github.com/infrashift/openronin/helper/tlsutil"
 	"github.com/infrashift/openronin/nomad/state"
@@ -61,18 +62,18 @@ type rpcHandler struct {
 	streamLimiter *connlimit.Limiter
 	streamLimit   int
 
-	logger   log.Logger
+	logger   *slog.Logger
 	gologger *golog.Logger
 }
 
 func newRpcHandler(s *Server) *rpcHandler {
-	logger := s.logger.NamedIntercept("rpc")
+	logger := logging.Named(s.logger, "rpc")
 
 	r := rpcHandler{
 		Server:    s,
 		connLimit: s.config.RPCMaxConnsPerClient,
 		logger:    logger,
-		gologger:  logger.StandardLoggerIntercept(&log.StandardLoggerOptions{InferLevels: true}),
+		gologger:  logging.StandardLogger(logger, logging.StdOptions{InferLevels: true}),
 	}
 
 	// Setup connection limits
@@ -302,7 +303,7 @@ func (r *rpcHandler) handleConn(ctx context.Context, conn net.Conn, rpcCtx *RPCC
 		// state.
 		tlsConn, ok := conn.(*tls.Conn)
 		if !ok {
-			r.logger.Error("expected TLS connection", "got", log.Fmt("%T", conn))
+			r.logger.Error("expected TLS connection", "got", fmt.Sprintf("%T", conn))
 			conn.Close()
 			return
 		}

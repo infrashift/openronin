@@ -15,7 +15,7 @@ import (
 func TestHostFingerprint(t *testing.T) {
 	ci.Parallel(t)
 
-	f := NewHostFingerprint(testlog.HCLogger(t))
+	f := NewHostFingerprint(testlog.Logger(t))
 	node := &structs.Node{
 		Attributes: make(map[string]string),
 	}

@@ -29,7 +29,8 @@ func tmpCpusetManagerV1(t *testing.T) (*cpusetManagerV1, func()) {
 	parentPath, err := GetCgroupPathHelperV1("cpuset", parent)
 	require.NoError(t, err)
 
-	manager := NewCpusetManagerV1(parent, nil, testlog.HCLogger(t)).(*cpusetManagerV1)
+	manager, ok := NewCpusetManagerV1(parent, nil, testlog.Logger(t)).(*cpusetManagerV1)
+	require.True(t, ok)
 	return manager, func() { require.NoError(t, cgroups.RemovePaths(map[string]string{"cpuset": parentPath})) }
 }
 

@@ -6,10 +6,10 @@ package nomad
 import (
 	"errors"
 	"fmt"
+	"log/slog"
 	"strconv"
 
-	"github.com/hashicorp/go-hclog"
-
+	"github.com/infrashift/openronin/helper/logging"
 	"github.com/infrashift/openronin/nomad/structs"
 )
 
@@ -17,11 +17,11 @@ import (
 type Status struct {
 	srv    *Server
 	ctx    *RPCContext
-	logger hclog.Logger
+	logger *slog.Logger
 }
 
 func NewStatusEndpoint(srv *Server, ctx *RPCContext) *Status {
-	return &Status{srv: srv, ctx: ctx, logger: srv.logger.Named("status")}
+	return &Status{srv: srv, ctx: ctx, logger: logging.Named(srv.logger, "status")}
 }
 
 // Ping is used to just check for connectivity

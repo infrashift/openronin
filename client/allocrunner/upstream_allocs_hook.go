@@ -5,23 +5,24 @@ package allocrunner
 
 import (
 	"context"
+	"log/slog"
 
-	log "github.com/hashicorp/go-hclog"
 	"github.com/infrashift/openronin/client/config"
+	"github.com/infrashift/openronin/helper/logging"
 )
 
 // upstreamAllocsHook waits for a PrevAllocWatcher to exit before allowing
 // an allocation to be executed
 type upstreamAllocsHook struct {
 	allocWatcher config.PrevAllocWatcher
-	logger       log.Logger
+	logger       *slog.Logger
 }
 
-func newUpstreamAllocsHook(logger log.Logger, allocWatcher config.PrevAllocWatcher) *upstreamAllocsHook {
+func newUpstreamAllocsHook(logger *slog.Logger, allocWatcher config.PrevAllocWatcher) *upstreamAllocsHook {
 	h := &upstreamAllocsHook{
 		allocWatcher: allocWatcher,
 	}
-	h.logger = logger.Named(h.Name())
+	h.logger = logging.Named(logger, h.Name())
 	return h
 }
 

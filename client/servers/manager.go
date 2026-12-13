@@ -7,6 +7,7 @@
 package servers
 
 import (
+	"log/slog"
 	"math/rand"
 	"net"
 	"sort"
@@ -14,8 +15,8 @@ import (
 	"sync"
 	"time"
 
-	hclog "github.com/hashicorp/go-hclog"
 	"github.com/infrashift/openronin/helper"
+	"github.com/infrashift/openronin/helper/logging"
 )
 
 const (
@@ -156,14 +157,14 @@ type Manager struct {
 	// pool. Pinger is an interface that wraps client.ConnPool.
 	connPoolPinger Pinger
 
-	logger hclog.Logger
+	logger *slog.Logger
 
 	sync.Mutex
 }
 
 // New is the only way to safely create a new Manager struct.
-func New(logger hclog.Logger, shutdownCh chan struct{}, connPoolPinger Pinger) (m *Manager) {
-	logger = logger.Named("server_mgr")
+func New(logger *slog.Logger, shutdownCh chan struct{}, connPoolPinger Pinger) (m *Manager) {
+	logger = logging.Named(logger, "server_mgr")
 	return &Manager{
 		logger:         logger,
 		connPoolPinger: connPoolPinger,

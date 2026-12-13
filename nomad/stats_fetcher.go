@@ -5,13 +5,14 @@ package nomad
 
 import (
 	"context"
+	"log/slog"
 	"net"
 	"sync"
 
-	log "github.com/hashicorp/go-hclog"
 	"github.com/hashicorp/raft"
 	autopilot "github.com/hashicorp/raft-autopilot"
 
+	"github.com/infrashift/openronin/helper/logging"
 	"github.com/infrashift/openronin/helper/pool"
 	"github.com/infrashift/openronin/nomad/structs"
 )
@@ -24,7 +25,7 @@ import (
 // a single in-flight RPC to any given server, so goroutines don't accumulate
 // as we run the health check fairly frequently.
 type StatsFetcher struct {
-	logger       log.Logger
+	logger       *slog.Logger
 	pool         *pool.ConnPool
 	region       string
 	inflight     map[raft.ServerID]struct{}
@@ -32,10 +33,10 @@ type StatsFetcher struct {
 }
 
 // NewStatsFetcher returns a stats fetcher.
-func NewStatsFetcher(logger log.Logger, pool *pool.ConnPool, region string) *StatsFetcher {
+func NewStatsFetcher(logger *slog.Logger, connPool *pool.ConnPool, region string) *StatsFetcher {
 	return &StatsFetcher{
-		logger:   logger.Named("stats_fetcher"),
-		pool:     pool,
+		logger:   logging.Named(logger, "stats_fetcher"),
+		pool:     connPool,
 		region:   region,
 		inflight: make(map[raft.ServerID]struct{}),
 	}

@@ -5,6 +5,7 @@ package scheduler
 
 import (
 	"github.com/infrashift/openronin/helper"
+	"github.com/infrashift/openronin/helper/logging"
 	"github.com/infrashift/openronin/nomad/structs"
 )
 
@@ -127,6 +128,7 @@ func (iter *SpreadIterator) hasSpreads() bool {
 
 func (iter *SpreadIterator) Next() *RankedNode {
 
+	// semscope: allow(NASA-P10-02) The loop ends when the source has no more nodes. The node list is finite.
 	for {
 		option := iter.source.Next()
 
@@ -146,7 +148,7 @@ func (iter *SpreadIterator) Next() *RankedNode {
 			usedCount += 1
 			// Set score to -1 if there were errors in building this attribute
 			if errorMsg != "" {
-				iter.ctx.Logger().Named("spread").Debug("error building spread attributes for task group", "task_group", tgName, "error", errorMsg)
+				logging.Named(iter.ctx.Logger(), "spread").Debug("error building spread attributes for task group", "task_group", tgName, "error", errorMsg)
 				totalSpreadScore -= 1.0
 				continue
 			}
@@ -154,7 +156,7 @@ func (iter *SpreadIterator) Next() *RankedNode {
 			spreadDetails := spreadAttributeMap[pset.targetAttribute]
 
 			if spreadDetails == nil {
-				iter.ctx.Logger().Named("spread").Error(
+				logging.Named(iter.ctx.Logger(), "spread").Error(
 					"error reading spread attribute map for task group",
 					"task_group", tgName,
 					"target", pset.targetAttribute,

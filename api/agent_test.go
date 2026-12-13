@@ -314,7 +314,7 @@ OUTER:
 	for {
 		select {
 		case f := <-frames:
-			if strings.Contains(string(f.Data), "[DEBUG]") {
+			if strings.Contains(string(f.Data), "level=DEBUG") {
 				break OUTER
 			}
 		case err := <-errCh:
@@ -358,7 +358,7 @@ OUTER:
 			if log == nil {
 				continue
 			}
-			if strings.Contains(string(log.Data), "[DEBUG]") {
+			if strings.Contains(string(log.Data), "level=DEBUG") {
 				break OUTER
 			}
 		case err := <-errCh:

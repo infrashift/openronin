@@ -64,7 +64,7 @@ func TestConfigForServer(t testing.T) *Config {
 	config.NodeName = fmt.Sprintf("nomad-%03d", nodeNum)
 
 	// configure logger
-	config.Logger, config.LogOutput = testlog.HCLoggerNode(t, nodeNum)
+	config.Logger, config.LogSinks, config.LogOutput = testlog.LoggerNodeSinks(t, nodeNum)
 
 	// Tighten the Serf timing
 	config.SerfConfig.MemberlistConfig.BindAddr = "127.0.0.1"

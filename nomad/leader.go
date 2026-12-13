@@ -13,12 +13,12 @@ import (
 	"sync"
 	"time"
 
-	"github.com/hashicorp/go-hclog"
 	"github.com/hashicorp/go-memdb"
 	"github.com/hashicorp/go-metrics"
 	"github.com/hashicorp/raft"
 	"github.com/hashicorp/serf/serf"
 	"github.com/infrashift/openronin/helper"
+	"github.com/infrashift/openronin/helper/logging"
 	"github.com/infrashift/openronin/helper/uuid"
 	"github.com/infrashift/openronin/nomad/state"
 	"github.com/infrashift/openronin/nomad/structs"
@@ -825,7 +825,7 @@ func (s *Server) revokeSITokenAccessorsOnRestore() error {
 // dispatcher is maintained only by the leader, so it must be restored anytime a
 // leadership transition takes place.
 func (s *Server) restorePeriodicDispatcher() error {
-	logger := s.logger.Named("periodic")
+	logger := logging.Named(s.logger, "periodic")
 	ws := memdb.NewWatchSet()
 	iter, err := s.fsm.State().JobsByPeriodic(ws, true)
 	if err != nil {
@@ -1021,6 +1021,7 @@ func (s *Server) coreJobEval(job string, modifyIndex uint64) *structs.Evaluation
 // reapFailedEvaluations is used to reap evaluations that
 // have reached their delivery limit and should be failed
 func (s *Server) reapFailedEvaluations(stopCh chan struct{}) {
+	// semscope: allow(NASA-P10-02) The loop ends when stopCh closes or the broker stops.
 	for {
 		select {
 		case <-stopCh:
@@ -1040,7 +1041,7 @@ func (s *Server) reapFailedEvaluations(stopCh chan struct{}) {
 			updateEval.Status = structs.EvalStatusFailed
 			updateEval.StatusDescription = fmt.Sprintf("evaluation reached delivery limit (%d)", s.config.EvalDeliveryLimit)
 			s.logger.Warn("eval reached delivery limit, marking as failed",
-				"eval", hclog.Fmt("%#v", updateEval))
+				"eval", fmt.Sprintf("%#v", updateEval))
 
 			// Core job evals that fail or span leader elections will never
 			// succeed because the follow-up doesn't have the leader ACL. We
@@ -1064,7 +1065,7 @@ func (s *Server) reapFailedEvaluations(stopCh chan struct{}) {
 				}
 				if _, _, err := s.raftApply(structs.EvalUpdateRequestType, &req); err != nil {
 					s.logger.Error("failed to update failed eval and create a follow-up",
-						"eval", hclog.Fmt("%#v", updateEval), "error", err)
+						"eval", fmt.Sprintf("%#v", updateEval), "error", err)
 					continue
 				}
 			}
@@ -1077,6 +1078,7 @@ func (s *Server) reapFailedEvaluations(stopCh chan struct{}) {
 // reapDupBlockedEvaluations is used to reap duplicate blocked evaluations and
 // should be cancelled.
 func (s *Server) reapDupBlockedEvaluations(stopCh chan struct{}) {
+	// semscope: allow(NASA-P10-02) The loop ends when stopCh closes.
 	for {
 		select {
 		case <-stopCh:
@@ -1103,7 +1105,7 @@ func (s *Server) reapDupBlockedEvaluations(stopCh chan struct{}) {
 				Evals: cancel,
 			}
 			if _, _, err := s.raftApply(structs.EvalUpdateRequestType, &req); err != nil {
-				s.logger.Error("failed to update duplicate evals", "evals", hclog.Fmt("%#v", cancel), "error", err)
+				s.logger.Error("failed to update duplicate evals", "evals", fmt.Sprintf("%#v", cancel), "error", err)
 				continue
 			}
 		}
@@ -2496,7 +2498,7 @@ func (s *Server) getOrCreateAutopilotConfig() *structs.AutopilotConfig {
 	state := s.fsm.State()
 	_, config, err := state.AutopilotConfig()
 	if err != nil {
-		s.logger.Named("autopilot").Error("failed to get autopilot config", "error", err)
+		logging.Named(s.logger, "autopilot").Error("failed to get autopilot config", "error", err)
 		return nil
 	}
 	if config != nil {
@@ -2506,7 +2508,7 @@ func (s *Server) getOrCreateAutopilotConfig() *structs.AutopilotConfig {
 	config = s.config.AutopilotConfig
 	req := structs.AutopilotSetConfigRequest{Config: *config}
 	if _, _, err = s.raftApply(structs.AutopilotRequestType, req); err != nil {
-		s.logger.Named("autopilot").Error("failed to initialize config", "error", err)
+		logging.Named(s.logger, "autopilot").Error("failed to initialize config", "error", err)
 		return nil
 	}
 
@@ -2519,7 +2521,7 @@ func (s *Server) getOrCreateSchedulerConfig() *structs.SchedulerConfiguration {
 	state := s.fsm.State()
 	_, config, err := state.SchedulerConfig()
 	if err != nil {
-		s.logger.Named("core").Error("failed to get scheduler config", "error", err)
+		logging.Named(s.logger, "core").Error("failed to get scheduler config", "error", err)
 		return nil
 	}
 	if config != nil {
@@ -2528,7 +2530,7 @@ func (s *Server) getOrCreateSchedulerConfig() *structs.SchedulerConfiguration {
 
 	req := structs.SchedulerSetConfigRequest{Config: s.config.DefaultSchedulerConfig}
 	if _, _, err = s.raftApply(structs.SchedulerConfigRequestType, req); err != nil {
-		s.logger.Named("core").Error("failed to initialize config", "error", err)
+		logging.Named(s.logger, "core").Error("failed to initialize config", "error", err)
 		return nil
 	}
 
@@ -2541,30 +2543,30 @@ func (s *Server) getOrCreateSchedulerConfig() *structs.SchedulerConfiguration {
 // replication.
 func (s *Server) initializeKeyring(stopCh <-chan struct{}) {
 
-	logger := s.logger.Named("keyring")
+	logger := logging.Named(s.logger, "keyring")
 
 	store := s.fsm.State()
 	keyMeta, err := store.GetActiveRootKeyMeta(nil)
 	if err != nil {
-		logger.Error("failed to get active key: %v", err)
+		logger.Error("failed to get active key", "error", err)
 		return
 	}
 	if keyMeta != nil {
 		return
 	}
 
-	logger.Trace("initializing keyring")
+	logging.Trace(logger, "initializing keyring")
 
 	rootKey, err := structs.NewRootKey(structs.EncryptionAlgorithmAES256GCM)
 	rootKey.Meta.SetActive()
 	if err != nil {
-		logger.Error("could not initialize keyring: %v", err)
+		logger.Error("could not initialize keyring", "error", err)
 		return
 	}
 
 	err = s.encrypter.AddKey(rootKey)
 	if err != nil {
-		logger.Error("could not add initial key to keyring: %v", err)
+		logger.Error("could not add initial key to keyring", "error", err)
 		return
 	}
 
@@ -2572,7 +2574,7 @@ func (s *Server) initializeKeyring(stopCh <-chan struct{}) {
 		structs.KeyringUpdateRootKeyMetaRequest{
 			RootKeyMeta: rootKey.Meta,
 		}); err != nil {
-		logger.Error("could not initialize keyring: %v", err)
+		logger.Error("could not initialize keyring", "error", err)
 		return
 	}
 
@@ -2583,11 +2585,11 @@ func (s *Server) generateClusterID() (string, error) {
 
 	newMeta := structs.ClusterMetadata{ClusterID: uuid.Generate(), CreateTime: time.Now().UnixNano()}
 	if _, _, err := s.raftApply(structs.ClusterMetadataRequestType, newMeta); err != nil {
-		s.logger.Named("core").Error("failed to create cluster ID", "error", err)
+		logging.Named(s.logger, "core").Error("failed to create cluster ID", "error", err)
 		return "", fmt.Errorf("failed to create cluster ID: %w", err)
 	}
 
-	s.logger.Named("core").Info("established cluster id", "cluster_id", newMeta.ClusterID, "create_time", newMeta.CreateTime)
+	logging.Named(s.logger, "core").Info("established cluster id", "cluster_id", newMeta.ClusterID, "create_time", newMeta.CreateTime)
 	return newMeta.ClusterID, nil
 }
 

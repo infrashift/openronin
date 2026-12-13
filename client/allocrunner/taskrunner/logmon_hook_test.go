@@ -28,7 +28,7 @@ func newTestLogmonHook(t *testing.T, task *structs.Task) *logmonHook {
 	t.Helper()
 	hookConf := newLogMonHookConfig(task.Name, task.LogConfig, t.TempDir())
 	runner := &TaskRunner{logmonHookConfig: hookConf}
-	return newLogMonHook(runner, testlog.HCLogger(t))
+	return newLogMonHook(runner, testlog.Logger(t))
 }
 
 // helperState decodes the log helper state of hook data.
@@ -88,7 +88,7 @@ func TestTaskRunner_LogmonHook_StartStop(t *testing.T) {
 	helper := restarted.helper
 	stopReq := interfaces.TaskStopRequest{ExistingState: maps.Clone(resp.State)}
 	must.NoError(t, restarted.Stop(context.Background(), &stopReq, nil))
-	_, err := logmon.Reattach(helperState(t, resp.State), testlog.HCLogger(t))
+	_, err := logmon.Reattach(helperState(t, resp.State), testlog.Logger(t))
 	must.Error(t, err)
 	must.Nil(t, restarted.helper)
 	must.NotNil(t, helper)

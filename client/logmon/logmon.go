@@ -8,7 +8,8 @@
 package logmon
 
 import (
-	hclog "github.com/hashicorp/go-hclog"
+	"log/slog"
+
 	"github.com/infrashift/openronin/client/lib/helperproc"
 	"github.com/infrashift/openronin/client/logmon/helper"
 	"github.com/infrashift/openronin/client/logmon/tasklog"
@@ -27,13 +28,13 @@ type Helper = helperproc.Process
 
 // Start starts a log helper for cfg. It returns when the helper reports that
 // both FIFOs exist, so the task can open them.
-func Start(cfg *LogConfig, logger hclog.Logger) (*Helper, error) {
+func Start(cfg *LogConfig, logger *slog.Logger) (*Helper, error) {
 	assert.That(cfg != nil, "Start needs a configuration")
 	return helperproc.Start(helperproc.Path(helper.Name, logger), helper.Name, cfg, logger)
 }
 
 // Reattach finds the log helper of st again, for example after an agent
 // restart. It returns an error if the process st.Pid is not that helper.
-func Reattach(st State, logger hclog.Logger) (*Helper, error) {
+func Reattach(st State, logger *slog.Logger) (*Helper, error) {
 	return helperproc.Reattach(st, helper.Name, logger)
 }

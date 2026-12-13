@@ -5,9 +5,9 @@ package nomad
 
 import (
 	"fmt"
+	"log/slog"
 
-	"github.com/hashicorp/go-hclog"
-
+	"github.com/infrashift/openronin/helper/logging"
 	"github.com/infrashift/openronin/nomad/structs"
 )
 
@@ -15,11 +15,11 @@ import (
 type System struct {
 	srv    *Server
 	ctx    *RPCContext
-	logger hclog.Logger
+	logger *slog.Logger
 }
 
 func NewSystemEndpoint(srv *Server, ctx *RPCContext) *System {
-	return &System{srv: srv, ctx: ctx, logger: srv.logger.Named("system")}
+	return &System{srv: srv, ctx: ctx, logger: logging.Named(srv.logger, "system")}
 }
 
 // GarbageCollect is used to trigger the system to immediately garbage collect nodes, evals

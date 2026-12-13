@@ -7,10 +7,10 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"log/slog"
 	"os"
 	"path/filepath"
 
-	hclog "github.com/hashicorp/go-hclog"
 	"github.com/infrashift/openronin/client/allocrunner/interfaces"
 	"github.com/infrashift/openronin/client/logmon"
 	"github.com/infrashift/openronin/nomad/structs"
@@ -30,7 +30,7 @@ type logmonHook struct {
 
 	config *logmonHookConfig
 
-	logger hclog.Logger
+	logger *slog.Logger
 }
 
 type logmonHookConfig struct {
@@ -40,7 +40,7 @@ type logmonHookConfig struct {
 	stderrFifo string
 }
 
-func newLogMonHook(tr *TaskRunner, logger hclog.Logger) *logmonHook {
+func newLogMonHook(tr *TaskRunner, logger *slog.Logger) *logmonHook {
 	hook := &logmonHook{
 		runner: tr,
 		config: tr.logmonHookConfig,

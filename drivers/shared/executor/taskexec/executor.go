@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -17,9 +18,9 @@ import (
 
 	"github.com/armon/circbuf"
 	"github.com/creack/pty"
-	hclog "github.com/hashicorp/go-hclog"
 	"github.com/infrashift/openronin/client/lib/fifo"
 	"github.com/infrashift/openronin/client/lib/resources"
+	"github.com/infrashift/openronin/helper/logging"
 	"github.com/infrashift/openronin/helper/stats"
 	"golang.org/x/sys/unix"
 )
@@ -140,12 +141,12 @@ type UniversalExecutor struct {
 	systemCpuStats *stats.CpuStats
 	pidCollector   *pidCollector
 
-	logger hclog.Logger
+	logger *slog.Logger
 }
 
 // NewExecutor returns an Executor
-func NewExecutor(logger hclog.Logger, cpuTotalTicks uint64) Executor {
-	logger = logger.Named("executor")
+func NewExecutor(logger *slog.Logger, cpuTotalTicks uint64) Executor {
+	logger = logging.Named(logger, "executor")
 	stats.SetCpuTotalTicks(cpuTotalTicks)
 
 	return &UniversalExecutor{
@@ -161,7 +162,7 @@ func NewExecutor(logger hclog.Logger, cpuTotalTicks uint64) Executor {
 // Launch launches the main process and returns its state. It also
 // configures and applies isolation on certain platforms.
 func (e *UniversalExecutor) Launch(command *Command) (*ProcessState, error) {
-	e.logger.Trace("preparing to launch command", "command", command.Cmd, "args", strings.Join(command.Args, " "))
+	logging.Trace(e.logger, "preparing to launch command", "command", command.Cmd, "args", strings.Join(command.Args, " "))
 
 	e.commandCfg = command
 	if err := e.prepareCommand(command); err != nil {
@@ -535,7 +536,7 @@ func (e *UniversalExecutor) handleStats(ch chan *TaskResourceUsage, ctx context.
 			timer.Reset(interval)
 		}
 
-		pidStats := e.pidCollector.pidStats()
+		pidStats := e.pidCollector.pidStats(ctx)
 
 		select {
 		case <-ctx.Done():

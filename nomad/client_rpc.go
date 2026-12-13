@@ -13,6 +13,7 @@ import (
 	multierror "github.com/hashicorp/go-multierror"
 	msgpackrpc "github.com/hashicorp/net-rpc-msgpackrpc"
 	"github.com/hashicorp/yamux"
+	"github.com/infrashift/openronin/helper/logging"
 	"github.com/infrashift/openronin/helper/pool"
 	"github.com/infrashift/openronin/nomad/structs"
 )
@@ -48,7 +49,7 @@ func (s *Server) getNodeConn(nodeID string) (*nodeConnState, bool) {
 
 	// Shouldn't happen but rather be safe
 	if state == nil {
-		s.logger.Named("client_rpc").Warn("node exists in node connection map without any connection", "node_id", nodeID)
+		logging.Named(s.logger, "client_rpc").Warn("node exists in node connection map without any connection", "node_id", nodeID)
 		return nil, false
 	}
 

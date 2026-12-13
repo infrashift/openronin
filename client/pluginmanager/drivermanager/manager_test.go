@@ -6,11 +6,11 @@ package drivermanager
 import (
 	"context"
 	"fmt"
+	"log/slog"
 	"sync"
 	"testing"
 	"time"
 
-	log "github.com/hashicorp/go-hclog"
 	"github.com/infrashift/openronin/ci"
 	"github.com/infrashift/openronin/client/pluginmanager"
 	"github.com/infrashift/openronin/helper/pluginutils/loader"
@@ -33,7 +33,7 @@ func testSetup(t *testing.T) (chan *drivers.Fingerprint, chan *drivers.TaskEvent
 	drv := mockDriver(fpChan, evChan)
 	cat := mockCatalog(map[string]drivers.DriverPlugin{"mock": drv})
 	cfg := &Config{
-		Logger:              testlog.HCLogger(t),
+		Logger:              testlog.Logger(t),
 		Loader:              cat,
 		PluginConfig:        &base.AgentConfig{},
 		Updater:             noopUpdater,
@@ -69,7 +69,7 @@ func mockCatalog(drivers map[string]drivers.DriverPlugin) *loader.MockCatalog {
 	}
 
 	return &loader.MockCatalog{
-		DispenseF: func(name, pluginType string, cfg *base.AgentConfig, logger log.Logger) (loader.PluginInstance, error) {
+		DispenseF: func(name, _ string, _ *base.AgentConfig, _ *slog.Logger) (loader.PluginInstance, error) {
 			d, ok := drivers[name]
 			if !ok {
 				return nil, fmt.Errorf("driver not found")
@@ -246,7 +246,7 @@ func TestManager_Run_AllowedBlockedDrivers_Combined(t *testing.T) {
 	}
 	cat := mockCatalog(drvs)
 	cfg := &Config{
-		Logger:       testlog.HCLogger(t),
+		Logger:       testlog.Logger(t),
 		Loader:       cat,
 		PluginConfig: nil,
 		Updater:      noopUpdater,

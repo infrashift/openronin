@@ -10,26 +10,29 @@ package allocrunner
 import (
 	"errors"
 	"fmt"
+	"log/slog"
 	"os"
 
-	"github.com/hashicorp/go-hclog"
 	"github.com/hashicorp/hcl/v2/hclsimple"
 
 	"github.com/infrashift/openronin/client/allocrunner/interfaces"
+	"github.com/infrashift/openronin/helper/logging"
 )
 
 var ErrFailHookError = errors.New("failed successfully")
 
-func NewFailHook(l hclog.Logger, name string) *FailHook {
+// NewFailHook returns a hook with the name name. Its configuration tells
+// which steps of the hook fail.
+func NewFailHook(l *slog.Logger, name string) *FailHook {
 	return &FailHook{
 		name:   name,
-		logger: l.Named(name),
+		logger: logging.Named(l, name),
 	}
 }
 
 type FailHook struct {
 	name   string
-	logger hclog.Logger
+	logger *slog.Logger
 	Fail   struct {
 		Prerun         bool `hcl:"prerun,optional"`
 		PreKill        bool `hcl:"prekill,optional"`

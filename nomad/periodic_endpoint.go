@@ -5,13 +5,14 @@ package nomad
 
 import (
 	"fmt"
+	"log/slog"
 	"time"
 
-	"github.com/hashicorp/go-hclog"
 	"github.com/hashicorp/go-memdb"
 	"github.com/hashicorp/go-metrics"
 
 	"github.com/infrashift/openronin/acl"
+	"github.com/infrashift/openronin/helper/logging"
 	"github.com/infrashift/openronin/nomad/structs"
 )
 
@@ -19,11 +20,11 @@ import (
 type Periodic struct {
 	srv    *Server
 	ctx    *RPCContext
-	logger hclog.Logger
+	logger *slog.Logger
 }
 
 func NewPeriodicEndpoint(srv *Server, ctx *RPCContext) *Periodic {
-	return &Periodic{srv: srv, ctx: ctx, logger: srv.logger.Named("periodic")}
+	return &Periodic{srv: srv, ctx: ctx, logger: logging.Named(srv.logger, "periodic")}
 }
 
 // Force is used to force a new instance of a periodic job

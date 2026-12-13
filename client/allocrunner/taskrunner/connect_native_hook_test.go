@@ -264,7 +264,7 @@ func TestConnectNativeHook_hostEnv_bridge(t *testing.T) {
 
 func TestTaskRunner_ConnectNativeHook_Noop(t *testing.T) {
 	ci.Parallel(t)
-	logger := testlog.HCLogger(t)
+	logger := testlog.Logger(t)
 
 	alloc := mock.Alloc()
 	task := alloc.Job.LookupTaskGroup(alloc.TaskGroup).Tasks[0]
@@ -319,7 +319,7 @@ func TestTaskRunner_ConnectNativeHook_Ok(t *testing.T) {
 	}
 	tg.Tasks[0].Kind = structs.NewTaskKind("connect-native", "cn-service")
 
-	logger := testlog.HCLogger(t)
+	logger := testlog.Logger(t)
 
 	allocDir, cleanup := allocdir.TestAllocDir(t, logger, "ConnectNative", alloc.ID)
 	defer cleanup()
@@ -384,7 +384,7 @@ func TestTaskRunner_ConnectNativeHook_with_SI_token(t *testing.T) {
 	}
 	tg.Tasks[0].Kind = structs.NewTaskKind("connect-native", "cn-service")
 
-	logger := testlog.HCLogger(t)
+	logger := testlog.Logger(t)
 
 	allocDir, cleanup := allocdir.TestAllocDir(t, logger, "ConnectNative", alloc.ID)
 	defer cleanup()
@@ -460,7 +460,7 @@ func TestTaskRunner_ConnectNativeHook_shareTLS(t *testing.T) {
 		}
 		tg.Tasks[0].Kind = structs.NewTaskKind("connect-native", "cn-service")
 
-		logger := testlog.HCLogger(t)
+		logger := testlog.Logger(t)
 
 		allocDir, cleanup := allocdir.TestAllocDir(t, logger, "ConnectNative", alloc.ID)
 		defer cleanup()
@@ -579,7 +579,7 @@ func TestTaskRunner_ConnectNativeHook_shareTLS_override(t *testing.T) {
 	}
 	tg.Tasks[0].Kind = structs.NewTaskKind("connect-native", "cn-service")
 
-	logger := testlog.HCLogger(t)
+	logger := testlog.Logger(t)
 
 	allocDir, cleanup := allocdir.TestAllocDir(t, logger, "ConnectNative", alloc.ID)
 	defer cleanup()

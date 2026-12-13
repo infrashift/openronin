@@ -808,7 +808,7 @@ func TestClient_SaveRestoreState(t *testing.T) {
 
 	t.Log("starting new client")
 
-	logger := testlog.HCLogger(t)
+	logger := testlog.Logger(t)
 	c1.config.Logger = logger
 	consulCatalog := consul.NewMockCatalog(logger)
 	mockService := regMock.NewServiceRegistrationHandler(logger)
@@ -1010,7 +1010,7 @@ func TestClient_Init(t *testing.T) {
 
 	client := &Client{
 		config:        config,
-		logger:        testlog.HCLogger(t),
+		logger:        testlog.Logger(t),
 		cpusetManager: new(cgutil.NoopCpusetManager),
 	}
 
@@ -1561,7 +1561,7 @@ func Test_UpdateNodeFromFingerprintMultiIP(t *testing.T) {
 func TestClient_computeAllocatedDeviceStats(t *testing.T) {
 	ci.Parallel(t)
 
-	logger := testlog.HCLogger(t)
+	logger := testlog.Logger(t)
 	c := &Client{logger: logger}
 
 	newDeviceStats := func(strValue string) *device.DeviceStats {
@@ -1898,7 +1898,7 @@ func TestClient_hasLocalState(t *testing.T) {
 
 func Test_verifiedTasks(t *testing.T) {
 	ci.Parallel(t)
-	logger := testlog.HCLogger(t)
+	logger := testlog.Logger(t)
 
 	// produce a result and check against expected tasks and/or error output
 	try := func(t *testing.T, a *structs.Allocation, tasks, expTasks []string, expErr string) {
@@ -2055,7 +2055,7 @@ func TestClient_ReconnectAllocs(t *testing.T) {
 func TestClient_AllocPrerunErrorDuringRestore(t *testing.T) {
 	ci.Parallel(t)
 
-	logger := testlog.HCLogger(t)
+	logger := testlog.Logger(t)
 
 	// set up server
 	server, _, cleanS1 := testServer(t, nil)

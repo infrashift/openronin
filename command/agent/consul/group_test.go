@@ -40,7 +40,7 @@ func TestConsul_Connect(t *testing.T) {
 	consulClient, err := consulapi.NewClient(consulConfig)
 	require.NoError(t, err)
 	namespacesClient := NewNamespacesClient(consulClient.Namespaces(), consulClient.Agent())
-	serviceClient := NewServiceClient(consulClient.Agent(), namespacesClient, testlog.HCLogger(t), true)
+	serviceClient := NewServiceClient(consulClient.Agent(), namespacesClient, testlog.Logger(t), true)
 
 	// Lower periodicInterval to ensure periodic syncing doesn't improperly
 	// remove Connect services.

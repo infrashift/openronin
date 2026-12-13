@@ -19,7 +19,7 @@ func TestHostStats_CPU(t *testing.T) {
 	assert := assert.New(t)
 	assert.Nil(Init(0))
 
-	logger := testlog.HCLogger(t)
+	logger := testlog.Logger(t)
 	cwd, err := os.Getwd()
 	assert.Nil(err)
 	hs := NewHostStatsCollector(logger, cwd, nil)

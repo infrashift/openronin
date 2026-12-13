@@ -36,7 +36,7 @@ func TestReconciler_Destructive_FixesDuplicateIndexes(t *testing.T) {
 		allocs = append(allocs, alloc)
 	}
 
-	reconciler := NewAllocReconciler(testlog.HCLogger(t), allocUpdateFnDestructive, false, job.ID, job,
+	reconciler := NewAllocReconciler(testlog.Logger(t), allocUpdateFnDestructive, false, job.ID, job,
 		nil, allocs, nil, "", 50)
 	r := reconciler.Compute()
 
@@ -75,7 +75,7 @@ func TestReconciler_Destructive_FixesDuplicateIndexes_MaxParallel(t *testing.T) 
 		allocs = append(allocs, alloc)
 	}
 
-	reconciler := NewAllocReconciler(testlog.HCLogger(t), allocUpdateFnDestructive, false, job.ID, job,
+	reconciler := NewAllocReconciler(testlog.Logger(t), allocUpdateFnDestructive, false, job.ID, job,
 		nil, allocs, nil, "", 50)
 	r := reconciler.Compute()
 

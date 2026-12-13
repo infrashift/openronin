@@ -4,20 +4,21 @@
 package fingerprint
 
 import (
+	"log/slog"
 	"runtime"
 
-	log "github.com/hashicorp/go-hclog"
+	"github.com/infrashift/openronin/helper/logging"
 )
 
 // ArchFingerprint is used to fingerprint the architecture
 type ArchFingerprint struct {
 	StaticFingerprinter
-	logger log.Logger
+	logger *slog.Logger
 }
 
 // NewArchFingerprint is used to create an OS fingerprint
-func NewArchFingerprint(logger log.Logger) Fingerprint {
-	f := &ArchFingerprint{logger: logger.Named("arch")}
+func NewArchFingerprint(logger *slog.Logger) Fingerprint {
+	f := &ArchFingerprint{logger: logging.Named(logger, "arch")}
 	return f
 }
 

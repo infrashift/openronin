@@ -6,15 +6,15 @@ package mock
 import (
 	"errors"
 	"io"
+	"log/slog"
 	"sync"
 	"time"
 
-	hclog "github.com/hashicorp/go-hclog"
 	bstructs "github.com/infrashift/openronin/plugins/base/structs"
 	"github.com/infrashift/openronin/plugins/drivers"
 )
 
-func runCommand(c Command, stdout, stderr io.WriteCloser, cancelCh <-chan struct{}, pluginExitTimer <-chan time.Time, logger hclog.Logger) *drivers.ExitResult {
+func runCommand(c *Command, stdout, stderr io.WriteCloser, cancelCh <-chan struct{}, pluginExitTimer <-chan time.Time, logger *slog.Logger) *drivers.ExitResult {
 	errCh := make(chan error, 1)
 
 	var wg sync.WaitGroup
@@ -66,8 +66,8 @@ func runCommand(c Command, stdout, stderr io.WriteCloser, cancelCh <-chan struct
 
 func runCommandOutput(writer io.WriteCloser,
 	output string, outputRepeat int, repeatDuration time.Duration,
-	cancelCh <-chan struct{}, logger hclog.Logger, errCh chan error) {
-
+	cancelCh <-chan struct{}, logger *slog.Logger, errCh chan error,
+) {
 	defer writer.Close()
 
 	if output == "" {

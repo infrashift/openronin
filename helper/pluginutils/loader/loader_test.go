@@ -8,7 +8,6 @@ import (
 	"strings"
 	"testing"
 
-	log "github.com/hashicorp/go-hclog"
 	version "github.com/hashicorp/go-version"
 	"github.com/infrashift/openronin/ci"
 	"github.com/infrashift/openronin/helper/testlog"
@@ -34,8 +33,7 @@ func TestPluginLoader_Internal(t *testing.T) {
 	pluginVersions := []string{"v0.0.1", "v0.0.2"}
 	pluginAPIVersions := []string{device.ApiVersion010}
 
-	logger := testlog.HCLogger(t)
-	logger.SetLevel(log.Trace)
+	logger := testlog.Logger(t)
 	lconfig := &PluginLoaderConfig{
 		Logger:            logger,
 		SupportedVersions: supportedApiVersions,
@@ -44,13 +42,13 @@ func TestPluginLoader_Internal(t *testing.T) {
 				Name:       plugins[0],
 				PluginType: base.PluginTypeDevice,
 			}: {
-				Factory: mockFactory(plugins[0], base.PluginTypeDevice, pluginVersions[0], pluginAPIVersions, true),
+				Factory: mockFactory(plugins[0], pluginVersions[0], pluginAPIVersions, true),
 			},
 			{
 				Name:       plugins[1],
 				PluginType: base.PluginTypeDevice,
 			}: {
-				Factory: mockFactory(plugins[1], base.PluginTypeDevice, pluginVersions[1], pluginAPIVersions, true),
+				Factory: mockFactory(plugins[1], pluginVersions[1], pluginAPIVersions, true),
 			},
 		},
 	}
@@ -91,8 +89,7 @@ func TestPluginLoader_Internal_ApiVersions(t *testing.T) {
 	plugins := []string{"mock-device", "mock-device-2", "mock-device-3"}
 	pluginVersions := []string{"v0.0.1", "v0.0.2"}
 
-	logger := testlog.HCLogger(t)
-	logger.SetLevel(log.Trace)
+	logger := testlog.Logger(t)
 	lconfig := &PluginLoaderConfig{
 		Logger: logger,
 		SupportedVersions: map[string][]string{
@@ -103,20 +100,20 @@ func TestPluginLoader_Internal_ApiVersions(t *testing.T) {
 				Name:       plugins[0],
 				PluginType: base.PluginTypeDevice,
 			}: {
-				Factory: mockFactory(plugins[0], base.PluginTypeDevice, pluginVersions[0], []string{"v0.1.0"}, true),
+				Factory: mockFactory(plugins[0], pluginVersions[0], []string{"v0.1.0"}, true),
 			},
 			{
 				Name:       plugins[1],
 				PluginType: base.PluginTypeDevice,
 			}: {
-				Factory: mockFactory(plugins[1], base.PluginTypeDevice, pluginVersions[1],
+				Factory: mockFactory(plugins[1], pluginVersions[1],
 					[]string{"v0.1.0", "v0.2.0", "v0.2.1", "v0.2.2"}, true),
 			},
 			{
 				Name:       plugins[2],
 				PluginType: base.PluginTypeDevice,
 			}: {
-				Factory: mockFactory(plugins[2], base.PluginTypeDevice, pluginVersions[1],
+				Factory: mockFactory(plugins[2], pluginVersions[1],
 					[]string{"v0.1.0", "v0.2.0", "v0.2.1", "v0.3.0"}, true),
 			},
 		},
@@ -170,8 +167,7 @@ func TestPluginLoader_Internal_NoApiVersion(t *testing.T) {
 	plugins := []string{"mock-device"}
 	pluginVersions := []string{"v0.0.1", "v0.0.2"}
 
-	logger := testlog.HCLogger(t)
-	logger.SetLevel(log.Trace)
+	logger := testlog.Logger(t)
 	lconfig := &PluginLoaderConfig{
 		Logger:            logger,
 		SupportedVersions: supportedApiVersions,
@@ -180,7 +176,7 @@ func TestPluginLoader_Internal_NoApiVersion(t *testing.T) {
 				Name:       plugins[0],
 				PluginType: base.PluginTypeDevice,
 			}: {
-				Factory: mockFactory(plugins[0], base.PluginTypeDevice, pluginVersions[0], nil, true),
+				Factory: mockFactory(plugins[0], pluginVersions[0], nil, true),
 			},
 		},
 	}
@@ -198,8 +194,7 @@ func TestPluginLoader_Internal_Config(t *testing.T) {
 	pluginVersions := []string{"v0.0.1", "v0.0.2"}
 	pluginAPIVersions := []string{device.ApiVersion010}
 
-	logger := testlog.HCLogger(t)
-	logger.SetLevel(log.Trace)
+	logger := testlog.Logger(t)
 	lconfig := &PluginLoaderConfig{
 		Logger:            logger,
 		SupportedVersions: supportedApiVersions,
@@ -208,7 +203,7 @@ func TestPluginLoader_Internal_Config(t *testing.T) {
 				Name:       plugins[0],
 				PluginType: base.PluginTypeDevice,
 			}: {
-				Factory: mockFactory(plugins[0], base.PluginTypeDevice, pluginVersions[0], pluginAPIVersions, true),
+				Factory: mockFactory(plugins[0], pluginVersions[0], pluginAPIVersions, true),
 				Config: map[string]interface{}{
 					"foo": "1",
 					"bar": "2",
@@ -218,7 +213,7 @@ func TestPluginLoader_Internal_Config(t *testing.T) {
 				Name:       plugins[1],
 				PluginType: base.PluginTypeDevice,
 			}: {
-				Factory: mockFactory(plugins[1], base.PluginTypeDevice, pluginVersions[1], pluginAPIVersions, true),
+				Factory: mockFactory(plugins[1], pluginVersions[1], pluginAPIVersions, true),
 				Config: map[string]interface{}{
 					"foo": "3",
 					"bar": "4",
@@ -273,14 +268,13 @@ func TestPluginLoader_Internal_ExternalConfig(t *testing.T) {
 		"bar": "3",
 	}
 
-	logger := testlog.HCLogger(t)
-	logger.SetLevel(log.Trace)
+	logger := testlog.Logger(t)
 	lconfig := &PluginLoaderConfig{
 		Logger:            logger,
 		SupportedVersions: supportedApiVersions,
 		InternalPlugins: map[PluginID]*InternalPluginConfig{
 			id: {
-				Factory: mockFactory(plugin, base.PluginTypeDevice, pluginVersion, pluginAPIVersions, true),
+				Factory: mockFactory(plugin, pluginVersion, pluginAPIVersions, true),
 				Config: map[string]interface{}{
 					"foo": "1",
 					"bar": "2",
@@ -330,8 +324,7 @@ func TestPluginLoader_Internal_Config_Bad(t *testing.T) {
 	pluginVersions := []string{"v0.0.1"}
 	pluginAPIVersions := []string{device.ApiVersion010}
 
-	logger := testlog.HCLogger(t)
-	logger.SetLevel(log.Trace)
+	logger := testlog.Logger(t)
 	lconfig := &PluginLoaderConfig{
 		Logger:            logger,
 		SupportedVersions: supportedApiVersions,
@@ -340,7 +333,7 @@ func TestPluginLoader_Internal_Config_Bad(t *testing.T) {
 				Name:       plugins[0],
 				PluginType: base.PluginTypeDevice,
 			}: {
-				Factory: mockFactory(plugins[0], base.PluginTypeDevice, pluginVersions[0], pluginAPIVersions, true),
+				Factory: mockFactory(plugins[0], pluginVersions[0], pluginAPIVersions, true),
 				Config: map[string]interface{}{
 					"foo":          "1",
 					"bar":          "2",
@@ -371,8 +364,7 @@ func TestPluginLoader_Dispense_Internal(t *testing.T) {
 		},
 	}
 
-	logger := testlog.HCLogger(t)
-	logger.SetLevel(log.Trace)
+	logger := testlog.Logger(t)
 	lconfig := &PluginLoaderConfig{
 		Logger:            logger,
 		SupportedVersions: supportedApiVersions,
@@ -381,7 +373,7 @@ func TestPluginLoader_Dispense_Internal(t *testing.T) {
 				Name:       plugin,
 				PluginType: base.PluginTypeDevice,
 			}: {
-				Factory: mockFactory(plugin, base.PluginTypeDevice, pluginVersion, pluginAPIVersions, true),
+				Factory: mockFactory(plugin, pluginVersion, pluginAPIVersions, true),
 				Config: map[string]interface{}{
 					"res_key": expKey,
 				},
@@ -422,8 +414,7 @@ func TestPluginLoader_Dispense_NoConfigSchema_Internal(t *testing.T) {
 
 	expKey := "set_config_worked"
 
-	logger := testlog.HCLogger(t)
-	logger.SetLevel(log.Trace)
+	logger := testlog.Logger(t)
 	pid := PluginID{
 		Name:       plugin,
 		PluginType: base.PluginTypeDevice,
@@ -433,7 +424,7 @@ func TestPluginLoader_Dispense_NoConfigSchema_Internal(t *testing.T) {
 		SupportedVersions: supportedApiVersions,
 		InternalPlugins: map[PluginID]*InternalPluginConfig{
 			pid: {
-				Factory: mockFactory(plugin, base.PluginTypeDevice, pluginVersion, pluginAPIVersions, false),
+				Factory: mockFactory(plugin, pluginVersion, pluginAPIVersions, false),
 				Config: map[string]interface{}{
 					"res_key": expKey,
 				},
@@ -446,7 +437,7 @@ func TestPluginLoader_Dispense_NoConfigSchema_Internal(t *testing.T) {
 	require.Contains(err.Error(), "configuration not allowed")
 
 	// Remove the config and try again
-	lconfig.InternalPlugins[pid].Factory = mockFactory(plugin, base.PluginTypeDevice, pluginVersion, pluginAPIVersions, true)
+	lconfig.InternalPlugins[pid].Factory = mockFactory(plugin, pluginVersion, pluginAPIVersions, true)
 	l, err := NewPluginLoader(lconfig)
 	require.NoError(err)
 
@@ -512,7 +503,7 @@ func TestPluginLoader_UnknownPluginConfig(t *testing.T) {
 	ci.Parallel(t)
 
 	lconfig := &PluginLoaderConfig{
-		Logger:            testlog.HCLogger(t),
+		Logger:            testlog.Logger(t),
 		SupportedVersions: supportedApiVersions,
 		Configs: []*config.PluginConfig{
 			{Name: "mock-device", Config: map[string]interface{}{"foo": "1"}},
@@ -520,7 +511,7 @@ func TestPluginLoader_UnknownPluginConfig(t *testing.T) {
 		},
 		InternalPlugins: map[PluginID]*InternalPluginConfig{
 			{Name: "mock-device", PluginType: base.PluginTypeDevice}: {
-				Factory: mockFactory("mock-device", base.PluginTypeDevice, "v0.0.1", []string{device.ApiVersion010}, true),
+				Factory: mockFactory("mock-device", "v0.0.1", []string{device.ApiVersion010}, true),
 			},
 		},
 	}

@@ -46,7 +46,7 @@ func TestHeartbeatStop_StopsManyAllocs(t *testing.T) {
 
 	shutdownCh := make(chan struct{})
 	t.Cleanup(func() { close(shutdownCh) })
-	h := newHeartbeatStop(getRunner, time.Hour, testlog.HCLogger(t), shutdownCh)
+	h := newHeartbeatStop(getRunner, time.Hour, testlog.Logger(t), shutdownCh)
 	go h.watch()
 
 	d := 10 * time.Millisecond

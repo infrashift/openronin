@@ -27,7 +27,7 @@ func TestAllocDir_Move_Symlinks(t *testing.T) {
 	must.NoError(t, os.Mkdir(outsideData, 0o700))
 
 	task := &structs.Task{Name: "web"}
-	prev := NewAllocDir(testlog.HCLogger(t), filepath.Join(root, "prev"), "prev")
+	prev := NewAllocDir(testlog.Logger(t), filepath.Join(root, "prev"), "prev")
 	must.NoError(t, prev.Build())
 	t.Cleanup(func() { must.NoError(t, prev.Destroy()) })
 	prevTask := prev.NewTaskDir(task.Name)
@@ -40,7 +40,7 @@ func TestAllocDir_Move_Symlinks(t *testing.T) {
 	must.NoError(t, os.RemoveAll(prevData))
 	must.NoError(t, os.Symlink(outsideData, prevData))
 
-	next := NewAllocDir(testlog.HCLogger(t), filepath.Join(root, "next"), "next")
+	next := NewAllocDir(testlog.Logger(t), filepath.Join(root, "next"), "next")
 	must.NoError(t, next.Build())
 	t.Cleanup(func() { must.NoError(t, next.Destroy()) })
 	nextTask := next.NewTaskDir(task.Name)

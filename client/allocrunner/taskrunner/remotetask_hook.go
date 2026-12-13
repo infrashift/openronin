@@ -5,9 +5,10 @@ package taskrunner
 
 import (
 	"context"
+	"log/slog"
 
-	hclog "github.com/hashicorp/go-hclog"
 	"github.com/infrashift/openronin/client/allocrunner/interfaces"
+	"github.com/infrashift/openronin/helper/logging"
 	"github.com/infrashift/openronin/nomad/structs"
 	"github.com/infrashift/openronin/plugins/drivers"
 )
@@ -19,14 +20,14 @@ var _ interfaces.TaskPreKillHook = (*remoteTaskHook)(nil)
 type remoteTaskHook struct {
 	tr *TaskRunner
 
-	logger hclog.Logger
+	logger *slog.Logger
 }
 
-func newRemoteTaskHook(tr *TaskRunner, logger hclog.Logger) interfaces.TaskHook {
+func newRemoteTaskHook(tr *TaskRunner, logger *slog.Logger) interfaces.TaskHook {
 	h := &remoteTaskHook{
 		tr: tr,
 	}
-	h.logger = logger.Named(h.Name())
+	h.logger = logging.Named(logger, h.Name())
 	return h
 }
 

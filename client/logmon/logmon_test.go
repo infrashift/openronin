@@ -35,7 +35,7 @@ func testConfig(t *testing.T) *LogConfig {
 // binary runs as the helper, through the init function of this package.
 func startHelper(t *testing.T, cfg *LogConfig) *Helper {
 	t.Helper()
-	h, err := Start(cfg, testlog.HCLogger(t))
+	h, err := Start(cfg, testlog.Logger(t))
 	must.NoError(t, err)
 	t.Cleanup(func() {
 		if h.Alive() {
@@ -85,7 +85,7 @@ func TestStart_RefusesBadConfig(t *testing.T) {
 	ci.Parallel(t)
 	cfg := testConfig(t)
 	cfg.MaxFiles = 0
-	_, err := Start(cfg, testlog.HCLogger(t))
+	_, err := Start(cfg, testlog.Logger(t))
 	must.ErrorContains(t, err, "did not report ready")
 }
 
@@ -95,7 +95,7 @@ func TestReattach(t *testing.T) {
 	ci.Parallel(t)
 	h := startHelper(t, testConfig(t))
 
-	logger := testlog.HCLogger(t)
+	logger := testlog.Logger(t)
 	again, err := Reattach(h.State(), logger)
 	must.NoError(t, err)
 	must.True(t, again.Alive())

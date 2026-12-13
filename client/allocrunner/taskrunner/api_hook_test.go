@@ -45,7 +45,7 @@ func TestAPIHook_SoftFail(t *testing.T) {
 
 	ctx := context.Background()
 	srv := testAPIListenerRegistrar{}
-	logger := testlog.HCLogger(t)
+	logger := testlog.Logger(t)
 	h := newAPIHook(ctx, srv, logger)
 
 	req := &interfaces.TaskPrestartRequest{
@@ -105,7 +105,7 @@ func TestAPIHook_Ok(t *testing.T) {
 	}
 
 	ctx := context.Background()
-	logger := testlog.HCLogger(t)
+	logger := testlog.Logger(t)
 	h := newAPIHook(ctx, srv, logger)
 
 	req := &interfaces.TaskPrestartRequest{

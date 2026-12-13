@@ -15,7 +15,7 @@ import (
 func TestArchFingerprint(t *testing.T) {
 	ci.Parallel(t)
 
-	f := NewArchFingerprint(testlog.HCLogger(t))
+	f := NewArchFingerprint(testlog.Logger(t))
 	node := &structs.Node{
 		Attributes: make(map[string]string),
 	}

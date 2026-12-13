@@ -5,14 +5,15 @@ package allocrunner
 
 import (
 	"context"
+	"log/slog"
 	"sync"
 	"time"
 
-	"github.com/hashicorp/go-hclog"
 	"github.com/infrashift/openronin/client/allocrunner/interfaces"
 	"github.com/infrashift/openronin/client/serviceregistration"
 	"github.com/infrashift/openronin/client/taskenv"
 	"github.com/infrashift/openronin/helper"
+	"github.com/infrashift/openronin/helper/logging"
 	"github.com/infrashift/openronin/nomad/structs"
 )
 
@@ -41,7 +42,7 @@ type groupServiceHook struct {
 	// and deregister services and checks.
 	serviceRegHandler serviceregistration.Handler
 
-	logger hclog.Logger
+	logger *slog.Logger
 
 	// The following fields may be updated
 	canary         bool
@@ -62,7 +63,7 @@ type groupServiceHookConfig struct {
 	taskEnvBuilder   *taskenv.Builder
 	networkStatus    structs.NetworkStatus
 	shutdownDelayCtx context.Context
-	logger           hclog.Logger
+	logger           *slog.Logger
 
 	// providerNamespace is the Nomad or Consul namespace in which service
 	// registrations will be made.
@@ -91,7 +92,7 @@ func newGroupServiceHook(cfg groupServiceHookConfig) *groupServiceHook {
 		taskEnvBuilder:    cfg.taskEnvBuilder,
 		delay:             shutdownDelay,
 		networkStatus:     cfg.networkStatus,
-		logger:            cfg.logger.Named(groupServiceHookName),
+		logger:            logging.Named(cfg.logger, groupServiceHookName),
 		serviceRegHandler: cfg.serviceRegHandler,
 		services:          tg.Services,
 		shutdownDelayCtx:  cfg.shutdownDelayCtx,

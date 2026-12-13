@@ -6,11 +6,12 @@ package serviceregistration
 import (
 	"context"
 	"fmt"
+	"log/slog"
 	"time"
 
-	"github.com/hashicorp/go-hclog"
 	"github.com/hashicorp/go-set"
 	"github.com/infrashift/openronin/helper"
+	"github.com/infrashift/openronin/helper/logging"
 	"github.com/infrashift/openronin/nomad/structs"
 )
 
@@ -24,7 +25,7 @@ type restarter struct {
 	checkName string
 	taskKey   key
 
-	logger         hclog.Logger
+	logger         *slog.Logger
 	task           WorkloadRestarter
 	grace          time.Duration
 	interval       time.Duration
@@ -100,7 +101,7 @@ func (r *restarter) apply(ctx context.Context, now time.Time, status string) boo
 
 // asyncRestart mimics the pre-0.9 TaskRunner.Restart behavior and is intended
 // to be called in a goroutine.
-func asyncRestart(ctx context.Context, logger hclog.Logger, task WorkloadRestarter, event *structs.TaskEvent) {
+func asyncRestart(ctx context.Context, logger *slog.Logger, task WorkloadRestarter, event *structs.TaskEvent) {
 	// Check watcher restarts are always failures
 	const failure = true
 
@@ -149,7 +150,7 @@ type CheckWatcher interface {
 // UniversalCheckWatcher is an implementation of CheckWatcher capable of watching
 // checks in the Nomad or Consul service providers.
 type UniversalCheckWatcher struct {
-	logger hclog.Logger
+	logger *slog.Logger
 	getter CheckStatusGetter
 
 	// pollFrequency is how often to poll the checks API
@@ -166,9 +167,11 @@ type UniversalCheckWatcher struct {
 	failedPreviousInterval bool
 }
 
-func NewCheckWatcher(logger hclog.Logger, getter CheckStatusGetter) *UniversalCheckWatcher {
+// NewCheckWatcher returns a watcher that restarts tasks when their checks
+// fail. It reads the check results with getter.
+func NewCheckWatcher(logger *slog.Logger, getter CheckStatusGetter) *UniversalCheckWatcher {
 	return &UniversalCheckWatcher{
-		logger:        logger.ResetNamed("watch.checks"),
+		logger:        logging.ResetNamed(logger, "watch.checks"),
 		getter:        getter,
 		pollFrequency: 1 * time.Second,
 		checkUpdateCh: make(chan checkWatchUpdate, 8),
@@ -237,6 +240,7 @@ func (w *UniversalCheckWatcher) Run(ctx context.Context) {
 	// initialize with checkTimer disabled
 	stopCheckTimer()
 
+	// semscope: allow(NASA-P10-02) The loop ends when ctx ends.
 	for {
 		// disable polling if there are no checks
 		if len(watched) == 0 {
@@ -259,7 +263,7 @@ func (w *UniversalCheckWatcher) Run(ctx context.Context) {
 			allocID := update.restart.allocID
 			taskName := update.restart.taskName
 			checkName := update.restart.checkName
-			w.logger.Trace("now watching check", "alloc_i", allocID, "task", taskName, "check", checkName)
+			w.logger.Log(ctx, logging.LevelTrace, "now watching check", "alloc_i", allocID, "task", taskName, "check", checkName)
 
 			// turn on the timer if we are now active
 			if len(watched) == 1 {

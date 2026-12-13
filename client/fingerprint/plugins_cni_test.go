@@ -16,7 +16,7 @@ import (
 func TestPluginsCNIFingerprint_Fingerprint_present(t *testing.T) {
 	ci.Parallel(t)
 
-	f := NewPluginsCNIFingerprint(testlog.HCLogger(t))
+	f := NewPluginsCNIFingerprint(testlog.Logger(t))
 	request := &FingerprintRequest{
 		Config: &config.Config{
 			CNIPath: "./test_fixtures/cni",
@@ -38,7 +38,7 @@ func TestPluginsCNIFingerprint_Fingerprint_present(t *testing.T) {
 func TestPluginsCNIFingerprint_Fingerprint_multi(t *testing.T) {
 	ci.Parallel(t)
 
-	f := NewPluginsCNIFingerprint(testlog.HCLogger(t))
+	f := NewPluginsCNIFingerprint(testlog.Logger(t))
 	request := &FingerprintRequest{
 		Config: &config.Config{
 			CNIPath: "./test_fixtures/cni:./test_fixtures/cni2",
@@ -62,7 +62,7 @@ func TestPluginsCNIFingerprint_Fingerprint_multi(t *testing.T) {
 func TestPluginsCNIFingerprint_Fingerprint_absent(t *testing.T) {
 	ci.Parallel(t)
 
-	f := NewPluginsCNIFingerprint(testlog.HCLogger(t))
+	f := NewPluginsCNIFingerprint(testlog.Logger(t))
 	request := &FingerprintRequest{
 		Config: &config.Config{
 			CNIPath: "/does/not/exist",
@@ -87,7 +87,7 @@ func TestPluginsCNIFingerprint_Fingerprint_empty(t *testing.T) {
 		return nil, nil
 	}
 
-	f := NewPluginsCNIFingerprint(testlog.HCLogger(t))
+	f := NewPluginsCNIFingerprint(testlog.Logger(t))
 	f.(*PluginsCNIFingerprint).lister = lister
 	request := &FingerprintRequest{
 		Config: &config.Config{
@@ -104,7 +104,7 @@ func TestPluginsCNIFingerprint_Fingerprint_empty(t *testing.T) {
 func TestPluginsCNIFingerprint_Fingerprint_unset(t *testing.T) {
 	ci.Parallel(t)
 
-	f := NewPluginsCNIFingerprint(testlog.HCLogger(t))
+	f := NewPluginsCNIFingerprint(testlog.Logger(t))
 	request := &FingerprintRequest{
 		Config: new(config.Config),
 	}

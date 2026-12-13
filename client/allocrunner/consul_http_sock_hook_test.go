@@ -30,7 +30,7 @@ func TestConsulSocketHook_PrerunPostrun_Ok(t *testing.T) {
 
 	alloc := mock.ConnectNativeAlloc("bridge")
 
-	logger := testlog.HCLogger(t)
+	logger := testlog.Logger(t)
 
 	allocDir, cleanupDir := allocdir.TestAllocDir(t, logger, "ConnectNativeTask", alloc.ID)
 	defer cleanupDir()
@@ -95,7 +95,7 @@ func TestConsulSocketHook_PrerunPostrun_Ok(t *testing.T) {
 func TestConsulHTTPSocketHook_Prerun_Error(t *testing.T) {
 	ci.Parallel(t)
 
-	logger := testlog.HCLogger(t)
+	logger := testlog.Logger(t)
 
 	consulConfig := new(config.ConsulConfig)
 

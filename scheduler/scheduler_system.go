@@ -5,10 +5,11 @@ package scheduler
 
 import (
 	"fmt"
+	"log/slog"
 	"runtime/debug"
 
-	log "github.com/hashicorp/go-hclog"
 	"github.com/hashicorp/go-memdb"
+	"github.com/infrashift/openronin/helper/logging"
 	"github.com/infrashift/openronin/helper/uuid"
 	"github.com/infrashift/openronin/nomad/structs"
 )
@@ -29,7 +30,7 @@ const (
 // will ensure those jobs continuously run regardless of successful task exits,
 // whereas 'sysbatch' considers the task complete on success.
 type SystemScheduler struct {
-	logger   log.Logger
+	logger   *slog.Logger
 	eventsCh chan<- interface{}
 	state    State
 	planner  Planner
@@ -55,9 +56,9 @@ type SystemScheduler struct {
 
 // NewSystemScheduler is a factory function to instantiate a new system
 // scheduler.
-func NewSystemScheduler(logger log.Logger, eventsCh chan<- interface{}, state State, planner Planner) Scheduler {
+func NewSystemScheduler(logger *slog.Logger, eventsCh chan<- interface{}, state State, planner Planner) Scheduler {
 	return &SystemScheduler{
-		logger:   logger.Named("system_sched"),
+		logger:   logging.Named(logger, "system_sched"),
 		eventsCh: eventsCh,
 		state:    state,
 		planner:  planner,
@@ -65,9 +66,10 @@ func NewSystemScheduler(logger log.Logger, eventsCh chan<- interface{}, state St
 	}
 }
 
-func NewSysBatchScheduler(logger log.Logger, eventsCh chan<- interface{}, state State, planner Planner) Scheduler {
+// NewSysBatchScheduler returns a scheduler for sysbatch jobs.
+func NewSysBatchScheduler(logger *slog.Logger, eventsCh chan<- interface{}, state State, planner Planner) Scheduler {
 	return &SystemScheduler{
-		logger:   logger.Named("sysbatch_sched"),
+		logger:   logging.Named(logger, "sysbatch_sched"),
 		eventsCh: eventsCh,
 		state:    state,
 		planner:  planner,
@@ -256,7 +258,7 @@ func (s *SystemScheduler) computeJobAllocs() error {
 
 	// Diff the required and existing allocations
 	diff := diffSystemAllocs(s.job, s.nodes, s.notReadyNodes, tainted, live, term)
-	s.logger.Debug("reconciled current state with desired state", "results", log.Fmt("%#v", diff))
+	s.logger.Debug("reconciled current state with desired state", "results", fmt.Sprintf("%#v", diff))
 
 	// Add all the allocs to stop
 	for _, e := range diff.stop {
@@ -361,7 +363,7 @@ func (s *SystemScheduler) computePlacements(place []allocTuple) error {
 
 		node, ok := nodeByID[missing.Alloc.NodeID]
 		if !ok {
-			s.logger.Debug("could not find node %q", missing.Alloc.NodeID)
+			s.logger.Debug("could not find node", "node_id", missing.Alloc.NodeID)
 			continue
 		}
 

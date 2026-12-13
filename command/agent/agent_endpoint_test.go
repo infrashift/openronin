@@ -349,7 +349,7 @@ func TestHTTP_AgentMonitor(t *testing.T) {
 				}
 
 				got := resp.Body.String()
-				want := `[DEBUG] http: log that should be sent`
+				want := `level=DEBUG msg="log that should be sent" logger=http`
 				if strings.Contains(got, want) {
 					return true, nil
 				}

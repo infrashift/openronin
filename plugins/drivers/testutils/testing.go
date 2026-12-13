@@ -6,16 +6,17 @@ package testutils
 import (
 	"context"
 	"fmt"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"time"
 
-	hclog "github.com/hashicorp/go-hclog"
 	"github.com/infrashift/openronin/ci"
 	"github.com/infrashift/openronin/client/allocdir"
 	"github.com/infrashift/openronin/client/lib/cgutil"
 	"github.com/infrashift/openronin/client/logmon/tasklog"
 	"github.com/infrashift/openronin/client/taskenv"
+	"github.com/infrashift/openronin/helper/logging"
 	"github.com/infrashift/openronin/helper/testlog"
 	"github.com/infrashift/openronin/nomad/mock"
 	"github.com/infrashift/openronin/nomad/structs"
@@ -30,7 +31,7 @@ import (
 type DriverHarness struct {
 	drivers.DriverPlugin
 	t      testing.T
-	logger hclog.Logger
+	logger *slog.Logger
 	impl   drivers.DriverPlugin
 	cgroup string
 }
@@ -43,7 +44,7 @@ func (h *DriverHarness) Impl() drivers.DriverPlugin {
 func NewDriverHarness(t testing.T, d drivers.DriverPlugin) *DriverHarness {
 	return &DriverHarness{
 		DriverPlugin: d,
-		logger:       testlog.HCLogger(t).Named("driver_harness"),
+		logger:       logging.Named(testlog.Logger(t), "driver_harness"),
 		t:            t,
 		impl:         d,
 	}
@@ -65,7 +66,7 @@ func NewDriverHarness(t testing.T, d drivers.DriverPlugin) *DriverHarness {
 func (h *DriverHarness) setupCgroupV2(allocID, task string) {
 	if cgutil.UseV2 {
 		h.cgroup = filepath.Join(cgutil.CgroupRoot, "testing.slice", cgutil.CgroupScope(allocID, task))
-		h.logger.Trace("create cgroup for test", "parent", "testing.slice", "id", allocID, "task", task, "path", h.cgroup)
+		logging.Trace(h.logger, "create cgroup for test", "parent", "testing.slice", "id", allocID, "task", task, "path", h.cgroup)
 		if err := os.MkdirAll(h.cgroup, 0755); err != nil {
 			panic(err)
 		}
@@ -110,7 +111,7 @@ func (h *DriverHarness) MkAllocDir(t *drivers.TaskConfig, enableLogs bool) func(
 	require.NoError(h.t, err)
 
 	fsi := caps.FSIsolation
-	h.logger.Trace("FS isolation", "fsi", fsi)
+	logging.Trace(h.logger, "FS isolation", "fsi", fsi)
 	require.NoError(h.t, taskDir.Build(fsi == drivers.FSIsolationChroot, ci.TinyChroot))
 
 	task := &structs.Task{
@@ -154,7 +155,7 @@ func (h *DriverHarness) MkAllocDir(t *drivers.TaskConfig, enableLogs bool) func(
 			StderrFifo:    t.StderrPath,
 			MaxFiles:      10,
 			MaxFileSizeMB: 10,
-		}, h.logger.Named("tasklog"))
+		}, logging.Named(h.logger, "tasklog"))
 		require.NoError(h.t, err)
 
 		return func() {

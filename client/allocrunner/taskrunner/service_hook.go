@@ -6,13 +6,14 @@ package taskrunner
 import (
 	"context"
 	"fmt"
+	"log/slog"
 	"sync"
 
-	log "github.com/hashicorp/go-hclog"
 	"github.com/infrashift/openronin/client/allocrunner/interfaces"
 	tinterfaces "github.com/infrashift/openronin/client/allocrunner/taskrunner/interfaces"
 	"github.com/infrashift/openronin/client/serviceregistration"
 	"github.com/infrashift/openronin/client/taskenv"
+	"github.com/infrashift/openronin/helper/logging"
 	"github.com/infrashift/openronin/nomad/structs"
 	"github.com/infrashift/openronin/plugins/drivers"
 )
@@ -42,7 +43,7 @@ type serviceHookConfig struct {
 	// Restarter is a subset of the TaskLifecycle interface
 	restarter serviceregistration.WorkloadRestarter
 
-	logger log.Logger
+	logger *slog.Logger
 }
 
 type serviceHook struct {
@@ -52,7 +53,7 @@ type serviceHook struct {
 	taskName  string
 	namespace string
 	restarter serviceregistration.WorkloadRestarter
-	logger    log.Logger
+	logger    *slog.Logger
 
 	// The following fields may be updated
 	driverExec tinterfaces.ScriptExecutor
@@ -101,7 +102,7 @@ func newServiceHook(c serviceHookConfig) *serviceHook {
 		h.canary = true
 	}
 
-	h.logger = c.logger.Named(h.Name())
+	h.logger = logging.Named(c.logger, h.Name())
 	return h
 }
 

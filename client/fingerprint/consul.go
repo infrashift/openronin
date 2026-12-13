@@ -5,14 +5,15 @@ package fingerprint
 
 import (
 	"fmt"
+	"log/slog"
 	"strconv"
 	"strings"
 	"time"
 
 	consulapi "github.com/hashicorp/consul/api"
-	log "github.com/hashicorp/go-hclog"
 	"github.com/hashicorp/go-version"
 	agentconsul "github.com/infrashift/openronin/command/agent/consul"
+	"github.com/infrashift/openronin/helper/logging"
 )
 
 const (
@@ -30,7 +31,7 @@ var (
 
 // ConsulFingerprint is used to fingerprint for Consul
 type ConsulFingerprint struct {
-	logger     log.Logger
+	logger     *slog.Logger
 	client     *consulapi.Client
 	lastState  string
 	extractors map[string]consulExtractor
@@ -41,9 +42,9 @@ type ConsulFingerprint struct {
 type consulExtractor func(agentconsul.Self) (string, bool)
 
 // NewConsulFingerprint is used to create a Consul fingerprint
-func NewConsulFingerprint(logger log.Logger) Fingerprint {
+func NewConsulFingerprint(logger *slog.Logger) Fingerprint {
 	return &ConsulFingerprint{
-		logger:    logger.Named("consul"),
+		logger:    logging.Named(logger, "consul"),
 		lastState: consulUnavailable,
 	}
 }

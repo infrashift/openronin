@@ -62,6 +62,16 @@ change it.
 
 ### Changed
 
+- The agent writes its logs with `log/slog` (ADR-0027). The text format is
+  `time=... level=INFO msg="..." logger=agent.client key=value`. The JSON keys
+  are `time`, `level`, `msg` and `logger`, in place of `@timestamp`, `@level`,
+  `@message` and `@module`. The console, the log file, syslog and the
+  `monitor` streams use the same formats. In JSON, a duration is a number of
+  nanoseconds. Change the log parsers.
+- The `ronin-logmon` and `ronin-executor` helpers write JSON log lines. The
+  agent log shows each helper message with its level and its attributes.
+- An agent accepts at most 256 `monitor` streams at one time. Another stream
+  gets an error.
 - Task artifacts and the CLI use go-getter v2 (ADR-0029). The artifact
   sources are http, https, git and hg. The CLI also reads local job files.
 - OpenRonin uses runc 1.6.0 and the `opencontainers/cgroups` module in place of
@@ -335,6 +345,8 @@ change it.
 
 ### Fixed
 
+- Syslog now gets the error messages of the agent at the error priority.
+  Before, they had the notice priority.
 - A `git::` artifact now downloads in the sandbox. The download sets
   `GIT_CONFIG_GLOBAL`, so git does not read the personal git configuration of
   the agent user, and the sandbox lets git read `/dev/urandom`. Before, git

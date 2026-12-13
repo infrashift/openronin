@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -14,9 +15,8 @@ import (
 	"github.com/hashicorp/go-memdb"
 	"github.com/hashicorp/go-metrics"
 	"github.com/infrashift/openronin/acl"
+	"github.com/infrashift/openronin/helper/logging"
 	"github.com/infrashift/openronin/nomad/structs"
-
-	"github.com/hashicorp/go-hclog"
 )
 
 const (
@@ -27,7 +27,7 @@ const (
 
 type EventBrokerCfg struct {
 	EventBufferSize int64
-	Logger          hclog.Logger
+	Logger          *slog.Logger
 }
 
 type EventBroker struct {
@@ -48,7 +48,7 @@ type EventBroker struct {
 
 	aclCh chan structs.Event
 
-	logger hclog.Logger
+	logger *slog.Logger
 }
 
 // NewEventBroker returns an EventBroker for publishing change events.
@@ -57,7 +57,7 @@ type EventBroker struct {
 // all publishing.
 func NewEventBroker(ctx context.Context, aclDelegate ACLDelegate, cfg EventBrokerCfg) (*EventBroker, error) {
 	if cfg.Logger == nil {
-		cfg.Logger = hclog.NewNullLogger()
+		cfg.Logger = logging.Discard()
 	}
 
 	// Set the event buffer size to a minimum
@@ -67,7 +67,7 @@ func NewEventBroker(ctx context.Context, aclDelegate ACLDelegate, cfg EventBroke
 
 	buffer := newEventBuffer(cfg.EventBufferSize)
 	e := &EventBroker{
-		logger:      cfg.Logger.Named("event_broker"),
+		logger:      logging.Named(cfg.Logger, "event_broker"),
 		eventBuf:    buffer,
 		publishCh:   make(chan *structs.Events, 64),
 		aclCh:       make(chan structs.Event, 10),

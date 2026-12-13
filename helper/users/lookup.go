@@ -5,14 +5,16 @@ package users
 
 import (
 	"fmt"
+	"log/slog"
 	"net"
 	"os"
 	"os/user"
 	"strconv"
 	"sync"
 
-	"github.com/hashicorp/go-hclog"
 	"github.com/hashicorp/go-multierror"
+
+	"github.com/infrashift/openronin/helper/logging"
 )
 
 var globalCache = newCache()
@@ -122,7 +124,7 @@ func writeFileFor(path string, contents []byte, username string) error {
 // will leave the socket open to all users. Non-fatal errors are logged.
 //
 // See WriteFileFor if writing a regular file.
-func SocketFileFor(logger hclog.Logger, path, username string) (net.Listener, error) {
+func SocketFileFor(logger *slog.Logger, path, username string) (net.Listener, error) {
 	if err := os.RemoveAll(path); err != nil {
 		logger.Warn("error removing socket", "path", path, "error", err)
 	}
@@ -141,7 +143,7 @@ func SocketFileFor(logger hclog.Logger, path, username string) (net.Listener, er
 
 		// This error is expected to always occur in some environments (Windows,
 		// non-root agents), so don't log above Trace.
-		logger.Trace("failed to set user on socket", "path", path, "user", username, "error", err)
+		logging.Trace(logger, "failed to set user on socket", "path", path, "user", username, "error", err)
 	}
 
 	// Opportunistic least privileges failed above, so make sure anyone can use

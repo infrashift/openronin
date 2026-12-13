@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -16,12 +17,12 @@ import (
 	"sync"
 	"time"
 
-	hclog "github.com/hashicorp/go-hclog"
 	multierror "github.com/hashicorp/go-multierror"
 	"github.com/hpcloud/tail/watch"
 	cstructs "github.com/infrashift/openronin/client/structs"
 	"github.com/infrashift/openronin/helper/assert"
 	"github.com/infrashift/openronin/helper/escapingfs"
+	"github.com/infrashift/openronin/helper/logging"
 	"github.com/infrashift/openronin/nomad/structs"
 	tomb "gopkg.in/tomb.v1"
 )
@@ -101,7 +102,7 @@ type AllocDir struct {
 
 	mu sync.RWMutex
 
-	logger hclog.Logger
+	logger *slog.Logger
 }
 
 // AllocDirFS exposes file operations on the alloc dir
@@ -116,8 +117,8 @@ type AllocDirFS interface {
 
 // NewAllocDir initializes the AllocDir struct with allocDir as base path for
 // the allocation directory.
-func NewAllocDir(logger hclog.Logger, clientAllocDir, allocID string) *AllocDir {
-	logger = logger.Named("alloc_dir")
+func NewAllocDir(logger *slog.Logger, clientAllocDir, allocID string) *AllocDir {
+	logger = logging.Named(logger, "alloc_dir")
 	allocDir := filepath.Join(clientAllocDir, allocID)
 	return &AllocDir{
 		clientAllocDir: clientAllocDir,

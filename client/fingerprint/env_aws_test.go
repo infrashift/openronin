@@ -19,7 +19,7 @@ import (
 func TestEnvAWSFingerprint_nonAws(t *testing.T) {
 	ci.Parallel(t)
 
-	f := NewEnvAWSFingerprint(testlog.HCLogger(t))
+	f := NewEnvAWSFingerprint(testlog.Logger(t))
 	f.(*EnvAWSFingerprint).endpoint = "http://127.0.0.1/latest"
 
 	node := &structs.Node{
@@ -39,7 +39,7 @@ func TestEnvAWSFingerprint_aws(t *testing.T) {
 	endpoint, cleanup := startFakeEC2Metadata(t, awsStubs)
 	defer cleanup()
 
-	f := NewEnvAWSFingerprint(testlog.HCLogger(t))
+	f := NewEnvAWSFingerprint(testlog.Logger(t))
 	f.(*EnvAWSFingerprint).endpoint = endpoint
 
 	node := &structs.Node{
@@ -83,7 +83,7 @@ func TestNetworkFingerprint_AWS(t *testing.T) {
 	endpoint, cleanup := startFakeEC2Metadata(t, awsStubs)
 	defer cleanup()
 
-	f := NewEnvAWSFingerprint(testlog.HCLogger(t))
+	f := NewEnvAWSFingerprint(testlog.Logger(t))
 	f.(*EnvAWSFingerprint).endpoint = endpoint
 
 	node := &structs.Node{
@@ -113,7 +113,7 @@ func TestNetworkFingerprint_AWS_network(t *testing.T) {
 	endpoint, cleanup := startFakeEC2Metadata(t, awsStubs)
 	defer cleanup()
 
-	f := NewEnvAWSFingerprint(testlog.HCLogger(t))
+	f := NewEnvAWSFingerprint(testlog.Logger(t))
 	f.(*EnvAWSFingerprint).endpoint = endpoint
 
 	{
@@ -176,7 +176,7 @@ func TestNetworkFingerprint_AWS_NoNetwork(t *testing.T) {
 	endpoint, cleanup := startFakeEC2Metadata(t, noNetworkAWSStubs)
 	defer cleanup()
 
-	f := NewEnvAWSFingerprint(testlog.HCLogger(t))
+	f := NewEnvAWSFingerprint(testlog.Logger(t))
 	f.(*EnvAWSFingerprint).endpoint = endpoint
 
 	node := &structs.Node{
@@ -201,7 +201,7 @@ func TestNetworkFingerprint_AWS_IncompleteImitation(t *testing.T) {
 	endpoint, cleanup := startFakeEC2Metadata(t, incompleteAWSImitationStubs)
 	defer cleanup()
 
-	f := NewEnvAWSFingerprint(testlog.HCLogger(t))
+	f := NewEnvAWSFingerprint(testlog.Logger(t))
 	f.(*EnvAWSFingerprint).endpoint = endpoint
 
 	node := &structs.Node{
@@ -225,7 +225,7 @@ func TestCPUFingerprint_AWS_InstanceFound(t *testing.T) {
 	endpoint, cleanup := startFakeEC2Metadata(t, awsStubs)
 	defer cleanup()
 
-	f := NewEnvAWSFingerprint(testlog.HCLogger(t))
+	f := NewEnvAWSFingerprint(testlog.Logger(t))
 	f.(*EnvAWSFingerprint).endpoint = endpoint
 
 	node := &structs.Node{Attributes: make(map[string]string)}
@@ -247,7 +247,7 @@ func TestCPUFingerprint_AWS_OverrideCompute(t *testing.T) {
 	endpoint, cleanup := startFakeEC2Metadata(t, awsStubs)
 	defer cleanup()
 
-	f := NewEnvAWSFingerprint(testlog.HCLogger(t))
+	f := NewEnvAWSFingerprint(testlog.Logger(t))
 	f.(*EnvAWSFingerprint).endpoint = endpoint
 
 	node := &structs.Node{Attributes: make(map[string]string)}
@@ -271,7 +271,7 @@ func TestCPUFingerprint_AWS_InstanceNotFound(t *testing.T) {
 	endpoint, cleanup := startFakeEC2Metadata(t, unknownInstanceType)
 	defer cleanup()
 
-	f := NewEnvAWSFingerprint(testlog.HCLogger(t))
+	f := NewEnvAWSFingerprint(testlog.Logger(t))
 	f.(*EnvAWSFingerprint).endpoint = endpoint
 
 	node := &structs.Node{Attributes: make(map[string]string)}
@@ -320,7 +320,7 @@ func TestEnvAWSFingerprint_IMDSv2(t *testing.T) {
 	}))
 	defer ts.Close()
 
-	f, ok := NewEnvAWSFingerprint(testlog.HCLogger(t)).(*EnvAWSFingerprint)
+	f, ok := NewEnvAWSFingerprint(testlog.Logger(t)).(*EnvAWSFingerprint)
 	require.True(t, ok)
 	f.endpoint = ts.URL + "/latest"
 

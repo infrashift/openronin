@@ -41,8 +41,9 @@ func TestClientWithRPCs(t testing.T, cb func(c *config.Config), rpcs map[string]
 	}
 	conf.Options[fingerprint.TightenNetworkTimeoutsConfig] = "true"
 
-	logger := testlog.HCLogger(t)
+	logger, logSinks := testlog.LoggerSinks(t)
 	conf.Logger = logger
+	conf.LogSinks = logSinks
 
 	if cb != nil {
 		cb(conf)
@@ -95,7 +96,7 @@ func TestRPCOnlyClient(t testing.T, srvAddr net.Addr, rpcs map[string]interface{
 	var err error
 	conf, cleanup := config.TestClientConfig(t)
 
-	client := &Client{config: conf, logger: testlog.HCLogger(t)}
+	client := &Client{config: conf, logger: testlog.Logger(t)}
 	client.servers = servers.New(client.logger, client.shutdownCh, client)
 
 	client.rpcServer = rpc.NewServer()
@@ -103,7 +104,7 @@ func TestRPCOnlyClient(t testing.T, srvAddr net.Addr, rpcs map[string]interface{
 		client.rpcServer.RegisterName(name, rpc)
 	}
 
-	client.connPool = pool.NewPool(testlog.HCLogger(t), 10*time.Second, 10, nil)
+	client.connPool = pool.NewPool(testlog.Logger(t), 10*time.Second, 10, nil)
 
 	cancelFunc := func() error {
 		ch := make(chan error)

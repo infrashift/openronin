@@ -6,11 +6,11 @@ package allocrunner
 import (
 	"context"
 	"fmt"
+	"log/slog"
 	"maps"
 	"sync"
 	"time"
 
-	log "github.com/hashicorp/go-hclog"
 	multierror "github.com/hashicorp/go-multierror"
 
 	"github.com/infrashift/openronin/client/allocdir"
@@ -28,6 +28,7 @@ import (
 	cstate "github.com/infrashift/openronin/client/state"
 	cstructs "github.com/infrashift/openronin/client/structs"
 	"github.com/infrashift/openronin/client/vaultclient"
+	"github.com/infrashift/openronin/helper/logging"
 	"github.com/infrashift/openronin/helper/pointer"
 	"github.com/infrashift/openronin/nomad/structs"
 	"github.com/infrashift/openronin/plugins/device"
@@ -40,7 +41,7 @@ type allocRunner struct {
 	id string
 
 	// Logger is the logger for the alloc runner.
-	logger log.Logger
+	logger *slog.Logger
 
 	// clientConfig is the client configuration block.
 	clientConfig *config.Config
@@ -222,7 +223,7 @@ func NewAllocRunner(config *config.AllocRunnerConfig) (interfaces.AllocRunner, e
 	}
 
 	// Create the logger based on the allocation ID
-	ar.logger = config.Logger.Named("alloc_runner").With("alloc_id", alloc.ID)
+	ar.logger = logging.Named(config.Logger, "alloc_runner").With("alloc_id", alloc.ID)
 
 	// Create alloc broadcaster
 	ar.allocBroadcaster = cstructs.NewAllocBroadcaster(ar.logger)
@@ -346,7 +347,7 @@ func (ar *allocRunner) Run() {
 func (ar *allocRunner) shouldRun() bool {
 	// Do not run allocs that are terminal
 	if ar.Alloc().TerminalStatus() {
-		ar.logger.Trace("alloc terminal; not running",
+		logging.Trace(ar.logger, "alloc terminal; not running",
 			"desired_status", ar.Alloc().DesiredStatus,
 			"client_status", ar.Alloc().ClientStatus,
 		)
@@ -358,7 +359,7 @@ func (ar *allocRunner) shouldRun() bool {
 	// so check the local state as well.
 	switch clientStatus := ar.AllocState().ClientStatus; clientStatus {
 	case structs.AllocClientStatusComplete, structs.AllocClientStatusFailed, structs.AllocClientStatusLost:
-		ar.logger.Trace("alloc terminal; updating server and not running", "status", clientStatus)
+		logging.Trace(ar.logger, "alloc terminal; updating server and not running", "status", clientStatus)
 		return false
 	}
 
@@ -480,7 +481,7 @@ func (ar *allocRunner) handleTaskStateUpdates() {
 			done = true
 		}
 
-		ar.logger.Trace("handling task state update", "done", done)
+		logging.Trace(ar.logger, "handling task state update", "done", done)
 
 		// Set with the appropriate event if task runners should be
 		// killed.
@@ -900,7 +901,7 @@ func (ar *allocRunner) Update(update *structs.Allocation) {
 				"new_modify_index", update.AllocModifyIndex)
 		}
 	case <-ar.waitCh:
-		ar.logger.Trace("AllocRunner has terminated, skipping alloc update",
+		logging.Trace(ar.logger, "AllocRunner has terminated, skipping alloc update",
 			"modify_index", update.AllocModifyIndex)
 		return
 	default:
@@ -1131,7 +1132,7 @@ func (ar *allocRunner) Shutdown() {
 	ar.shutdownLaunched = true
 
 	go func() {
-		ar.logger.Trace("shutting down")
+		logging.Trace(ar.logger, "shutting down")
 
 		// Shutdown tasks gracefully if they were run
 		wg := sync.WaitGroup{}

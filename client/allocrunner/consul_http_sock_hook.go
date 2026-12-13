@@ -7,15 +7,16 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net"
 	"os"
 	"path/filepath"
 	"sync"
 	"time"
 
-	"github.com/hashicorp/go-hclog"
 	"github.com/infrashift/openronin/client/allocdir"
 	"github.com/infrashift/openronin/client/allocrunner/interfaces"
+	"github.com/infrashift/openronin/helper/logging"
 	"github.com/infrashift/openronin/nomad/structs"
 	"github.com/infrashift/openronin/nomad/structs/config"
 )
@@ -32,7 +33,7 @@ const (
 )
 
 type consulHTTPSockHook struct {
-	logger hclog.Logger
+	logger *slog.Logger
 
 	// lock synchronizes proxy and alloc which may be mutated and read concurrently
 	// via Prerun, Update, and Postrun.
@@ -41,11 +42,11 @@ type consulHTTPSockHook struct {
 	proxy *httpSocketProxy
 }
 
-func newConsulHTTPSocketHook(logger hclog.Logger, alloc *structs.Allocation, allocDir *allocdir.AllocDir, config *config.ConsulConfig) *consulHTTPSockHook {
+func newConsulHTTPSocketHook(logger *slog.Logger, alloc *structs.Allocation, allocDir *allocdir.AllocDir, consulConfig *config.ConsulConfig) *consulHTTPSockHook {
 	return &consulHTTPSockHook{
 		alloc:  alloc,
-		proxy:  newHTTPSocketProxy(logger, allocDir, config),
-		logger: logger.Named(consulHTTPSocketHookName),
+		proxy:  newHTTPSocketProxy(logger, allocDir, consulConfig),
+		logger: logging.Named(logger, consulHTTPSocketHookName),
 	}
 }
 
@@ -110,7 +111,7 @@ func (h *consulHTTPSockHook) Postrun() error {
 }
 
 type httpSocketProxy struct {
-	logger   hclog.Logger
+	logger   *slog.Logger
 	allocDir *allocdir.AllocDir
 	config   *config.ConsulConfig
 
@@ -120,12 +121,12 @@ type httpSocketProxy struct {
 	runOnce bool
 }
 
-func newHTTPSocketProxy(logger hclog.Logger, allocDir *allocdir.AllocDir, config *config.ConsulConfig) *httpSocketProxy {
+func newHTTPSocketProxy(logger *slog.Logger, allocDir *allocdir.AllocDir, consulConfig *config.ConsulConfig) *httpSocketProxy {
 	ctx, cancel := context.WithCancel(context.Background())
 	return &httpSocketProxy{
 		logger:   logger,
 		allocDir: allocDir,
-		config:   config,
+		config:   consulConfig,
 		ctx:      ctx,
 		cancel:   cancel,
 		doneCh:   make(chan struct{}),
@@ -144,10 +145,10 @@ func (p *httpSocketProxy) run(alloc *structs.Allocation) error {
 	// Never restart.
 	select {
 	case <-p.doneCh:
-		p.logger.Trace("consul http socket proxy already shutdown; exiting")
+		logging.Trace(p.logger, "consul http socket proxy already shutdown; exiting")
 		return nil
 	case <-p.ctx.Done():
-		p.logger.Trace("consul http socket proxy already done; exiting")
+		logging.Trace(p.logger, "consul http socket proxy already done; exiting")
 		return nil
 	default:
 	}

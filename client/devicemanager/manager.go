@@ -6,11 +6,12 @@ package devicemanager
 
 import (
 	"context"
+	"log/slog"
 	"sync"
 	"time"
 
-	log "github.com/hashicorp/go-hclog"
 	"github.com/infrashift/openronin/client/pluginmanager"
+	"github.com/infrashift/openronin/helper/logging"
 	"github.com/infrashift/openronin/helper/pluginutils/loader"
 	"github.com/infrashift/openronin/nomad/structs"
 	"github.com/infrashift/openronin/plugins/base"
@@ -37,7 +38,7 @@ type UpdateNodeDevicesFn func(devices []*structs.NodeDeviceResource)
 // Config is used to configure a device manager
 type Config struct {
 	// Logger is the logger used by the device manager
-	Logger log.Logger
+	Logger *slog.Logger
 
 	// Loader is the plugin loader
 	Loader loader.PluginCatalog
@@ -55,7 +56,7 @@ type Config struct {
 // manager is used to manage a set of device plugins
 type manager struct {
 	// logger is the logger used by the device manager
-	logger log.Logger
+	logger *slog.Logger
 
 	// ctx is used to shutdown the device manager
 	ctx    context.Context
@@ -84,7 +85,7 @@ type manager struct {
 func New(c *Config) *manager {
 	ctx, cancel := context.WithCancel(context.Background())
 	return &manager{
-		logger:           c.Logger.Named("device_mgr"),
+		logger:           logging.Named(c.Logger, "device_mgr"),
 		ctx:              ctx,
 		cancel:           cancel,
 		loader:           c.Loader,

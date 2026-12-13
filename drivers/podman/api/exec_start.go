@@ -14,6 +14,7 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/infrashift/openronin/helper/logging"
 	"github.com/infrashift/openronin/plugins/drivers"
 )
 
@@ -45,13 +46,14 @@ type ExecStartRequest struct {
 // This is intended to be run as a goroutine, handling resizing for a container
 // or exec session.
 func (c *API) attachHandleResize(ctx context.Context, resizeChannel <-chan drivers.TerminalSize, sessionId string) {
+	// semscope: allow(NASA-P10-02) The loop ends when ctx ends.
 	for {
 		select {
 		case <-ctx.Done():
-			c.logger.Trace("Resize handler is done")
+			c.logger.Log(ctx, logging.LevelTrace, "Resize handler is done")
 			return
 		case size := <-resizeChannel:
-			c.logger.Trace("Resize terminal", "sessionId", sessionId, "height", size.Height, "width", size.Width)
+			c.logger.Log(ctx, logging.LevelTrace, "Resize terminal", "sessionId", sessionId, "height", size.Height, "width", size.Width)
 			rerr := c.ExecResize(ctx, sessionId, size.Height, size.Width)
 			if rerr != nil {
 				c.logger.Error("Failed to resize TTY", "error", rerr)

@@ -4,10 +4,9 @@
 package nomad
 
 import (
+	"fmt"
 	"strings"
 	"time"
-
-	log "github.com/hashicorp/go-hclog"
 
 	"github.com/hashicorp/raft"
 	"github.com/hashicorp/serf/serf"
@@ -28,6 +27,7 @@ const (
 
 // serfEventHandler is used to handle events from the serf cluster
 func (s *Server) serfEventHandler() {
+	// semscope: allow(NASA-P10-02) The loop ends when the server shuts down.
 	for {
 		select {
 		case e := <-s.eventCh:
@@ -42,7 +42,7 @@ func (s *Server) serfEventHandler() {
 				s.localMemberEvent(e.(serf.MemberEvent))
 			case serf.EventMemberUpdate, serf.EventUser, serf.EventQuery: // Ignore
 			default:
-				s.logger.Warn("unhandled serf event", "event", log.Fmt("%#v", e))
+				s.logger.Warn("unhandled serf event", "event", fmt.Sprintf("%#v", e))
 			}
 
 		case <-s.shutdownCh:

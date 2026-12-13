@@ -47,7 +47,9 @@ func fakeConsulPayload(t *testing.T, filename string) string {
 }
 
 func newConsulFingerPrint(t *testing.T) *ConsulFingerprint {
-	return NewConsulFingerprint(testlog.HCLogger(t)).(*ConsulFingerprint)
+	fp, ok := NewConsulFingerprint(testlog.Logger(t)).(*ConsulFingerprint)
+	require.True(t, ok)
+	return fp
 }
 
 func TestConsulFingerprint_server(t *testing.T) {

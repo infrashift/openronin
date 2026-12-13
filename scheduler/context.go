@@ -4,9 +4,9 @@
 package scheduler
 
 import (
+	"log/slog"
 	"regexp"
 
-	log "github.com/hashicorp/go-hclog"
 	memdb "github.com/hashicorp/go-memdb"
 	"github.com/infrashift/openronin/nomad/structs"
 )
@@ -20,7 +20,7 @@ type Context interface {
 	Plan() *structs.Plan
 
 	// Logger provides a way to log
-	Logger() log.Logger
+	Logger() *slog.Logger
 
 	// Metrics returns the current metrics
 	Metrics() *structs.AllocMetric
@@ -132,13 +132,13 @@ type EvalContext struct {
 	eventsCh    chan<- interface{}
 	state       State
 	plan        *structs.Plan
-	logger      log.Logger
+	logger      *slog.Logger
 	metrics     *structs.AllocMetric
 	eligibility *EvalEligibility
 }
 
 // NewEvalContext constructs a new EvalContext
-func NewEvalContext(eventsCh chan<- interface{}, s State, p *structs.Plan, log log.Logger) *EvalContext {
+func NewEvalContext(eventsCh chan<- interface{}, s State, p *structs.Plan, log *slog.Logger) *EvalContext {
 	ctx := &EvalContext{
 		eventsCh: eventsCh,
 		state:    s,
@@ -157,7 +157,8 @@ func (e *EvalContext) Plan() *structs.Plan {
 	return e.plan
 }
 
-func (e *EvalContext) Logger() log.Logger {
+// Logger returns the logger of the evaluation.
+func (e *EvalContext) Logger() *slog.Logger {
 	return e.logger
 }
 

@@ -20,7 +20,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/hashicorp/go-hclog"
 	"github.com/hashicorp/go-msgpack/codec"
 	"github.com/hashicorp/go-sockaddr"
 	msgpackrpc "github.com/hashicorp/net-rpc-msgpackrpc"
@@ -28,6 +27,7 @@ import (
 	"github.com/hashicorp/yamux"
 	"github.com/infrashift/openronin/ci"
 	cstructs "github.com/infrashift/openronin/client/structs"
+	"github.com/infrashift/openronin/helper/logging"
 	"github.com/infrashift/openronin/helper/pool"
 	"github.com/infrashift/openronin/helper/testlog"
 	"github.com/infrashift/openronin/helper/tlsutil"
@@ -542,7 +542,7 @@ func TestRPC_handleMultiplexV2(t *testing.T) {
 	// Make two streams
 	conf := yamux.DefaultConfig()
 	conf.LogOutput = nil
-	conf.Logger = testlog.Logger(t)
+	conf.Logger = testlog.StdLogger(t)
 	session, err := yamux.Client(p1, conf)
 	require.Nil(err)
 
@@ -1385,7 +1385,7 @@ func newTLSTestHelper(t *testing.T) tlsTestHelper {
 
 	makeServer := func(bootstrapExpect int, verifyServerHostname bool) (*Server, func()) {
 		return TestServer(t, func(c *Config) {
-			c.Logger.SetLevel(hclog.Off)
+			c.Logger = logging.Discard()
 			c.BootstrapExpect = bootstrapExpect
 			c.TLSConfig = &config.TLSConfig{
 				EnableRPC:            true,

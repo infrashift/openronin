@@ -9,11 +9,11 @@ package executor
 
 import (
 	"context"
+	"log/slog"
 	"os"
 	"strings"
 	"time"
 
-	hclog "github.com/hashicorp/go-hclog"
 	cstructs "github.com/infrashift/openronin/client/structs"
 	"github.com/infrashift/openronin/client/taskenv"
 	"github.com/infrashift/openronin/drivers/shared/executor/taskexec"
@@ -140,7 +140,7 @@ type Config struct {
 // task.
 type helperExecutor struct {
 	client *taskexec.Client
-	logger hclog.Logger
+	logger *slog.Logger
 }
 
 // Launch starts the task process of cmd in the helper.

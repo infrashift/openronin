@@ -12,6 +12,7 @@ import (
 	"github.com/infrashift/openronin/client/allocrunner/interfaces"
 	clientconfig "github.com/infrashift/openronin/client/config"
 	"github.com/infrashift/openronin/client/taskenv"
+	"github.com/infrashift/openronin/helper/logging"
 	"github.com/infrashift/openronin/nomad/structs"
 )
 
@@ -83,7 +84,7 @@ func (a *allocHealthSetter) SetHealth(healthy, isDeploy bool, trackerTaskEvents 
 
 // initRunnerHooks initializes the runners hooks.
 func (ar *allocRunner) initRunnerHooks(config *clientconfig.Config) error {
-	hookLogger := ar.logger.Named("runner_hook")
+	hookLogger := logging.Named(ar.logger, "runner_hook")
 
 	// create health setting shim
 	hs := &allocHealthSetter{ar}
@@ -146,12 +147,12 @@ func (ar *allocRunner) initRunnerHooks(config *clientconfig.Config) error {
 
 // prerun is used to run the runners prerun hooks.
 func (ar *allocRunner) prerun() error {
-	if ar.logger.IsTrace() {
+	if logging.IsTrace(ar.logger) {
 		start := time.Now()
-		ar.logger.Trace("running pre-run hooks", "start", start)
+		logging.Trace(ar.logger, "running pre-run hooks", "start", start)
 		defer func() {
 			end := time.Now()
-			ar.logger.Trace("finished pre-run hooks", "end", end, "duration", end.Sub(start))
+			logging.Trace(ar.logger, "finished pre-run hooks", "end", end, "duration", end.Sub(start))
 		}()
 	}
 
@@ -163,18 +164,18 @@ func (ar *allocRunner) prerun() error {
 
 		name := pre.Name()
 		var start time.Time
-		if ar.logger.IsTrace() {
+		if logging.IsTrace(ar.logger) {
 			start = time.Now()
-			ar.logger.Trace("running pre-run hook", "name", name, "start", start)
+			logging.Trace(ar.logger, "running pre-run hook", "name", name, "start", start)
 		}
 
 		if err := pre.Prerun(); err != nil {
 			return fmt.Errorf("pre-run hook %q failed: %v", name, err)
 		}
 
-		if ar.logger.IsTrace() {
+		if logging.IsTrace(ar.logger) {
 			end := time.Now()
-			ar.logger.Trace("finished pre-run hook", "name", name, "end", end, "duration", end.Sub(start))
+			logging.Trace(ar.logger, "finished pre-run hook", "name", name, "end", end, "duration", end.Sub(start))
 		}
 	}
 
@@ -184,12 +185,12 @@ func (ar *allocRunner) prerun() error {
 // update runs the alloc runner update hooks. Update hooks are run
 // asynchronously with all other alloc runner operations.
 func (ar *allocRunner) update(update *structs.Allocation) error {
-	if ar.logger.IsTrace() {
+	if logging.IsTrace(ar.logger) {
 		start := time.Now()
-		ar.logger.Trace("running update hooks", "start", start)
+		logging.Trace(ar.logger, "running update hooks", "start", start)
 		defer func() {
 			end := time.Now()
-			ar.logger.Trace("finished update hooks", "end", end, "duration", end.Sub(start))
+			logging.Trace(ar.logger, "finished update hooks", "end", end, "duration", end.Sub(start))
 		}()
 	}
 
@@ -206,18 +207,18 @@ func (ar *allocRunner) update(update *structs.Allocation) error {
 
 		name := h.Name()
 		var start time.Time
-		if ar.logger.IsTrace() {
+		if logging.IsTrace(ar.logger) {
 			start = time.Now()
-			ar.logger.Trace("running update hook", "name", name, "start", start)
+			logging.Trace(ar.logger, "running update hook", "name", name, "start", start)
 		}
 
 		if err := h.Update(req); err != nil {
 			merr.Errors = append(merr.Errors, fmt.Errorf("update hook %q failed: %v", name, err))
 		}
 
-		if ar.logger.IsTrace() {
+		if logging.IsTrace(ar.logger) {
 			end := time.Now()
-			ar.logger.Trace("finished update hooks", "name", name, "end", end, "duration", end.Sub(start))
+			logging.Trace(ar.logger, "finished update hooks", "name", name, "end", end, "duration", end.Sub(start))
 		}
 	}
 
@@ -226,12 +227,12 @@ func (ar *allocRunner) update(update *structs.Allocation) error {
 
 // postrun is used to run the runners postrun hooks.
 func (ar *allocRunner) postrun() error {
-	if ar.logger.IsTrace() {
+	if logging.IsTrace(ar.logger) {
 		start := time.Now()
-		ar.logger.Trace("running post-run hooks", "start", start)
+		logging.Trace(ar.logger, "running post-run hooks", "start", start)
 		defer func() {
 			end := time.Now()
-			ar.logger.Trace("finished post-run hooks", "end", end, "duration", end.Sub(start))
+			logging.Trace(ar.logger, "finished post-run hooks", "end", end, "duration", end.Sub(start))
 		}()
 	}
 
@@ -243,18 +244,18 @@ func (ar *allocRunner) postrun() error {
 
 		name := post.Name()
 		var start time.Time
-		if ar.logger.IsTrace() {
+		if logging.IsTrace(ar.logger) {
 			start = time.Now()
-			ar.logger.Trace("running post-run hook", "name", name, "start", start)
+			logging.Trace(ar.logger, "running post-run hook", "name", name, "start", start)
 		}
 
 		if err := post.Postrun(); err != nil {
 			return fmt.Errorf("hook %q failed: %v", name, err)
 		}
 
-		if ar.logger.IsTrace() {
+		if logging.IsTrace(ar.logger) {
 			end := time.Now()
-			ar.logger.Trace("finished post-run hooks", "name", name, "end", end, "duration", end.Sub(start))
+			logging.Trace(ar.logger, "finished post-run hooks", "name", name, "end", end, "duration", end.Sub(start))
 		}
 	}
 
@@ -264,12 +265,12 @@ func (ar *allocRunner) postrun() error {
 // destroy is used to run the runners destroy hooks. All hooks are run and
 // errors are returned as a multierror.
 func (ar *allocRunner) destroy() error {
-	if ar.logger.IsTrace() {
+	if logging.IsTrace(ar.logger) {
 		start := time.Now()
-		ar.logger.Trace("running destroy hooks", "start", start)
+		logging.Trace(ar.logger, "running destroy hooks", "start", start)
 		defer func() {
 			end := time.Now()
-			ar.logger.Trace("finished destroy hooks", "end", end, "duration", end.Sub(start))
+			logging.Trace(ar.logger, "finished destroy hooks", "end", end, "duration", end.Sub(start))
 		}()
 	}
 
@@ -282,18 +283,18 @@ func (ar *allocRunner) destroy() error {
 
 		name := h.Name()
 		var start time.Time
-		if ar.logger.IsTrace() {
+		if logging.IsTrace(ar.logger) {
 			start = time.Now()
-			ar.logger.Trace("running destroy hook", "name", name, "start", start)
+			logging.Trace(ar.logger, "running destroy hook", "name", name, "start", start)
 		}
 
 		if err := h.Destroy(); err != nil {
 			merr.Errors = append(merr.Errors, fmt.Errorf("destroy hook %q failed: %v", name, err))
 		}
 
-		if ar.logger.IsTrace() {
+		if logging.IsTrace(ar.logger) {
 			end := time.Now()
-			ar.logger.Trace("finished destroy hooks", "name", name, "end", end, "duration", end.Sub(start))
+			logging.Trace(ar.logger, "finished destroy hooks", "name", name, "end", end, "duration", end.Sub(start))
 		}
 	}
 
@@ -310,16 +311,16 @@ func (ar *allocRunner) preKillHooks() {
 
 		name := pre.Name()
 		var start time.Time
-		if ar.logger.IsTrace() {
+		if logging.IsTrace(ar.logger) {
 			start = time.Now()
-			ar.logger.Trace("running alloc pre shutdown hook", "name", name, "start", start)
+			logging.Trace(ar.logger, "running alloc pre shutdown hook", "name", name, "start", start)
 		}
 
 		pre.PreKill()
 
-		if ar.logger.IsTrace() {
+		if logging.IsTrace(ar.logger) {
 			end := time.Now()
-			ar.logger.Trace("finished alloc pre shutdown hook", "name", name, "end", end, "duration", end.Sub(start))
+			logging.Trace(ar.logger, "finished alloc pre shutdown hook", "name", name, "end", end, "duration", end.Sub(start))
 		}
 	}
 }
@@ -334,16 +335,16 @@ func (ar *allocRunner) shutdownHooks() {
 
 		name := sh.Name()
 		var start time.Time
-		if ar.logger.IsTrace() {
+		if logging.IsTrace(ar.logger) {
 			start = time.Now()
-			ar.logger.Trace("running shutdown hook", "name", name, "start", start)
+			logging.Trace(ar.logger, "running shutdown hook", "name", name, "start", start)
 		}
 
 		sh.Shutdown()
 
-		if ar.logger.IsTrace() {
+		if logging.IsTrace(ar.logger) {
 			end := time.Now()
-			ar.logger.Trace("finished shutdown hooks", "name", name, "end", end, "duration", end.Sub(start))
+			logging.Trace(ar.logger, "finished shutdown hooks", "name", name, "end", end, "duration", end.Sub(start))
 		}
 	}
 }
@@ -357,17 +358,17 @@ func (ar *allocRunner) taskRestartHooks() {
 
 		name := re.Name()
 		var start time.Time
-		if ar.logger.IsTrace() {
+		if logging.IsTrace(ar.logger) {
 			start = time.Now()
-			ar.logger.Trace("running alloc task restart hook",
+			logging.Trace(ar.logger, "running alloc task restart hook",
 				"name", name, "start", start)
 		}
 
 		re.PreTaskRestart()
 
-		if ar.logger.IsTrace() {
+		if logging.IsTrace(ar.logger) {
 			end := time.Now()
-			ar.logger.Trace("finished alloc task restart hook",
+			logging.Trace(ar.logger, "finished alloc task restart hook",
 				"name", name, "end", end, "duration", end.Sub(start))
 		}
 	}

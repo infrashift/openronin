@@ -4,13 +4,15 @@
 package taskexec
 
 import (
+	"context"
+	"log/slog"
 	"os"
 	"strconv"
 	"sync"
 	"time"
 
-	hclog "github.com/hashicorp/go-hclog"
 	"github.com/infrashift/openronin/client/lib/resources"
+	"github.com/infrashift/openronin/helper/logging"
 	"github.com/infrashift/openronin/helper/stats"
 	ps "github.com/mitchellh/go-ps"
 	"github.com/shirou/gopsutil/v3/process"
@@ -28,17 +30,17 @@ var (
 type pidCollector struct {
 	pids    map[int]*resources.PID
 	pidLock sync.RWMutex
-	logger  hclog.Logger
+	logger  *slog.Logger
 }
 
 // allPidGetter is a func which is used by the pid collector to gather
 // stats on
 type allPidGetter func() (resources.PIDs, error)
 
-func newPidCollector(logger hclog.Logger) *pidCollector {
+func newPidCollector(logger *slog.Logger) *pidCollector {
 	return &pidCollector{
 		pids:   make(map[int]*resources.PID),
-		logger: logger.Named("pid_collector"),
+		logger: logging.Named(logger, "pid_collector"),
 	}
 }
 
@@ -125,7 +127,7 @@ func scanPids(parentPid int, allPids []ps.Process) (map[int]*resources.PID, erro
 }
 
 // pidStats returns the resource usage stats per pid
-func (c *pidCollector) pidStats() map[string]*ResourceUsage {
+func (c *pidCollector) pidStats(ctx context.Context) map[string]*ResourceUsage {
 	usage := make(map[string]*ResourceUsage)
 	c.pidLock.RLock()
 	pids := make(map[int]*resources.PID, len(c.pids))
@@ -136,7 +138,7 @@ func (c *pidCollector) pidStats() map[string]*ResourceUsage {
 	for pid, np := range pids {
 		p, err := process.NewProcess(int32(pid))
 		if err != nil {
-			c.logger.Trace("unable to create new process", "pid", pid, "error", err)
+			c.logger.Log(ctx, logging.LevelTrace, "unable to create new process", "pid", pid, "error", err)
 			continue
 		}
 		ms := &MemoryStats{}

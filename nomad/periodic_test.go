@@ -97,7 +97,7 @@ func (t times) Less(i, j int) bool { return t[i].Before(t[j]) }
 // testPeriodicDispatcher returns an enabled PeriodicDispatcher which uses the
 // MockJobEvalDispatcher.
 func testPeriodicDispatcher(t *testing.T) (*PeriodicDispatch, *MockJobEvalDispatcher) {
-	logger := testlog.HCLogger(t)
+	logger := testlog.Logger(t)
 	m := NewMockJobEvalDispatcher()
 	d := NewPeriodicDispatch(logger, m)
 	t.Cleanup(func() { d.SetEnabled(false) })

@@ -4,7 +4,8 @@
 package consul
 
 import (
-	"github.com/hashicorp/go-hclog"
+	"log/slog"
+
 	"github.com/infrashift/openronin/nomad/structs"
 )
 
@@ -15,10 +16,12 @@ import (
 // dependency between themselves and client.Client
 type identitiesClient struct {
 	tokenDeriver TokenDeriverFunc
-	logger       hclog.Logger
+	logger       *slog.Logger
 }
 
-func NewIdentitiesClient(logger hclog.Logger, tokenDeriver TokenDeriverFunc) *identitiesClient {
+// NewIdentitiesClient returns a client that gets Consul service identity
+// tokens with tokenDeriver.
+func NewIdentitiesClient(logger *slog.Logger, tokenDeriver TokenDeriverFunc) *identitiesClient {
 	return &identitiesClient{
 		tokenDeriver: tokenDeriver,
 		logger:       logger,

@@ -6,15 +6,16 @@ package allocrunner
 import (
 	"context"
 	"fmt"
+	"log/slog"
 	"sync"
 	"time"
 
-	"github.com/hashicorp/go-hclog"
 	"github.com/infrashift/openronin/client/allochealth"
 	"github.com/infrashift/openronin/client/allocrunner/interfaces"
 	"github.com/infrashift/openronin/client/serviceregistration"
 	cstructs "github.com/infrashift/openronin/client/structs"
 	"github.com/infrashift/openronin/client/taskenv"
+	"github.com/infrashift/openronin/helper/logging"
 	"github.com/infrashift/openronin/nomad/structs"
 )
 
@@ -75,11 +76,11 @@ type allocHealthWatcherHook struct {
 	// hold hookLock to access.
 	isDeploy bool
 
-	logger hclog.Logger
+	logger *slog.Logger
 }
 
 func newAllocHealthWatcherHook(
-	logger hclog.Logger,
+	logger *slog.Logger,
 	alloc *structs.Allocation,
 	taskEnvBuilderFactory func() *taskenv.Builder,
 	hs healthSetter,
@@ -108,7 +109,7 @@ func newAllocHealthWatcherHook(
 		listener:              listener,
 	}
 
-	h.logger = logger.Named(h.Name())
+	h.logger = logging.Named(logger, h.Name())
 	return h
 }
 
@@ -123,7 +124,7 @@ func (h *allocHealthWatcherHook) Name() string {
 func (h *allocHealthWatcherHook) init() error {
 	// No need to watch health as it's already set
 	if h.healthSetter.HasHealth() {
-		h.logger.Trace("not watching; already has health set")
+		logging.Trace(h.logger, "not watching; already has health set")
 		return nil
 	}
 
@@ -149,7 +150,7 @@ func (h *allocHealthWatcherHook) init() error {
 	ctx := context.Background()
 	ctx, h.cancelFn = context.WithCancel(ctx)
 
-	h.logger.Trace("watching", "deadline", deadline, "checks", useChecks, "min_healthy_time", minHealthyTime)
+	logging.Trace(h.logger, "watching", "deadline", deadline, "checks", useChecks, "min_healthy_time", minHealthyTime)
 	// Create a new tracker, start it, and watch for health results.
 	tracker := allochealth.NewTracker(
 		ctx, h.logger, h.alloc, h.listener, h.taskEnvBuilder, h.consul, minHealthyTime, useChecks,
@@ -240,13 +241,13 @@ func (h *allocHealthWatcherHook) watchHealth(ctx context.Context, deadline time.
 
 	case <-time.After(time.Until(deadline)):
 		// Time is up! Fallthrough to set unhealthy.
-		h.logger.Trace("deadline reached; setting unhealthy", "deadline", deadline)
+		h.logger.Log(ctx, logging.LevelTrace, "deadline reached; setting unhealthy", "deadline", deadline)
 
 	case healthy = <-tracker.HealthyCh():
 		// Health received. Fallthrough to set it.
 	}
 
-	h.logger.Trace("health set", "healthy", healthy)
+	h.logger.Log(ctx, logging.LevelTrace, "health set", "healthy", healthy)
 
 	// If this is an unhealthy deployment emit events for tasks
 	var taskEvents map[string]*structs.TaskEvent

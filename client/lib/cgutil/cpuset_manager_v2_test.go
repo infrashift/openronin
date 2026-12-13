@@ -27,7 +27,7 @@ func TestCpusetManager_V2_AddAlloc(t *testing.T) {
 	testutil.CgroupsCompatibleV2(t)
 	testutil.MinimumCores(t, 2)
 
-	logger := testlog.HCLogger(t)
+	logger := testlog.Logger(t)
 	parent := uuid.Short() + ".scope"
 	create(t, parent)
 	cleanup(t, parent)
@@ -67,7 +67,7 @@ func TestCpusetManager_V2_RemoveAlloc(t *testing.T) {
 	testutil.CgroupsCompatibleV2(t)
 	testutil.MinimumCores(t, 2)
 
-	logger := testlog.HCLogger(t)
+	logger := testlog.Logger(t)
 	parent := uuid.Short() + ".scope"
 	create(t, parent)
 	cleanup(t, parent)

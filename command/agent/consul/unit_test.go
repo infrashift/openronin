@@ -116,7 +116,7 @@ func setupFake(t *testing.T) *testFakeCtx {
 	workload := testWorkload()
 
 	// by default start fake client being out of probation
-	serviceClient := NewServiceClient(agentClient, nsClient, testlog.HCLogger(t), true)
+	serviceClient := NewServiceClient(agentClient, nsClient, testlog.Logger(t), true)
 	serviceClient.deregisterProbationExpiry = time.Now().Add(-1 * time.Minute)
 
 	return &testFakeCtx{

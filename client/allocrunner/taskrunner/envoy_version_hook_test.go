@@ -226,7 +226,7 @@ func TestEnvoyVersionHook_skip(t *testing.T) {
 func TestTaskRunner_EnvoyVersionHook_Prestart_standard(t *testing.T) {
 	ci.Parallel(t)
 
-	logger := testlog.HCLogger(t)
+	logger := testlog.Logger(t)
 
 	// Setup an Allocation
 	alloc := mock.ConnectAlloc()
@@ -266,7 +266,7 @@ func TestTaskRunner_EnvoyVersionHook_Prestart_standard(t *testing.T) {
 func TestTaskRunner_EnvoyVersionHook_Prestart_custom(t *testing.T) {
 	ci.Parallel(t)
 
-	logger := testlog.HCLogger(t)
+	logger := testlog.Logger(t)
 
 	// Setup an Allocation
 	alloc := mock.ConnectAlloc()
@@ -308,7 +308,7 @@ func TestTaskRunner_EnvoyVersionHook_Prestart_custom(t *testing.T) {
 func TestTaskRunner_EnvoyVersionHook_Prestart_skip(t *testing.T) {
 	ci.Parallel(t)
 
-	logger := testlog.HCLogger(t)
+	logger := testlog.Logger(t)
 
 	// Setup an Allocation
 	alloc := mock.ConnectAlloc()
@@ -352,7 +352,7 @@ func TestTaskRunner_EnvoyVersionHook_Prestart_skip(t *testing.T) {
 func TestTaskRunner_EnvoyVersionHook_Prestart_no_fallback(t *testing.T) {
 	ci.Parallel(t)
 
-	logger := testlog.HCLogger(t)
+	logger := testlog.Logger(t)
 
 	// Setup an Allocation
 	alloc := mock.ConnectAlloc()
@@ -387,7 +387,7 @@ func TestTaskRunner_EnvoyVersionHook_Prestart_no_fallback(t *testing.T) {
 func TestTaskRunner_EnvoyVersionHook_Prestart_error(t *testing.T) {
 	ci.Parallel(t)
 
-	logger := testlog.HCLogger(t)
+	logger := testlog.Logger(t)
 
 	// Setup an Allocation
 	alloc := mock.ConnectAlloc()
@@ -423,7 +423,7 @@ func TestTaskRunner_EnvoyVersionHook_Prestart_error(t *testing.T) {
 func TestTaskRunner_EnvoyVersionHook_Prestart_restart(t *testing.T) {
 	ci.Parallel(t)
 
-	logger := testlog.HCLogger(t)
+	logger := testlog.Logger(t)
 
 	// Setup an Allocation
 	alloc := mock.ConnectAlloc()

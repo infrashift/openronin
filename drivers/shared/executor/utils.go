@@ -8,12 +8,13 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"log/slog"
 	"os"
 
-	hclog "github.com/hashicorp/go-hclog"
 	"github.com/infrashift/openronin/client/lib/helperproc"
 	"github.com/infrashift/openronin/drivers/shared/executor/taskexec"
 	"github.com/infrashift/openronin/helper/assert"
+	"github.com/infrashift/openronin/helper/logging"
 	"github.com/infrashift/openronin/helper/stats"
 )
 
@@ -39,7 +40,7 @@ type State struct {
 type Helper struct {
 	proc   *helperproc.Process
 	socket string
-	logger hclog.Logger
+	logger *slog.Logger
 }
 
 // State returns the state that identifies the helper.
@@ -63,9 +64,9 @@ func (h *Helper) Kill() {
 
 // CreateExecutor starts an executor helper for a task, and returns the
 // executor and the helper.
-func CreateExecutor(logger hclog.Logger, executorConfig *Config) (Executor, *Helper, error) {
+func CreateExecutor(logger *slog.Logger, executorConfig *Config) (Executor, *Helper, error) {
 	assert.That(executorConfig != nil, "CreateExecutor needs a configuration")
-	logger = logger.Named("executor")
+	logger = logging.Named(logger, "executor")
 	executorConfig.CPUTotalTicks = stats.CpuTotalTicks()
 	socket, err := socketName()
 	if err != nil {
@@ -90,11 +91,11 @@ func CreateExecutor(logger hclog.Logger, executorConfig *Config) (Executor, *Hel
 // ReattachToExecutor finds the executor helper of a task again, for example
 // after an agent restart. It returns an error if the process st.Pid is not
 // that helper.
-func ReattachToExecutor(st *State, logger hclog.Logger) (Executor, *Helper, error) {
+func ReattachToExecutor(st *State, logger *slog.Logger) (Executor, *Helper, error) {
 	if st == nil || st.Socket == "" {
 		return nil, nil, errors.New("the executor state is not complete")
 	}
-	logger = logger.Named("executor")
+	logger = logging.Named(logger, "executor")
 	proc, err := helperproc.Reattach(helperproc.State{Pid: st.Pid, StartTime: st.StartTime}, taskexec.Name, logger)
 	if err != nil {
 		return nil, nil, err
@@ -104,7 +105,7 @@ func ReattachToExecutor(st *State, logger hclog.Logger) (Executor, *Helper, erro
 }
 
 // newHelperExecutor returns an executor that calls the helper h.
-func newHelperExecutor(h *Helper, logger hclog.Logger) Executor {
+func newHelperExecutor(h *Helper, logger *slog.Logger) Executor {
 	return &helperExecutor{client: taskexec.NewClient(h.socket, h.proc.State().Pid), logger: logger}
 }
 

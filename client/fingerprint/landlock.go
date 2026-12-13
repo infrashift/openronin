@@ -5,9 +5,11 @@ package fingerprint
 
 import (
 	"fmt"
+	"log/slog"
 
-	"github.com/hashicorp/go-hclog"
 	"github.com/shoenig/go-landlock"
+
+	"github.com/infrashift/openronin/helper/logging"
 )
 
 const (
@@ -17,13 +19,15 @@ const (
 // LandlockFingerprint is used to fingerprint the kernel landlock feature.
 type LandlockFingerprint struct {
 	StaticFingerprinter
-	logger   hclog.Logger
+	logger   *slog.Logger
 	detector func() (int, error)
 }
 
-func NewLandlockFingerprint(logger hclog.Logger) Fingerprint {
+// NewLandlockFingerprint returns the fingerprint of the Landlock version of
+// the kernel.
+func NewLandlockFingerprint(logger *slog.Logger) Fingerprint {
 	return &LandlockFingerprint{
-		logger:   logger.Named("landlock"),
+		logger:   logging.Named(logger, "landlock"),
 		detector: landlock.Detect,
 	}
 }

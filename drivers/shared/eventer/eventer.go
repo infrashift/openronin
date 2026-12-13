@@ -5,11 +5,12 @@ package eventer
 
 import (
 	"context"
+	"log/slog"
 	"sync"
 	"time"
 
-	hclog "github.com/hashicorp/go-hclog"
 	"github.com/infrashift/openronin/helper"
+	"github.com/infrashift/openronin/helper/logging"
 	"github.com/infrashift/openronin/plugins/drivers"
 )
 
@@ -41,19 +42,19 @@ type Eventer struct {
 	// ctx to allow control of event loop shutdown
 	ctx context.Context
 
-	logger hclog.Logger
+	logger *slog.Logger
 }
 
 type eventConsumer struct {
 	timeout time.Duration
 	ctx     context.Context
 	ch      chan *drivers.TaskEvent
-	logger  hclog.Logger
+	logger  *slog.Logger
 }
 
 // NewEventer returns an Eventer with a running event loop that can be stopped
 // by closing the given stop channel
-func NewEventer(ctx context.Context, logger hclog.Logger) *Eventer {
+func NewEventer(ctx context.Context, logger *slog.Logger) *Eventer {
 	e := &Eventer{
 		events: make(chan *drivers.TaskEvent),
 		ctx:    ctx,
@@ -69,12 +70,13 @@ func (e *Eventer) eventLoop() {
 	timer, stop := helper.NewSafeTimer(ConsumerGCInterval)
 	defer stop()
 
+	// semscope: allow(NASA-P10-02) The loop ends when the eventer context ends.
 	for {
 		timer.Reset(ConsumerGCInterval)
 
 		select {
 		case <-e.ctx.Done():
-			e.logger.Trace("task event loop shutdown")
+			logging.Trace(e.logger, "task event loop shutdown")
 			return
 		case event := <-e.events:
 			e.iterateConsumers(event)
@@ -157,8 +159,8 @@ func (e *Eventer) EmitEvent(event *drivers.TaskEvent) error {
 	case <-e.ctx.Done():
 		return e.ctx.Err()
 	case e.events <- event:
-		if e.logger.IsTrace() {
-			e.logger.Trace("emitting event", "event", event)
+		if logging.IsTrace(e.logger) {
+			logging.Trace(e.logger, "emitting event", "event", event)
 		}
 	}
 	return nil

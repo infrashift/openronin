@@ -23,7 +23,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/hashicorp/go-hclog"
 	"github.com/infrashift/openronin/ci"
 	"github.com/infrashift/openronin/client/taskenv"
 	ctestutil "github.com/infrashift/openronin/client/testutil"
@@ -72,12 +71,7 @@ func podmanDriverHarness(t *testing.T, cfg map[string]interface{}) *dtestutil.Dr
 	// The harness makes a cgroup for each task, and the tests use rootful
 	// Podman. Both need root.
 	ctestutil.RequireRoot(t)
-	logger := testlog.HCLogger(t)
-	if testing.Verbose() {
-		logger.SetLevel(hclog.Trace)
-	} else {
-		logger.SetLevel(hclog.Info)
-	}
+	logger := testlog.Logger(t)
 
 	baseConfig := base.Config{}
 	pluginConfig := PluginConfig{}
@@ -94,7 +88,8 @@ func podmanDriverHarness(t *testing.T, cfg map[string]interface{}) *dtestutil.Dr
 		t.Error("Unable to encode plugin config", err)
 	}
 
-	d := NewPodmanDriver(logger).(*Driver)
+	d, ok := NewPodmanDriver(t.Context(), logger).(*Driver)
+	must.True(t, ok)
 	must.NoError(t, d.SetConfig(&baseConfig))
 	d.buildFingerprint()
 	d.config.Volumes.Enabled = true

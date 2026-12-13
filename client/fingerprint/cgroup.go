@@ -4,10 +4,11 @@
 package fingerprint
 
 import (
+	"log/slog"
 	"time"
 
-	"github.com/hashicorp/go-hclog"
 	"github.com/infrashift/openronin/client/lib/cgutil"
+	"github.com/infrashift/openronin/helper/logging"
 )
 
 const (
@@ -20,7 +21,7 @@ const (
 )
 
 type CGroupFingerprint struct {
-	logger             hclog.Logger
+	logger             *slog.Logger
 	lastState          string
 	mountPointDetector MountPointDetector
 	versionDetector    CgroupVersionDetector
@@ -68,9 +69,9 @@ func (*DefaultCgroupVersionDetector) CgroupVersion() string {
 }
 
 // NewCGroupFingerprint returns a new cgroup fingerprinter
-func NewCGroupFingerprint(logger hclog.Logger) Fingerprint {
+func NewCGroupFingerprint(logger *slog.Logger) Fingerprint {
 	return &CGroupFingerprint{
-		logger:             logger.Named("cgroup"),
+		logger:             logging.Named(logger, "cgroup"),
 		lastState:          cgroupUnavailable,
 		mountPointDetector: new(DefaultMountPointDetector),
 		versionDetector:    new(DefaultCgroupVersionDetector),

@@ -42,7 +42,7 @@ func TestSIDSHook_recoverToken(t *testing.T) {
 			Name: taskName,
 			Kind: taskKind,
 		},
-		logger: testlog.HCLogger(t),
+		logger: testlog.Logger(t),
 	})
 
 	expected := uuid.Generate()
@@ -66,7 +66,7 @@ func TestSIDSHook_recoverToken_empty(t *testing.T) {
 			Name: taskName,
 			Kind: taskKind,
 		},
-		logger: testlog.HCLogger(t),
+		logger: testlog.Logger(t),
 	})
 
 	token, err := h.recoverToken(secrets)
@@ -96,7 +96,7 @@ func TestSIDSHook_recoverToken_unReadable(t *testing.T) {
 			Name: taskName,
 			Kind: taskKind,
 		},
-		logger: testlog.HCLogger(t),
+		logger: testlog.Logger(t),
 	})
 
 	_, err = h.recoverToken(secrets)
@@ -165,7 +165,7 @@ func TestSIDSHook_deriveSIToken(t *testing.T) {
 			Name: taskName,
 			Kind: taskKind,
 		},
-		logger:     testlog.HCLogger(t),
+		logger:     testlog.Logger(t),
 		sidsClient: consulapi.NewMockServiceIdentitiesClient(),
 	})
 
@@ -193,7 +193,7 @@ func TestSIDSHook_deriveSIToken_timeout(t *testing.T) {
 			Name: taskName,
 			Kind: taskKind,
 		},
-		logger:     testlog.HCLogger(t),
+		logger:     testlog.Logger(t),
 		sidsClient: siClient,
 	})
 

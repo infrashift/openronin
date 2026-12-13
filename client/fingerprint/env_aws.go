@@ -5,13 +5,13 @@ package fingerprint
 
 import (
 	"fmt"
+	"log/slog"
 	"os"
 	"regexp"
 	"strings"
 	"time"
 
-	log "github.com/hashicorp/go-hclog"
-
+	"github.com/infrashift/openronin/helper/logging"
 	"github.com/infrashift/openronin/helper/stats"
 	"github.com/infrashift/openronin/nomad/structs"
 )
@@ -50,13 +50,13 @@ type EnvAWSFingerprint struct {
 	// endpoint is the URL of the EC2 metadata service, up to "/latest"
 	endpoint string
 
-	logger log.Logger
+	logger *slog.Logger
 }
 
 // NewEnvAWSFingerprint is used to create a fingerprint from AWS metadata
-func NewEnvAWSFingerprint(logger log.Logger) Fingerprint {
+func NewEnvAWSFingerprint(logger *slog.Logger) Fingerprint {
 	f := &EnvAWSFingerprint{
-		logger:   logger.Named("env_aws"),
+		logger:   logging.Named(logger, "env_aws"),
 		endpoint: strings.TrimSuffix(os.Getenv("AWS_ENV_URL"), "/meta-data/"),
 	}
 	return f
@@ -146,7 +146,7 @@ func (f *EnvAWSFingerprint) Fingerprint(request *FingerprintRequest, response *F
 	if specs := f.lookupCPU(ec2meta); specs != nil {
 		response.AddAttribute("cpu.frequency", fmt.Sprintf("%d", specs.MHz))
 		response.AddAttribute("cpu.numcores", fmt.Sprintf("%d", specs.Cores))
-		f.logger.Debug("lookup ec2 cpu", "cores", specs.Cores, "ghz", log.Fmt("%.1f", specs.GHz()))
+		f.logger.Debug("lookup ec2 cpu", "cores", specs.Cores, "ghz", fmt.Sprintf("%.1f", specs.GHz()))
 
 		if ticks := specs.Ticks(); request.Config.CpuCompute <= 0 {
 			response.AddAttribute("cpu.totalcompute", fmt.Sprintf("%d", ticks))

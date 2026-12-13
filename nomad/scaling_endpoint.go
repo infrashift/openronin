@@ -4,14 +4,15 @@
 package nomad
 
 import (
+	"log/slog"
 	"strings"
 	"time"
 
-	"github.com/hashicorp/go-hclog"
 	"github.com/hashicorp/go-memdb"
 	"github.com/hashicorp/go-metrics"
 
 	"github.com/infrashift/openronin/acl"
+	"github.com/infrashift/openronin/helper/logging"
 	"github.com/infrashift/openronin/nomad/state"
 	"github.com/infrashift/openronin/nomad/structs"
 )
@@ -20,11 +21,11 @@ import (
 type Scaling struct {
 	srv    *Server
 	ctx    *RPCContext
-	logger hclog.Logger
+	logger *slog.Logger
 }
 
 func NewScalingEndpoint(srv *Server, ctx *RPCContext) *Scaling {
-	return &Scaling{srv: srv, ctx: ctx, logger: srv.logger.Named("scaling")}
+	return &Scaling{srv: srv, ctx: ctx, logger: logging.Named(srv.logger, "scaling")}
 }
 
 // ListPolicies is used to list the policies

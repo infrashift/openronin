@@ -5,11 +5,12 @@ package nomad
 
 import (
 	"fmt"
+	"log/slog"
 	"time"
 
-	"github.com/hashicorp/go-hclog"
 	"github.com/hashicorp/go-metrics"
 
+	"github.com/infrashift/openronin/helper/logging"
 	"github.com/infrashift/openronin/nomad/structs"
 )
 
@@ -17,11 +18,11 @@ import (
 type Plan struct {
 	srv    *Server
 	ctx    *RPCContext
-	logger hclog.Logger
+	logger *slog.Logger
 }
 
 func NewPlanEndpoint(srv *Server, ctx *RPCContext) *Plan {
-	return &Plan{srv: srv, ctx: ctx, logger: srv.logger.Named("plan")}
+	return &Plan{srv: srv, ctx: ctx, logger: logging.Named(srv.logger, "plan")}
 }
 
 // Submit is used to submit a plan to the leader

@@ -7,12 +7,12 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"slices"
 	"strings"
 	"sync"
 	"time"
 
-	log "github.com/hashicorp/go-hclog"
 	metrics "github.com/hashicorp/go-metrics"
 	multierror "github.com/hashicorp/go-multierror"
 	"github.com/hashicorp/hcl/v2/hcldec"
@@ -33,6 +33,7 @@ import (
 	"github.com/infrashift/openronin/client/taskenv"
 	"github.com/infrashift/openronin/client/vaultclient"
 	"github.com/infrashift/openronin/helper"
+	"github.com/infrashift/openronin/helper/logging"
 	"github.com/infrashift/openronin/helper/pluginutils/hclspecutils"
 	"github.com/infrashift/openronin/helper/pluginutils/hclutils"
 	"github.com/infrashift/openronin/helper/uuid"
@@ -129,7 +130,7 @@ type TaskRunner struct {
 	shutdownDelayCancelFn context.CancelFunc
 
 	// Logger is the logger for the task runner.
-	logger log.Logger
+	logger *slog.Logger
 
 	// triggerUpdateCh is ticked whenever update hooks need to be run and
 	// must be created with cap=1 to signal a pending update and prevent
@@ -260,7 +261,7 @@ type Config struct {
 	ClientConfig *config.Config
 	Task         *structs.Task
 	TaskDir      *allocdir.TaskDir
-	Logger       log.Logger
+	Logger       *slog.Logger
 
 	// Consul is the client to use for managing Consul service registrations
 	Consul serviceregistration.Handler
@@ -376,7 +377,7 @@ func NewTaskRunner(config *Config) (*TaskRunner, error) {
 	}
 
 	// Create the logger based on the allocation ID
-	tr.logger = config.Logger.Named("task_runner").With("task", config.Task.Name)
+	tr.logger = logging.Named(config.Logger, "task_runner").With("task", config.Task.Name)
 
 	// Pull out the task's resources
 	ares := tr.alloc.AllocatedResources
@@ -643,11 +644,11 @@ MAIN:
 		select {
 		case <-timer.C:
 		case <-tr.killCtx.Done():
-			tr.logger.Trace("task killed between restarts", "delay", restartDelay)
+			logging.Trace(tr.logger, "task killed between restarts", "delay", restartDelay)
 			break MAIN
 		case <-tr.shutdownCtx.Done():
 			// TaskRunner was told to exit immediately
-			tr.logger.Trace("gracefully shutting down during restart delay")
+			logging.Trace(tr.logger, "gracefully shutting down during restart delay")
 			return
 		}
 	}
@@ -826,7 +827,7 @@ func (tr *TaskRunner) runDriver() error {
 
 	taskConfig := tr.buildTaskConfig()
 	if tr.cpusetCgroupPathGetter != nil {
-		tr.logger.Trace("waiting for cgroup to exist for", "allocID", tr.allocID, "task", tr.task)
+		logging.Trace(tr.logger, "waiting for cgroup to exist for", "allocID", tr.allocID, "task", tr.task)
 		cpusetCgroupPath, err := tr.cpusetCgroupPathGetter(tr.killCtx)
 		if err != nil {
 			return err
@@ -846,9 +847,9 @@ func (tr *TaskRunner) runDriver() error {
 		for k, err := range errs {
 			keys = append(keys, k)
 
-			if tr.logger.IsTrace() {
+			if logging.IsTrace(tr.logger) {
 				// Verbosely log every diagnostic for debugging
-				tr.logger.Trace("error building environment variables", "key", k, "error", err)
+				logging.Trace(tr.logger, "error building environment variables", "key", k, "error", err)
 			}
 		}
 
@@ -1184,7 +1185,7 @@ func (tr *TaskRunner) Restore() error {
 			return nil
 		}
 
-		tr.logger.Trace("failed to reattach to task; will not run until server is contacted")
+		logging.Trace(tr.logger, "failed to reattach to task; will not run until server is contacted")
 		tr.waitOnServers = true
 
 		ev := structs.NewTaskEvent(structs.TaskRestoreFailed).
@@ -1239,7 +1240,7 @@ func (tr *TaskRunner) UpdateState(state string, event *structs.TaskEvent) {
 	tr.stateLock.Lock()
 	defer tr.stateLock.Unlock()
 
-	tr.logger.Trace("setting task state", "state", state)
+	logging.Trace(tr.logger, "setting task state", "state", state)
 
 	if event != nil {
 		// Append the event
@@ -1255,7 +1256,7 @@ func (tr *TaskRunner) UpdateState(state string, event *structs.TaskEvent) {
 
 	// Store task handle for remote tasks
 	if tr.driverCapabilities != nil && tr.driverCapabilities.RemoteTasks {
-		tr.logger.Trace("storing remote task handle state")
+		logging.Trace(tr.logger, "storing remote task handle state")
 		tr.localState.TaskHandle.Store(tr.state)
 	}
 
@@ -1419,7 +1420,7 @@ func (tr *TaskRunner) triggerUpdateHooks() {
 // Shutdown TaskRunner gracefully without affecting the state of the task.
 // Shutdown blocks until the main Run loop exits.
 func (tr *TaskRunner) Shutdown() {
-	tr.logger.Trace("shutting down")
+	logging.Trace(tr.logger, "shutting down")
 	tr.shutdownCtxCancel()
 
 	<-tr.WaitCh()

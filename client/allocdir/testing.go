@@ -4,23 +4,25 @@
 package allocdir
 
 import (
+	"log/slog"
 	"os"
 
-	hclog "github.com/hashicorp/go-hclog"
 	testing "github.com/mitchellh/go-testing-interface"
 )
 
 // TestAllocDir returns a built alloc dir in a temporary directory and cleanup
 // func.
-func TestAllocDir(t testing.T, l hclog.Logger, prefix, id string) (*AllocDir, func()) {
+//
+// semscope: allow(NASA-P10-09) A test helper returns the function that removes what it made.
+func TestAllocDir(t testing.T, l *slog.Logger, prefix, id string) (allocDir *AllocDir, cleanup func()) {
 	dir, err := os.MkdirTemp("", prefix)
 	if err != nil {
 		t.Fatalf("Couldn't create temp dir: %v", err)
 	}
 
-	allocDir := NewAllocDir(l, dir, id)
+	allocDir = NewAllocDir(l, dir, id)
 
-	cleanup := func() {
+	cleanup = func() {
 		if err := os.RemoveAll(dir); err != nil {
 			t.Logf("error cleaning up alloc dir %q: %v", prefix, err)
 		}

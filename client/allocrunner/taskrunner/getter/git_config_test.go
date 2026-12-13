@@ -59,7 +59,7 @@ func TestSandbox_Get_gitHomeConfig(t *testing.T) {
 	runGit(t, repo, "add", "hello.txt")
 	runGit(t, repo, "commit", "--quiet", "-m", "first")
 
-	sbox := New(artifactConfig(30*time.Second), testlog.HCLogger(t))
+	sbox := New(artifactConfig(30*time.Second), testlog.Logger(t))
 	artifact := &structs.TaskArtifact{
 		GetterSource: "git::file://" + repo,
 		RelativeDest: "local/repo",

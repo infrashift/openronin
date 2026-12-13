@@ -29,7 +29,7 @@ func TestTaskRunner_DispatchHook_NoPayload(t *testing.T) {
 
 	require := require.New(t)
 	ctx := context.Background()
-	logger := testlog.HCLogger(t)
+	logger := testlog.Logger(t)
 
 	// Default mock alloc/job is not a dispatch job
 	alloc := mock.BatchAlloc()
@@ -65,7 +65,7 @@ func TestTaskRunner_DispatchHook_Ok(t *testing.T) {
 
 	require := require.New(t)
 	ctx := context.Background()
-	logger := testlog.HCLogger(t)
+	logger := testlog.Logger(t)
 
 	// Default mock alloc/job is not a dispatch job; update it
 	alloc := mock.BatchAlloc()
@@ -109,7 +109,7 @@ func TestTaskRunner_DispatchHook_Error(t *testing.T) {
 
 	require := require.New(t)
 	ctx := context.Background()
-	logger := testlog.HCLogger(t)
+	logger := testlog.Logger(t)
 
 	// Default mock alloc/job is not a dispatch job; update it
 	alloc := mock.BatchAlloc()

@@ -7,13 +7,13 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"sort"
 	"strings"
 	"time"
 
 	"github.com/golang/snappy"
-	"github.com/hashicorp/go-hclog"
 	"github.com/hashicorp/go-memdb"
 	"github.com/hashicorp/go-metrics"
 	"github.com/hashicorp/go-multierror"
@@ -21,6 +21,7 @@ import (
 	"github.com/infrashift/openronin/acl"
 	"github.com/infrashift/openronin/helper"
 	"github.com/infrashift/openronin/helper/assert"
+	"github.com/infrashift/openronin/helper/logging"
 	"github.com/infrashift/openronin/helper/pointer"
 	"github.com/infrashift/openronin/helper/uuid"
 	"github.com/infrashift/openronin/nomad/state"
@@ -55,7 +56,7 @@ var (
 type Job struct {
 	srv    *Server
 	ctx    *RPCContext
-	logger hclog.Logger
+	logger *slog.Logger
 
 	// builtin admission controllers
 	mutators   []jobMutator
@@ -67,7 +68,7 @@ func NewJobEndpoints(s *Server, ctx *RPCContext) *Job {
 	return &Job{
 		srv:    s,
 		ctx:    ctx,
-		logger: s.logger.Named("job"),
+		logger: logging.Named(s.logger, "job"),
 		mutators: []jobMutator{
 			&jobCanonicalizer{srv: s},
 			jobConnectHook{},

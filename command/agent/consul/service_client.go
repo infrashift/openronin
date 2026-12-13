@@ -6,6 +6,7 @@ package consul
 import (
 	"context"
 	"fmt"
+	"log/slog"
 	"maps"
 	"net"
 	"net/url"
@@ -19,12 +20,12 @@ import (
 	"time"
 
 	"github.com/hashicorp/consul/api"
-	"github.com/hashicorp/go-hclog"
 	"github.com/hashicorp/go-metrics"
 	"github.com/hashicorp/go-set"
 	"github.com/infrashift/openronin/client/serviceregistration"
 	"github.com/infrashift/openronin/helper"
 	"github.com/infrashift/openronin/helper/envoy"
+	"github.com/infrashift/openronin/helper/logging"
 	"github.com/infrashift/openronin/nomad/structs"
 )
 
@@ -242,7 +243,7 @@ func maybeTweakTaggedAddresses(wanted *api.AgentServiceRegistration, existing *a
 // critical fields are not deeply equal, they considered different.
 func (s *ServiceClient) different(wanted *api.AgentServiceRegistration, existing *api.AgentService, sidecar *api.AgentService) bool {
 	trace := func(field string, left, right any) {
-		s.logger.Trace("registrations different", "id", wanted.ID,
+		logging.Trace(s.logger, "registrations different", "id", wanted.ID,
 			"field", field, "wanted", fmt.Sprintf("%#v", left), "existing", fmt.Sprintf("%#v", right),
 		)
 	}
@@ -420,7 +421,7 @@ type ServiceClient struct {
 	agentAPI         AgentAPI
 	namespacesClient *NamespacesClient
 
-	logger           hclog.Logger
+	logger           *slog.Logger
 	retryInterval    time.Duration
 	maxRetryInterval time.Duration
 	periodicInterval time.Duration
@@ -502,8 +503,8 @@ func (csg *checkStatusGetter) Get() (map[string]string, error) {
 // Client, logger and takes whether the client is being used by a Nomad Client agent.
 // When being used by a Nomad client, this Consul client reconciles all services and
 // checks created by Nomad on behalf of running tasks.
-func NewServiceClient(agentAPI AgentAPI, namespacesClient *NamespacesClient, logger hclog.Logger, isNomadClient bool) *ServiceClient {
-	logger = logger.ResetNamed("consul.sync")
+func NewServiceClient(agentAPI AgentAPI, namespacesClient *NamespacesClient, logger *slog.Logger, isNomadClient bool) *ServiceClient {
+	logger = logging.ResetNamed(logger, "consul.sync")
 	return &ServiceClient{
 		agentAPI:                       agentAPI,
 		namespacesClient:               namespacesClient,
@@ -598,7 +599,7 @@ INIT:
 			c.merge(ops)
 		}
 	}
-	c.logger.Trace("able to contact Consul")
+	logging.Trace(c.logger, "able to contact Consul")
 
 	// Block until contact with Consul has been established
 	// Start checkWatcher
@@ -687,7 +688,7 @@ INIT:
 
 // commit operations unless already shutting down.
 func (c *ServiceClient) commit(ops *operations) {
-	c.logger.Trace("commit sync operations", "ops", ops)
+	logging.Trace(c.logger, "commit sync operations", "ops", ops)
 
 	// Ignore empty operations - ideally callers will optimize out syncs with
 	// nothing to do, but be defensive anyway. Sending an empty ops on the chan
@@ -738,7 +739,7 @@ func (c *ServiceClient) merge(ops *operations) {
 
 // sync enqueued operations.
 func (c *ServiceClient) sync(reason syncReason) error {
-	c.logger.Trace("execute sync", "reason", reason)
+	logging.Trace(c.logger, "execute sync", "reason", reason)
 
 	sreg, creg, sdereg, cdereg := 0, 0, 0, 0
 	var err error
@@ -829,7 +830,7 @@ func (c *ServiceClient) sync(reason syncReason) error {
 		sidecarInConsul := getNomadSidecar(id, servicesInConsul)
 
 		if !exists || c.agentServiceUpdateRequired(reason, serviceInNomad, serviceInConsul, sidecarInConsul) {
-			c.logger.Trace("must register service", "id", id, "exists", exists, "reason", reason)
+			logging.Trace(c.logger, "must register service", "id", id, "exists", exists, "reason", reason)
 			if err = c.agentAPI.ServiceRegister(serviceInNomad); err != nil {
 				metrics.IncrCounter([]string{"client", "consul", "sync_failure"}, 1)
 				return err

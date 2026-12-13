@@ -5,10 +5,11 @@ package allocdir
 
 import (
 	"fmt"
+	"log/slog"
 	"os"
 	"path/filepath"
 
-	hclog "github.com/hashicorp/go-hclog"
+	"github.com/infrashift/openronin/helper/logging"
 )
 
 // TaskDir contains all of the paths relevant to a task. All paths are on the
@@ -49,17 +50,17 @@ type TaskDir struct {
 	// client.alloc_dir recursively.
 	skip map[string]struct{}
 
-	logger hclog.Logger
+	logger *slog.Logger
 }
 
 // newTaskDir creates a TaskDir struct with paths set. Call Build() to
 // create paths on disk.
 //
 // Call AllocDir.NewTaskDir to create new TaskDirs
-func newTaskDir(logger hclog.Logger, clientAllocDir, allocDir, taskName string) *TaskDir {
+func newTaskDir(logger *slog.Logger, clientAllocDir, allocDir, taskName string) *TaskDir {
 	taskDir := filepath.Join(allocDir, taskName)
 
-	logger = logger.Named("task_dir").With("task_name", taskName)
+	logger = logging.Named(logger, "task_dir").With("task_name", taskName)
 
 	// skip embedding client.alloc_dir in chroots
 	skip := map[string]struct{}{clientAllocDir: {}}

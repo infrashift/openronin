@@ -7,16 +7,17 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"slices"
 	"strings"
 	"sync"
 	"time"
 
 	"github.com/hashicorp/consul/api"
-	"github.com/hashicorp/go-hclog"
 	"github.com/hashicorp/go-metrics"
 	"github.com/infrashift/openronin/command/agent/consul"
 	"github.com/infrashift/openronin/helper"
+	"github.com/infrashift/openronin/helper/logging"
 	"github.com/infrashift/openronin/nomad/structs"
 	"golang.org/x/sync/errgroup"
 	"golang.org/x/time/rate"
@@ -159,10 +160,12 @@ type consulACLsAPI struct {
 	stopC chan struct{}
 
 	// logger is used to log messages
-	logger hclog.Logger
+	logger *slog.Logger
 }
 
-func NewConsulACLsAPI(aclClient consul.ACLsAPI, logger hclog.Logger, purgeFunc PurgeSITokenAccessorFunc) *consulACLsAPI {
+// NewConsulACLsAPI returns the Consul ACL API of the server. purgeFunc
+// removes service identity token accessors. A nil purgeFunc does nothing.
+func NewConsulACLsAPI(aclClient consul.ACLsAPI, logger *slog.Logger, purgeFunc PurgeSITokenAccessorFunc) *consulACLsAPI {
 	if purgeFunc == nil {
 		purgeFunc = func([]*structs.SITokenAccessor) error { return nil }
 	}
@@ -172,7 +175,7 @@ func NewConsulACLsAPI(aclClient consul.ACLsAPI, logger hclog.Logger, purgeFunc P
 		limiter:   rate.NewLimiter(siTokenRequestRateLimit, int(siTokenRequestRateLimit)),
 		stopC:     make(chan struct{}),
 		purgeFunc: purgeFunc,
-		logger:    logger.Named("consul_acl"),
+		logger:    logging.Named(logger, "consul_acl"),
 	}
 
 	go c.bgRetryRevokeDaemon()
@@ -412,7 +415,7 @@ func (c *consulACLsAPI) parallelRevoke(ctx context.Context, accessors []*structs
 }
 
 func (c *consulACLsAPI) singleRevoke(ctx context.Context, accessor *structs.SITokenAccessor) error {
-	c.logger.Trace("revoke SI token", "task", accessor.TaskName, "alloc_id", accessor.AllocID, "node_id", accessor.NodeID)
+	c.logger.Log(ctx, logging.LevelTrace, "revoke SI token", "task", accessor.TaskName, "alloc_id", accessor.AllocID, "node_id", accessor.NodeID)
 
 	// Ensure we are under our rate limit.
 	if err := c.limiter.Wait(ctx); err != nil {
@@ -529,7 +532,7 @@ type consulConfigsAPI struct {
 	limiter *rate.Limiter
 
 	// logger is used to log messages
-	logger hclog.Logger
+	logger *slog.Logger
 
 	// lock protects the stopped flag, which prevents use of the consul configs API
 	// client after shutdown.
@@ -537,7 +540,9 @@ type consulConfigsAPI struct {
 	stopped bool
 }
 
-func NewConsulConfigsAPI(configsClient consul.ConfigAPI, logger hclog.Logger) *consulConfigsAPI {
+// NewConsulConfigsAPI returns the Consul configuration entry API of the
+// server. It limits the rate of requests to Consul.
+func NewConsulConfigsAPI(configsClient consul.ConfigAPI, logger *slog.Logger) *consulConfigsAPI {
 	return &consulConfigsAPI{
 		configsClient: configsClient,
 		limiter:       rate.NewLimiter(configEntriesRequestRateLimit, int(configEntriesRequestRateLimit)),

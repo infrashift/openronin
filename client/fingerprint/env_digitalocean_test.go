@@ -20,7 +20,7 @@ import (
 func TestDigitalOceanFingerprint_nonDigitalOcean(t *testing.T) {
 
 	t.Setenv("DO_ENV_URL", "http://127.0.0.1/metadata/v1/")
-	f := NewEnvDigitalOceanFingerprint(testlog.HCLogger(t))
+	f := NewEnvDigitalOceanFingerprint(testlog.Logger(t))
 	node := &structs.Node{
 		Attributes: make(map[string]string),
 	}
@@ -82,7 +82,7 @@ func TestFingerprint_DigitalOcean(t *testing.T) {
 	}))
 	defer ts.Close()
 	t.Setenv("DO_ENV_URL", ts.URL+"/metadata/v1/")
-	f := NewEnvDigitalOceanFingerprint(testlog.HCLogger(t))
+	f := NewEnvDigitalOceanFingerprint(testlog.Logger(t))
 
 	request := &FingerprintRequest{Config: &config.Config{}, Node: node}
 	var response FingerprintResponse

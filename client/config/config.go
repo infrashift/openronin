@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"maps"
 	"net"
 	"reflect"
@@ -16,13 +17,13 @@ import (
 	"time"
 
 	"github.com/hashicorp/consul-template/config"
-	log "github.com/hashicorp/go-hclog"
 
 	"github.com/infrashift/openronin/client/allocrunner/interfaces"
 	"github.com/infrashift/openronin/client/lib/cgutil"
 	"github.com/infrashift/openronin/client/state"
 	"github.com/infrashift/openronin/command/agent/host"
 	"github.com/infrashift/openronin/helper/bufconndialer"
+	"github.com/infrashift/openronin/helper/logging"
 	"github.com/infrashift/openronin/helper/pluginutils/loader"
 	"github.com/infrashift/openronin/helper/pointer"
 	"github.com/infrashift/openronin/nomad/structs"
@@ -106,7 +107,11 @@ type Config struct {
 	AllocDir string
 
 	// Logger provides a logger to the client
-	Logger log.InterceptLogger
+	Logger *slog.Logger
+
+	// LogSinks are the log sinks of the agent. The monitor endpoint adds a
+	// sink to them for each stream. It can be nil.
+	LogSinks *logging.Sinks
 
 	// Region is the clients region
 	Region string

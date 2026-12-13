@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net"
 	"os"
 	"os/exec"
@@ -16,10 +17,10 @@ import (
 	"strings"
 	"time"
 
-	hclog "github.com/hashicorp/go-hclog"
 	"github.com/infrashift/openronin/client/taskenv"
 	"github.com/infrashift/openronin/drivers/shared/eventer"
 	"github.com/infrashift/openronin/drivers/shared/executor"
+	"github.com/infrashift/openronin/helper/logging"
 	"github.com/infrashift/openronin/helper/pluginutils/hclutils"
 	"github.com/infrashift/openronin/helper/pluginutils/loader"
 	"github.com/infrashift/openronin/nomad/structs"
@@ -65,9 +66,10 @@ var (
 
 	// PluginConfig is the qemu driver factory function registered in the
 	// plugin catalog.
+	// semscope: allow(NASA-P10-06) The plugin catalog registers this value at start.
 	PluginConfig = &loader.InternalPluginConfig{
 		Config:  map[string]interface{}{},
-		Factory: func(ctx context.Context, l hclog.Logger) interface{} { return NewQemuDriver(ctx, l) },
+		Factory: func(ctx context.Context, l *slog.Logger) interface{} { return NewQemuDriver(ctx, l) },
 	}
 
 	versionRegex = regexp.MustCompile(`version (\d[\.\d+]+)`)
@@ -166,11 +168,13 @@ type Driver struct {
 	nomadConfig *base.ClientDriverConfig
 
 	// logger will log to the Nomad agent
-	logger hclog.Logger
+	logger *slog.Logger
 }
 
-func NewQemuDriver(ctx context.Context, logger hclog.Logger) drivers.DriverPlugin {
-	logger = logger.Named(pluginName)
+// NewQemuDriver returns a QEMU driver. The driver stops its work when ctx
+// ends.
+func NewQemuDriver(ctx context.Context, logger *slog.Logger) drivers.DriverPlugin {
+	logger = logging.Named(logger, pluginName)
 	return &Driver{
 		eventer: eventer.NewEventer(ctx, logger),
 		tasks:   newTaskStore(),
@@ -268,7 +272,7 @@ func (d *Driver) RecoverTask(handle *drivers.TaskHandle) error {
 
 	// If already attached to handle there's nothing to recover.
 	if _, ok := d.tasks.Get(handle.Config.ID); ok {
-		d.logger.Trace("nothing to recover; task already exists",
+		logging.Trace(d.logger, "nothing to recover; task already exists",
 			"task_id", handle.Config.ID,
 			"task_name", handle.Config.Name,
 		)
@@ -730,7 +734,7 @@ func validateSocketPath(path string) error {
 
 // sendQemuShutdown attempts to issue an ACPI power-off command via the qemu
 // monitor
-func sendQemuShutdown(logger hclog.Logger, monitorPath string, userPid int) error {
+func sendQemuShutdown(logger *slog.Logger, monitorPath string, userPid int) error {
 	if monitorPath == "" {
 		return errors.New("monitorPath not set")
 	}

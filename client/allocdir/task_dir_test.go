@@ -18,7 +18,7 @@ func TestTaskDir_EmbedNonexistent(t *testing.T) {
 
 	tmp := t.TempDir()
 
-	d := NewAllocDir(testlog.HCLogger(t), tmp, "test")
+	d := NewAllocDir(testlog.Logger(t), tmp, "test")
 	defer d.Destroy()
 	td := d.NewTaskDir(t1.Name)
 	if err := d.Build(); err != nil {
@@ -38,7 +38,7 @@ func TestTaskDir_EmbedDirs(t *testing.T) {
 
 	tmp := t.TempDir()
 
-	d := NewAllocDir(testlog.HCLogger(t), tmp, "test")
+	d := NewAllocDir(testlog.Logger(t), tmp, "test")
 	defer d.Destroy()
 	td := d.NewTaskDir(t1.Name)
 	if err := d.Build(); err != nil {
@@ -88,7 +88,7 @@ func TestTaskDir_NonRoot_Image(t *testing.T) {
 	}
 	tmp := t.TempDir()
 
-	d := NewAllocDir(testlog.HCLogger(t), tmp, "test")
+	d := NewAllocDir(testlog.Logger(t), tmp, "test")
 	defer d.Destroy()
 	td := d.NewTaskDir(t1.Name)
 	if err := d.Build(); err != nil {
@@ -109,7 +109,7 @@ func TestTaskDir_NonRoot(t *testing.T) {
 
 	tmp := t.TempDir()
 
-	d := NewAllocDir(testlog.HCLogger(t), tmp, "test")
+	d := NewAllocDir(testlog.Logger(t), tmp, "test")
 	defer d.Destroy()
 	td := d.NewTaskDir(t1.Name)
 	if err := d.Build(); err != nil {

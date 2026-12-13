@@ -7,15 +7,16 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"net"
 	"time"
 
-	"github.com/hashicorp/go-hclog"
 	"github.com/hashicorp/go-msgpack/codec"
 	"github.com/hashicorp/raft"
 	"github.com/hashicorp/serf/serf"
 
 	cstructs "github.com/infrashift/openronin/client/structs"
+	"github.com/infrashift/openronin/helper/logging"
 	"github.com/infrashift/openronin/helper/snapshot"
 	"github.com/infrashift/openronin/nomad/structs"
 )
@@ -24,11 +25,11 @@ import (
 type Operator struct {
 	srv    *Server
 	ctx    *RPCContext
-	logger hclog.Logger
+	logger *slog.Logger
 }
 
 func NewOperatorEndpoint(srv *Server, ctx *RPCContext) *Operator {
-	return &Operator{srv: srv, ctx: ctx, logger: srv.logger.Named("operator")}
+	return &Operator{srv: srv, ctx: ctx, logger: logging.Named(srv.logger, "operator")}
 }
 
 func (op *Operator) register() {
@@ -515,7 +516,7 @@ func (op *Operator) snapshotSave(conn io.ReadWriteCloser) {
 	op.srv.setQueryMeta(&reply.QueryMeta)
 
 	// Take the snapshot and capture the index.
-	snap, err := snapshot.New(op.logger.Named("snapshot"), op.srv.raft)
+	snap, err := snapshot.New(logging.Named(op.logger, "snapshot"), op.srv.raft)
 	reply.SnapshotChecksum = snap.Checksum()
 	reply.Index = snap.Index()
 	if err != nil {
@@ -603,7 +604,7 @@ func (op *Operator) snapshotRestore(conn io.ReadWriteCloser) {
 
 	reader, errCh := decodeStreamOutput(decoder)
 
-	err = snapshot.Restore(op.logger.Named("snapshot"), reader, op.srv.raft)
+	err = snapshot.Restore(logging.Named(op.logger, "snapshot"), reader, op.srv.raft)
 	if err != nil {
 		handleFailure(500, fmt.Errorf("failed to restore from snapshot: %v", err))
 		return

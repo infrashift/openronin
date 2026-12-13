@@ -6,11 +6,12 @@ package taskrunner
 import (
 	"context"
 	"fmt"
+	"log/slog"
 	"sync"
 	"time"
 
-	log "github.com/hashicorp/go-hclog"
 	cstructs "github.com/infrashift/openronin/client/structs"
+	"github.com/infrashift/openronin/helper/logging"
 	bstructs "github.com/infrashift/openronin/plugins/base/structs"
 )
 
@@ -46,18 +47,18 @@ type LazyHandle struct {
 	// shutdownCtx is used to cancel retries if the agent is shutting down
 	shutdownCtx context.Context
 
-	logger log.Logger
+	logger *slog.Logger
 	sync.Mutex
 }
 
 // NewLazyHandle takes the function to receive the latest handle and a logger
 // and returns a LazyHandle
-func NewLazyHandle(shutdownCtx context.Context, fn retrieveHandleFn, logger log.Logger) *LazyHandle {
+func NewLazyHandle(shutdownCtx context.Context, fn retrieveHandleFn, logger *slog.Logger) *LazyHandle {
 	return &LazyHandle{
 		retrieveHandle: fn,
 		h:              fn(),
 		shutdownCtx:    shutdownCtx,
-		logger:         logger.Named("lazy_handle"),
+		logger:         logging.Named(logger, "lazy_handle"),
 	}
 }
 

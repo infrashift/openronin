@@ -1119,8 +1119,8 @@ func TestHTTPServer_Limits_Error(t *testing.T) {
 
 			// Use a fake agent since the HTTP server should never start
 			agent := &Agent{
-				logger:     testlog.HCLogger(t),
-				httpLogger: testlog.HCLogger(t),
+				logger:     testlog.Logger(t),
+				httpLogger: testlog.Logger(t),
 				config:     conf,
 			}
 

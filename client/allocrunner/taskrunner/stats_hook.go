@@ -5,12 +5,13 @@ package taskrunner
 
 import (
 	"context"
+	"log/slog"
 	"sync"
 	"time"
 
-	hclog "github.com/hashicorp/go-hclog"
 	"github.com/infrashift/openronin/client/allocrunner/interfaces"
 	cstructs "github.com/infrashift/openronin/client/structs"
+	"github.com/infrashift/openronin/helper/logging"
 	"github.com/infrashift/openronin/nomad/structs"
 	bstructs "github.com/infrashift/openronin/plugins/base/structs"
 )
@@ -31,15 +32,15 @@ type statsHook struct {
 
 	mu sync.Mutex
 
-	logger hclog.Logger
+	logger *slog.Logger
 }
 
-func newStatsHook(su StatsUpdater, interval time.Duration, logger hclog.Logger) *statsHook {
+func newStatsHook(su StatsUpdater, interval time.Duration, logger *slog.Logger) *statsHook {
 	h := &statsHook{
 		updater:  su,
 		interval: interval,
 	}
-	h.logger = logger.Named(h.Name())
+	h.logger = logging.Named(logger, h.Name())
 	return h
 }
 

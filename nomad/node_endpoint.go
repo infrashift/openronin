@@ -7,13 +7,13 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"reflect"
 	"strings"
 	"sync"
 	"time"
 
-	"github.com/hashicorp/go-hclog"
 	"github.com/hashicorp/go-memdb"
 	"github.com/hashicorp/go-metrics"
 	"github.com/hashicorp/go-multierror"
@@ -22,6 +22,7 @@ import (
 
 	"github.com/hashicorp/raft"
 	"github.com/infrashift/openronin/acl"
+	"github.com/infrashift/openronin/helper/logging"
 	"github.com/infrashift/openronin/helper/uuid"
 	"github.com/infrashift/openronin/nomad/state"
 	"github.com/infrashift/openronin/nomad/state/paginator"
@@ -61,7 +62,7 @@ const (
 // Node endpoint is used for client interactions
 type Node struct {
 	srv    *Server
-	logger hclog.Logger
+	logger *slog.Logger
 
 	// ctx provides context regarding the underlying connection
 	ctx *RPCContext
@@ -89,7 +90,7 @@ func NewNodeEndpoint(srv *Server, ctx *RPCContext) *Node {
 	return &Node{
 		srv:     srv,
 		ctx:     ctx,
-		logger:  srv.logger.Named("client"),
+		logger:  logging.Named(srv.logger, "client"),
 		updates: []*structs.Allocation{},
 		evals:   []*structs.Evaluation{},
 	}

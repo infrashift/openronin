@@ -27,7 +27,7 @@ func TestVaultClient_TokenRenewals(t *testing.T) {
 	v := testutil.NewTestVault(t)
 	defer v.Stop()
 
-	logger := testlog.HCLogger(t)
+	logger := testlog.Logger(t)
 	v.Config.ConnectionRetryIntv = 100 * time.Millisecond
 	v.Config.TaskTokenTTL = "4s"
 	c, err := NewVaultClient(v.Config, logger, nil)
@@ -116,7 +116,7 @@ func TestVaultClient_NamespaceSupport(t *testing.T) {
 	tr := true
 	testNs := "test-namespace"
 
-	logger := testlog.HCLogger(t)
+	logger := testlog.Logger(t)
 
 	conf := testConfig()
 	conf.VaultConfig.Enabled = &tr
@@ -136,7 +136,7 @@ func TestVaultClient_Heap(t *testing.T) {
 	conf.VaultConfig.Token = "testvaulttoken"
 	conf.VaultConfig.TaskTokenTTL = "10s"
 
-	logger := testlog.HCLogger(t)
+	logger := testlog.Logger(t)
 	c, err := NewVaultClient(conf.VaultConfig, logger, nil)
 	if err != nil {
 		t.Fatal(err)
@@ -240,7 +240,7 @@ func TestVaultClient_RenewNonRenewableLease(t *testing.T) {
 	v := testutil.NewTestVault(t)
 	defer v.Stop()
 
-	logger := testlog.HCLogger(t)
+	logger := testlog.Logger(t)
 	v.Config.ConnectionRetryIntv = 100 * time.Millisecond
 	v.Config.TaskTokenTTL = "4s"
 	c, err := NewVaultClient(v.Config, logger, nil)
@@ -290,7 +290,7 @@ func TestVaultClient_RenewNonexistentLease(t *testing.T) {
 	v := testutil.NewTestVault(t)
 	defer v.Stop()
 
-	logger := testlog.HCLogger(t)
+	logger := testlog.Logger(t)
 	v.Config.ConnectionRetryIntv = 100 * time.Millisecond
 	v.Config.TaskTokenTTL = "4s"
 	c, err := NewVaultClient(v.Config, logger, nil)
@@ -365,7 +365,7 @@ func TestVaultClient_SetUserAgent(t *testing.T) {
 
 	conf := testConfig()
 	conf.VaultConfig.Enabled = pointer.Of(true)
-	logger := testlog.HCLogger(t)
+	logger := testlog.Logger(t)
 	c, err := NewVaultClient(conf.VaultConfig, logger, nil)
 	must.NoError(t, err)
 

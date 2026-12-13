@@ -5,9 +5,10 @@ package tasklifecycle
 
 import (
 	"fmt"
+	"log/slog"
 	"sync"
 
-	"github.com/hashicorp/go-hclog"
+	"github.com/infrashift/openronin/helper/logging"
 	"github.com/infrashift/openronin/nomad/structs"
 )
 
@@ -81,7 +82,7 @@ const (
 // It behaves like a finite state machine where each state transition blocks or
 // allows some task lifecycle types to run.
 type Coordinator struct {
-	logger hclog.Logger
+	logger *slog.Logger
 
 	// tasksByLifecycle is an index used to group and quickly access tasks by
 	// their lifecycle stage.
@@ -97,9 +98,9 @@ type Coordinator struct {
 }
 
 // NewCoordinator returns a new Coordinator with all tasks initially blocked.
-func NewCoordinator(logger hclog.Logger, tasks []*structs.Task, shutdownCh <-chan struct{}) *Coordinator {
+func NewCoordinator(logger *slog.Logger, tasks []*structs.Task, shutdownCh <-chan struct{}) *Coordinator {
 	c := &Coordinator{
-		logger:           logger.Named("task_coordinator"),
+		logger:           logging.Named(logger, "task_coordinator"),
 		tasksByLifecycle: indexTasksByLifecycle(tasks),
 		gates:            make(map[lifecycleStage]*Gate),
 	}
@@ -214,7 +215,7 @@ func (c *Coordinator) nextStateLocked(states map[string]*structs.TaskState) coor
 // executes any action necessary for the state transition.
 // The currentStateLock must be held before calling this method.
 func (c *Coordinator) enterStateLocked(state coordinatorState) {
-	c.logger.Trace("state transition", "from", c.currentState, "to", state)
+	logging.Trace(c.logger, "state transition", "from", c.currentState, "to", state)
 
 	switch state {
 	case coordinatorStateInit:

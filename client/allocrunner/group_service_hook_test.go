@@ -36,7 +36,7 @@ func TestGroupServiceHook_NoGroupServices(t *testing.T) {
 		Provider:  "consul",
 		PortLabel: "9999",
 	}}
-	logger := testlog.HCLogger(t)
+	logger := testlog.Logger(t)
 
 	consulMockClient := regMock.NewServiceRegistrationHandler(logger)
 
@@ -74,7 +74,7 @@ func TestGroupServiceHook_ShutdownDelayUpdate(t *testing.T) {
 	alloc := mock.Alloc()
 	alloc.Job.TaskGroups[0].ShutdownDelay = pointer.Of(10 * time.Second)
 
-	logger := testlog.HCLogger(t)
+	logger := testlog.Logger(t)
 	consulMockClient := regMock.NewServiceRegistrationHandler(logger)
 
 	regWrapper := consulMockClient
@@ -112,7 +112,7 @@ func TestGroupServiceHook_GroupServices(t *testing.T) {
 
 	alloc := mock.ConnectAlloc()
 	alloc.Job.Canonicalize()
-	logger := testlog.HCLogger(t)
+	logger := testlog.Logger(t)
 	consulMockClient := regMock.NewServiceRegistrationHandler(logger)
 
 	regWrapper := consulMockClient
@@ -159,7 +159,7 @@ func TestGroupServiceHook_NoNetwork(t *testing.T) {
 			},
 		},
 	}
-	logger := testlog.HCLogger(t)
+	logger := testlog.Logger(t)
 
 	consulMockClient := regMock.NewServiceRegistrationHandler(logger)
 
@@ -204,7 +204,7 @@ func TestGroupServiceHook_getWorkloadServices(t *testing.T) {
 			},
 		},
 	}
-	logger := testlog.HCLogger(t)
+	logger := testlog.Logger(t)
 
 	consulMockClient := regMock.NewServiceRegistrationHandler(logger)
 

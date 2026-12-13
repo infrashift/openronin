@@ -4,7 +4,8 @@
 package podman
 
 import (
-	"github.com/hashicorp/go-hclog"
+	"log/slog"
+
 	caps "github.com/infrashift/openronin/drivers/shared/capabilities"
 	"github.com/infrashift/openronin/helper/pluginutils/hclutils"
 	"github.com/infrashift/openronin/plugins/shared/hclspec"
@@ -175,7 +176,7 @@ type PluginConfig struct {
 }
 
 // LogWarnings will emit logs about known problematic configurations
-func (c *PluginConfig) LogWarnings(logger hclog.Logger) {
+func (c *PluginConfig) LogWarnings(logger *slog.Logger) {
 	if c.RecoverStopped {
 		logger.Error("WARNING - use of recover_stopped may cause Nomad agent to not start on system restarts")
 	}

@@ -96,7 +96,7 @@ func TestRetryJoin_Server_NonCloud(t *testing.T) {
 		discover:      &MockDiscover{},
 		serverJoin:    mockJoin,
 		serverEnabled: true,
-		logger:        testlog.HCLogger(t),
+		logger:        testlog.Logger(t),
 		errCh:         make(chan struct{}),
 	}
 
@@ -127,7 +127,7 @@ func TestRetryJoin_Server_Cloud(t *testing.T) {
 		discover:      mockDiscover,
 		serverJoin:    mockJoin,
 		serverEnabled: true,
-		logger:        testlog.HCLogger(t),
+		logger:        testlog.Logger(t),
 		errCh:         make(chan struct{}),
 	}
 
@@ -159,7 +159,7 @@ func TestRetryJoin_Server_MixedProvider(t *testing.T) {
 		discover:      mockDiscover,
 		serverJoin:    mockJoin,
 		serverEnabled: true,
-		logger:        testlog.HCLogger(t),
+		logger:        testlog.Logger(t),
 		errCh:         make(chan struct{}),
 	}
 
@@ -190,7 +190,7 @@ func TestRetryJoin_Client(t *testing.T) {
 		discover:      &MockDiscover{},
 		clientJoin:    mockJoin,
 		clientEnabled: true,
-		logger:        testlog.HCLogger(t),
+		logger:        testlog.Logger(t),
 		errCh:         make(chan struct{}),
 	}
 
@@ -309,7 +309,7 @@ func TestRetryJoin_Validate_Providers(t *testing.T) {
 				} else {
 					config.Client.ServerJoin = join
 				}
-				joiner := retryJoiner{discover: &MockDiscover{}, logger: testlog.HCLogger(t)}
+				joiner := retryJoiner{discover: &MockDiscover{}, logger: testlog.Logger(t)}
 				err := joiner.Validate(config)
 				if tc.wantErr == "" {
 					require.NoError(t, err, mode)

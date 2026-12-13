@@ -5,27 +5,36 @@ package monitor
 
 import (
 	"fmt"
+	"io"
+	"log/slog"
 	"strings"
 	"testing"
 	"time"
 
-	log "github.com/hashicorp/go-hclog"
 	"github.com/infrashift/openronin/ci"
+	"github.com/infrashift/openronin/helper/logging"
 	"github.com/stretchr/testify/require"
 )
+
+// testLogger returns a logger at level whose main output goes nowhere, and
+// its log sinks.
+func testLogger(level slog.Level) (*slog.Logger, *logging.Sinks) {
+	lv := &slog.LevelVar{}
+	lv.Set(level)
+	sinks := logging.NewSinks()
+	handler := slog.NewMultiHandler(logging.NewHandler(io.Discard, false, lv), sinks)
+	return logging.New(handler, "agent"), sinks
+}
 
 func TestMonitor_Start(t *testing.T) {
 	ci.Parallel(t)
 
-	logger := log.NewInterceptLogger(&log.LoggerOptions{
-		Level: log.Error,
-	})
+	logger, sinks := testLogger(slog.LevelError)
 
-	m := New(512, logger, &log.LoggerOptions{
-		Level: log.Debug,
-	})
+	m := New(512, sinks, slog.LevelDebug, false)
 
-	logCh := m.Start()
+	logCh, err := m.Start()
+	require.NoError(t, err)
 	defer m.Stop()
 
 	go func() {
@@ -36,7 +45,7 @@ func TestMonitor_Start(t *testing.T) {
 	for {
 		select {
 		case log := <-logCh:
-			require.Contains(t, string(log), "[DEBUG] test log")
+			require.Contains(t, string(log), `level=DEBUG msg="test log" logger=agent`)
 			return
 		case <-time.After(3 * time.Second):
 			t.Fatal("Expected to receive from log channel")
@@ -48,19 +57,16 @@ func TestMonitor_Start(t *testing.T) {
 func TestMonitor_DroppedMessages(t *testing.T) {
 	ci.Parallel(t)
 
-	logger := log.NewInterceptLogger(&log.LoggerOptions{
-		Level: log.Warn,
-	})
+	logger, sinks := testLogger(slog.LevelWarn)
 
-	m := new(5, logger, &log.LoggerOptions{
-		Level: log.Debug,
-	})
+	m := newMonitor(5, sinks, slog.LevelDebug, false)
 	m.droppedDuration = 5 * time.Millisecond
 
 	doneCh := make(chan struct{})
 	defer close(doneCh)
 
-	logCh := m.Start()
+	logCh, err := m.Start()
+	require.NoError(t, err)
 
 	for i := 0; i <= 100; i++ {
 		logger.Debug(fmt.Sprintf("test message %d", i))
@@ -73,7 +79,7 @@ func TestMonitor_DroppedMessages(t *testing.T) {
 			select {
 			case recv := <-logCh:
 				received += string(recv)
-				if strings.Contains(received, "[WARN] Monitor dropped") {
+				if strings.Contains(received, `level=WARN msg="monitor dropped logs during monitor request" dropped=`) {
 					close(passed)
 				}
 			}
@@ -89,4 +95,12 @@ TEST:
 			require.Fail(t, "expected to see warn dropped messages")
 		}
 	}
+}
+
+// A monitor of an agent with no log sinks fails to start.
+func TestMonitor_NoSinks(t *testing.T) {
+	ci.Parallel(t)
+
+	_, err := New(5, nil, slog.LevelDebug, false).Start()
+	require.ErrorContains(t, err, "no log streams")
 }

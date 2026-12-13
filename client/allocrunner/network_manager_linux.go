@@ -5,12 +5,12 @@ package allocrunner
 
 import (
 	"fmt"
+	"log/slog"
 	"os"
 	"path"
 	"strings"
 	"syscall"
 
-	hclog "github.com/hashicorp/go-hclog"
 	clientconfig "github.com/infrashift/openronin/client/config"
 	"github.com/infrashift/openronin/client/lib/nsutil"
 	"github.com/infrashift/openronin/client/pluginmanager/drivermanager"
@@ -168,7 +168,7 @@ func netModeToIsolationMode(netMode string) drivers.NetIsolationMode {
 	}
 }
 
-func newNetworkConfigurator(log hclog.Logger, alloc *structs.Allocation, config *clientconfig.Config) (NetworkConfigurator, error) {
+func newNetworkConfigurator(log *slog.Logger, alloc *structs.Allocation, config *clientconfig.Config) (NetworkConfigurator, error) {
 	tg := alloc.Job.LookupTaskGroup(alloc.TaskGroup)
 
 	// Check if network block is given

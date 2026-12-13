@@ -5,11 +5,11 @@ package singleton
 
 import (
 	"fmt"
+	"log/slog"
 	"sync"
 	"testing"
 	"time"
 
-	log "github.com/hashicorp/go-hclog"
 	"github.com/infrashift/openronin/ci"
 	"github.com/infrashift/openronin/helper/pluginutils/loader"
 	"github.com/infrashift/openronin/helper/testlog"
@@ -19,7 +19,7 @@ import (
 
 func harness(t *testing.T) (*SingletonLoader, *loader.MockCatalog) {
 	c := &loader.MockCatalog{}
-	s := NewSingletonLoader(testlog.HCLogger(t), c)
+	s := NewSingletonLoader(testlog.Logger(t), c)
 	return s, c
 }
 
@@ -30,7 +30,7 @@ func TestSingleton_Dispense(t *testing.T) {
 
 	dispenseCalled := 0
 	s, c := harness(t)
-	c.DispenseF = func(_, _ string, _ *base.AgentConfig, _ log.Logger) (loader.PluginInstance, error) {
+	c.DispenseF = func(_, _ string, _ *base.AgentConfig, _ *slog.Logger) (loader.PluginInstance, error) {
 		p := &base.MockPlugin{}
 		i := loader.MockBasicPlugin(p, "")
 		dispenseCalled++
@@ -50,7 +50,7 @@ func TestSingleton_Dispense(t *testing.T) {
 			<-waitCh
 
 			// Retrieve the plugin
-			p1, err := s.Dispense("foo", "bar", nil, testlog.HCLogger(t))
+			p1, err := s.Dispense("foo", "bar", nil, testlog.Logger(t))
 			require.NotNil(p1)
 			require.NoError(err)
 			i1 := p1.Plugin()
@@ -75,14 +75,14 @@ func TestSingleton_DispenseError_Dispense(t *testing.T) {
 	require := require.New(t)
 
 	dispenseCalled := 0
-	good := func(_, _ string, _ *base.AgentConfig, _ log.Logger) (loader.PluginInstance, error) {
+	good := func(_, _ string, _ *base.AgentConfig, _ *slog.Logger) (loader.PluginInstance, error) {
 		p := &base.MockPlugin{}
 		i := loader.MockBasicPlugin(p, "")
 		dispenseCalled++
 		return i, nil
 	}
 
-	bad := func(_, _ string, _ *base.AgentConfig, _ log.Logger) (loader.PluginInstance, error) {
+	bad := func(_, _ string, _ *base.AgentConfig, _ *slog.Logger) (loader.PluginInstance, error) {
 		dispenseCalled++
 		return nil, fmt.Errorf("bad")
 	}
@@ -91,7 +91,7 @@ func TestSingleton_DispenseError_Dispense(t *testing.T) {
 	c.DispenseF = bad
 
 	// Retrieve the plugin
-	logger := testlog.HCLogger(t)
+	logger := testlog.Logger(t)
 	p1, err := s.Dispense("foo", "bar", nil, logger)
 	require.Nil(p1)
 	require.Error(err)

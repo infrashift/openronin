@@ -27,16 +27,17 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"os"
 	"os/signal"
 	"sync"
 	"syscall"
 	"time"
 
-	hclog "github.com/hashicorp/go-hclog"
 	"github.com/infrashift/openronin/client/lib/helperproc"
 	"github.com/infrashift/openronin/client/logmon/tasklog"
 	"github.com/infrashift/openronin/helper/assert"
+	"github.com/infrashift/openronin/helper/logging"
 )
 
 const (
@@ -62,11 +63,8 @@ const (
 // Main runs the helper and returns its exit code.
 func Main() int {
 	signal.Ignore(syscall.SIGPIPE, syscall.SIGINT, syscall.SIGHUP)
-	logger := hclog.New(&hclog.LoggerOptions{
-		Name:        Name,
-		Output:      os.Stderr,
-		DisableTime: true,
-	})
+	// The agent reads these JSON lines from stderr (helperproc).
+	logger := slog.New(logging.NewHandler(os.Stderr, true, slog.LevelInfo))
 
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM)
 	defer stop()
@@ -81,12 +79,12 @@ func Main() int {
 // Run reads the configuration from in and writes ReadyLine to ready when both
 // FIFOs exist. Then it copies the FIFOs until ctx ends or the log directory
 // is gone.
-func Run(ctx context.Context, in io.Reader, ready io.Writer, logger hclog.Logger) error {
+func Run(ctx context.Context, in io.Reader, ready io.Writer, logger *slog.Logger) error {
 	return run(ctx, in, ready, logger, logDirCheckInterval)
 }
 
 // run does the work of Run. It checks the log directory after each interval.
-func run(ctx context.Context, in io.Reader, ready io.Writer, logger hclog.Logger, interval time.Duration) error {
+func run(ctx context.Context, in io.Reader, ready io.Writer, logger *slog.Logger, interval time.Duration) error {
 	assert.That(logger != nil, "Run needs a logger")
 	assert.That(interval > 0, "the check interval must be positive")
 	cfg, err := ReadConfig(in)
@@ -135,7 +133,7 @@ func run(ctx context.Context, in io.Reader, ready io.Writer, logger hclog.Logger
 
 // follow copies one FIFO until ctx ends. If the copy of s stops after a read
 // error, follow starts a new stream for the same FIFO and log files.
-func follow(ctx context.Context, s *tasklog.Stream, cfg tasklog.StreamConfig, logger hclog.Logger) {
+func follow(ctx context.Context, s *tasklog.Stream, cfg tasklog.StreamConfig, logger *slog.Logger) {
 	started := time.Now()
 	// semscope: allow(NASA-P10-02) the copy continues for the life of the task; ctx ends it.
 	for {
@@ -169,7 +167,7 @@ func follow(ctx context.Context, s *tasklog.Stream, cfg tasklog.StreamConfig, lo
 
 // watchLogDir calls cancel when the directory at path is gone or is not the
 // directory start any more. It returns when ctx ends.
-func watchLogDir(ctx context.Context, cancel context.CancelFunc, path string, start os.FileInfo, interval time.Duration, logger hclog.Logger) {
+func watchLogDir(ctx context.Context, cancel context.CancelFunc, path string, start os.FileInfo, interval time.Duration, logger *slog.Logger) {
 	assert.That(start != nil, "watchLogDir needs the start directory")
 	t := time.NewTicker(interval)
 	defer t.Stop()
@@ -190,7 +188,7 @@ func watchLogDir(ctx context.Context, cancel context.CancelFunc, path string, st
 
 // logDirGone reports whether the directory at path is gone or is not the
 // directory start. Other errors of Stat do not stop the helper.
-func logDirGone(path string, start os.FileInfo, logger hclog.Logger) bool {
+func logDirGone(path string, start os.FileInfo, logger *slog.Logger) bool {
 	now, err := os.Stat(path)
 	switch {
 	case err == nil:

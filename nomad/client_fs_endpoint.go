@@ -7,13 +7,14 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"net"
 	"strings"
 	"time"
 
-	log "github.com/hashicorp/go-hclog"
 	metrics "github.com/hashicorp/go-metrics"
 	cstructs "github.com/infrashift/openronin/client/structs"
+	"github.com/infrashift/openronin/helper/logging"
 	"github.com/infrashift/openronin/helper/pointer"
 
 	"github.com/hashicorp/go-msgpack/codec"
@@ -25,11 +26,11 @@ import (
 // allocations from a Node.
 type FileSystem struct {
 	srv    *Server
-	logger log.Logger
+	logger *slog.Logger
 }
 
 func NewFileSystemEndpoint(srv *Server) *FileSystem {
-	return &FileSystem{srv: srv, logger: srv.logger.Named("client_fs")}
+	return &FileSystem{srv: srv, logger: logging.Named(srv.logger, "client_fs")}
 }
 
 func (f *FileSystem) register() {

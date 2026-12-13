@@ -8,17 +8,18 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"log/slog"
 	"strings"
 	"sync"
 	"syscall"
 	"time"
 
-	hclog "github.com/hashicorp/go-hclog"
 	nomadapi "github.com/infrashift/openronin/api"
 	"github.com/infrashift/openronin/client/allocdir"
 	"github.com/infrashift/openronin/client/config"
 	cstructs "github.com/infrashift/openronin/client/structs"
 	"github.com/infrashift/openronin/helper"
+	"github.com/infrashift/openronin/helper/logging"
 	"github.com/infrashift/openronin/helper/tlsutil"
 	"github.com/infrashift/openronin/nomad/structs"
 )
@@ -71,11 +72,11 @@ type Config struct {
 	// enabled.
 	MigrateToken string
 
-	Logger hclog.Logger
+	Logger *slog.Logger
 }
 
 func newMigratorForAlloc(c Config, tg *structs.TaskGroup, watchedAllocID string, m AllocRunnerMeta) config.PrevAllocMigrator {
-	logger := c.Logger.Named("alloc_migrator").With("alloc_id", c.Alloc.ID).With("previous_alloc", watchedAllocID)
+	logger := logging.Named(c.Logger, "alloc_migrator").With("alloc_id", c.Alloc.ID).With("previous_alloc", watchedAllocID)
 
 	tasks := tg.Tasks
 	migrate := tg.EphemeralDisk != nil && tg.EphemeralDisk.Migrate
@@ -114,7 +115,7 @@ func newMigratorForAlloc(c Config, tg *structs.TaskGroup, watchedAllocID string,
 // used for preemption which has a distinct field. The caller is responsible
 // for passing the allocation to be watched as watchedAllocID.
 func newWatcherForAlloc(c Config, watchedAllocID string, m AllocRunnerMeta) config.PrevAllocWatcher {
-	logger := c.Logger.Named("alloc_watcher").With("alloc_id", c.Alloc.ID).With("previous_alloc", watchedAllocID)
+	logger := logging.Named(c.Logger, "alloc_watcher").With("alloc_id", c.Alloc.ID).With("previous_alloc", watchedAllocID)
 
 	if m != nil {
 		// Local Allocation because there's an alloc runner
@@ -208,7 +209,7 @@ type localPrevAlloc struct {
 	migrating   bool
 	waitingLock sync.RWMutex
 
-	logger hclog.Logger
+	logger *slog.Logger
 }
 
 // IsWaiting returns true if there's a concurrent call inside Wait
@@ -243,7 +244,7 @@ func (p *localPrevAlloc) Wait(ctx context.Context) error {
 	// Don't bother blocking for updates from the previous alloc if it has
 	// already terminated.
 	if p.prevStatus.Terminated() {
-		p.logger.Trace("previous allocation already terminated")
+		p.logger.Log(ctx, logging.LevelTrace, "previous allocation already terminated")
 		return nil
 	}
 
@@ -323,7 +324,7 @@ type remotePrevAlloc struct {
 	migrating   bool
 	waitingLock sync.RWMutex
 
-	logger hclog.Logger
+	logger *slog.Logger
 
 	// migrateToken allows a client to migrate data in an ACL-protected remote
 	// volume

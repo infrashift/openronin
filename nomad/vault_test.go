@@ -160,7 +160,7 @@ func testVaultRoleAndToken(v *testutil.TestVault, t *testing.T, vaultPolicies ma
 func TestVaultClient_BadConfig(t *testing.T) {
 	ci.Parallel(t)
 	conf := &config.VaultConfig{}
-	logger := testlog.HCLogger(t)
+	logger := testlog.Logger(t)
 
 	// Should be no error since Vault is not enabled
 	_, err := NewVaultClient(nil, logger, nil, nil)
@@ -195,7 +195,7 @@ func TestVaultClient_WithNamespaceSupport(t *testing.T) {
 		Token:     "testvaulttoken",
 		Namespace: testNs,
 	}
-	logger := testlog.HCLogger(t)
+	logger := testlog.Logger(t)
 
 	// Should be no error since Vault is not enabled
 	c, err := NewVaultClient(conf, logger, nil, nil)
@@ -220,7 +220,7 @@ func TestVaultClient_WithoutNamespaceSupport(t *testing.T) {
 		Token:     "testvaulttoken",
 		Namespace: "",
 	}
-	logger := testlog.HCLogger(t)
+	logger := testlog.Logger(t)
 
 	// Should be no error since Vault is not enabled
 	c, err := NewVaultClient(conf, logger, nil, nil)
@@ -240,7 +240,7 @@ func TestVaultClient_EstablishConnection(t *testing.T) {
 	ci.Parallel(t)
 	for i := 10; i >= 0; i-- {
 		v := testutil.NewTestVaultDelayed(t)
-		logger := testlog.HCLogger(t)
+		logger := testlog.Logger(t)
 		v.Config.ConnectionRetryIntv = 100 * time.Millisecond
 		client, err := NewVaultClient(v.Config, logger, nil, nil)
 		if err != nil {
@@ -308,7 +308,7 @@ func TestVaultClient_ValidateRole(t *testing.T) {
 	}
 	v.Config.Token = testVaultRoleAndToken(v, t, vaultPolicies, data, nil)
 
-	logger := testlog.HCLogger(t)
+	logger := testlog.Logger(t)
 	v.Config.ConnectionRetryIntv = 100 * time.Millisecond
 	client, err := NewVaultClient(v.Config, logger, nil, nil)
 	require.NoError(t, err)
@@ -357,7 +357,7 @@ func TestVaultClient_ValidateRole_Success(t *testing.T) {
 	}
 	v.Config.Token = testVaultRoleAndToken(v, t, vaultPolicies, data, nil)
 
-	logger := testlog.HCLogger(t)
+	logger := testlog.Logger(t)
 	v.Config.ConnectionRetryIntv = 100 * time.Millisecond
 	client, err := NewVaultClient(v.Config, logger, nil, nil)
 	require.NoError(t, err)
@@ -403,7 +403,7 @@ func TestVaultClient_ValidateRole_Deprecated_Success(t *testing.T) {
 	}
 	v.Config.Token = testVaultRoleAndToken(v, t, vaultPolicies, data, nil)
 
-	logger := testlog.HCLogger(t)
+	logger := testlog.Logger(t)
 	v.Config.ConnectionRetryIntv = 100 * time.Millisecond
 	client, err := NewVaultClient(v.Config, logger, nil, nil)
 	require.NoError(t, err)
@@ -436,7 +436,7 @@ func TestVaultClient_ValidateRole_NonExistent(t *testing.T) {
 
 	v.Config.Token = defaultTestVaultAllowlistRoleAndToken(v, t, 5)
 	v.Config.Token = v.RootToken
-	logger := testlog.HCLogger(t)
+	logger := testlog.Logger(t)
 	v.Config.ConnectionRetryIntv = 100 * time.Millisecond
 	v.Config.Role = "test-nonexistent"
 	client, err := NewVaultClient(v.Config, logger, nil, nil)
@@ -485,7 +485,7 @@ func TestVaultClient_ValidateToken(t *testing.T) {
 	}
 	v.Config.Token = testVaultRoleAndToken(v, t, vaultPolicies, data, []string{"token-lookup", "nomad-role-create"})
 
-	logger := testlog.HCLogger(t)
+	logger := testlog.Logger(t)
 	v.Config.ConnectionRetryIntv = 100 * time.Millisecond
 	client, err := NewVaultClient(v.Config, logger, nil, nil)
 	if err != nil {
@@ -528,7 +528,7 @@ func TestVaultClient_SetActive(t *testing.T) {
 	v := testutil.NewTestVault(t)
 	defer v.Stop()
 
-	logger := testlog.HCLogger(t)
+	logger := testlog.Logger(t)
 	client, err := NewVaultClient(v.Config, logger, nil, nil)
 	if err != nil {
 		t.Fatalf("failed to build vault client: %v", err)
@@ -564,7 +564,7 @@ func TestVaultClient_SetConfig(t *testing.T) {
 	// Set the configs token in a new test role
 	v2.Config.Token = defaultTestVaultAllowlistRoleAndToken(v2, t, 20)
 
-	logger := testlog.HCLogger(t)
+	logger := testlog.Logger(t)
 	client, err := NewVaultClient(v.Config, logger, nil, nil)
 	if err != nil {
 		t.Fatalf("failed to build vault client: %v", err)
@@ -627,7 +627,7 @@ func TestVaultClient_SetConfig_Deadlock(t *testing.T) {
 	// Set the configs token in a new test role
 	v2.Config.Token = defaultTestVaultAllowlistRoleAndToken(v2, t, 20)
 
-	logger := testlog.HCLogger(t)
+	logger := testlog.Logger(t)
 	client, err := NewVaultClient(v.Config, logger, nil, nil)
 	if err != nil {
 		t.Fatalf("failed to build vault client: %v", err)
@@ -652,7 +652,7 @@ func TestVaultClient_SetConfig_Disable(t *testing.T) {
 	v := testutil.NewTestVault(t)
 	defer v.Stop()
 
-	logger := testlog.HCLogger(t)
+	logger := testlog.Logger(t)
 	client, err := NewVaultClient(v.Config, logger, nil, nil)
 	if err != nil {
 		t.Fatalf("failed to build vault client: %v", err)
@@ -690,7 +690,7 @@ func TestVaultClient_RenewalLoop(t *testing.T) {
 	v.Config.Token = defaultTestVaultAllowlistRoleAndToken(v, t, 5)
 
 	// Start the client
-	logger := testlog.HCLogger(t)
+	logger := testlog.Logger(t)
 	client, err := NewVaultClient(v.Config, logger, nil, nil)
 	if err != nil {
 		t.Fatalf("failed to build vault client: %v", err)
@@ -726,7 +726,7 @@ func TestVaultClientRenewUpdatesExpiration(t *testing.T) {
 	v.Config.Token = defaultTestVaultAllowlistRoleAndToken(v, t, 5)
 
 	// Start the client
-	logger := testlog.HCLogger(t)
+	logger := testlog.Logger(t)
 	client, err := NewVaultClient(v.Config, logger, nil, nil)
 	if err != nil {
 		t.Fatalf("failed to build vault client: %v", err)
@@ -765,7 +765,7 @@ func TestVaultClient_StopsAfterPermissionError(t *testing.T) {
 	v.Config.Token = defaultTestVaultAllowlistRoleAndToken(v, t, 2)
 
 	// Start the client
-	logger := testlog.HCLogger(t)
+	logger := testlog.Logger(t)
 	client, err := NewVaultClient(v.Config, logger, nil, nil)
 	if err != nil {
 		t.Fatalf("failed to build vault client: %v", err)
@@ -799,7 +799,7 @@ func TestVaultClient_LoopsUntilCannotRenew(t *testing.T) {
 	v.Config.Token = defaultTestVaultAllowlistRoleAndToken(v, t, 5)
 
 	// Start the client
-	logger := testlog.HCLogger(t)
+	logger := testlog.Logger(t)
 	client, err := NewVaultClient(v.Config, logger, nil, nil)
 	if err != nil {
 		t.Fatalf("failed to build vault client: %v", err)
@@ -861,7 +861,7 @@ func TestVaultClient_LookupToken_Invalid(t *testing.T) {
 	}
 
 	// Enable vault but use a bad address so it never establishes a conn
-	logger := testlog.HCLogger(t)
+	logger := testlog.Logger(t)
 	client, err := NewVaultClient(conf, logger, nil, nil)
 	if err != nil {
 		t.Fatalf("failed to build vault client: %v", err)
@@ -880,7 +880,7 @@ func TestVaultClient_LookupToken_Root(t *testing.T) {
 	v := testutil.NewTestVault(t)
 	defer v.Stop()
 
-	logger := testlog.HCLogger(t)
+	logger := testlog.Logger(t)
 	client, err := NewVaultClient(v.Config, logger, nil, nil)
 	if err != nil {
 		t.Fatalf("failed to build vault client: %v", err)
@@ -945,7 +945,7 @@ func TestVaultClient_LookupToken_Role(t *testing.T) {
 	// Set the configs token in a new test role
 	v.Config.Token = defaultTestVaultAllowlistRoleAndToken(v, t, 5)
 
-	logger := testlog.HCLogger(t)
+	logger := testlog.Logger(t)
 	client, err := NewVaultClient(v.Config, logger, nil, nil)
 	if err != nil {
 		t.Fatalf("failed to build vault client: %v", err)
@@ -1007,7 +1007,7 @@ func TestVaultClient_LookupToken_RateLimit(t *testing.T) {
 	v := testutil.NewTestVault(t)
 	defer v.Stop()
 
-	logger := testlog.HCLogger(t)
+	logger := testlog.Logger(t)
 	client, err := NewVaultClient(v.Config, logger, nil, nil)
 	if err != nil {
 		t.Fatalf("failed to build vault client: %v", err)
@@ -1030,7 +1030,7 @@ func TestVaultClient_CreateToken_Root(t *testing.T) {
 	v := testutil.NewTestVault(t)
 	defer v.Stop()
 
-	logger := testlog.HCLogger(t)
+	logger := testlog.Logger(t)
 	client, err := NewVaultClient(v.Config, logger, nil, nil)
 	if err != nil {
 		t.Fatalf("failed to build vault client: %v", err)
@@ -1083,7 +1083,7 @@ func TestVaultClient_SecretsServers(t *testing.T) {
 			v := testutil.NewTestVaultFromPath(t, binary)
 			defer v.Stop()
 
-			client, err := NewVaultClient(v.Config, testlog.HCLogger(t), nil, nil)
+			client, err := NewVaultClient(v.Config, testlog.Logger(t), nil, nil)
 			must.NoError(t, err)
 			client.SetActive(true)
 			defer client.Stop()
@@ -1119,7 +1119,7 @@ func TestVaultClient_CreateToken_Allowlist_Role(t *testing.T) {
 	v.Config.Token = defaultTestVaultAllowlistRoleAndToken(v, t, 5)
 
 	// Start the client
-	logger := testlog.HCLogger(t)
+	logger := testlog.Logger(t)
 	client, err := NewVaultClient(v.Config, logger, nil, nil)
 	if err != nil {
 		t.Fatalf("failed to build vault client: %v", err)
@@ -1170,7 +1170,7 @@ func TestVaultClient_CreateToken_Root_Target_Role(t *testing.T) {
 	v.Config.Role = "test"
 
 	// Start the client
-	logger := testlog.HCLogger(t)
+	logger := testlog.Logger(t)
 	client, err := NewVaultClient(v.Config, logger, nil, nil)
 	if err != nil {
 		t.Fatalf("failed to build vault client: %v", err)
@@ -1220,7 +1220,7 @@ func TestVaultClient_CreateToken_Denylist_Role(t *testing.T) {
 	v.Config.Role = "test"
 
 	// Start the client
-	logger := testlog.HCLogger(t)
+	logger := testlog.Logger(t)
 	client, err := NewVaultClient(v.Config, logger, nil, nil)
 	if err != nil {
 		t.Fatalf("failed to build vault client: %v", err)
@@ -1269,7 +1269,7 @@ func TestVaultClient_CreateToken_Role_InvalidToken(t *testing.T) {
 	v.Config.Token = "foo-bar"
 
 	// Start the client
-	logger := testlog.HCLogger(t)
+	logger := testlog.Logger(t)
 	client, err := NewVaultClient(v.Config, logger, nil, nil)
 	if err != nil {
 		t.Fatalf("failed to build vault client: %v", err)
@@ -1307,7 +1307,7 @@ func TestVaultClient_CreateToken_Role_Unrecoverable(t *testing.T) {
 	v.Config.Token = defaultTestVaultAllowlistRoleAndToken(v, t, 5)
 
 	// Start the client
-	logger := testlog.HCLogger(t)
+	logger := testlog.Logger(t)
 	client, err := NewVaultClient(v.Config, logger, nil, nil)
 	if err != nil {
 		t.Fatalf("failed to build vault client: %v", err)
@@ -1341,7 +1341,7 @@ func TestVaultClient_CreateToken_Prestart(t *testing.T) {
 		Addr:    "http://127.0.0.1:0",
 	}
 
-	logger := testlog.HCLogger(t)
+	logger := testlog.Logger(t)
 	client, err := NewVaultClient(vconfig, logger, nil, nil)
 	if err != nil {
 		t.Fatalf("failed to build vault client: %v", err)
@@ -1372,7 +1372,7 @@ func TestVaultClient_MarkForRevocation(t *testing.T) {
 		Token:   uuid.Generate(),
 		Addr:    "http://127.0.0.1:0",
 	}
-	logger := testlog.HCLogger(t)
+	logger := testlog.Logger(t)
 	client, err := NewVaultClient(vconfig, logger, nil, nil)
 	require.NoError(t, err)
 
@@ -1400,7 +1400,7 @@ func TestVaultClient_RevokeTokens_PreEstablishs(t *testing.T) {
 		Token:   uuid.Generate(),
 		Addr:    "http://127.0.0.1:0",
 	}
-	logger := testlog.HCLogger(t)
+	logger := testlog.Logger(t)
 	client, err := NewVaultClient(vconfig, logger, nil, nil)
 	if err != nil {
 		t.Fatalf("failed to build vault client: %v", err)
@@ -1446,7 +1446,7 @@ func TestVaultClient_RevokeTokens_Failures_TTL(t *testing.T) {
 		Token:   uuid.Generate(),
 		Addr:    "http://127.0.0.1:0",
 	}
-	logger := testlog.HCLogger(t)
+	logger := testlog.Logger(t)
 	client, err := NewVaultClient(vconfig, logger, nil, nil)
 	if err != nil {
 		t.Fatalf("failed to build vault client: %v", err)
@@ -1494,7 +1494,7 @@ func TestVaultClient_RevokeTokens_Root(t *testing.T) {
 		return nil
 	}
 
-	logger := testlog.HCLogger(t)
+	logger := testlog.Logger(t)
 	client, err := NewVaultClient(v.Config, logger, purge, nil)
 	if err != nil {
 		t.Fatalf("failed to build vault client: %v", err)
@@ -1562,7 +1562,7 @@ func TestVaultClient_RevokeTokens_Role(t *testing.T) {
 		return nil
 	}
 
-	logger := testlog.HCLogger(t)
+	logger := testlog.Logger(t)
 	client, err := NewVaultClient(v.Config, logger, purge, nil)
 	if err != nil {
 		t.Fatalf("failed to build vault client: %v", err)
@@ -1633,7 +1633,7 @@ func TestVaultClient_RevokeTokens_Idempotent(t *testing.T) {
 		return nil
 	}
 
-	logger := testlog.HCLogger(t)
+	logger := testlog.Logger(t)
 	client, err := NewVaultClient(v.Config, logger, purge, nil)
 	if err != nil {
 		t.Fatalf("failed to build vault client: %v", err)
@@ -1728,7 +1728,7 @@ func TestVaultClient_RevokeDaemon_Bounded(t *testing.T) {
 		return nil
 	}
 
-	logger := testlog.HCLogger(t)
+	logger := testlog.Logger(t)
 	client, err := NewVaultClient(conf, logger, purge, nil)
 	require.NoError(t, err)
 

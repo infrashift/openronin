@@ -5,11 +5,12 @@ package taskrunner
 
 import (
 	"context"
+	"log/slog"
 
 	"github.com/golang/snappy"
-	hclog "github.com/hashicorp/go-hclog"
 	"github.com/infrashift/openronin/client/allocrunner/interfaces"
 	"github.com/infrashift/openronin/helper/escapingfs"
+	"github.com/infrashift/openronin/helper/logging"
 	"github.com/infrashift/openronin/nomad/structs"
 )
 
@@ -17,14 +18,14 @@ import (
 type dispatchHook struct {
 	payload []byte
 
-	logger hclog.Logger
+	logger *slog.Logger
 }
 
-func newDispatchHook(alloc *structs.Allocation, logger hclog.Logger) *dispatchHook {
+func newDispatchHook(alloc *structs.Allocation, logger *slog.Logger) *dispatchHook {
 	h := &dispatchHook{
 		payload: alloc.Job.Payload,
 	}
-	h.logger = logger.Named(h.Name())
+	h.logger = logging.Named(logger, h.Name())
 	return h
 }
 
@@ -46,7 +47,7 @@ func (h *dispatchHook) Prestart(ctx context.Context, req *interfaces.TaskPrestar
 		return err
 	}
 
-	h.logger.Trace("dispatch payload written",
+	h.logger.Log(ctx, logging.LevelTrace, "dispatch payload written",
 		"path", req.TaskDir.LocalDir,
 		"filename", req.Task.DispatchPayload.File,
 		"bytes", len(h.payload),

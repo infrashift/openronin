@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io/fs"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"strings"
@@ -16,13 +17,13 @@ import (
 	"time"
 
 	jwt "github.com/golang-jwt/jwt/v5"
-	log "github.com/hashicorp/go-hclog"
 	kms "github.com/hashicorp/go-kms-wrapping/v2"
 	"github.com/hashicorp/go-kms-wrapping/v2/aead"
 	"golang.org/x/time/rate"
 
 	"github.com/infrashift/openronin/helper"
 	"github.com/infrashift/openronin/helper/crypto"
+	"github.com/infrashift/openronin/helper/logging"
 	"github.com/infrashift/openronin/nomad/structs"
 )
 
@@ -377,7 +378,7 @@ func (e *Encrypter) newKMSWrapper(keyID string, kek []byte) (kms.Wrapper, error)
 type KeyringReplicator struct {
 	srv       *Server
 	encrypter *Encrypter
-	logger    log.Logger
+	logger    *slog.Logger
 	stopFn    context.CancelFunc
 }
 
@@ -386,7 +387,7 @@ func NewKeyringReplicator(srv *Server, e *Encrypter) *KeyringReplicator {
 	repl := &KeyringReplicator{
 		srv:       srv,
 		encrypter: e,
-		logger:    srv.logger.Named("keyring.replicator"),
+		logger:    logging.Named(srv.logger, "keyring.replicator"),
 		stopFn:    cancel,
 	}
 	go repl.run(ctx)

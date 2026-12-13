@@ -7,12 +7,13 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"sync"
 	"time"
 
-	hclog "github.com/hashicorp/go-hclog"
 	"github.com/infrashift/openronin/client/lib/fifo"
 	"github.com/infrashift/openronin/drivers/podman/api"
+	"github.com/infrashift/openronin/helper/logging"
 	shelpers "github.com/infrashift/openronin/helper/stats"
 	"github.com/infrashift/openronin/plugins/drivers"
 )
@@ -25,7 +26,7 @@ var (
 // TaskHandle is the podman specific handle for exactly one container
 type TaskHandle struct {
 	containerID string
-	logger      hclog.Logger
+	logger      *slog.Logger
 	driver      *Driver
 
 	totalCPUStats  *shelpers.CpuStats
@@ -164,6 +165,7 @@ func (h *TaskHandle) runLogStreamer(ctx context.Context) {
 
 	init := true
 	since := h.logPointer
+	// semscope: allow(NASA-P10-02) The loop ends when ctx ends.
 	for {
 		select {
 		case <-ctx.Done():
@@ -183,7 +185,7 @@ func (h *TaskHandle) runLogStreamer(ctx context.Context) {
 				h.logPointer = since
 				h.stateLock.Unlock()
 			} else {
-				h.logger.Trace("runLogStreamer loop exit")
+				h.logger.Log(ctx, logging.LevelTrace, "runLogStreamer loop exit")
 				return
 			}
 		}

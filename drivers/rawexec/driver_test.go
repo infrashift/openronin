@@ -51,7 +51,7 @@ func newEnabledRawExecDriver(t *testing.T) *Driver {
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
 
-	logger := testlog.HCLogger(t)
+	logger := testlog.Logger(t)
 	d := NewRawExecDriver(ctx, logger).(*Driver)
 	d.config.Enabled = true
 
@@ -65,7 +65,7 @@ func TestRawExecDriver_SetConfig(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 
-	logger := testlog.HCLogger(t)
+	logger := testlog.Logger(t)
 
 	d := NewRawExecDriver(ctx, logger)
 	harness := dtestutil.NewDriverHarness(t, d)

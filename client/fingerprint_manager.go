@@ -4,12 +4,13 @@
 package client
 
 import (
+	"log/slog"
 	"sync"
 	"time"
 
-	log "github.com/hashicorp/go-hclog"
 	"github.com/infrashift/openronin/client/config"
 	"github.com/infrashift/openronin/client/fingerprint"
+	"github.com/infrashift/openronin/helper/logging"
 	"github.com/infrashift/openronin/helper/pluginutils/loader"
 	"github.com/infrashift/openronin/nomad/structs"
 )
@@ -29,7 +30,7 @@ type FingerprintManager struct {
 
 	reloadableFps map[string]fingerprint.ReloadableFingerprint
 
-	logger log.Logger
+	logger *slog.Logger
 }
 
 // NewFingerprintManager is a constructor that creates and returns an instance
@@ -40,15 +41,15 @@ func NewFingerprintManager(
 	node *structs.Node,
 	shutdownCh chan struct{},
 	updateNodeAttributes func(*fingerprint.FingerprintResponse) *structs.Node,
-	logger log.Logger) *FingerprintManager {
-
+	logger *slog.Logger,
+) *FingerprintManager {
 	return &FingerprintManager{
 		singletonLoader:      singletonLoader,
 		getConfig:            getConfig,
 		updateNodeAttributes: updateNodeAttributes,
 		node:                 node,
 		shutdownCh:           shutdownCh,
-		logger:               logger.Named("fingerprint_mgr"),
+		logger:               logging.Named(logger, "fingerprint_mgr"),
 		reloadableFps:        make(map[string]fingerprint.ReloadableFingerprint),
 	}
 }
@@ -122,7 +123,6 @@ func (fm *FingerprintManager) setupFingerprinters(fingerprints []string) error {
 
 	for _, name := range fingerprints {
 		f, err := fingerprint.NewFingerprint(name, fm.logger)
-
 		if err != nil {
 			fm.logger.Error("error fingerprinting", "error", err, "fingerprinter", name)
 			return err

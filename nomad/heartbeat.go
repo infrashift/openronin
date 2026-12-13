@@ -5,14 +5,15 @@ package nomad
 
 import (
 	"errors"
+	"log/slog"
 	"sync"
 	"time"
 
-	log "github.com/hashicorp/go-hclog"
 	memdb "github.com/hashicorp/go-memdb"
 	metrics "github.com/hashicorp/go-metrics"
 
 	"github.com/infrashift/openronin/helper"
+	"github.com/infrashift/openronin/helper/logging"
 	"github.com/infrashift/openronin/nomad/structs"
 )
 
@@ -36,7 +37,7 @@ var (
 // detects an expired node, the node status is updated to be 'down'.
 type nodeHeartbeater struct {
 	*Server
-	logger log.Logger
+	logger *slog.Logger
 
 	// heartbeatTimers track the expiration time of each heartbeat that has
 	// a TTL. On expiration, the node status is updated to be 'down'.
@@ -49,7 +50,7 @@ type nodeHeartbeater struct {
 func newNodeHeartbeater(s *Server) *nodeHeartbeater {
 	return &nodeHeartbeater{
 		Server: s,
-		logger: s.logger.Named("heartbeat"),
+		logger: logging.Named(s.logger, "heartbeat"),
 	}
 }
 
