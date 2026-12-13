@@ -7,29 +7,29 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"path/filepath"
 	"strconv"
 	"time"
 
 	"github.com/hashicorp/go-hclog"
-	"github.com/opencontainers/runc/libcontainer/cgroups"
-	"github.com/opencontainers/runc/libcontainer/cgroups/fs"
-	"github.com/opencontainers/runc/libcontainer/configs"
+	"github.com/opencontainers/cgroups"
+	"github.com/opencontainers/cgroups/fs"
 )
 
 // freezer is the name of the cgroup subsystem used for stopping / starting
 // a group of processes
 const freezer = "freezer"
 
-// thawed and frozen are the two states we put a cgroup in when trying to remove it
-var (
-	thawed = &configs.Resources{Freezer: configs.Thawed}
-	frozen = &configs.Resources{Freezer: configs.Frozen}
-)
+// freezerState returns the cgroup resources that put a cgroup v1 in state.
+// The killer freezes a cgroup, kills its processes and thaws it again.
+func freezerState(state cgroups.FreezerState) *cgroups.Resources {
+	return &cgroups.Resources{Freezer: state}
+}
 
 // GroupKiller is used for SIGKILL-ing the process tree[s] of a cgroup by leveraging
 // the freezer cgroup subsystem.
 type GroupKiller interface {
-	KillGroup(cgroup *configs.Cgroup) error
+	KillGroup(cgroup *cgroups.Cgroup) error
 }
 
 // NewGroupKiller creates a GroupKiller with executor PID pid.
@@ -47,14 +47,14 @@ type killer struct {
 
 // KillGroup will SIGKILL the process tree present in cgroup, using the freezer
 // subsystem to prevent further forking, etc.
-func (d *killer) KillGroup(cgroup *configs.Cgroup) error {
+func (d *killer) KillGroup(cgroup *cgroups.Cgroup) error {
 	if UseV2 {
 		return d.v2(cgroup)
 	}
 	return d.v1(cgroup)
 }
 
-func (d *killer) v1(cgroup *configs.Cgroup) error {
+func (d *killer) v1(cgroup *cgroups.Cgroup) error {
 	if cgroup == nil {
 		return errors.New("missing cgroup")
 	}
@@ -67,23 +67,28 @@ func (d *killer) v1(cgroup *configs.Cgroup) error {
 	// move executor PID into the init freezer cgroup so we can kill the task
 	// pids without killing the executor (which is the process running this code,
 	// doing the killing)
-	initPath, err := cgroups.GetInitCgroupPath(freezer)
+	initPath, err := initCgroupPath(freezer)
 	if err != nil {
 		return fmt.Errorf("failed to find init cgroup: %w", err)
 	}
-	m := map[string]string{freezer: initPath}
-	if err = cgroups.EnterPid(m, d.pid); err != nil {
-		return fmt.Errorf("failed to add executor pid to init cgroup: %w", err)
+	if cgroups.PathExists(initPath) {
+		if err = cgroups.WriteCgroupProc(initPath, d.pid); err != nil {
+			return fmt.Errorf("failed to add executor pid to init cgroup: %w", err)
+		}
 	}
 
 	// ability to freeze the cgroup
 	freeze := func() {
-		_ = new(fs.FreezerGroup).Set(path, frozen)
+		if setErr := new(fs.FreezerGroup).Set(path, freezerState(cgroups.Frozen)); setErr != nil {
+			d.logger.Debug("failed to freeze the cgroup", "cgroup_path", path, "error", setErr)
+		}
 	}
 
 	// ability to thaw the cgroup
 	thaw := func() {
-		_ = new(fs.FreezerGroup).Set(path, thawed)
+		if setErr := new(fs.FreezerGroup).Set(path, freezerState(cgroups.Thawed)); setErr != nil {
+			d.logger.Debug("failed to thaw the cgroup", "cgroup_path", path, "error", setErr)
+		}
 	}
 
 	// do the common kill logic
@@ -95,7 +100,32 @@ func (d *killer) v1(cgroup *configs.Cgroup) error {
 	return cgroups.RemovePath(path)
 }
 
-func (d *killer) v2(cgroup *configs.Cgroup) error {
+// initCgroupPath returns the path of the cgroup v1 of PID 1 for subsystem.
+// The cgroups module does not have GetInitCgroupPath of runc 1.1, so this
+// function reads /proc/1/cgroup and the mount point of subsystem.
+func initCgroupPath(subsystem string) (string, error) {
+	paths, err := cgroups.ParseCgroupFile("/proc/1/cgroup")
+	if err != nil {
+		return "", err
+	}
+	cgroup, ok := paths[subsystem]
+	if !ok {
+		return "", cgroups.NewNotFoundError(subsystem)
+	}
+	mnt, root, err := cgroups.FindCgroupMountpointAndRoot("", subsystem)
+	if err != nil {
+		return "", err
+	}
+	// In a nested container, /proc/1/cgroup shows paths of the host. The
+	// path relative to the root of the mount is correct in both cases.
+	rel, err := filepath.Rel(root, cgroup)
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(mnt, rel), nil
+}
+
+func (d *killer) v2(cgroup *cgroups.Cgroup) error {
 	if cgroup == nil || cgroup.Path == "" {
 		return errors.New("missing cgroup")
 	}

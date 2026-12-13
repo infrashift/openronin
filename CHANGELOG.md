@@ -62,6 +62,56 @@ change it.
 
 ### Changed
 
+- Task artifacts and the CLI use go-getter v2 (ADR-0029). The artifact
+  sources are http, https, git and hg. The CLI also reads local job files.
+- OpenRonin uses runc 1.6.0 and the `opencontainers/cgroups` module in place of
+  runc 1.1.12 for the `exec` driver and the task cgroups.
+- The `exec` driver finds the task user in `etc/passwd` and `etc/group` of the
+  task directory before the task starts. If a link in the task directory
+  points out of it, the task does not start.
+- OpenRonin uses the OpenBao client module in place of the Vault client module
+  (ADR-0026). It works with OpenBao and with Vault servers.
+- The agent ignores the `BAO_*` and `VAULT_*` client variables, such as
+  `VAULT_ADDR` and `VAULT_CACERT`. The agent configuration sets the client.
+- A task with a Vault token gets `BAO_TOKEN` and `BAO_NAMESPACE` too.
+- The `job run`, `job plan`, `job revert`, `job validate` and `operator debug`
+  commands read the `BAO_*` variables first and the `VAULT_*` variables second.
+- The Consul API client is v1.35.1 and consul-template is v0.43.1 (Phase 4).
+  The Vault API client is v1.23.0.
+- The agent configuration, ACL policies and the CLI specifications use the HCL
+  decoder v1.0.1-vault-7. A boolean or a number in a string field is an error.
+  For example, write `meta { rack = "12" }`, not `meta { rack = 12 }`.
+- Templates do not have the `sprig_env`, `sprig_expandenv` and
+  `sprig_getHostByName` functions. consul-template v0.43 uses only the sprig
+  functions that do not read the host.
+- Raft, raft-boltdb, raft-autopilot, Serf, memberlist and yamux are at their
+  current versions (Phase 4). The metrics come from `hashicorp/go-metrics`, the new
+  name of `armon/go-metrics`. The names of the metrics do not change.
+  Each server reports the voter type to autopilot, so autopilot can remove a
+  failed server with the new version.
+- The `golang.org/x` modules and about 30 small libraries are at their current
+  versions (Phase 4). The list includes `go-bexpr`, `go-memdb`, `golang-lru`,
+  `go-kms-wrapping`, `rs/cors`, `bbolt` and the Prometheus client.
+- gopsutil v3.24.5 gives the host and task statistics, and go-landlock v1.3.1
+  gives the sandbox of the artifact download (Phase 4).
+- The CNI modules are at their current versions: `containerd/go-cni` v1.1.15,
+  `containernetworking/cni` v1.3.1 and `containernetworking/plugins` v1.10.0
+  (Phase 4). The agent binary grows by about 1.2 MB, because go-cni uses
+  OpenTelemetry.
+- The OIDC and JWT auth methods use `hashicorp/cap` v0.16.0 and
+  `coreos/go-oidc` v3.11.0 (Phase 4). The old `square/go-jose.v2` module is
+  gone.
+- The EC2 fingerprint reads the instance metadata with its own HTTP client
+  (IMDSv2, then IMDSv1). The agent does not include AWS SDK for Go v1, which
+  AWS does not support now (ADR-0031).
+- `retry_join` uses go-discover v1.5.0 with the `aws`, `azure`, `gce`, `mdns`
+  and `srv` providers (ADR-0030). The agent checks each `provider=` entry at
+  start, and stops with an error when the entry does not parse or names a
+  different provider. Before, the agent wrote the error on each retry.
+- OpenRonin now uses the Go 1.27 language version (Phase 4). This changes the
+  defaults of the Go runtime settings (GODEBUG). One change is visible: the HTTP
+  API redirects a path with an empty segment, for example `/v1/job//scale`, and
+  keeps the method of the request. Before, the redirect changed the method to GET.
 - The version is now 0.1.0-dev, the version of the first OpenRonin release
   (ADR-0017). `ronin version` shows `OpenRonin v0.1.0-dev`, not `Nomad v1.6.1`.
 - The README now describes OpenRonin, its differences from Nomad 1.6.1 and
@@ -118,7 +168,8 @@ change it.
 - The agent copies the logs of each task with the small `ronin-logmon` helper
   program. Install `ronin-logmon` in the same directory as the agent binary.
   Each helper uses about 1.2 MB of private memory, not about 11 MB. Without
-  `ronin-logmon`, the agent binary runs as the helper (ADR-0015).
+  `ronin-logmon`, the agent binary runs as the helper (ADR-0015). A helper
+  stops when the directory of its allocation is gone.
 - The exec, raw_exec and qemu drivers start and watch each task with the small
   `ronin-executor` helper program. Install `ronin-executor` in the same
   directory as the agent binary. Each helper uses about 4.3 MB of private
@@ -144,6 +195,13 @@ change it.
 
 ### Removed
 
+- The `aliyun`, `digitalocean`, `linode`, `os`, `packet`, `scaleway`,
+  `softlayer`, `tencentcloud`, `triton` and `vsphere` providers of
+  `retry_join` (ADR-0030). Use the `srv` provider or a list of addresses.
+
+- The `s3::` and `gcs::` artifact sources and the `gcs_timeout` and
+  `s3_timeout` settings of the `artifact` block. A configuration with these
+  settings does not load. Use an https URL in place of an S3 or GCS source.
 - OpenRonin does not release `.deb`, `.rpm` or zip packages, or a container
   image (ADR-0025). The HashiCorp release files in `.release/` (the package
   scripts, the packaged configuration and the systemd unit), the `Dockerfile`
@@ -277,6 +335,15 @@ change it.
 
 ### Fixed
 
+- A `git::` artifact now downloads in the sandbox. The download sets
+  `GIT_CONFIG_GLOBAL`, so git does not read the personal git configuration of
+  the agent user, and the sandbox lets git read `/dev/urandom`. Before, git
+  stopped with "Permission denied".
+
+- A failed seek in an allocation file showed the offset as a quoted character,
+  for example `'A'` for 65. It now shows the number.
+- The Podman driver used the error text of a container as a format string. A `%`
+  in that text changed the error message.
 - cgroup v2: the raw_exec and qemu drivers used the wrong cgroup for some
   tasks. The problem occurred when the task name started with one of the
   letters of `NOMAD_TASK_NAME`, for example `Agent`.
@@ -350,6 +417,20 @@ change it.
 
 ### Security
 
+- Fix CVE-2025-8959: an artifact subdirectory (`//sub`) that is a link to a
+  directory out of the download stops the download. OpenRonin copies the
+  subdirectory itself, because go-getter v2 does not have the fix.
+- The go-getter v2 upgrade closes CVE-2024-3817, CVE-2024-6257,
+  CVE-2026-4660, CVE-2026-88922 and CVE-2026-19585.
+- golang.org/x/net v0.64.0 fixes GO-2026-7051, and klauspost/compress v1.20.2
+  fixes GO-2026-6865. go-jose v4.1.9 fixes GO-2026-6810 to GO-2026-6813.
+- A template does not write or read through a symbolic link that goes out of
+  the task directory or the alloc directory (CVE-2024-1329). This applies when
+  the template sandbox is on, which is the default.
+- consul-template v0.43.1 fixes CVE-2026-5061, CVE-2026-14361 and
+  CVE-2026-87993.
+- memberlist v0.7.0 fixes CVE-2026-14362 (a peer can use all the memory), and
+  go-retryablehttp v0.7.7 fixes CVE-2024-6104 (credentials in the log).
 - With ACLs, the secret ID of a client node no longer works as a management token. Before, endpoints read its empty ACL as "ACLs off". A node can still drain itself.
 - With ACLs, `Node.UpdateStatus`, `Node.UpdateAlloc` and `Node.EmitEvents` accept only the node itself or a management token, and `Alloc.GetAllocs` accepts only a node or a management token. Before, a caller with no token could mark a node down or change its allocations.
 - Each process that the universal executor starts as a `user` (`raw_exec` with `user`, `alloc exec`) got the root group (GID 0) as a supplementary group. Now it gets only the groups of the user.

@@ -5,7 +5,7 @@ name: CI
 # reports that the targets write.
 #
 #   scripts/run.sh tools-install   install the toolchain from tools.lock into .tools/
-#   scripts/run.sh ci              every quality gate and the vulnerability report
+#   scripts/run.sh ci              every quality gate and the vulnerability gate
 #
 # Outputs: bin/reports/ (SARIF and text reports).
 on:

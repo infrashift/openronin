@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
 # Report reachable vulnerabilities with govulncheck in each Go module.
-# The report writes to bin/reports/. With VULN_STRICT=1, a reachable
-# vulnerability makes the script fail. Phase 4 of the plan sets VULN_STRICT=1.
+# The report writes to bin/reports/. With VULN_STRICT=1 (the default), a
+# reachable vulnerability makes the script fail.
 set -euo pipefail
 
 root="$(git rev-parse --show-toplevel)"
 cd "$root"
 
 vc_cmd="${GOVULNCHECK:-govulncheck}"
-strict="${VULN_STRICT:-0}"
+strict="${VULN_STRICT:-1}"
 mkdir -p bin/reports
 
 status=0

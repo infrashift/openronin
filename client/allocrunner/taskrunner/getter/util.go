@@ -15,7 +15,7 @@ import (
 	"strings"
 	"unicode"
 
-	"github.com/hashicorp/go-getter"
+	getter "github.com/hashicorp/go-getter/v2"
 	"github.com/infrashift/openronin/client/interfaces"
 	"github.com/infrashift/openronin/helper/subproc"
 	"github.com/infrashift/openronin/nomad/structs"
@@ -73,14 +73,14 @@ func getDestination(env interfaces.EnvReplacer, artifact *structs.TaskArtifact) 
 	return destination, nil
 }
 
-func getMode(artifact *structs.TaskArtifact) getter.ClientMode {
+func getMode(artifact *structs.TaskArtifact) getter.Mode {
 	switch artifact.GetterMode {
 	case structs.GetterModeFile:
-		return getter.ClientModeFile
+		return getter.ModeFile
 	case structs.GetterModeDir:
-		return getter.ClientModeDir
+		return getter.ModeDir
 	default:
-		return getter.ClientModeAny
+		return getter.ModeAny
 	}
 }
 

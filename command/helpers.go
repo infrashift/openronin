@@ -6,6 +6,7 @@ package command
 import (
 	"bufio"
 	"bytes"
+	"context"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -15,12 +16,13 @@ import (
 	"strings"
 	"time"
 
-	gg "github.com/hashicorp/go-getter"
+	gg "github.com/hashicorp/go-getter/v2"
 	"github.com/infrashift/openronin/api"
 	flaghelper "github.com/infrashift/openronin/helper/flags"
 	"github.com/infrashift/openronin/jobspec2"
 	"github.com/kr/text"
 	"github.com/mitchellh/cli"
+	vaultapi "github.com/openbao/openbao/api/v2"
 	"github.com/posener/complete"
 	"github.com/ryanuber/columnize"
 )
@@ -451,16 +453,26 @@ func (j *JobGetter) Get(jpath string) (*api.JobSubmission, *api.Job, error) {
 			return nil, nil, err
 		}
 
+		// The client knows the file, http, https, git and hg sources
+		// (ADR-0029). It does not copy or write files through symlinks.
 		client := &gg.Client{
-			Src: jpath,
-			Pwd: pwd,
-			Dst: jobFile.Name(),
-
-			// This will prevent copying or writing files through symlinks
+			DisableSymlinks: true,
+			Getters: []gg.Getter{
+				new(gg.FileGetter),
+				new(gg.GitGetter),
+				new(gg.HgGetter),
+				new(gg.HttpGetter),
+			},
+		}
+		req := &gg.Request{
+			Src:             jpath,
+			Pwd:             pwd,
+			Dst:             jobFile.Name(),
+			GetMode:         gg.ModeFile,
 			DisableSymlinks: true,
 		}
 
-		if err := client.Get(); err != nil {
+		if _, err := client.Get(context.Background(), req); err != nil {
 			return nil, nil, fmt.Errorf("Error getting jobfile from %q: %v", jpath, err)
 		} else {
 			file, err := os.Open(jobFile.Name())
@@ -684,4 +696,11 @@ func loadFromStdin(testStdin io.Reader) (string, error) {
 		return "", fmt.Errorf("Failed to read stdin: %v", err)
 	}
 	return b.String(), nil
+}
+
+// vaultTokenFromEnv returns the Vault token in the environment. It reads
+// BAO_TOKEN first and VAULT_TOKEN second, through the OpenBao client
+// (ADR-0026).
+func vaultTokenFromEnv() string {
+	return vaultapi.ReadBaoVariable(vaultapi.EnvVaultToken)
 }

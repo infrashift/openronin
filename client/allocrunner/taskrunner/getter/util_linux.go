@@ -33,14 +33,25 @@ func findHomeDir() string {
 	return "/nonexistent"
 }
 
+// gitNoGlobalConfig is the value of GIT_CONFIG_GLOBAL for a download. A
+// path below /dev/null cannot exist, and git does not read a global
+// configuration file that does not exist. So git does not read
+// $HOME/.gitconfig or $XDG_CONFIG_HOME/git/config. The sandbox does not let
+// git read these files, and git stops when it cannot read them.
+const gitNoGlobalConfig = "/dev/null/gitconfig"
+
+// devURandom is the device that git reads for random bytes.
+const devURandom = "/dev/urandom"
+
 // defaultEnvironment is the default minimal environment variables for Linux.
 func defaultEnvironment(taskDir string) map[string]string {
 	tmpDir := filepath.Join(taskDir, "tmp")
 	homeDir := findHomeDir()
 	return map[string]string{
-		"PATH":   "/usr/local/bin:/usr/bin:/bin",
-		"TMPDIR": tmpDir,
-		"HOME":   homeDir,
+		"PATH":              "/usr/local/bin:/usr/bin:/bin",
+		"TMPDIR":            tmpDir,
+		"HOME":              homeDir,
+		"GIT_CONFIG_GLOBAL": gitNoGlobalConfig,
 	}
 }
 
@@ -64,6 +75,11 @@ func lockdown(allocDir, taskDir string) error {
 		landlock.Dir("/usr/libexec", "rx"),
 		landlock.Dir(allocDir, "rwc"),
 		landlock.Dir(taskDir, "rwc"),
+	}
+	// git reads random bytes from /dev/urandom for the names of its
+	// temporary files. Without them, a clone cannot write its pack file.
+	if _, err := os.Stat(devURandom); err == nil {
+		paths = append(paths, landlock.File(devURandom, "r"))
 	}
 
 	paths = append(paths, additionalFilesForVCS()...)

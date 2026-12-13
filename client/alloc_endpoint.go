@@ -11,7 +11,7 @@ import (
 	"io"
 	"time"
 
-	"github.com/armon/go-metrics"
+	"github.com/hashicorp/go-metrics"
 	"github.com/hashicorp/go-msgpack/codec"
 	"github.com/infrashift/openronin/acl"
 	cstructs "github.com/infrashift/openronin/client/structs"

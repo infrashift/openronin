@@ -31,6 +31,7 @@ Run `scripts/loc-report.sh`. It counts the lines of the files that git tracks.
 | End of Phase 2e (the user namespace rules add 267 lines) | `bb98b80` | 225,526 | 254,892 | 6,403 | 16,018 | 17 | 1,736 |
 | End of Phase 3 (the rename changes names only; the test fixes add 24 lines) | `19d1d12` | 225,550 | 255,039 | 6,403 | 16,163 | 17 | 1,739 |
 | End of Phase 3b (no Go change; the HashiCorp release files go) | `083157b` | 225,550 | 255,039 | 6,403 | 16,119 | 16 | 1,730 |
+| End of Phase 4 (the driver protobuf goes; the new `retry_join` parser, the EC2 metadata client and the subdirectory copy add lines) | `1b2a03e` | 225,802 | 255,972 | 1,600 | 14,754 | 16 | 1,739 |
 
 Phase 1 removed 18,553 lines of handwritten Go (6.6%), 255,584 generated lines (codecgen) and 1,976 files.
 
@@ -58,6 +59,7 @@ Run: `semscope scan -r nasa-p10 -r .semscope --fail-level none .` on commit `515
 |---|---|---|---|
 | Start, Go 1.27.5 | 40 (17 modules) | 1 | 0 |
 | End of Phase 2b | 32 | 0 | 0 |
+| End of Phase 4 (strict gate) | 0 | 0 | 0 |
 
 ## whac (secret findings in the work tree)
 

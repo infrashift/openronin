@@ -15,6 +15,7 @@ import (
 	"github.com/infrashift/openronin/client/lib/cgutil"
 	"github.com/infrashift/openronin/client/lib/resources"
 	"github.com/infrashift/openronin/helper/users"
+	"github.com/opencontainers/cgroups"
 	"github.com/opencontainers/runc/libcontainer/configs"
 	"github.com/opencontainers/runc/libcontainer/specconv"
 )
@@ -74,8 +75,8 @@ func setCmdUser(cmd *exec.Cmd, userid string) error {
 // created by the executor
 func (e *UniversalExecutor) configureResourceContainer(pid int) error {
 	cfg := &configs.Config{
-		Cgroups: &configs.Cgroup{
-			Resources: &configs.Resources{},
+		Cgroups: &cgroups.Cgroup{
+			Resources: &cgroups.Resources{},
 		},
 	}
 

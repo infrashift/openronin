@@ -6,6 +6,7 @@ package taskrunner
 import (
 	"context"
 	"encoding/json"
+	"maps"
 	"testing"
 
 	"github.com/infrashift/openronin/ci"
@@ -15,7 +16,6 @@ import (
 	"github.com/infrashift/openronin/nomad/mock"
 	"github.com/infrashift/openronin/nomad/structs"
 	"github.com/shoenig/test/must"
-	"golang.org/x/exp/maps"
 )
 
 // Statically assert the logmon hook implements the expected interfaces

@@ -11,8 +11,8 @@ import (
 	"strings"
 	"time"
 
-	metrics "github.com/armon/go-metrics"
 	log "github.com/hashicorp/go-hclog"
+	metrics "github.com/hashicorp/go-metrics"
 	cstructs "github.com/infrashift/openronin/client/structs"
 	"github.com/infrashift/openronin/helper/pointer"
 

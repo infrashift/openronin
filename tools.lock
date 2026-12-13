@@ -41,11 +41,15 @@ GOVULNCHECK_VERSION=v1.10.0
 GOTESTSUM_VERSION=v1.13.0
 
 # Test servers. The Consul and Vault integration tests run the "consul" and
-# "vault" binaries on PATH. These are the versions that Nomad 1.6.1 CI used.
-# Both releases come before the BUSL license change. OpenBao replaces Vault in
-# a later phase.
+# "bao" binaries on PATH. Consul and Vault are the versions that Nomad 1.6.1 CI
+# used. Both releases come before the BUSL license change. OpenBao (MPL-2.0)
+# is the default secrets server of the tests (ADR-0026). One test also runs
+# the "vault" binary, to show that the agent works with Vault too.
 CONSUL_VERSION=1.14.4
 CONSUL_SHA256=eafb7c853ce9cc1536bffa99325f8df365ff70a3b83c037836e63964a8adfd7a
 
 VAULT_VERSION=1.12.2
 VAULT_SHA256=116c143de377a77a7ea455a367d5e9fe5290458e8a941a6e2dd85d92aaedba67
+
+BAO_VERSION=2.7.3
+BAO_SHA256=131df9a21cf3dd2dff47107110b369c9974cbdaa482bcbc723b81b3403c68ecd

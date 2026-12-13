@@ -4,8 +4,12 @@
 package bufconndialer
 
 import (
+	"context"
+	"errors"
 	"io"
+	"net"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/require"
 )
@@ -21,9 +25,7 @@ func TestBufConnDialer(t *testing.T) {
 		for {
 			conn, err := listener.Accept()
 			if err != nil {
-				// google.golang.org/grpc/test/bufconn.Listener doesn't
-				// return a net.ErrClosed so we have to compare strings
-				if err.Error() == "closed" {
+				if errors.Is(err, net.ErrClosed) {
 					return
 				}
 
@@ -56,4 +58,29 @@ func TestBufConnDialer(t *testing.T) {
 
 	listener.Close()
 	<-cleanup
+}
+
+// TestBufConnDialer_Closed checks that dial and Accept stop after Close.
+func TestBufConnDialer_Closed(t *testing.T) {
+	listener, dialer := New()
+	require.NoError(t, listener.Close())
+	require.NoError(t, listener.Close())
+
+	_, err := dialer.Dial("anything", "goes")
+	require.ErrorIs(t, err, net.ErrClosed)
+	_, err = listener.Accept()
+	require.ErrorIs(t, err, net.ErrClosed)
+	require.Equal(t, "memory", listener.Addr().String())
+}
+
+// TestBufConnDialer_Context checks that DialContext stops when nothing
+// accepts and the context ends.
+func TestBufConnDialer_Context(t *testing.T) {
+	listener, dialer := New()
+	defer func() { require.NoError(t, listener.Close()) }()
+
+	ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
+	defer cancel()
+	_, err := dialer.DialContext(ctx, "anything", "goes")
+	require.ErrorIs(t, err, context.DeadlineExceeded)
 }

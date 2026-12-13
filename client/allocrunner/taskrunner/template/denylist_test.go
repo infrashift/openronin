@@ -45,24 +45,26 @@ func renderWithDenylist(t *testing.T, contents string, denylist []string) (strin
 // TestFunctionDenylist_HostFunctions checks that a template cannot read the
 // environment of the client process, or ask the DNS of the client, with the
 // sprig functions. consul-template adds the prefix "sprig_" to their names.
-// The env function of consul-template reads only the task environment, so
-// it stays.
+// consul-template v0.43 and later use only the hermetic sprig functions, so
+// these functions do not exist. The denylist of the client also has them, as
+// a second guard. The env function of consul-template reads only the task
+// environment, so it stays.
 func TestFunctionDenylist_HostFunctions(t *testing.T) {
 	t.Setenv("RONIN_TEST_HOST_SECRET", "host-secret")
-
-	// Without the denylist, sprig_env reads the client process environment.
-	out, err := renderWithDenylist(t, `{{ sprig_env "RONIN_TEST_HOST_SECRET" }}`, nil)
-	must.NoError(t, err)
-	must.Eq(t, "host-secret", out)
 
 	for _, contents := range []string{
 		`{{ sprig_env "RONIN_TEST_HOST_SECRET" }}`,
 		`{{ sprig_expandenv "$RONIN_TEST_HOST_SECRET" }}`,
 		`{{ sprig_getHostByName "localhost" }}`,
 	} {
-		_, err := renderWithDenylist(t, contents, functionDenylist(nil))
-		must.ErrorContains(t, err, "function is disabled", must.Sprint(contents))
+		for _, denylist := range [][]string{nil, functionDenylist(nil)} {
+			out, err := renderWithDenylist(t, contents, denylist)
+			must.Error(t, err, must.Sprint(contents))
+			must.StrNotContains(t, out, "host-secret", must.Sprint(contents))
+		}
 	}
+	must.SliceContainsSubset(t, functionDenylist(nil),
+		[]string{"sprig_env", "sprig_expandenv", "sprig_getHostByName"})
 }
 
 // TestFunctionDenylist_ExecuteTemplate checks that the default denylist of

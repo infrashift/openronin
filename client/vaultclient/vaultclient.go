@@ -11,12 +11,12 @@ import (
 	"sync"
 	"time"
 
-	metrics "github.com/armon/go-metrics"
 	hclog "github.com/hashicorp/go-hclog"
-	vaultapi "github.com/hashicorp/vault/api"
+	metrics "github.com/hashicorp/go-metrics"
 	"github.com/infrashift/openronin/helper/useragent"
 	"github.com/infrashift/openronin/nomad/structs"
 	"github.com/infrashift/openronin/nomad/structs/config"
+	vaultapi "github.com/openbao/openbao/api/v2"
 )
 
 // TokenDeriverFunc takes in an allocation and a set of tasks and derives a

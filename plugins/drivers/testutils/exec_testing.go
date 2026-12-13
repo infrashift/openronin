@@ -17,7 +17,6 @@ import (
 
 	"github.com/infrashift/openronin/client/lib/cgutil"
 	"github.com/infrashift/openronin/plugins/drivers"
-	dproto "github.com/infrashift/openronin/plugins/drivers/proto"
 	"github.com/infrashift/openronin/testutil"
 	"github.com/stretchr/testify/require"
 )
@@ -293,12 +292,12 @@ func newInputStream(tty bool, stdin string) []*drivers.ExecTaskStreamingRequestM
 	if tty {
 		// emit two resize to ensure we honor latest
 		input = append(input, &drivers.ExecTaskStreamingRequestMsg{
-			TtySize: &dproto.ExecTaskStreamingRequest_TerminalSize{
+			TtySize: &drivers.ExecTaskStreamingRequestTerminalSize{
 				Height: 50,
 				Width:  40,
 			}})
 		input = append(input, &drivers.ExecTaskStreamingRequestMsg{
-			TtySize: &dproto.ExecTaskStreamingRequest_TerminalSize{
+			TtySize: &drivers.ExecTaskStreamingRequestTerminalSize{
 				Height: 100,
 				Width:  100,
 			}})
@@ -306,7 +305,7 @@ func newInputStream(tty bool, stdin string) []*drivers.ExecTaskStreamingRequestM
 	}
 
 	input = append(input, &drivers.ExecTaskStreamingRequestMsg{
-		Stdin: &dproto.ExecTaskStreamingIOOperation{
+		Stdin: &drivers.ExecTaskStreamingIOOperation{
 			Data: []byte(stdin),
 		},
 	})
@@ -314,7 +313,7 @@ func newInputStream(tty bool, stdin string) []*drivers.ExecTaskStreamingRequestM
 	if !tty {
 		// don't close stream in interactive session and risk closing tty prematurely
 		input = append(input, &drivers.ExecTaskStreamingRequestMsg{
-			Stdin: &dproto.ExecTaskStreamingIOOperation{
+			Stdin: &drivers.ExecTaskStreamingIOOperation{
 				Close: true,
 			},
 		})

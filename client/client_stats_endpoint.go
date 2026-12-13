@@ -6,7 +6,7 @@ package client
 import (
 	"time"
 
-	metrics "github.com/armon/go-metrics"
+	metrics "github.com/hashicorp/go-metrics"
 	"github.com/infrashift/openronin/client/structs"
 	nstructs "github.com/infrashift/openronin/nomad/structs"
 )

@@ -17,10 +17,8 @@ type ArtifactConfig struct {
 	HTTPReadTimeout time.Duration
 	HTTPMaxBytes    int64
 
-	GCSTimeout time.Duration
 	GitTimeout time.Duration
 	HgTimeout  time.Duration
-	S3Timeout  time.Duration
 
 	DecompressionLimitFileCount int
 	DecompressionLimitSize      int64
@@ -42,11 +40,6 @@ func ArtifactConfigFromAgent(c *config.ArtifactConfig) (*ArtifactConfig, error) 
 		return nil, fmt.Errorf("error parsing HTTPMaxSize: %w", err)
 	}
 
-	gcsTimeout, err := time.ParseDuration(*c.GCSTimeout)
-	if err != nil {
-		return nil, fmt.Errorf("error parsing GCSTimeout: %w", err)
-	}
-
 	gitTimeout, err := time.ParseDuration(*c.GitTimeout)
 	if err != nil {
 		return nil, fmt.Errorf("error parsing GitTimeout: %w", err)
@@ -57,11 +50,6 @@ func ArtifactConfigFromAgent(c *config.ArtifactConfig) (*ArtifactConfig, error) 
 		return nil, fmt.Errorf("error parsing HgTimeout: %w", err)
 	}
 
-	s3Timeout, err := time.ParseDuration(*c.S3Timeout)
-	if err != nil {
-		return nil, fmt.Errorf("error parsing S3Timeout: %w", err)
-	}
-
 	decompressionSizeLimit, err := humanize.ParseBytes(*c.DecompressionSizeLimit)
 	if err != nil {
 		return nil, fmt.Errorf("error parsing DecompressionLimitSize: %w", err)
@@ -70,10 +58,8 @@ func ArtifactConfigFromAgent(c *config.ArtifactConfig) (*ArtifactConfig, error) 
 	return &ArtifactConfig{
 		HTTPReadTimeout:             httpReadTimeout,
 		HTTPMaxBytes:                int64(httpMaxSize),
-		GCSTimeout:                  gcsTimeout,
 		GitTimeout:                  gitTimeout,
 		HgTimeout:                   hgTimeout,
-		S3Timeout:                   s3Timeout,
 		DecompressionLimitFileCount: *c.DecompressionFileCountLimit,
 		DecompressionLimitSize:      int64(decompressionSizeLimit),
 		DisableFilesystemIsolation:  *c.DisableFilesystemIsolation,

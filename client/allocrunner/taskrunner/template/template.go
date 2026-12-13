@@ -763,6 +763,15 @@ func newRunnerConfig(config *TaskTemplateManagerConfig,
 	}
 	conf.Templates = &flat
 
+	// With the sandbox on, the templates read and write files only in the
+	// task directory and the alloc directory (CVE-2024-1329). The template
+	// parser needs EnvBuilder, so each config with templates has it.
+	if !cc.TemplateConfig.DisableSandbox && len(templateMapping) > 0 {
+		sandbox := newSandboxFS(config.EnvBuilder.Build().SandboxDirs()...)
+		conf.RendererFunc = sandbox.Render
+		conf.ReaderFunc = sandbox.ReadFile
+	}
+
 	// Set the amount of time to do a blocking query for.
 	if cc.TemplateConfig.BlockQueryWaitTime != nil {
 		conf.BlockQueryWaitTime = cc.TemplateConfig.BlockQueryWaitTime

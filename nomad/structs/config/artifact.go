@@ -22,10 +22,6 @@ type ArtifactConfig struct {
 	// Defaults to 100GB.
 	HTTPMaxSize *string `hcl:"http_max_size"`
 
-	// GCSTimeout is the duration in which a GCS operation must complete or
-	// it will be canceled. Defaults to 30m.
-	GCSTimeout *string `hcl:"gcs_timeout"`
-
 	// GitTimeout is the duration in which a git operation must complete or
 	// it will be canceled. Defaults to 30m.
 	GitTimeout *string `hcl:"git_timeout"`
@@ -33,10 +29,6 @@ type ArtifactConfig struct {
 	// HgTimeout is the duration in which an hg operation must complete or
 	// it will be canceled. Defaults to 30m.
 	HgTimeout *string `hcl:"hg_timeout"`
-
-	// S3Timeout is the duration in which an S3 operation must complete or
-	// it will be canceled. Defaults to 30m.
-	S3Timeout *string `hcl:"s3_timeout"`
 
 	// DecompressionFileCountLimit is the maximum number of files that will
 	// be decompressed before triggering an error and cancelling the operation.
@@ -68,10 +60,8 @@ func (a *ArtifactConfig) Copy() *ArtifactConfig {
 	return &ArtifactConfig{
 		HTTPReadTimeout:             pointer.Copy(a.HTTPReadTimeout),
 		HTTPMaxSize:                 pointer.Copy(a.HTTPMaxSize),
-		GCSTimeout:                  pointer.Copy(a.GCSTimeout),
 		GitTimeout:                  pointer.Copy(a.GitTimeout),
 		HgTimeout:                   pointer.Copy(a.HgTimeout),
-		S3Timeout:                   pointer.Copy(a.S3Timeout),
 		DecompressionFileCountLimit: pointer.Copy(a.DecompressionFileCountLimit),
 		DecompressionSizeLimit:      pointer.Copy(a.DecompressionSizeLimit),
 		DisableFilesystemIsolation:  pointer.Copy(a.DisableFilesystemIsolation),
@@ -89,10 +79,8 @@ func (a *ArtifactConfig) Merge(o *ArtifactConfig) *ArtifactConfig {
 		return &ArtifactConfig{
 			HTTPReadTimeout:             pointer.Merge(a.HTTPReadTimeout, o.HTTPReadTimeout),
 			HTTPMaxSize:                 pointer.Merge(a.HTTPMaxSize, o.HTTPMaxSize),
-			GCSTimeout:                  pointer.Merge(a.GCSTimeout, o.GCSTimeout),
 			GitTimeout:                  pointer.Merge(a.GitTimeout, o.GitTimeout),
 			HgTimeout:                   pointer.Merge(a.HgTimeout, o.HgTimeout),
-			S3Timeout:                   pointer.Merge(a.S3Timeout, o.S3Timeout),
 			DecompressionFileCountLimit: pointer.Merge(a.DecompressionFileCountLimit, o.DecompressionFileCountLimit),
 			DecompressionSizeLimit:      pointer.Merge(a.DecompressionSizeLimit, o.DecompressionSizeLimit),
 			DisableFilesystemIsolation:  pointer.Merge(a.DisableFilesystemIsolation, o.DisableFilesystemIsolation),
@@ -110,13 +98,9 @@ func (a *ArtifactConfig) Equal(o *ArtifactConfig) bool {
 		return false
 	case !pointer.Eq(a.HTTPMaxSize, o.HTTPMaxSize):
 		return false
-	case !pointer.Eq(a.GCSTimeout, o.GCSTimeout):
-		return false
 	case !pointer.Eq(a.GitTimeout, o.GitTimeout):
 		return false
 	case !pointer.Eq(a.HgTimeout, o.HgTimeout):
-		return false
-	case !pointer.Eq(a.S3Timeout, o.S3Timeout):
 		return false
 	case !pointer.Eq(a.DecompressionFileCountLimit, o.DecompressionFileCountLimit):
 		return false
@@ -153,15 +137,6 @@ func (a *ArtifactConfig) Validate() error {
 		return fmt.Errorf("http_max_size must be < %d but found %d", int64(math.MaxInt64), v)
 	}
 
-	if a.GCSTimeout == nil {
-		return fmt.Errorf("gcs_timeout must be set")
-	}
-	if v, err := time.ParseDuration(*a.GCSTimeout); err != nil {
-		return fmt.Errorf("gcs_timeout not a valid duration: %w", err)
-	} else if v < 0 {
-		return fmt.Errorf("gcs_timeout must be > 0")
-	}
-
 	if a.GitTimeout == nil {
 		return fmt.Errorf("git_timeout must be set")
 	}
@@ -178,15 +153,6 @@ func (a *ArtifactConfig) Validate() error {
 		return fmt.Errorf("hg_timeout not a valid duration: %w", err)
 	} else if v < 0 {
 		return fmt.Errorf("hg_timeout must be > 0")
-	}
-
-	if a.S3Timeout == nil {
-		return fmt.Errorf("s3_timeout must be set")
-	}
-	if v, err := time.ParseDuration(*a.S3Timeout); err != nil {
-		return fmt.Errorf("s3_timeout not a valid duration: %w", err)
-	} else if v < 0 {
-		return fmt.Errorf("s3_timeout must be > 0")
 	}
 
 	if a.DecompressionFileCountLimit == nil {
@@ -226,10 +192,6 @@ func DefaultArtifactConfig() *ArtifactConfig {
 		// large downloads.
 		HTTPMaxSize: pointer.Of("100GB"),
 
-		// Timeout for GCS operations. Must be long enough to
-		// accommodate large/slow downloads.
-		GCSTimeout: pointer.Of("30m"),
-
 		// Timeout for Git operations. Must be long enough to
 		// accommodate large/slow clones.
 		GitTimeout: pointer.Of("30m"),
@@ -237,10 +199,6 @@ func DefaultArtifactConfig() *ArtifactConfig {
 		// Timeout for Hg operations. Must be long enough to
 		// accommodate large/slow clones.
 		HgTimeout: pointer.Of("30m"),
-
-		// Timeout for S3 operations. Must be long enough to
-		// accommodate large/slow downloads.
-		S3Timeout: pointer.Of("30m"),
 
 		// DecompressionFileCountLimit limits the number of files decompressed
 		// for a single artifact. Must be large enough for payloads with lots

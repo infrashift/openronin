@@ -7,8 +7,8 @@ import (
 	"fmt"
 
 	"github.com/hashicorp/go-secure-stdlib/strutil"
-	vapi "github.com/hashicorp/vault/api"
 	"github.com/mitchellh/mapstructure"
+	vapi "github.com/openbao/openbao/api/v2"
 )
 
 // VaultTokenData represents some of the fields returned in the Data map of the

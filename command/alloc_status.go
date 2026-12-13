@@ -6,6 +6,7 @@ package command
 import (
 	"fmt"
 	"math"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -13,7 +14,6 @@ import (
 
 	"github.com/dustin/go-humanize"
 	"github.com/posener/complete"
-	"golang.org/x/exp/slices"
 
 	"github.com/infrashift/openronin/api"
 	"github.com/infrashift/openronin/api/contexts"

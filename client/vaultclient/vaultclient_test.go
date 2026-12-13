@@ -8,14 +8,13 @@ import (
 	"testing"
 	"time"
 
-	vaultapi "github.com/hashicorp/vault/api"
-	vaultconsts "github.com/hashicorp/vault/sdk/helper/consts"
 	"github.com/infrashift/openronin/ci"
 	"github.com/infrashift/openronin/helper/pointer"
 	"github.com/infrashift/openronin/helper/testlog"
 	"github.com/infrashift/openronin/helper/useragent"
 	sconfig "github.com/infrashift/openronin/nomad/structs/config"
 	"github.com/infrashift/openronin/testutil"
+	vaultapi "github.com/openbao/openbao/api/v2"
 	"github.com/shoenig/test/must"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -125,7 +124,7 @@ func TestVaultClient_NamespaceSupport(t *testing.T) {
 	conf.VaultConfig.Namespace = testNs
 	c, err := NewVaultClient(conf.VaultConfig, logger, nil)
 	require.NoError(err)
-	require.Equal(testNs, c.client.Headers().Get(vaultconsts.NamespaceHeaderName))
+	require.Equal(testNs, c.client.Headers().Get(vaultapi.NamespaceHeaderName))
 }
 
 func TestVaultClient_Heap(t *testing.T) {

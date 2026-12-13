@@ -9,7 +9,7 @@ import (
 	"net"
 	"time"
 
-	metrics "github.com/armon/go-metrics"
+	metrics "github.com/hashicorp/go-metrics"
 	"github.com/infrashift/openronin/acl"
 	"github.com/infrashift/openronin/helper"
 	"github.com/infrashift/openronin/nomad/state"

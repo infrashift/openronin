@@ -6,6 +6,7 @@ package fingerprint
 import (
 	"fmt"
 	"net"
+	"slices"
 	"strings"
 
 	log "github.com/hashicorp/go-hclog"
@@ -13,7 +14,6 @@ import (
 	"github.com/hashicorp/go-sockaddr/template"
 	"github.com/infrashift/openronin/client/config"
 	"github.com/infrashift/openronin/nomad/structs"
-	"golang.org/x/exp/slices"
 )
 
 const (

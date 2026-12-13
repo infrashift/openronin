@@ -6,7 +6,7 @@ package client
 import (
 	"time"
 
-	"github.com/armon/go-metrics"
+	"github.com/hashicorp/go-metrics"
 	"github.com/infrashift/openronin/acl"
 	"github.com/infrashift/openronin/nomad/structs"
 )

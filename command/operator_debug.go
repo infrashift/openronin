@@ -14,10 +14,12 @@ import (
 	"fmt"
 	"html/template"
 	"io"
+	"maps"
 	"net/http"
 	"os"
 	"os/signal"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"syscall"
@@ -30,9 +32,8 @@ import (
 	"github.com/infrashift/openronin/helper"
 	"github.com/infrashift/openronin/helper/escapingfs"
 	"github.com/infrashift/openronin/version"
+	vaultapi "github.com/openbao/openbao/api/v2"
 	"github.com/posener/complete"
-	"golang.org/x/exp/maps"
-	"golang.org/x/exp/slices"
 )
 
 type OperatorDebugCommand struct {
@@ -127,28 +128,29 @@ Consul Options:
 Vault Options:
 
   -vault-address=<addr>
-    The address and port of the Vault HTTP agent. Overrides the VAULT_ADDR
-    environment variable.
+    The address and port of the Vault HTTP agent. Overrides the BAO_ADDR
+    and VAULT_ADDR environment variables.
 
   -vault-token=<token>
-    Token used to query Vault. Overrides the VAULT_TOKEN environment
-    variable.
+    Token used to query Vault. Overrides the BAO_TOKEN and VAULT_TOKEN
+    environment variables.
 
   -vault-client-cert=<path>
-    Path to the Vault client cert file. Overrides the VAULT_CLIENT_CERT
-    environment variable.
+    Path to the Vault client cert file. Overrides the BAO_CLIENT_CERT
+    and VAULT_CLIENT_CERT environment variables.
 
   -vault-client-key=<path>
-    Path to the Vault client key file. Overrides the VAULT_CLIENT_KEY
-    environment variable.
+    Path to the Vault client key file. Overrides the BAO_CLIENT_KEY
+    and VAULT_CLIENT_KEY environment variables.
 
   -vault-ca-cert=<path>
-    Path to a CA file to use with Vault. Overrides the VAULT_CACERT
-    environment variable and the Vault CA path.
+    Path to a CA file to use with Vault. Overrides the BAO_CACERT
+    and VAULT_CACERT environment variables and the Vault CA path.
 
   -vault-ca-path=<path>
     Path to a directory of PEM encoded CA cert files to verify the Vault
-    certificate. Overrides the VAULT_CAPATH environment variable.
+    certificate. Overrides the BAO_CAPATH and VAULT_CAPATH
+    environment variables.
 
 Debug Options:
 
@@ -379,12 +381,12 @@ func (c *OperatorDebugCommand) Run(args []string) int {
 	flags.StringVar(&c.consul.tls.CAPath, "consul-ca-path", os.Getenv("CONSUL_CAPATH"), "")
 
 	c.vault = &external{tls: &api.TLSConfig{}}
-	flags.StringVar(&c.vault.addrVal, "vault-address", os.Getenv("VAULT_ADDR"), "")
-	flags.StringVar(&c.vault.tokenVal, "vault-token", os.Getenv("VAULT_TOKEN"), "")
-	flags.StringVar(&c.vault.tls.CACert, "vault-ca-cert", os.Getenv("VAULT_CACERT"), "")
-	flags.StringVar(&c.vault.tls.CAPath, "vault-ca-path", os.Getenv("VAULT_CAPATH"), "")
-	flags.StringVar(&c.vault.tls.ClientCert, "vault-client-cert", os.Getenv("VAULT_CLIENT_CERT"), "")
-	flags.StringVar(&c.vault.tls.ClientKey, "vault-client-key", os.Getenv("VAULT_CLIENT_KEY"), "")
+	flags.StringVar(&c.vault.addrVal, "vault-address", vaultapi.ReadBaoVariable(vaultapi.EnvVaultAddress), "")
+	flags.StringVar(&c.vault.tokenVal, "vault-token", vaultTokenFromEnv(), "")
+	flags.StringVar(&c.vault.tls.CACert, "vault-ca-cert", vaultapi.ReadBaoVariable(vaultapi.EnvVaultCACert), "")
+	flags.StringVar(&c.vault.tls.CAPath, "vault-ca-path", vaultapi.ReadBaoVariable(vaultapi.EnvVaultCAPath), "")
+	flags.StringVar(&c.vault.tls.ClientCert, "vault-client-cert", vaultapi.ReadBaoVariable(vaultapi.EnvVaultClientCert), "")
+	flags.StringVar(&c.vault.tls.ClientKey, "vault-client-key", vaultapi.ReadBaoVariable(vaultapi.EnvVaultClientKey), "")
 
 	if err := flags.Parse(args); err != nil {
 		c.Ui.Error(fmt.Sprintf("Error parsing arguments: %q", err))

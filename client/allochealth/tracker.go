@@ -6,6 +6,7 @@ package allochealth
 import (
 	"context"
 	"fmt"
+	"maps"
 	"strings"
 	"sync"
 	"time"
@@ -16,7 +17,6 @@ import (
 	cstructs "github.com/infrashift/openronin/client/structs"
 	"github.com/infrashift/openronin/client/taskenv"
 	"github.com/infrashift/openronin/nomad/structs"
-	"golang.org/x/exp/maps"
 )
 
 const (

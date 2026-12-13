@@ -31,8 +31,9 @@ GO_TAGS ?=
 CGO_ENABLED ?= 1
 # GOTEST_GROUP selects the package groups of ci/test-core.json for "test".
 GOTEST_GROUP ?= nomad client command drivers quick
-# VULN_STRICT=1 makes "vuln" fail on a reachable vulnerability (Phase 4).
-VULN_STRICT ?= 0
+# VULN_STRICT=1 (the default since Phase 4) makes "vuln" fail on a reachable
+# vulnerability. VULN_STRICT=0 only writes the report.
+VULN_STRICT ?= 1
 # RELEASE_ARCHS are the architectures of "release". CC_<arch> is the C compiler
 # for an architecture: ronin and ronin-executor need cgo. An empty value uses the
 # default compiler, for the architecture of this machine only.
@@ -94,7 +95,7 @@ lint-docs:
 secrets:
 	GO="$(GO)" WHAC="$(WHAC)" scripts/secrets.sh
 
-## vuln: report reachable vulnerabilities with govulncheck (VULN_STRICT=1 fails on one)
+## vuln: fail on a reachable vulnerability with govulncheck (VULN_STRICT=0 only reports)
 vuln:
 	GOVULNCHECK="$(GOVULNCHECK)" VULN_STRICT=$(VULN_STRICT) scripts/vuln.sh
 
@@ -173,7 +174,7 @@ version:
 ## verify: run every local quality gate
 verify: tools parity shellcheck fmt vet lint-go lint-code lint-docs secrets wiki changelog layering tidy-check missing dev test-quick test-api test-tools
 
-## ci: the CI workflow: every quality gate and the vulnerability report (run tools-install first)
+## ci: the CI workflow: every quality gate and the vulnerability gate (run tools-install first)
 ci: verify vuln
 
 ## release: build the tar.gz archives and SHA256SUMS of a release in pkg/release/ (ADR-0025)

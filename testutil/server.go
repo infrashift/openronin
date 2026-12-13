@@ -22,6 +22,7 @@ import (
 	"net/http"
 	"os"
 	"os/exec"
+	"syscall"
 	"time"
 
 	cleanhttp "github.com/hashicorp/go-cleanhttp"
@@ -201,6 +202,10 @@ func NewTestServer(t testing.T, cb ServerConfigCallback) *TestServer {
 	cmd := exec.Command(path, args...)
 	cmd.Stdout = stdout
 	cmd.Stderr = stderr
+	// Pdeathsig stops the agent when the test binary stops, also when a
+	// timeout kills the binary. Without it, the agent does not stop, and it
+	// joins the clusters of later tests.
+	cmd.SysProcAttr = &syscall.SysProcAttr{Pdeathsig: syscall.SIGKILL}
 	if err := cmd.Start(); err != nil {
 		t.Fatalf("err: %s", err)
 	}

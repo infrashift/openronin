@@ -18,6 +18,7 @@ import (
 	"github.com/infrashift/openronin/helper/uuid"
 	"github.com/infrashift/openronin/nomad/mock"
 	"github.com/infrashift/openronin/nomad/structs"
+	"github.com/shoenig/test/must"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -845,4 +846,27 @@ func TestTaskEnv_ClientPath(t *testing.T) {
 			assert.Equal(t, tc.expected, path, "interpolated path")
 		})
 	}
+}
+
+// TestEnvironment_BaoToken checks that a task with a Vault token gets the
+// OpenBao names of the variables too (ADR-0026).
+func TestEnvironment_BaoToken(t *testing.T) {
+	ci.Parallel(t)
+
+	n := mock.Node()
+	a := mock.Alloc()
+	env := NewBuilder(n, a, a.Job.TaskGroups[0].Tasks[0], "global")
+
+	act := env.SetVaultToken("123", "", false).Build().All()
+	must.MapNotContainsKeys(t, act, []string{BaoToken, BaoNamespace})
+
+	act = env.SetVaultToken("123", "", true).Build().All()
+	must.Eq(t, "123", act[BaoToken])
+	must.MapNotContainsKey(t, act, BaoNamespace)
+
+	act = env.SetVaultToken("123", "ns", true).Build().All()
+	must.Eq(t, "123", act[BaoToken])
+	must.Eq(t, "ns", act[BaoNamespace])
+	must.Eq(t, "123", act[VaultToken])
+	must.Eq(t, "ns", act[VaultNamespace])
 }

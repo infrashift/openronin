@@ -69,3 +69,9 @@ allowlist: fingerprints: "whac1:4de1da2fd2692416795818ea4827e42df444f41a9443b510
 allowlist: fingerprints: "whac1:d0c221c7549c9ef5b4966893456ca413da8f417b0fceecae29dc55b6eb21dfcf": "Example TLS key for dev/tls_cluster/certs/foo-server-ronin-key.pem in the dev TLS cluster; the key protects no real system."
 
 allowlist: fingerprints: "whac1:6fe782a7b51387dbb3ebc61ce8a4af6b35f39e1d683a14bb01571b1240e96e50": "Example TLS key for dev/tls_cluster/certs/ronin-agent-ca-key.pem in the dev TLS cluster; the key protects no real system."
+
+allowlist: fingerprints: "whac1:082d4e9cff75c415dff33a59a0fb99239ac3471418dfd36933ca0c6921ea4890": "Function call, not a value, in command/job_plan.go, job_revert.go, job_run.go and job_validate.go: vaultToken = vaultTokenFromEnv() reads BAO_TOKEN or VAULT_TOKEN at run time (ADR-0026)."
+
+allowlist: fingerprints: "whac1:46f0ecf019f2f8d299f90f2c851b484de44dffd8530f93cfaf14cea0ebd6b75f": "Name, not a value, in client/fingerprint/ec2_metadata.go: ec2TokenHeader is the name of the IMDSv2 HTTP header X-aws-ec2-metadata-token."
+
+allowlist: fingerprints: "whac1:3bdb9bc0b4987187d3100c2052329c92cbe0c21aeb520f6bd2dda4cf028815b9": "Function call, not a value, in client/fingerprint/ec2_metadata.go: m.token = strings.TrimSpace(token) keeps the IMDSv2 session token that the metadata service returns at run time."

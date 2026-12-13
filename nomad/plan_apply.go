@@ -9,9 +9,9 @@ import (
 	"runtime"
 	"time"
 
-	metrics "github.com/armon/go-metrics"
 	log "github.com/hashicorp/go-hclog"
 	memdb "github.com/hashicorp/go-memdb"
+	metrics "github.com/hashicorp/go-metrics"
 	multierror "github.com/hashicorp/go-multierror"
 	"github.com/hashicorp/raft"
 	"github.com/infrashift/openronin/helper/uuid"
@@ -750,11 +750,4 @@ func isValidForDisconnectedNode(plan *structs.Plan, nodeID string) bool {
 	}
 
 	return true
-}
-
-func max(a, b uint64) uint64 {
-	if a > b {
-		return a
-	}
-	return b
 }

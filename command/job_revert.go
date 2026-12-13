@@ -128,8 +128,8 @@ func (c *JobRevertCommand) Run(args []string) int {
 
 	// Parse the Vault token
 	if vaultToken == "" {
-		// Check the environment variable
-		vaultToken = os.Getenv("VAULT_TOKEN")
+		// Check the environment variables
+		vaultToken = vaultTokenFromEnv()
 	}
 
 	// Parse the job version

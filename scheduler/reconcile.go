@@ -13,10 +13,11 @@ import (
 	"sort"
 	"time"
 
-	"github.com/armon/go-metrics"
 	log "github.com/hashicorp/go-hclog"
+	"github.com/hashicorp/go-metrics"
 
 	"github.com/infrashift/openronin/helper"
+	"github.com/infrashift/openronin/helper/assert"
 	"github.com/infrashift/openronin/helper/uuid"
 	"github.com/infrashift/openronin/nomad/structs"
 )
@@ -802,8 +803,8 @@ func (a *allocReconciler) computeReplacements(deploymentPlaceReady bool, desired
 		a.markStop(unplaced, "", allocRescheduled)
 		desiredChanges.Stop += uint64(len(failed))
 
-		min := helper.Min(len(place), underProvisionedBy)
-		underProvisionedBy -= min
+		placed := min(len(place), underProvisionedBy)
+		underProvisionedBy -= placed
 		return underProvisionedBy
 	}
 
@@ -814,7 +815,7 @@ func (a *allocReconciler) computeReplacements(deploymentPlaceReady bool, desired
 	// If allocs have been lost, determine the number of replacements that are needed
 	// and add placements to the result for the lost allocs.
 	if len(lost) != 0 {
-		allowed := helper.Min(len(lost), len(place))
+		allowed := min(len(lost), len(place))
 		desiredChanges.Place += uint64(allowed)
 		a.result.place = append(a.result.place, place[:allowed]...)
 	}
@@ -859,10 +860,11 @@ func (a *allocReconciler) computeDestructiveUpdates(destructive allocSet, underP
 	nameIndex *allocNameIndex, keep allocSet,
 ) {
 	// Do all destructive updates
-	min := helper.Min(len(destructive), underProvisionedBy)
-	desiredChanges.DestructiveUpdate += uint64(min)
-	desiredChanges.Ignore += uint64(len(destructive) - min)
-	batch := destructive.nameOrder()[:min]
+	assert.That(underProvisionedBy >= 0, "the count of missing allocations must not be negative")
+	count := min(len(destructive), underProvisionedBy)
+	desiredChanges.DestructiveUpdate += uint64(count)         //nolint:gosec // G115: count is not negative (see the assertion).
+	desiredChanges.Ignore += uint64(len(destructive) - count) //nolint:gosec // G115: count is not more than len(destructive).
+	batch := destructive.nameOrder()[:count]
 	used := namesExcept(keep, batch)
 	for _, alloc := range batch {
 		name := uniqueName(alloc.Name, used, nameIndex)
@@ -942,7 +944,7 @@ func (a *allocReconciler) isDeploymentComplete(groupName string, destructive, in
 
 	// Final check to see if the deployment is complete is to ensure everything is healthy
 	if dstate, ok := a.deployment.TaskGroups[groupName]; ok {
-		if dstate.HealthyAllocs < helper.Max(dstate.DesiredTotal, dstate.DesiredCanaries) || // Make sure we have enough healthy allocs
+		if dstate.HealthyAllocs < max(dstate.DesiredTotal, dstate.DesiredCanaries) || // Make sure we have enough healthy allocs
 			(dstate.DesiredCanaries > 0 && !dstate.Promoted) { // Make sure we are promoted if we have canaries
 			complete = false
 		}

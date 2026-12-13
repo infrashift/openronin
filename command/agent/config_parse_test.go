@@ -5,6 +5,7 @@ package agent
 
 import (
 	"fmt"
+	"os"
 	"path/filepath"
 	"sort"
 	"testing"
@@ -550,6 +551,22 @@ func TestConfig_ParsePanic(t *testing.T) {
 	}
 
 	require.EqualValues(t, c, d)
+}
+
+// TestConfig_ParseNonStringMeta checks that a client meta value must be a
+// string. The HCL decoder v1.0.1-vault-7 does not change a boolean or a
+// number to a string. In Nomad 1.6.1 the HCL decoder changed them.
+func TestConfig_ParseNonStringMeta(t *testing.T) {
+	ci.Parallel(t)
+
+	for _, value := range []string{"true", "1.2"} {
+		path := filepath.Join(t.TempDir(), "meta.json")
+		contents := `{"client": {"meta": {"m": ` + value + `}}}`
+		require.NoError(t, os.WriteFile(path, []byte(contents), 0o600))
+
+		_, err := ParseConfigFile(path)
+		require.ErrorContains(t, err, "root.client.meta.m", value)
+	}
 }
 
 // Top level keys left by hcl when parsing slices in the config

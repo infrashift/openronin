@@ -6,26 +6,26 @@ package consul
 import (
 	"context"
 	"fmt"
+	"maps"
 	"net"
 	"net/url"
 	"reflect"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
 
-	"github.com/armon/go-metrics"
 	"github.com/hashicorp/consul/api"
 	"github.com/hashicorp/go-hclog"
+	"github.com/hashicorp/go-metrics"
 	"github.com/hashicorp/go-set"
 	"github.com/infrashift/openronin/client/serviceregistration"
 	"github.com/infrashift/openronin/helper"
 	"github.com/infrashift/openronin/helper/envoy"
 	"github.com/infrashift/openronin/nomad/structs"
-	"golang.org/x/exp/maps"
-	"golang.org/x/exp/slices"
 )
 
 const (

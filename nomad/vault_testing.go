@@ -7,9 +7,9 @@ import (
 	"context"
 	"time"
 
-	vapi "github.com/hashicorp/vault/api"
 	"github.com/infrashift/openronin/nomad/structs"
 	"github.com/infrashift/openronin/nomad/structs/config"
+	vapi "github.com/openbao/openbao/api/v2"
 )
 
 // TestVaultClient is a Vault client appropriate for use during testing. Its

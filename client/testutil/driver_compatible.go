@@ -36,11 +36,11 @@ func RequireConsul(t *testing.T) {
 }
 
 // RequireVault skips tests unless:
-// - "vault" executable is detected on $PATH
+// - the "bao" executable of OpenBao is on $PATH (ADR-0026)
 func RequireVault(t *testing.T) {
-	_, err := exec.Command("vault", "version").CombinedOutput()
+	_, err := exec.CommandContext(t.Context(), "bao", "version").CombinedOutput()
 	if err != nil {
-		t.Skipf("Test requires Vault: %v", err)
+		t.Skipf("Test requires OpenBao: %v", err)
 	}
 }
 

@@ -6,8 +6,8 @@ package config
 import (
 	"time"
 
-	vault "github.com/hashicorp/vault/api"
 	"github.com/infrashift/openronin/helper/pointer"
+	vault "github.com/openbao/openbao/api/v2"
 )
 
 const (
@@ -155,10 +155,16 @@ func (c *VaultConfig) Merge(b *VaultConfig) *VaultConfig {
 	return &result
 }
 
-// ApiConfig returns a usable Vault config that can be passed directly to
-// hashicorp/vault/api.
+// ApiConfig returns a Vault configuration for the OpenBao client module.
+//
+// NewConfig of the OpenBao client reads no BAO_* or VAULT_* environment
+// variable, and the client from it reads no token or namespace from the
+// environment. So the agent configuration alone sets the client (ADR-0026).
 func (c *VaultConfig) ApiConfig() (*vault.Config, error) {
-	conf := vault.DefaultConfig()
+	conf := vault.NewConfig()
+	if conf.Error != nil {
+		return nil, conf.Error
+	}
 	tlsConf := &vault.TLSConfig{
 		CACert:        c.TLSCaFile,
 		CAPath:        c.TLSCaPath,

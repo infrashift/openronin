@@ -919,10 +919,15 @@ func TestWorker_SetPause(t *testing.T) {
 	}()
 	require.Eventually(t, w.IsPaused, longWait, tinyWait, "should have paused")
 
+	// The worker has a pause already, so Eventually can return before the second
+	// Pause runs. Wait for the second Pause, so it cannot come after Resume.
+	pausedAgain := make(chan struct{})
 	go func() {
 		time.Sleep(tinyWait)
 		w.Pause()
+		close(pausedAgain)
 	}()
+	<-pausedAgain
 	require.Eventually(t, w.IsPaused, longWait, tinyWait, "pausing a paused should be okay")
 
 	go func() {

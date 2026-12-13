@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"time"
@@ -22,7 +23,6 @@ import (
 	"github.com/infrashift/openronin/helper/uuid"
 	"github.com/infrashift/openronin/lib/lang"
 	"golang.org/x/crypto/blake2b"
-	"golang.org/x/exp/slices"
 	"oss.indeed.com/go/libtime"
 )
 

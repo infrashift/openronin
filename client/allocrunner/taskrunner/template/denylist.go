@@ -4,8 +4,9 @@
 package template
 
 import (
+	"slices"
+
 	"github.com/infrashift/openronin/helper/assert"
-	"golang.org/x/exp/slices"
 )
 
 // removedFunctions returns the template functions that a template can never
