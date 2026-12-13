@@ -36,4 +36,5 @@
 * [ADR-0030: retry_join has the aws, azure, gce, mdns and srv providers](adr-0030-retry-join-has-the-aws-azure-gce-mdns-and-srv-providers--01a26d3321c7.md) - retry_join links five go-discover providers, so the agent is 17 MB smaller.
 * [ADR-0031: The EC2 fingerprint uses its own metadata client](adr-0031-the-ec2-fingerprint-uses-its-own-metadata-client--01a26d7899dd.md) - The EC2 fingerprint has its own IMDSv2 client, so the agent has no AWS SDK v1.
 * [ADR-0032: Job files are CUE](adr-0032-job-files-are-cue--01a26f448f07.md) - Job files are CUE or JSON with the API JSON names, read by internal/cueconfig; -t tags replace HCL variables.
+* [ADR-0033: Driver configuration decodes into Go structs](adr-0033-driver-configuration-decodes-into-go-structs--01a27050bd57.md) - Drivers give Go structs with defaults in place of hclspec schemas. confdecode decodes the task and plugin config into them.
 

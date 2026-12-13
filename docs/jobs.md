@@ -39,6 +39,20 @@ A duration is a number of nanoseconds, as in the API JSON. Import the CUE
 `time` package to write durations: `30 * time.Second` or
 `time.ParseDuration("1m30s")`.
 
+## Task config
+
+The `Config` field of a task goes to the task driver. Its keys are the names
+of the driver, for example `command` and `args` for `raw_exec`. The CLI does
+not check these keys. The client checks them when the task starts. The task
+fails when a key is unknown, when a required key has no value or when a value
+has the wrong type.
+
+A string in `Config` can hold `${...}`. The client replaces it with a value
+of the task environment, for example `${RONIN_ALLOC_ID}`,
+`${attr.kernel.name}` or `${meta.rack}`. A name that is not known stays as
+text. A number or a bool field accepts a string, so `"${RONIN_META_port}"`
+can set a number. `Config` has no HCL functions; compute such values in CUE.
+
 ## Tags
 
 A tag gives a value to a field from the command line. Mark the field with

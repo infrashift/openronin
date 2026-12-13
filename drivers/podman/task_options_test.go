@@ -7,8 +7,8 @@ import (
 
 	"github.com/infrashift/openronin/ci"
 	"github.com/infrashift/openronin/drivers/podman/api"
-	"github.com/infrashift/openronin/helper/pluginutils/hclutils"
 	"github.com/infrashift/openronin/plugins/drivers"
+	dtestutil "github.com/infrashift/openronin/plugins/drivers/testutils"
 	"github.com/shoenig/test/must"
 )
 
@@ -17,12 +17,12 @@ import (
 func TestTaskConfig_NewOptions(t *testing.T) {
 	ci.Parallel(t)
 	var tc TaskConfig
-	hclutils.NewConfigParser(taskConfigSpec).ParseHCL(t, `config {
-  image         = "busybox"
-  ipc_mode      = "shareable"
-  oom_score_adj = 500
-  security_opt  = ["no-new-privileges", "label=level:s0:c100"]
-}`, &tc)
+	dtestutil.DecodeTaskConfig(t, &Driver{}, `{
+		"image": "busybox",
+		"ipc_mode": "shareable",
+		"oom_score_adj": 500,
+		"security_opt": ["no-new-privileges", "label=level:s0:c100"]
+	}`, &tc)
 	must.Eq(t, "shareable", tc.IPCMode)
 	must.Eq(t, 500, tc.OOMScoreAdj)
 	must.Eq(t, []string{"no-new-privileges", "label=level:s0:c100"}, tc.SecurityOpt)

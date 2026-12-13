@@ -8,16 +8,16 @@ import (
 	"github.com/infrashift/openronin/ci"
 	"github.com/infrashift/openronin/drivers/podman/api"
 	caps "github.com/infrashift/openronin/drivers/shared/capabilities"
-	"github.com/infrashift/openronin/helper/pluginutils/hclutils"
+	dtestutil "github.com/infrashift/openronin/plugins/drivers/testutils"
 	"github.com/shoenig/test/must"
 )
 
-// defaultPluginConfig parses an empty plugin configuration, so the test gets
-// the defaults of the configuration spec.
+// defaultPluginConfig decodes an empty plugin configuration, so the test gets
+// the defaults of NewConfig.
 func defaultPluginConfig(t *testing.T) *PluginConfig {
 	t.Helper()
 	var cfg PluginConfig
-	hclutils.NewConfigParser(configSpec).ParseHCL(t, "config {}", &cfg)
+	dtestutil.DecodePluginConfig(t, &Driver{}, "{}", &cfg)
 	return &cfg
 }
 

@@ -21,7 +21,7 @@ import (
 	"github.com/infrashift/openronin/client/lib/cgutil"
 	ctestutils "github.com/infrashift/openronin/client/testutil"
 	"github.com/infrashift/openronin/drivers/shared/executor"
-	"github.com/infrashift/openronin/helper/pluginutils/hclutils"
+	"github.com/infrashift/openronin/helper/pluginutils/confdecode"
 	"github.com/infrashift/openronin/helper/testlog"
 	"github.com/infrashift/openronin/helper/testtask"
 	"github.com/infrashift/openronin/helper/uuid"
@@ -690,14 +690,10 @@ touch: cannot touch '/tmp/task-path-ro/testfile-from-ro': Read-only file system`
 	require.Equal(t, "from-exec", strings.TrimSpace(string(fromRWContent)))
 }
 
-func TestConfig_ParseAllHCL(t *testing.T) {
+func TestConfig_ParseAll(t *testing.T) {
 	ci.Parallel(t)
 
-	cfgStr := `
-config {
-  command = "/bin/bash"
-  args = ["-c", "echo hello"]
-}`
+	cfgStr := `{"command": "/bin/bash", "args": ["-c", "echo hello"]}`
 
 	expected := &TaskConfig{
 		Command: "/bin/bash",
@@ -705,8 +701,15 @@ config {
 	}
 
 	var tc *TaskConfig
-	hclutils.NewConfigParser(taskConfigSpec).ParseHCL(t, cfgStr, &tc)
+	dtestutil.DecodeTaskConfig(t, &Driver{}, cfgStr, &tc)
 	require.EqualValues(t, expected, tc)
+}
+
+func TestConfig_CommandRequired(t *testing.T) {
+	ci.Parallel(t)
+
+	err := confdecode.Decode(map[string]any{"args": []any{"x"}}, (&Driver{}).NewTaskConfig())
+	require.ErrorContains(t, err, "command: a value is required")
 }
 
 func TestExecDriver_NoPivotRoot(t *testing.T) {

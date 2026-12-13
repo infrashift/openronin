@@ -62,6 +62,13 @@ change it.
 
 ### Changed
 
+- A driver decodes its plugin block and the `config` of a task into its Go
+  struct (ADR-0033). An unknown key, or a required key without a value, is an
+  error that names the key. A string can give a number or a bool, so
+  `"${RONIN_META_port}"` can set a number.
+- A `${...}` in a task `config` takes the same names as the other task
+  fields, for example `${attr.kernel.name}` and `${meta.rack}`. A name that is
+  not known stays as text.
 - Job files are CUE or JSON (ADR-0032). A file has a top-level `Job` field
   with the names of the API JSON, for example `TaskGroups` and `MemoryMB`. A
   duration is a number of nanoseconds; a file can import the CUE `time`
@@ -216,6 +223,9 @@ change it.
 
 ### Removed
 
+- HCL functions (for example `upper` and `jsonencode`), the `${env["..."]}`
+  form and `%{ }` directives in a task `config` (ADR-0033). A CUE job file can
+  compute these values.
 - HCL job files, `-var`, `-var-file`, `-json` and `-hcl2-strict` of `job run`,
   `job plan` and `job validate` (ADR-0032).
 - The `/v1/jobs/parse` endpoint, the `ParseHCL` and `ParseHCLOpts` API
@@ -445,6 +455,9 @@ change it.
 
 ### Security
 
+- Podman driver: an image pull verifies the TLS certificate of the registry
+  also when the task has no `auth` block. Before, such a task pulled with
+  `tlsVerify=false`.
 - Fix CVE-2025-8959: an artifact subdirectory (`//sub`) that is a link to a
   directory out of the download stops the download. OpenRonin copies the
   subdirectory itself, because go-getter v2 does not have the fix.

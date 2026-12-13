@@ -14,8 +14,6 @@ import (
 	"time"
 
 	metrics "github.com/hashicorp/go-metrics"
-	multierror "github.com/hashicorp/go-multierror"
-	"github.com/hashicorp/hcl/v2/hcldec"
 
 	"github.com/infrashift/openronin/client/allocdir"
 	"github.com/infrashift/openronin/client/allocrunner/interfaces"
@@ -34,8 +32,7 @@ import (
 	"github.com/infrashift/openronin/client/vaultclient"
 	"github.com/infrashift/openronin/helper"
 	"github.com/infrashift/openronin/helper/logging"
-	"github.com/infrashift/openronin/helper/pluginutils/hclspecutils"
-	"github.com/infrashift/openronin/helper/pluginutils/hclutils"
+	"github.com/infrashift/openronin/helper/pluginutils/confdecode"
 	"github.com/infrashift/openronin/helper/uuid"
 	"github.com/infrashift/openronin/nomad/structs"
 	bstructs "github.com/infrashift/openronin/plugins/base/structs"
@@ -146,9 +143,6 @@ type TaskRunner struct {
 
 	// driverCapabilities is the set capabilities the driver supports
 	driverCapabilities *drivers.Capabilities
-
-	// taskSchema is the hcl spec for the task driver configuration
-	taskSchema hcldec.Spec
 
 	// handleLock guards access to handle and handleResult
 	handleLock sync.Mutex
@@ -835,38 +829,9 @@ func (tr *TaskRunner) runDriver() error {
 		taskConfig.Resources.LinuxResources.CpusetCgroupPath = cpusetCgroupPath
 	}
 
-	// Build hcl context variables
-	vars, errs, err := tr.envBuilder.Build().AllValues()
-	if err != nil {
-		return fmt.Errorf("error building environment variables: %v", err)
-	}
-
-	// Handle per-key errors
-	if len(errs) > 0 {
-		keys := make([]string, 0, len(errs))
-		for k, err := range errs {
-			keys = append(keys, k)
-
-			if logging.IsTrace(tr.logger) {
-				// Verbosely log every diagnostic for debugging
-				logging.Trace(tr.logger, "error building environment variables", "key", k, "error", err)
-			}
-		}
-
-		tr.logger.Warn("some environment variables not available for rendering", "keys", strings.Join(keys, ", "))
-	}
-
-	val, diag, diagErrs := hclutils.ParseHclInterface(tr.task.Config, tr.taskSchema, vars)
-	if diag.HasErrors() {
-		parseErr := multierror.Append(errors.New("failed to parse config: "), diagErrs...)
-		tr.EmitEvent(structs.NewTaskEvent(structs.TaskFailedValidation).SetValidationError(parseErr))
-		return parseErr
-	}
-
-	if err := taskConfig.EncodeDriverConfig(val); err != nil {
-		encodeErr := fmt.Errorf("failed to encode driver config: %v", err)
-		tr.EmitEvent(structs.NewTaskEvent(structs.TaskFailedValidation).SetValidationError(encodeErr))
-		return encodeErr
+	if err := tr.encodeDriverConfig(taskConfig); err != nil {
+		tr.EmitEvent(structs.NewTaskEvent(structs.TaskFailedValidation).SetValidationError(err))
+		return err
 	}
 
 	// If there's already a task handle (eg from a Restore) there's nothing
@@ -927,6 +892,31 @@ func (tr *TaskRunner) runDriver() error {
 	return nil
 }
 
+// encodeDriverConfig fills in each "${...}" of the task config from the task
+// environment and decodes the config into the task configuration struct of
+// the driver (ADR-0033). It stores the struct in taskConfig as msgpack for
+// the driver. The caller shows an error as a TaskFailedValidation event.
+func (tr *TaskRunner) encodeDriverConfig(taskConfig *drivers.TaskConfig) error {
+	env := tr.envBuilder.Build()
+	raw, err := confdecode.Interpolate(tr.task.Config, env)
+	if err != nil {
+		return fmt.Errorf("failed to parse config: %w", err)
+	}
+
+	cfg := tr.driver.NewTaskConfig()
+	if cfg == nil {
+		return fmt.Errorf("driver %q gives no task configuration", tr.task.Driver)
+	}
+	if err := confdecode.Decode(raw, cfg); err != nil {
+		return fmt.Errorf("failed to parse config: %w", err)
+	}
+
+	if err := taskConfig.EncodeConcreteDriverConfig(cfg); err != nil {
+		return fmt.Errorf("failed to encode driver config: %w", err)
+	}
+	return nil
+}
+
 // initDriver retrives the DriverPlugin from the plugin loader for this task
 func (tr *TaskRunner) initDriver() error {
 	driver, err := tr.driverManager.Dispense(tr.Task().Driver)
@@ -934,16 +924,6 @@ func (tr *TaskRunner) initDriver() error {
 		return err
 	}
 	tr.driver = driver
-
-	schema, err := tr.driver.TaskConfigSchema()
-	if err != nil {
-		return err
-	}
-	spec, diag := hclspecutils.Convert(schema)
-	if diag.HasErrors() {
-		return multierror.Append(errors.New("failed to convert task schema"), diag.Errs()...)
-	}
-	tr.taskSchema = spec
 
 	caps, err := tr.driver.Capabilities()
 	if err != nil {

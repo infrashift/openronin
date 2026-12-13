@@ -758,6 +758,61 @@ func TestTaskRunner_TaskEnv_Interpolated(t *testing.T) {
 	assert.Equal(t, "global bar somebody", mockCfg.StdoutString)
 }
 
+// TestTaskRunner_TaskConfig_Number asserts that a "${...}" value fills in a
+// number field of the task config. The filled-in value is a string, and the
+// decoder converts it (ADR-0033).
+func TestTaskRunner_TaskConfig_Number(t *testing.T) {
+	ci.Parallel(t)
+
+	alloc := mock.BatchAlloc()
+	task := alloc.Job.TaskGroups[0].Tasks[0]
+	task.Meta = map[string]string{"repeat": "3"}
+	task.Config = map[string]interface{}{
+		"run_for":       "1ms",
+		"stdout_string": "x",
+		"stdout_repeat": "${RONIN_META_repeat}",
+	}
+
+	tr, conf, cleanup := runTestTaskRunner(t, alloc, task.Name)
+	defer cleanup()
+	testWaitForTaskToDie(t, tr)
+
+	driverPlugin, err := conf.DriverManager.Dispense(mockdriver.PluginID.Name)
+	require.NoError(t, err)
+	mockDriver, ok := driverPlugin.(*mockdriver.Driver)
+	require.True(t, ok)
+	_, mockCfg := mockDriver.GetTaskConfig()
+	require.NotNil(t, mockCfg)
+	require.Equal(t, 3, mockCfg.StdoutRepeat)
+}
+
+// TestTaskRunner_TaskConfig_Invalid asserts that a task config with an
+// unknown key fails the task with a TaskFailedValidation event (ADR-0033).
+func TestTaskRunner_TaskConfig_Invalid(t *testing.T) {
+	ci.Parallel(t)
+
+	alloc := mock.BatchAlloc()
+	task := alloc.Job.TaskGroups[0].Tasks[0]
+	task.Config = map[string]interface{}{
+		"run_for":  "1ms",
+		"run_four": "1ms",
+	}
+
+	tr, _, cleanup := runTestTaskRunner(t, alloc, task.Name)
+	defer cleanup()
+	testWaitForTaskToDie(t, tr)
+
+	state := tr.TaskState()
+	require.True(t, state.Failed)
+	var validation string
+	for _, e := range state.Events {
+		if e.Type == structs.TaskFailedValidation {
+			validation = e.ValidationError
+		}
+	}
+	require.Contains(t, validation, "run_four: unknown key")
+}
+
 // TestTaskRunner_TaskEnv_None asserts raw_exec uses host paths and env vars.
 func TestTaskRunner_TaskEnv_None(t *testing.T) {
 	ci.Parallel(t)

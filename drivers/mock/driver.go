@@ -21,7 +21,6 @@ import (
 	"github.com/infrashift/openronin/nomad/structs"
 	"github.com/infrashift/openronin/plugins/base"
 	"github.com/infrashift/openronin/plugins/drivers"
-	"github.com/infrashift/openronin/plugins/shared/hclspec"
 	pstructs "github.com/infrashift/openronin/plugins/shared/structs"
 )
 
@@ -60,58 +59,6 @@ var (
 		PluginVersion:     "0.1.0",
 		Name:              pluginName,
 	}
-
-	// configSpec is the hcl specification returned by the ConfigSchema RPC
-	configSpec = hclspec.NewObject(map[string]*hclspec.Spec{
-		"fs_isolation": hclspec.NewDefault(
-			hclspec.NewAttr("fs_isolation", "string", false),
-			hclspec.NewLiteral(fmt.Sprintf("%q", drivers.FSIsolationNone)),
-		),
-		"shutdown_periodic_after": hclspec.NewDefault(
-			hclspec.NewAttr("shutdown_periodic_after", "bool", false),
-			hclspec.NewLiteral("false"),
-		),
-		"shutdown_periodic_duration": hclspec.NewAttr("shutdown_periodic_duration", "number", false),
-	})
-
-	// taskConfigSpec is the hcl specification for the driver config section of
-	// a task within a job. It is returned in the TaskConfigSchema RPC
-	taskConfigSpec = hclspec.NewObject(map[string]*hclspec.Spec{
-		"start_error":             hclspec.NewAttr("start_error", "string", false),
-		"start_error_recoverable": hclspec.NewAttr("start_error_recoverable", "bool", false),
-		"start_block_for":         hclspec.NewAttr("start_block_for", "string", false),
-		"kill_after":              hclspec.NewAttr("kill_after", "string", false),
-		"plugin_exit_after":       hclspec.NewAttr("plugin_exit_after", "string", false),
-		"driver_ip":               hclspec.NewAttr("driver_ip", "string", false),
-		"driver_advertise":        hclspec.NewAttr("driver_advertise", "bool", false),
-		"driver_port_map":         hclspec.NewAttr("driver_port_map", "string", false),
-
-		"run_for":                hclspec.NewAttr("run_for", "string", false),
-		"exit_code":              hclspec.NewAttr("exit_code", "number", false),
-		"exit_signal":            hclspec.NewAttr("exit_signal", "number", false),
-		"exit_err_msg":           hclspec.NewAttr("exit_err_msg", "string", false),
-		"signal_error":           hclspec.NewAttr("signal_error", "string", false),
-		"stdout_string":          hclspec.NewAttr("stdout_string", "string", false),
-		"stdout_repeat":          hclspec.NewAttr("stdout_repeat", "number", false),
-		"stdout_repeat_duration": hclspec.NewAttr("stdout_repeat_duration", "string", false),
-		"stderr_string":          hclspec.NewAttr("stderr_string", "string", false),
-		"stderr_repeat":          hclspec.NewAttr("stderr_repeat", "number", false),
-		"stderr_repeat_duration": hclspec.NewAttr("stderr_repeat_duration", "string", false),
-
-		"exec_command": hclspec.NewBlock("exec_command", false, hclspec.NewObject(map[string]*hclspec.Spec{
-			"run_for":                hclspec.NewAttr("run_for", "string", false),
-			"exit_code":              hclspec.NewAttr("exit_code", "number", false),
-			"exit_signal":            hclspec.NewAttr("exit_signal", "number", false),
-			"exit_err_msg":           hclspec.NewAttr("exit_err_msg", "string", false),
-			"signal_error":           hclspec.NewAttr("signal_error", "string", false),
-			"stdout_string":          hclspec.NewAttr("stdout_string", "string", false),
-			"stdout_repeat":          hclspec.NewAttr("stdout_repeat", "number", false),
-			"stdout_repeat_duration": hclspec.NewAttr("stdout_repeat_duration", "string", false),
-			"stderr_string":          hclspec.NewAttr("stderr_string", "string", false),
-			"stderr_repeat":          hclspec.NewAttr("stderr_repeat", "number", false),
-			"stderr_repeat_duration": hclspec.NewAttr("stderr_repeat_duration", "string", false),
-		})),
-	})
 )
 
 // Driver is a mock DriverPlugin implementation
@@ -283,8 +230,9 @@ func (d *Driver) PluginInfo() (*base.PluginInfoResponse, error) {
 	return pluginInfo, nil
 }
 
-func (d *Driver) ConfigSchema() (*hclspec.Spec, error) {
-	return configSpec, nil
+// NewConfig returns the driver configuration with its defaults.
+func (d *Driver) NewConfig() any {
+	return &Config{FSIsolation: string(drivers.FSIsolationNone)}
 }
 
 func (d *Driver) SetConfig(cfg *base.Config) error {
@@ -308,8 +256,9 @@ func (d *Driver) SetConfig(cfg *base.Config) error {
 	return nil
 }
 
-func (d *Driver) TaskConfigSchema() (*hclspec.Spec, error) {
-	return taskConfigSpec, nil
+// NewTaskConfig returns the task configuration with its defaults.
+func (d *Driver) NewTaskConfig() any {
+	return &TaskConfig{}
 }
 
 func (d *Driver) Capabilities() (*drivers.Capabilities, error) {

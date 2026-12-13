@@ -22,7 +22,6 @@ import (
 	"github.com/infrashift/openronin/nomad/structs"
 	"github.com/infrashift/openronin/plugins/base"
 	"github.com/infrashift/openronin/plugins/drivers"
-	"github.com/infrashift/openronin/plugins/shared/hclspec"
 	testing "github.com/mitchellh/go-testing-interface"
 	"github.com/stretchr/testify/require"
 )
@@ -71,7 +70,7 @@ func (h *DriverHarness) setupCgroupV2(allocID, task string) {
 	if cgutil.UseV2 && os.Geteuid() == 0 {
 		h.cgroup = filepath.Join(cgutil.CgroupRoot, "testing.slice", cgutil.CgroupScope(allocID, task))
 		logging.Trace(h.logger, "create cgroup for test", "parent", "testing.slice", "id", allocID, "task", task, "path", h.cgroup)
-		if err := os.MkdirAll(h.cgroup, 0755); err != nil {
+		if err := os.MkdirAll(h.cgroup, 0o750); err != nil {
 			panic(err)
 		}
 	}
@@ -200,7 +199,8 @@ func (h *DriverHarness) WaitUntilStarted(taskID string, timeout time.Duration) e
 // is passed through the base plugin layer.
 type MockDriver struct {
 	base.MockPlugin
-	TaskConfigSchemaF  func() (*hclspec.Spec, error)
+	// semscope: allow(NASA-P10-09) A mock driver takes each method as a closure.
+	NewTaskConfigF     func() any
 	FingerprintF       func(context.Context) (<-chan *drivers.Fingerprint, error)
 	CapabilitiesF      func() (*drivers.Capabilities, error)
 	RecoverTaskF       func(*drivers.TaskHandle) error
@@ -225,11 +225,14 @@ type MockNetworkManager struct {
 func (m *MockNetworkManager) CreateNetwork(allocID string, req *drivers.NetworkCreateRequest) (*drivers.NetworkIsolationSpec, bool, error) {
 	return m.CreateNetworkF(allocID, req)
 }
+
 func (m *MockNetworkManager) DestroyNetwork(id string, spec *drivers.NetworkIsolationSpec) error {
 	return m.DestroyNetworkF(id, spec)
 }
 
-func (d *MockDriver) TaskConfigSchema() (*hclspec.Spec, error) { return d.TaskConfigSchemaF() }
+// NewTaskConfig calls NewTaskConfigF.
+func (d *MockDriver) NewTaskConfig() any { return d.NewTaskConfigF() }
+
 func (d *MockDriver) Fingerprint(ctx context.Context) (<-chan *drivers.Fingerprint, error) {
 	return d.FingerprintF(ctx)
 }
@@ -238,27 +241,35 @@ func (d *MockDriver) RecoverTask(h *drivers.TaskHandle) error      { return d.Re
 func (d *MockDriver) StartTask(c *drivers.TaskConfig) (*drivers.TaskHandle, *drivers.DriverNetwork, error) {
 	return d.StartTaskF(c)
 }
+
 func (d *MockDriver) WaitTask(ctx context.Context, id string) (<-chan *drivers.ExitResult, error) {
 	return d.WaitTaskF(ctx, id)
 }
+
 func (d *MockDriver) StopTask(taskID string, timeout time.Duration, signal string) error {
 	return d.StopTaskF(taskID, timeout, signal)
 }
+
 func (d *MockDriver) DestroyTask(taskID string, force bool) error {
 	return d.DestroyTaskF(taskID, force)
 }
+
 func (d *MockDriver) InspectTask(taskID string) (*drivers.TaskStatus, error) {
 	return d.InspectTaskF(taskID)
 }
+
 func (d *MockDriver) TaskStats(ctx context.Context, taskID string, i time.Duration) (<-chan *drivers.TaskResourceUsage, error) {
 	return d.TaskStatsF(ctx, taskID, i)
 }
+
 func (d *MockDriver) TaskEvents(ctx context.Context) (<-chan *drivers.TaskEvent, error) {
 	return d.TaskEventsF(ctx)
 }
+
 func (d *MockDriver) SignalTask(taskID string, signal string) error {
 	return d.SignalTaskF(taskID, signal)
 }
+
 func (d *MockDriver) ExecTask(taskID string, cmd []string, timeout time.Duration) (*drivers.ExecTaskResult, error) {
 	return d.ExecTaskF(taskID, cmd, timeout)
 }
@@ -269,7 +280,6 @@ func (d *MockDriver) ExecTaskStreaming(ctx context.Context, taskID string, execO
 
 // SetEnvvars sets path and host env vars depending on the FS isolation used.
 func SetEnvvars(envBuilder *taskenv.Builder, fsi drivers.FSIsolation, taskDir *allocdir.TaskDir) {
-
 	envBuilder.SetClientTaskRoot(taskDir.Dir)
 	envBuilder.SetClientSharedAllocDir(taskDir.SharedAllocDir)
 	envBuilder.SetClientTaskLocalDir(taskDir.LocalDir)

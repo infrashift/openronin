@@ -10,19 +10,18 @@ import (
 
 	"github.com/infrashift/openronin/plugins/base"
 	"github.com/infrashift/openronin/plugins/device"
-	"github.com/infrashift/openronin/plugins/shared/hclspec"
 )
 
 // mockFactory returns a PluginFactory method which creates the mock plugin with
 // the passed parameters
-func mockFactory(name, version string, apiVersions []string, configSchema bool) func(context.Context, *slog.Logger) interface{} {
+func mockFactory(name, version string, apiVersions []string, hasConfig bool) func(context.Context, *slog.Logger) interface{} {
 	return func(_ context.Context, _ *slog.Logger) interface{} {
 		return &mockPlugin{
-			name:         name,
-			ptype:        base.PluginTypeDevice,
-			version:      version,
-			apiVersions:  apiVersions,
-			configSchema: configSchema,
+			name:        name,
+			ptype:       base.PluginTypeDevice,
+			version:     version,
+			apiVersions: apiVersions,
+			hasConfig:   hasConfig,
 		}
 	}
 }
@@ -30,11 +29,11 @@ func mockFactory(name, version string, apiVersions []string, configSchema bool) 
 // mockPlugin is a plugin that meets various plugin interfaces but is only
 // useful for testing.
 type mockPlugin struct {
-	name         string
-	ptype        string
-	version      string
-	apiVersions  []string
-	configSchema bool
+	name        string
+	ptype       string
+	version     string
+	apiVersions []string
+	hasConfig   bool
 
 	// config is built on SetConfig
 	config *mockPluginConfig
@@ -68,19 +67,13 @@ func (m *mockPlugin) PluginInfo() (*base.PluginInfoResponse, error) {
 	}, nil
 }
 
-func (m *mockPlugin) ConfigSchema() (*hclspec.Spec, error) {
-	if !m.configSchema {
-		return nil, nil
+// NewConfig returns a new configuration struct, or nil when the mock takes
+// no configuration.
+func (m *mockPlugin) NewConfig() any {
+	if !m.hasConfig {
+		return nil
 	}
-
-	// configSpec is the hclspec for parsing the mock's configuration
-	configSpec := hclspec.NewObject(map[string]*hclspec.Spec{
-		"foo":     hclspec.NewAttr("foo", "string", false),
-		"bar":     hclspec.NewAttr("bar", "number", false),
-		"res_key": hclspec.NewAttr("res_key", "string", false),
-	})
-
-	return configSpec, nil
+	return &mockPluginConfig{}
 }
 
 // SetConfig decodes the configuration and stores it
