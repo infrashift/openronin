@@ -1,0 +1,85 @@
+# Agent configuration
+
+The `ronin agent` command reads its settings only from CUE or JSON files
+([ADR-0021](../.okfw/decisions/adr-0021-agent-configuration-comes-only-from-cue-files--01a26080d68b.md)).
+No flag and no environment variable changes a setting.
+
+## Flags
+
+| Flag | Function |
+|---|---|
+| `-config=<path>` | A CUE or JSON file, or a directory. You can give it more than one time. |
+| `-t <key>=<value>` | Sets a field that has the attribute `@tag(key)` in a file. |
+| `-dev` | Development mode: a server and a client on 127.0.0.1. |
+| `-dev-connect` | Development mode with Consul Connect. It needs root. |
+| `-validate` | Prints the configuration as JSON, without the secrets, and stops. |
+
+`ronin config validate <path>...` does the same checks without an agent. It
+also accepts `-t`.
+
+## Field names
+
+A field name is the Go name of the field, with the same case. It is the same
+name that `/v1/agent/self` shows. Some examples:
+
+| HCL of Nomad 1.6.1 | CUE of OpenRonin |
+|---|---|
+| `data_dir = "/opt/ronin"` | `DataDir: "/opt/ronin"` |
+| `name = "node1"` | `NodeName: "node1"` |
+| `advertise { rpc = "10.0.0.1" }` | `AdvertiseAddrs: RPC: "10.0.0.1"` |
+| `server { encrypt = "..." }` | `Server: EncryptKey: "..."` |
+| `client { template { ... } }` | `Client: TemplateConfig: {...}` |
+| `tls { http = true }` | `TLSConfig: EnableHTTP: true` |
+| `plugin "raw_exec" { config { enabled = true } }` | `Plugins: [{Name: "raw_exec", Config: enabled: true}]` |
+| `gc_interval = "5m"` | `GCInterval: 5 * time.Minute` |
+
+A field with the type `time.Duration` is a count of nanoseconds. In CUE,
+import `time` and multiply, for example `30 * time.Second`. In JSON, write
+the number. Some older fields keep the type string, for example
+`Client: MaxKillTimeout: "30s"`. The agent refuses a field name that it does
+not know, so a wrong name or an HCL name gives an error.
+
+`ronin agent -dev -validate` prints each field with its default value.
+
+## More than one file
+
+The agent unifies all the files. The order of the files has no effect:
+
+- A value in a file replaces the default value. This is also true for
+  `false`, `0` and `""`. The HCL merge of Nomad 1.6.1 ignored these values
+  for most fields.
+- Two files that give the same value to a field are correct.
+- Two files that give different values to a field are an error. The error
+  shows the position in each file.
+- A list is one value. Put all the plugins, host volumes and host networks
+  of a node in one file.
+
+In a directory, the agent reads the files with the extension `.cue` or
+`.json` in name order. It ignores the other files, the subdirectories and
+the temporary files of editors.
+
+## Tags
+
+A tag lets one file serve many nodes. The file declares the tag, and the
+`-t` flag gives the value:
+
+```cue
+NodeName: string @tag(node)
+Client: {
+	Enabled:  true
+	NodePool: *"default" | string @tag(pool)
+}
+```
+
+```sh
+ronin agent -config /etc/ronin.d -t node=web-1 -t pool=gpu
+```
+
+A field with a default (`*"default" | string`) does not need the tag. A field
+without a default needs it. A `-t` value that no file declares is an error.
+For a number or a boolean, give the type: `@tag(port,type=int)`.
+
+## Reload
+
+On `SIGHUP`, the agent reads the same paths with the same tags again. A
+reload and a new start give the same configuration.

@@ -45,3 +45,25 @@ description: "The agent reads its settings only from CUE files. Flags and enviro
 - Phase 5b comes after the CUE loader of Phase 5, and moves the agent configuration to CUE with this model in one step. This order prevents code that applies flags on top of CUE and that a later step must remove.
 - A file that sets a value two times with different values does not load. The operator must remove one of the two values.
 - Scripts and systemd units that use the removed flags must move the values into a CUE file or into a tag.
+
+## Results
+
+Phase 5b, step 1:
+
+- `LoadConfig` in `command/agent/config_load.go` reads the files, unifies them with `internal/cueconfig` and the `-t` tags, and decodes the result.
+- A field name is the Go name of the field, as in `/v1/agent/self` ([ADR-0009](/decisions/adr-0009-cue-replaces-hcl--01a25e197e74.md)). A `time.Duration` field is a count of nanoseconds, for example `30 * time.Second`.
+- The agent command has only `-config`, `-dev`, `-dev-connect`, `-t` and `-validate`. `ronin config validate` uses the same loader and also accepts `-t`.
+- The HCL parser of the agent, the 21 string fields for durations, the `ExtraKeysHCL` fields and 328 `hcl` struct tags are gone.
+- A file cannot set `Version`, `DevMode` or `Files`. A `null` value is an error.
+- `Server.EncryptKey`, `Client.TemplateConfig.Wait` and `Client.TemplateConfig.WaitBounds` had `json:"-"`, so a file could not set them. They now have their JSON names. `/v1/agent/self` and `-validate` show `<redacted>` in place of the encryption key.
+- The error messages of the checks name the fields of the file, for example `DataDir` and `Client.MinDynamicPort`.
+
+### Change to the decision: the defaults stay in Go
+
+The ADR first said that the built-in schema holds the defaults. The defaults stay in `DefaultConfig()` and `DevConfig()`, and the agent decodes the unified files into one of them. A file value replaces a default. The result is the same as a CUE default (`*x | y`): the files never conflict with a default.
+
+- A CUE schema of all the fields repeats the Go types in a second language. The two can drift apart.
+- The decoder already refuses a field name that the Go type does not have, and a value of the wrong type.
+
+The `-dev` defaults are `DevConfig()`, not a built-in CUE file, for the same reason.
+

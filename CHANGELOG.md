@@ -65,6 +65,17 @@ change it.
 
 ### Changed
 
+- The agent reads its configuration only from CUE or JSON files (ADR-0021).
+  A field name is the Go name, for example `DataDir` and
+  `Server: Enabled: true`. Two files that give different values to one field
+  are an error. The agent has only the flags `-config`, `-dev`,
+  `-dev-connect`, `-t` and `-validate`. See `docs/agent-configuration.md`.
+- An explicit `false`, `0` or `""` in an agent configuration file now
+  replaces the default value. The HCL merge ignored these values for most
+  fields.
+- `ronin config validate` reads CUE or JSON files and accepts `-t`.
+- `/v1/agent/self` shows `Server.EncryptKey` as `<redacted>`, and shows
+  `Client.TemplateConfig.Wait` and `WaitBounds`.
 - The bind name of an ACL binding rule takes only `${name}` values, for
   example `${value.user}-role` (ADR-0036). `$${` gives the text `${`. A HIL
   expression or function is an error.
@@ -237,6 +248,9 @@ change it.
 
 ### Removed
 
+- The HCL agent configuration files, and the 58 agent flags that set
+  configuration values, for example `-server`, `-data-dir`, `-bind`,
+  `-log-level`, `-vault-token` and `-consul-token` (ADR-0021).
 - The `hcl` struct tags of the `api` Go module, and the field
   `api.VolumeRequest.ExtraKeysHCL` (ADR-0036).
 - HCL namespace and node pool specs, the `-json` flag of `ronin namespace

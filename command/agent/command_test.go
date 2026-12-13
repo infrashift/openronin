@@ -4,15 +4,16 @@
 package agent
 
 import (
+	"encoding/json"
 	"math"
 	"os"
 	"path/filepath"
-	"strings"
 	"testing"
 
 	"github.com/infrashift/openronin/ci"
 	"github.com/infrashift/openronin/helper/pointer"
 	"github.com/mitchellh/cli"
+	"github.com/shoenig/test/must"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -26,230 +27,127 @@ func TestCommand_Implements(t *testing.T) {
 	var _ cli.Command = &Command{}
 }
 
-func TestCommand_Args(t *testing.T) {
-	ci.Parallel(t)
-	tmpDir := t.TempDir()
-
-	type tcase struct {
-		args   []string
-		errOut string
+// runAgent runs the agent command with the configuration text and the
+// arguments. The command stops at once after it starts. It returns the exit
+// code, the output and the error output.
+func runAgent(t *testing.T, text string, args ...string) (code int, out, errOut string) {
+	t.Helper()
+	if text != "" {
+		path := filepath.Join(t.TempDir(), "agent.cue")
+		must.NoError(t, os.WriteFile(path, []byte(text), 0o600))
+		args = append([]string{"-config=" + path}, args...)
 	}
-	tcases := []tcase{
+	ui := cli.NewMockUi()
+	shutdownCh := make(chan struct{})
+	close(shutdownCh)
+	cmd := &Command{
+		Version:    version.GetVersion(),
+		Ui:         ui,
+		ShutdownCh: shutdownCh,
+	}
+	code = cmd.Run(args)
+	return code, ui.OutputWriter.String(), ui.ErrorWriter.String()
+}
+
+// metaConfig returns a client configuration with a meta key.
+func metaConfig(dir, key string) string {
+	return "BindAddr: \"169.254.0.1\"\nDataDir: \"" + dir + "\"\n" +
+		"Client: {Enabled: true, Meta: {valid: \"yes\", \"" + key + "\": \"kaboom!\", \"nested.var\": \"x\"}}"
+}
+
+func TestCommand_Config(t *testing.T) {
+	ci.Parallel(t)
+	dir := t.TempDir()
+
+	// BindAddr prevents test failures on hosts whose hostname resolves to a
+	// loopback address.
+	const bind = "BindAddr: \"169.254.0.1\"\n"
+	cases := []struct {
+		name   string
+		text   string
+		errOut string
+	}{
+		{"no role", bind, "Must enable a server or a client"},
 		{
-			[]string{},
-			"Must specify either server, client or dev mode for the agent.",
-		},
-		{
-			[]string{"-client", "-data-dir=" + tmpDir, "-bootstrap-expect=1"},
+			"bootstrap without server",
+			bind + "DataDir: \"" + dir + "\"\nClient: Enabled: true\nServer: BootstrapExpect: 1",
 			"Bootstrap requires server mode to be enabled",
 		},
 		{
-			[]string{"-data-dir=" + tmpDir, "-server", "-bootstrap-expect=1"},
+			"bootstrap one",
+			bind + "DataDir: \"" + dir + "\"\nServer: {Enabled: true, BootstrapExpect: 1}",
 			"WARNING: Bootstrap mode enabled!",
 		},
 		{
-			[]string{"-data-dir=" + tmpDir, "-server", "-bootstrap-expect=2"},
+			"bootstrap even",
+			bind + "DataDir: \"" + dir + "\"\nServer: {Enabled: true, BootstrapExpect: 2}",
 			"Number of bootstrap servers should ideally be set to an odd number",
 		},
-		{
-			[]string{"-server"},
-			"Must specify \"data_dir\" config option or \"data-dir\" CLI flag",
-		},
-		{
-			[]string{"-client", "-alloc-dir="},
-			"Must specify the state and alloc dir if data-dir is omitted.",
-		},
-		{
-			[]string{"-client", "-data-dir=" + tmpDir, "-meta=invalid..key=inaccessible-value"},
-			"Invalid Client.Meta key: invalid..key",
-		},
-		{
-			[]string{"-client", "-data-dir=" + tmpDir, "-meta=.invalid=inaccessible-value"},
-			"Invalid Client.Meta key: .invalid",
-		},
-		{
-			[]string{"-client", "-data-dir=" + tmpDir, "-meta=invalid.=inaccessible-value"},
-			"Invalid Client.Meta key: invalid.",
-		},
-		{
-			[]string{"-client", "-node-pool=not@valid"},
-			"Invalid node pool",
-		},
+		{"server without data dir", bind + "Server: Enabled: true", "Must specify DataDir"},
+		{"client without dirs", bind + "Client: Enabled: true", "Must specify Client.StateDir and Client.AllocDir"},
+		{"node pool", bind + "Client: {Enabled: true, NodePool: \"not@valid\"}", "Invalid node pool"},
+		{"datacenter", bind + "Datacenter: \"dc*\"\nClient: Enabled: true", "Datacenter contains invalid characters"},
+		{"region null char", bind + "Region: \"r\\u0000\"\nClient: Enabled: true", "Region contains invalid characters"},
+		{"meta dots", metaConfig(dir, "foo..invalid"), "Invalid Client.Meta key: foo..invalid"},
+		{"meta start", metaConfig(dir, ".invalid"), "Invalid Client.Meta key: .invalid"},
+		{"meta end", metaConfig(dir, "invalid."), "Invalid Client.Meta key: invalid."},
 	}
-	for _, tc := range tcases {
-		// Make a new command. We preemptively close the shutdownCh
-		// so that the command exits immediately instead of blocking.
-		ui := cli.NewMockUi()
-		shutdownCh := make(chan struct{})
-		close(shutdownCh)
-		cmd := &Command{
-			Version:    version.GetVersion(),
-			Ui:         ui,
-			ShutdownCh: shutdownCh,
-		}
-
-		// To prevent test failures on hosts whose hostname resolves to
-		// a loopback address, we must append a bind address
-		tc.args = append(tc.args, "-bind=169.254.0.1")
-		if code := cmd.Run(tc.args); code != 1 {
-			t.Fatalf("args: %v\nexit: %d\n", tc.args, code)
-		}
-
-		if expect := tc.errOut; expect != "" {
-			out := ui.ErrorWriter.String()
-			if !strings.Contains(out, expect) {
-				t.Fatalf("expect to find %q\n\n%s", expect, out)
-			}
-		}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			code, _, errOut := runAgent(t, tc.text)
+			must.One(t, code)
+			must.StrContains(t, errOut, tc.errOut)
+		})
 	}
 }
 
-func TestCommand_MetaConfigValidation(t *testing.T) {
+// TestCommand_Flags checks that the agent takes only the flags of ADR-0021.
+func TestCommand_Flags(t *testing.T) {
 	ci.Parallel(t)
 
-	tmpDir := t.TempDir()
-
-	tcases := []string{
-		"foo..invalid",
-		".invalid",
-		"invalid.",
+	for _, flag := range []string{
+		"-server", "-client", "-data-dir=/tmp", "-bind=127.0.0.1",
+		"-log-level=debug", "-log-json", "-vault-token=x", "-consul-token=x",
+		"-acl-replication-token=x", "-encrypt=x", "-meta=a=b", "-servers=a",
+	} {
+		code, _, errOut := runAgent(t, "", flag)
+		must.One(t, code, must.Sprintf("flag %s", flag))
+		must.StrContains(t, errOut, "Usage: ronin agent")
 	}
-	for _, tc := range tcases {
-		configFile := filepath.Join(tmpDir, "conf1.hcl")
-		err := os.WriteFile(configFile, []byte(`client{
-			enabled = true
-			meta = {
-				"valid" = "yes"
-				"`+tc+`" = "kaboom!"
-				"nested.var" = "is nested"
-				"deeply.nested.var" = "is deeply nested"
-			}
-    	}`), 0600)
-		if err != nil {
-			t.Fatalf("err: %s", err)
-		}
 
-		// Make a new command. We preemptively close the shutdownCh
-		// so that the command exits immediately instead of blocking.
-		ui := cli.NewMockUi()
-		shutdownCh := make(chan struct{})
-		close(shutdownCh)
-		cmd := &Command{
-			Version:    version.GetVersion(),
-			Ui:         ui,
-			ShutdownCh: shutdownCh,
-		}
+	code, _, errOut := runAgent(t, "Client: Enabled: true", "extra")
+	must.One(t, code)
+	must.StrContains(t, errOut, "takes no arguments")
 
-		// To prevent test failures on hosts whose hostname resolves to
-		// a loopback address, we must append a bind address
-		args := []string{"-client", "-data-dir=" + tmpDir, "-config=" + configFile, "-bind=169.254.0.1"}
-		if code := cmd.Run(args); code != 1 {
-			t.Fatalf("args: %v\nexit: %d\n", args, code)
-		}
-
-		expect := "Invalid Client.Meta key: " + tc
-		out := ui.ErrorWriter.String()
-		if !strings.Contains(out, expect) {
-			t.Fatalf("expect to find %q\n\n%s", expect, out)
-		}
-	}
+	code, _, errOut = runAgent(t, "Region: \"a\"\nRegion: \"b\"")
+	must.One(t, code)
+	must.StrContains(t, errOut, "conflicting values")
 }
 
-func TestCommand_InvalidCharInDatacenter(t *testing.T) {
+// TestCommand_Validate checks that `-validate` prints the configuration
+// without the secrets and does not start the agent.
+func TestCommand_Validate(t *testing.T) {
 	ci.Parallel(t)
 
-	tmpDir := t.TempDir()
-
-	tcases := []string{
-		"char-\\000-in-the-middle",
-		"ends-with-\\000",
-		"\\000-at-the-beginning",
-		"char-*-in-the-middle",
-		"ends-with-*",
-		"*-at-the-beginning",
+	text := `
+DataDir:  "/srv/ronin"
+NodeName: string @tag(node)
+Server: {Enabled: true, EncryptKey: "c2VjcmV0LWtleS0xNmJ5dA=="}
+Consul: Token: "consul-secret"
+Vault: Token: "vault-secret"
+ACL: ReplicationToken: "acl-secret"
+`
+	code, out, errOut := runAgent(t, text, "-validate", "-t", "node=n7")
+	must.Zero(t, code, must.Sprint(errOut))
+	var got map[string]any
+	must.NoError(t, json.Unmarshal([]byte(out), &got))
+	must.Eq(t, "/srv/ronin", got["DataDir"])
+	must.Eq(t, "n7", got["NodeName"])
+	must.Eq(t, "global", got["Region"])
+	for _, secret := range []string{"c2VjcmV0", "consul-secret", "vault-secret", "acl-secret"} {
+		must.StrNotContains(t, out, secret)
 	}
-	for _, tc := range tcases {
-		configFile := filepath.Join(tmpDir, "conf1.hcl")
-		err := os.WriteFile(configFile, []byte(`
-        datacenter = "`+tc+`"
-        client{
-			enabled = true
-    	}`), 0600)
-		if err != nil {
-			t.Fatalf("err: %s", err)
-		}
-
-		// Make a new command. We preemptively close the shutdownCh
-		// so that the command exits immediately instead of blocking.
-		ui := cli.NewMockUi()
-		shutdownCh := make(chan struct{})
-		close(shutdownCh)
-		cmd := &Command{
-			Version:    version.GetVersion(),
-			Ui:         ui,
-			ShutdownCh: shutdownCh,
-		}
-
-		// To prevent test failures on hosts whose hostname resolves to
-		// a loopback address, we must append a bind address
-		args := []string{"-client", "-data-dir=" + tmpDir, "-config=" + configFile, "-bind=169.254.0.1"}
-		if code := cmd.Run(args); code != 1 {
-			t.Fatalf("args: %v\nexit: %d\n", args, code)
-		}
-
-		out := ui.ErrorWriter.String()
-		exp := "Datacenter contains invalid characters (null or '*')"
-		if !strings.Contains(out, exp) {
-			t.Fatalf("expect to find %q\n\n%s", exp, out)
-		}
-	}
-}
-
-func TestCommand_NullCharInRegion(t *testing.T) {
-	ci.Parallel(t)
-
-	tmpDir := t.TempDir()
-
-	tcases := []string{
-		"char-\\000-in-the-middle",
-		"ends-with-\\000",
-		"\\000-at-the-beginning",
-	}
-	for _, tc := range tcases {
-		configFile := filepath.Join(tmpDir, "conf1.hcl")
-		err := os.WriteFile(configFile, []byte(`
-        region = "`+tc+`"
-        client{
-			enabled = true
-    	}`), 0600)
-		if err != nil {
-			t.Fatalf("err: %s", err)
-		}
-
-		// Make a new command. We preemptively close the shutdownCh
-		// so that the command exits immediately instead of blocking.
-		ui := cli.NewMockUi()
-		shutdownCh := make(chan struct{})
-		close(shutdownCh)
-		cmd := &Command{
-			Version:    version.GetVersion(),
-			Ui:         ui,
-			ShutdownCh: shutdownCh,
-		}
-
-		// To prevent test failures on hosts whose hostname resolves to
-		// a loopback address, we must append a bind address
-		args := []string{"-client", "-data-dir=" + tmpDir, "-config=" + configFile, "-bind=169.254.0.1"}
-		if code := cmd.Run(args); code != 1 {
-			t.Fatalf("args: %v\nexit: %d\n", args, code)
-		}
-
-		out := ui.ErrorWriter.String()
-		exp := "Region contains invalid characters"
-		if !strings.Contains(out, exp) {
-			t.Fatalf("expect to find %q\n\n%s", exp, out)
-		}
-	}
+	must.StrContains(t, out, "<redacted>")
 }
 
 // TestIsValidConfig asserts that invalid configurations return false.
@@ -277,7 +175,7 @@ func TestIsValidConfig(t *testing.T) {
 				Client: &ClientConfig{Enabled: false},
 				Server: &ServerConfig{Enabled: false},
 			},
-			err: "Must specify either",
+			err: "Must enable a server or a client",
 		},
 		{
 			name: "InvalidRegion",
@@ -337,7 +235,7 @@ func TestIsValidConfig(t *testing.T) {
 					MinDynamicPort: -1,
 				},
 			},
-			err: "min_dynamic_port",
+			err: "Client.MinDynamicPort",
 		},
 		{
 			name: "NegativeMaxDynamicPort",
@@ -347,7 +245,7 @@ func TestIsValidConfig(t *testing.T) {
 					MaxDynamicPort: -1,
 				},
 			},
-			err: "max_dynamic_port",
+			err: "Client.MaxDynamicPort",
 		},
 		{
 			name: "BigMinDynamicPort",
@@ -357,7 +255,7 @@ func TestIsValidConfig(t *testing.T) {
 					MinDynamicPort: math.MaxInt32,
 				},
 			},
-			err: "min_dynamic_port",
+			err: "Client.MinDynamicPort",
 		},
 		{
 			name: "BigMaxDynamicPort",
@@ -367,7 +265,7 @@ func TestIsValidConfig(t *testing.T) {
 					MaxDynamicPort: math.MaxInt32,
 				},
 			},
-			err: "max_dynamic_port",
+			err: "Client.MaxDynamicPort",
 		},
 		{
 			name: "MinMaxDynamicPortSwitched",
@@ -378,7 +276,7 @@ func TestIsValidConfig(t *testing.T) {
 					MaxDynamicPort: 4000,
 				},
 			},
-			err: "and max",
+			err: "and Client.MaxDynamicPort",
 		},
 		{
 			name: "DynamicPortOk",
@@ -401,7 +299,7 @@ func TestIsValidConfig(t *testing.T) {
 					},
 				},
 			},
-			err: `reserved.reserved_ports "3-2147483647" invalid: port must be < 65536 but found 2147483647`,
+			err: `Client.Reserved.ReservedPorts "3-2147483647" invalid: port must be < 65536 but found 2147483647`,
 		},
 		{
 			name: "BadHostNetworkReservedPorts",
@@ -409,14 +307,14 @@ func TestIsValidConfig(t *testing.T) {
 				Client: &ClientConfig{
 					Enabled: true,
 					HostNetworks: []*structs.ClientHostNetworkConfig{
-						&structs.ClientHostNetworkConfig{
+						{
 							Name:          "test",
 							ReservedPorts: "3-2147483647",
 						},
 					},
 				},
 			},
-			err: `host_network["test"].reserved_ports "3-2147483647" invalid: port must be < 65536 but found 2147483647`,
+			err: `Client.HostNetworks["test"].ReservedPorts "3-2147483647" invalid: port must be < 65536 but found 2147483647`,
 		},
 		{
 			name: "BadArtifact",
@@ -428,7 +326,7 @@ func TestIsValidConfig(t *testing.T) {
 					},
 				},
 			},
-			err: "client.artifact block invalid: http_read_timeout must be > 0",
+			err: "Client.Artifact is invalid: http_read_timeout must be > 0",
 		},
 		{
 			name: "BadHostVolumeConfig",
@@ -449,7 +347,7 @@ func TestIsValidConfig(t *testing.T) {
 					},
 				},
 			},
-			err: "Missing path in host_volume config",
+			err: "Missing Path in Client.HostVolumes",
 		},
 		{
 			name: "ValidHostVolumeConfig",
@@ -479,7 +377,7 @@ func TestIsValidConfig(t *testing.T) {
 			mui := cli.NewMockUi()
 			cmd := &Command{Ui: mui}
 			config := DefaultConfig().Merge(&tc.conf)
-			result := cmd.IsValidConfig(config, DefaultConfig())
+			result := cmd.IsValidConfig(config)
 			if tc.err == "" {
 				// No error expected
 				assert.True(t, result, mui.ErrorWriter.String())

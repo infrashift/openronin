@@ -61,23 +61,28 @@ The `SHA256SUMS` file gives the SHA-256 checksum of each archive.
    sudo chmod 0700 /opt/ronin/data
    ```
 
-2. Write the agent configuration in `/etc/ronin.d/agent.hcl`. This example
+2. Write the agent configuration in `/etc/ronin.d/agent.cue`. This example
    is for one node that is a server and a client:
 
-   ```hcl
-   data_dir = "/opt/ronin/data"
+   ```cue
+   DataDir: "/opt/ronin/data"
 
-   server {
-     enabled          = true
-     bootstrap_expect = 1
+   Server: {
+   	Enabled:         true
+   	BootstrapExpect: 1
    }
 
-   client {
-     enabled = true
-   }
+   Client: Enabled: true
    ```
 
-   Phase 5 of the roadmap replaces HCL with CUE for the agent configuration.
+   The agent reads only CUE and JSON files. See
+   [Agent configuration](agent-configuration.md).
+
+   Make sure that the configuration is correct before you start the agent:
+
+   ```sh
+   ronin agent -config /etc/ronin.d -validate
+   ```
 
 3. Write the unit file `/etc/systemd/system/ronin.service`:
 

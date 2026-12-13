@@ -51,7 +51,6 @@ func TestConsulConfig_Merge(t *testing.T) {
 		Addr:                 "1",
 		GRPCAddr:             "1",
 		Timeout:              time.Duration(1),
-		TimeoutHCL:           "1",
 		Token:                "1",
 		AllowUnauthenticated: &no,
 		Auth:                 "1",
@@ -63,7 +62,6 @@ func TestConsulConfig_Merge(t *testing.T) {
 		KeyFile:              "1",
 		ServerAutoJoin:       &no,
 		ClientAutoJoin:       &no,
-		ExtraKeysHCL:         []string{"a", "1"},
 	}
 
 	c2 := &ConsulConfig{
@@ -79,7 +77,6 @@ func TestConsulConfig_Merge(t *testing.T) {
 		Addr:                 "2",
 		GRPCAddr:             "2",
 		Timeout:              time.Duration(2),
-		TimeoutHCL:           "2",
 		Token:                "2",
 		AllowUnauthenticated: &yes,
 		Auth:                 "2",
@@ -91,7 +88,6 @@ func TestConsulConfig_Merge(t *testing.T) {
 		KeyFile:              "2",
 		ServerAutoJoin:       &yes,
 		ClientAutoJoin:       &yes,
-		ExtraKeysHCL:         []string{"b", "2"},
 	}
 
 	exp := &ConsulConfig{
@@ -107,7 +103,6 @@ func TestConsulConfig_Merge(t *testing.T) {
 		Addr:                 "2",
 		GRPCAddr:             "2",
 		Timeout:              time.Duration(2),
-		TimeoutHCL:           "2",
 		Token:                "2",
 		AllowUnauthenticated: &yes,
 		Auth:                 "2",
@@ -119,7 +114,6 @@ func TestConsulConfig_Merge(t *testing.T) {
 		KeyFile:              "2",
 		ServerAutoJoin:       &yes,
 		ClientAutoJoin:       &yes,
-		ExtraKeysHCL:         []string{"a", "1"}, // not merged
 	}
 
 	result := c1.Merge(c2)

@@ -155,24 +155,24 @@ const (
 // SchedulerConfiguration is the config for controlling scheduler behavior
 type SchedulerConfiguration struct {
 	// SchedulerAlgorithm lets you select between available scheduling algorithms.
-	SchedulerAlgorithm SchedulerAlgorithm `hcl:"scheduler_algorithm"`
+	SchedulerAlgorithm SchedulerAlgorithm
 
 	// PreemptionConfig specifies whether to enable eviction of lower
 	// priority jobs to place higher priority jobs.
-	PreemptionConfig PreemptionConfig `hcl:"preemption_config"`
+	PreemptionConfig PreemptionConfig
 
 	// MemoryOversubscriptionEnabled specifies whether memory oversubscription is enabled
-	MemoryOversubscriptionEnabled bool `hcl:"memory_oversubscription_enabled"`
+	MemoryOversubscriptionEnabled bool
 
 	// RejectJobRegistration disables new job registrations except with a
 	// management ACL token
-	RejectJobRegistration bool `hcl:"reject_job_registration"`
+	RejectJobRegistration bool
 
 	// PauseEvalBroker is a boolean to control whether the evaluation broker
 	// should be paused on the cluster leader. Only a single broker runs per
 	// region, and it must be persisted to state so the parameter is consistent
 	// during leadership transitions.
-	PauseEvalBroker bool `hcl:"pause_eval_broker"`
+	PauseEvalBroker bool
 
 	// CreateIndex/ModifyIndex store the create/modify indexes of this configuration.
 	CreateIndex uint64
@@ -257,16 +257,16 @@ type SchedulerSetConfigurationResponse struct {
 // PreemptionConfig specifies whether preemption is enabled based on scheduler type
 type PreemptionConfig struct {
 	// SystemSchedulerEnabled specifies if preemption is enabled for system jobs
-	SystemSchedulerEnabled bool `hcl:"system_scheduler_enabled"`
+	SystemSchedulerEnabled bool
 
 	// SysBatchSchedulerEnabled specifies if preemption is enabled for sysbatch jobs
-	SysBatchSchedulerEnabled bool `hcl:"sysbatch_scheduler_enabled"`
+	SysBatchSchedulerEnabled bool
 
 	// BatchSchedulerEnabled specifies if preemption is enabled for batch jobs
-	BatchSchedulerEnabled bool `hcl:"batch_scheduler_enabled"`
+	BatchSchedulerEnabled bool
 
 	// ServiceSchedulerEnabled specifies if preemption is enabled for service jobs
-	ServiceSchedulerEnabled bool `hcl:"service_scheduler_enabled"`
+	ServiceSchedulerEnabled bool
 }
 
 // SchedulerSetConfigRequest is used by the Operator endpoint to update the

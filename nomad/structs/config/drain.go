@@ -9,15 +9,15 @@ import "github.com/infrashift/openronin/helper/pointer"
 type DrainConfig struct {
 	// Deadline is the duration after the drain starts when client will stop
 	// waiting for allocations to stop.
-	Deadline *string `hcl:"deadline"`
+	Deadline *string
 
 	// IgnoreSystemJobs allows systems jobs to remain on the node even though it
 	// has been marked for draining.
-	IgnoreSystemJobs *bool `hcl:"ignore_system_jobs"`
+	IgnoreSystemJobs *bool
 
 	// Force causes the drain to stop all the allocations immediately, ignoring
 	// their jobs' migrate blocks.
-	Force *bool `hcl:"force"`
+	Force *bool
 }
 
 func (d *DrainConfig) Copy() *DrainConfig {

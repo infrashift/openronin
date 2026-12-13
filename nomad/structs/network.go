@@ -591,10 +591,10 @@ func AllocatedPortsToNetworkResouce(ask *NetworkResource, ports AllocatedPorts, 
 }
 
 type ClientHostNetworkConfig struct {
-	Name          string `hcl:",key"`
-	CIDR          string `hcl:"cidr"`
-	Interface     string `hcl:"interface"`
-	ReservedPorts string `hcl:"reserved_ports"`
+	Name          string
+	CIDR          string
+	Interface     string
+	ReservedPorts string
 }
 
 func (p *ClientHostNetworkConfig) Copy() *ClientHostNetworkConfig {

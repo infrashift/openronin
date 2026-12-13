@@ -7,14 +7,10 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
-	"io"
 	"maps"
 	"net"
-	"os"
 	"os/exec"
-	"path/filepath"
 	"slices"
-	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -35,155 +31,148 @@ import (
 
 // Config is the configuration for the Nomad agent.
 //
-// time.Duration values have two parts:
-//   - a string field tagged with an hcl:"foo" and json:"-"
-//   - a time.Duration field in the same struct and a call to duration
-//     in config_parse.go ParseConfigFile
-//
-// All config structs should have an ExtraKeysHCL field to check for
-// unexpected keys
+// The agent reads it from CUE or JSON files (ADR-0021). A field name in a
+// file is the Go name of the field. A time.Duration value is a count of
+// nanoseconds, for example 30 * time.Second in CUE.
 type Config struct {
 	// Region is the region this agent is in. Defaults to global.
-	Region string `hcl:"region"`
+	Region string
 
 	// Datacenter is the datacenter this agent is in. Defaults to dc1
-	Datacenter string `hcl:"datacenter"`
+	Datacenter string
 
 	// NodeName is the name we register as. Defaults to hostname.
-	NodeName string `hcl:"name"`
+	NodeName string
 
 	// DataDir is the directory to store our state in
-	DataDir string `hcl:"data_dir"`
+	DataDir string
 
 	// LogLevel is the level of the logs to put out
-	LogLevel string `hcl:"log_level"`
+	LogLevel string
 
 	// LogJson enables log output in a JSON format
-	LogJson bool `hcl:"log_json"`
+	LogJson bool //nolint:revive // the name of the field in the configuration file.
 
 	// LogFile enables logging to a file
-	LogFile string `hcl:"log_file"`
+	LogFile string
 
 	// LogRotateDuration is the time period that logs should be rotated in
-	LogRotateDuration string `hcl:"log_rotate_duration"`
+	LogRotateDuration string
 
 	// LogRotateBytes is the max number of bytes that should be written to a file
-	LogRotateBytes int `hcl:"log_rotate_bytes"`
+	LogRotateBytes int
 
 	// LogRotateMaxFiles is the max number of log files to keep
-	LogRotateMaxFiles int `hcl:"log_rotate_max_files"`
+	LogRotateMaxFiles int
 
 	// BindAddr is the address on which all of nomad's services will
 	// be bound. If not specified, this defaults to 127.0.0.1.
-	BindAddr string `hcl:"bind_addr"`
+	BindAddr string
 
 	// EnableDebug is used to enable debugging HTTP endpoints
-	EnableDebug bool `hcl:"enable_debug"`
+	EnableDebug bool
 
 	// Ports is used to control the network ports we bind to.
-	Ports *Ports `hcl:"ports"`
+	Ports *Ports
 
 	// Addresses is used to override the network addresses we bind to.
 	//
 	// Use normalizedAddrs if you need the host+port to bind to.
-	Addresses *Addresses `hcl:"addresses"`
+	Addresses *Addresses
 
 	// normalizedAddr is set to the Address+Port by normalizeAddrs()
 	normalizedAddrs *NormalizedAddrs
 
 	// AdvertiseAddrs is used to control the addresses we advertise.
-	AdvertiseAddrs *AdvertiseAddrs `hcl:"advertise"`
+	AdvertiseAddrs *AdvertiseAddrs
 
 	// Client has our client related settings
-	Client *ClientConfig `hcl:"client"`
+	Client *ClientConfig
 
 	// Server has our server related settings
-	Server *ServerConfig `hcl:"server"`
+	Server *ServerConfig
 
 	// ACL has our acl related settings
-	ACL *ACLConfig `hcl:"acl"`
+	ACL *ACLConfig
 
 	// Telemetry is used to configure sending telemetry
-	Telemetry *Telemetry `hcl:"telemetry"`
+	Telemetry *Telemetry
 
 	// LeaveOnInt is used to gracefully leave on the interrupt signal
-	LeaveOnInt bool `hcl:"leave_on_interrupt"`
+	LeaveOnInt bool
 
 	// LeaveOnTerm is used to gracefully leave on the terminate signal
-	LeaveOnTerm bool `hcl:"leave_on_terminate"`
+	LeaveOnTerm bool
 
 	// EnableSyslog is used to enable sending logs to syslog
-	EnableSyslog bool `hcl:"enable_syslog"`
+	EnableSyslog bool
 
 	// SyslogFacility is used to control the syslog facility used.
-	SyslogFacility string `hcl:"syslog_facility"`
+	SyslogFacility string
 
 	// Consul contains the configuration for the Consul Agent and
 	// parameters necessary to register services, their checks, and
 	// discover the current Nomad servers.
-	Consul *config.ConsulConfig `hcl:"consul"`
+	Consul *config.ConsulConfig
 
 	// Vault contains the configuration for the Vault Agent and
 	// parameters necessary to derive tokens.
-	Vault *config.VaultConfig `hcl:"vault"`
+	Vault *config.VaultConfig
 
 	// NomadConfig is used to override the default config.
 	// This is largely used for testing purposes.
-	NomadConfig *nomad.Config `hcl:"-" json:"-"`
+	NomadConfig *nomad.Config `json:"-"`
 
 	// ClientConfig is used to override the default config.
 	// This is largely used for testing purposes.
-	ClientConfig *client.Config `hcl:"-" json:"-"`
+	ClientConfig *client.Config `json:"-"`
 
 	// DevMode is set by the -dev CLI flag.
-	DevMode bool `hcl:"-"`
+	DevMode bool
 
 	// Version information is set at compilation time
 	Version *version.VersionInfo
 
 	// List of config files that have been loaded (in order)
-	Files []string `hcl:"-"`
+	Files []string
 
 	// TLSConfig provides TLS related configuration for the Nomad server and
 	// client
-	TLSConfig *config.TLSConfig `hcl:"tls"`
+	TLSConfig *config.TLSConfig
 
 	// HTTPAPIResponseHeaders allows users to configure the Nomad http agent to
 	// set arbitrary headers on API responses
-	HTTPAPIResponseHeaders map[string]string `hcl:"http_api_response_headers"`
+	HTTPAPIResponseHeaders map[string]string
 
 	// Autopilot contains the configuration for Autopilot behavior.
-	Autopilot *config.AutopilotConfig `hcl:"autopilot"`
+	Autopilot *config.AutopilotConfig
 
 	// Plugins is the set of configured plugins
-	Plugins []*config.PluginConfig `hcl:"plugin"`
+	Plugins []*config.PluginConfig
 
 	// Limits contains the configuration for timeouts.
-	Limits config.Limits `hcl:"limits"`
+	Limits config.Limits
 
 	// Audit contains the configuration for audit logging.
-	Audit *config.AuditConfig `hcl:"audit"`
-
-	// ExtraKeysHCL is used by hcl to surface unexpected keys
-	ExtraKeysHCL []string `hcl:",unusedKeys" json:"-"`
+	Audit *config.AuditConfig
 }
 
 // ClientConfig is configuration specific to the client mode
 type ClientConfig struct {
 	// Enabled controls if we are a client
-	Enabled bool `hcl:"enabled"`
+	Enabled bool
 
 	// StateDir is the state directory
-	StateDir string `hcl:"state_dir"`
+	StateDir string
 
 	// AllocDir is the directory for storing allocation data
-	AllocDir string `hcl:"alloc_dir"`
+	AllocDir string
 
 	// Servers is a list of known server addresses. These are as "host:port"
-	Servers []string `hcl:"servers"`
+	Servers []string
 
 	// NodeClass is used to group the node by class
-	NodeClass string `hcl:"node_class"`
+	NodeClass string
 
 	// NodePool defines the node pool in which the client is registered.
 	//
@@ -191,147 +180,143 @@ type ClientConfig struct {
 	// node registers in the authoritative region. In non-authoritative
 	// regions, the node is kept in the 'initializing' status until the node
 	// pool is created and replicated.
-	NodePool string `hcl:"node_pool"`
+	NodePool string
 
 	// Options is used for configuration of nomad internals,
 	// like fingerprinters and drivers. The format is:
 	//
 	//  namespace.option = value
-	Options map[string]string `hcl:"options"`
+	Options map[string]string
 
 	// Metadata associated with the node
-	Meta map[string]string `hcl:"meta"`
+	Meta map[string]string
 
 	// A mapping of directories on the host OS to attempt to embed inside each
 	// task's chroot.
-	ChrootEnv map[string]string `hcl:"chroot_env"`
+	ChrootEnv map[string]string
 
 	// Interface to use for network fingerprinting
-	NetworkInterface string `hcl:"network_interface"`
+	NetworkInterface string
 
 	// NetworkSpeed is used to override any detected or default network link
 	// speed.
-	NetworkSpeed int `hcl:"network_speed"`
+	NetworkSpeed int
 
 	// CpuCompute is used to override any detected or default total CPU compute.
-	CpuCompute int `hcl:"cpu_total_compute"`
+	CpuCompute int //nolint:revive // the name of the field in the configuration file.
 
 	// MemoryMB is used to override any detected or default total memory.
-	MemoryMB int `hcl:"memory_total_mb"`
+	MemoryMB int
 
 	// DiskTotalMB is used to override any detected or default total disk space.
-	DiskTotalMB int `hcl:"disk_total_mb"`
+	DiskTotalMB int
 
 	// DiskFreeMB is used to override any detected or default free disk space.
-	DiskFreeMB int `hcl:"disk_free_mb"`
+	DiskFreeMB int
 
 	// ReservableCores is used to override detected reservable cpu cores.
-	ReserveableCores string `hcl:"reservable_cores"`
+	ReserveableCores string
 
 	// MaxKillTimeout allows capping the user-specifiable KillTimeout.
-	MaxKillTimeout string `hcl:"max_kill_timeout"`
+	MaxKillTimeout string
 
 	// ClientMaxPort is the upper range of the ports that the client uses for
 	// communicating with plugin subsystems
-	ClientMaxPort int `hcl:"client_max_port"`
+	ClientMaxPort int
 
 	// ClientMinPort is the lower range of the ports that the client uses for
 	// communicating with plugin subsystems
-	ClientMinPort int `hcl:"client_min_port"`
+	ClientMinPort int
 
 	// MaxDynamicPort is the upper range of the dynamic ports that the client
 	// uses for allocations
-	MaxDynamicPort int `hcl:"max_dynamic_port"`
+	MaxDynamicPort int
 
 	// MinDynamicPort is the lower range of the dynamic ports that the client
 	// uses for allocations
-	MinDynamicPort int `hcl:"min_dynamic_port"`
+	MinDynamicPort int
 
 	// Reserved is used to reserve resources from being used by Nomad. This can
 	// be used to target a certain utilization or to prevent Nomad from using a
 	// particular set of ports.
-	Reserved *Resources `hcl:"reserved"`
+	Reserved *Resources
 
 	// GCInterval is the time interval at which the client triggers garbage
 	// collection
-	GCInterval    time.Duration
-	GCIntervalHCL string `hcl:"gc_interval" json:"-"`
+	GCInterval time.Duration
 
 	// GCParallelDestroys is the number of parallel destroys the garbage
 	// collector will allow.
-	GCParallelDestroys int `hcl:"gc_parallel_destroys"`
+	GCParallelDestroys int
 
 	// GCDiskUsageThreshold is the disk usage threshold given as a percent
 	// beyond which the Nomad client triggers GC of terminal allocations
-	GCDiskUsageThreshold float64 `hcl:"gc_disk_usage_threshold"`
+	GCDiskUsageThreshold float64
 
 	// GCInodeUsageThreshold is the inode usage threshold beyond which the Nomad
 	// client triggers GC of the terminal allocations
-	GCInodeUsageThreshold float64 `hcl:"gc_inode_usage_threshold"`
+	GCInodeUsageThreshold float64
 
 	// GCMaxAllocs is the maximum number of allocations a node can have
 	// before garbage collection is triggered.
-	GCMaxAllocs int `hcl:"gc_max_allocs"`
+	GCMaxAllocs int
 
 	// NoHostUUID disables using the host's UUID and will force generation of a
 	// random UUID.
-	NoHostUUID *bool `hcl:"no_host_uuid"`
+	NoHostUUID *bool
 
 	// DisableRemoteExec disables remote exec targeting tasks on this client
-	DisableRemoteExec bool `hcl:"disable_remote_exec"`
+	DisableRemoteExec bool
 
 	// TemplateConfig includes configuration for template rendering
-	TemplateConfig *client.ClientTemplateConfig `hcl:"template"`
+	TemplateConfig *client.ClientTemplateConfig
 
 	// ServerJoin contains information that is used to attempt to join servers
-	ServerJoin *ServerJoin `hcl:"server_join"`
+	ServerJoin *ServerJoin
 
 	// HostVolumes contains information about the volumes an operator has made
 	// available to jobs running on this node.
-	HostVolumes []*structs.ClientHostVolumeConfig `hcl:"host_volume"`
+	HostVolumes []*structs.ClientHostVolumeConfig
 
 	// CNIPath is the path to search for CNI plugins, multiple paths can be
 	// specified colon delimited
-	CNIPath string `hcl:"cni_path"`
+	CNIPath string
 
 	// CNIConfigDir is the directory where CNI network configuration is located. The
 	// client will use this path when fingerprinting CNI networks.
-	CNIConfigDir string `hcl:"cni_config_dir"`
+	CNIConfigDir string
 
 	// BridgeNetworkName is the name of the bridge to create when using the
 	// bridge network mode
-	BridgeNetworkName string `hcl:"bridge_network_name"`
+	BridgeNetworkName string
 
 	// BridgeNetworkSubnet is the subnet to allocate IP addresses from when
 	// creating allocations with bridge networking mode. This range is local to
 	// the host
-	BridgeNetworkSubnet string `hcl:"bridge_network_subnet"`
+	BridgeNetworkSubnet string
 
 	// BridgeNetworkHairpinMode is whether or not to enable hairpin mode on the
 	// internal bridge network
-	BridgeNetworkHairpinMode bool `hcl:"bridge_network_hairpin_mode"`
+	BridgeNetworkHairpinMode bool
 
 	// HostNetworks describes the different host networks available to the host
 	// if the host uses multiple interfaces
-	HostNetworks []*structs.ClientHostNetworkConfig `hcl:"host_network"`
+	HostNetworks []*structs.ClientHostNetworkConfig
 
 	// BindWildcardDefaultHostNetwork toggles if when there are no host networks,
 	// should the port mapping rules match the default network address (false) or
 	// matching any destination address (true). Defaults to true
-	BindWildcardDefaultHostNetwork bool `hcl:"bind_wildcard_default_host_network"`
+	BindWildcardDefaultHostNetwork bool
 
 	// CgroupParent sets the parent cgroup for subsystems managed by Nomad. If the cgroup
 	// doest not exist Nomad will attempt to create it during startup. Defaults to '/nomad'
-	CgroupParent string `hcl:"cgroup_parent"`
+	CgroupParent string
 
 	// Artifact contains the configuration for artifacts.
-	Artifact *config.ArtifactConfig `hcl:"artifact"`
+	Artifact *config.ArtifactConfig
 
 	// Drain specifies whether to drain the client on shutdown; ignored in dev mode.
-	Drain *config.DrainConfig `hcl:"drain_on_shutdown"`
-
-	// ExtraKeysHCL is used by hcl to surface unexpected keys
-	ExtraKeysHCL []string `hcl:",unusedKeys" json:"-"`
+	Drain *config.DrainConfig
 }
 
 func (c *ClientConfig) Copy() *ClientConfig {
@@ -352,54 +337,45 @@ func (c *ClientConfig) Copy() *ClientConfig {
 	nc.HostNetworks = helper.CopySlice(c.HostNetworks)
 	nc.Artifact = c.Artifact.Copy()
 	nc.Drain = c.Drain.Copy()
-	nc.ExtraKeysHCL = slices.Clone(c.ExtraKeysHCL)
 	return &nc
 }
 
 // ACLConfig is configuration specific to the ACL system
 type ACLConfig struct {
 	// Enabled controls if we are enforce and manage ACLs
-	Enabled bool `hcl:"enabled"`
+	Enabled bool
 
 	// TokenTTL controls how long we cache ACL tokens. This controls
 	// how stale they can be when we are enforcing policies. Defaults
 	// to "30s". Reducing this impacts performance by forcing more
 	// frequent resolution.
-	TokenTTL    time.Duration
-	TokenTTLHCL string `hcl:"token_ttl" json:"-"`
+	TokenTTL time.Duration
 
 	// PolicyTTL controls how long we cache ACL policies. This controls
 	// how stale they can be when we are enforcing policies. Defaults
 	// to "30s". Reducing this impacts performance by forcing more
 	// frequent resolution.
-	PolicyTTL    time.Duration
-	PolicyTTLHCL string `hcl:"policy_ttl" json:"-"`
+	PolicyTTL time.Duration
 
 	// RoleTTL controls how long we cache ACL roles. This controls how stale
 	// they can be when we are enforcing policies. Defaults to "30s".
 	// Reducing this impacts performance by forcing more frequent resolution.
-	RoleTTL    time.Duration
-	RoleTTLHCL string `hcl:"role_ttl" json:"-"`
+	RoleTTL time.Duration
 
 	// ReplicationToken is used by servers to replicate tokens and policies
 	// from the authoritative region. This must be a valid management token
 	// within the authoritative region.
-	ReplicationToken string `hcl:"replication_token"`
+	ReplicationToken string
 
 	// TokenMinExpirationTTL is used to enforce the lowest acceptable value for
 	// ACL token expiration. This is used by the Nomad servers to validate ACL
 	// tokens with an expiration value set upon creation.
-	TokenMinExpirationTTL    time.Duration
-	TokenMinExpirationTTLHCL string `hcl:"token_min_expiration_ttl" json:"-"`
+	TokenMinExpirationTTL time.Duration
 
 	// TokenMaxExpirationTTL is used to enforce the highest acceptable value
 	// for ACL token expiration. This is used by the Nomad servers to validate
 	// ACL tokens with an expiration value set upon creation.
-	TokenMaxExpirationTTL    time.Duration
-	TokenMaxExpirationTTLHCL string `hcl:"token_max_expiration_ttl" json:"-"`
-
-	// ExtraKeysHCL is used by hcl to surface unexpected keys
-	ExtraKeysHCL []string `hcl:",unusedKeys" json:"-"`
+	TokenMaxExpirationTTL time.Duration
 }
 
 func (a *ACLConfig) Copy() *ACLConfig {
@@ -408,192 +384,185 @@ func (a *ACLConfig) Copy() *ACLConfig {
 	}
 
 	na := *a
-	na.ExtraKeysHCL = slices.Clone(a.ExtraKeysHCL)
 	return &na
 }
 
 // ServerConfig is configuration specific to the server mode
 type ServerConfig struct {
 	// Enabled controls if we are a server
-	Enabled bool `hcl:"enabled"`
+	Enabled bool
 
 	// AuthoritativeRegion is used to control which region is treated as
 	// the source of truth for global tokens and ACL policies.
-	AuthoritativeRegion string `hcl:"authoritative_region"`
+	AuthoritativeRegion string
 
 	// BootstrapExpect tries to automatically bootstrap the Consul cluster,
 	// by withholding peers until enough servers join.
-	BootstrapExpect int `hcl:"bootstrap_expect"`
+	BootstrapExpect int
 
 	// DataDir is the directory to store our state in
-	DataDir string `hcl:"data_dir"`
+	DataDir string
 
 	// RaftProtocol is the Raft protocol version to speak. This must be from [1-3].
-	RaftProtocol int `hcl:"raft_protocol"`
+	RaftProtocol int
 
 	// RaftMultiplier scales the Raft timing parameters
-	RaftMultiplier *int `hcl:"raft_multiplier"`
+	RaftMultiplier *int
 
 	// NumSchedulers is the number of scheduler thread that are run.
 	// This can be as many as one per core, or zero to disable this server
 	// from doing any scheduling work.
-	NumSchedulers *int `hcl:"num_schedulers"`
+	NumSchedulers *int
 
 	// EnabledSchedulers controls the set of sub-schedulers that are
 	// enabled for this server to handle. This will restrict the evaluations
 	// that the workers dequeue for processing.
-	EnabledSchedulers []string `hcl:"enabled_schedulers"`
+	EnabledSchedulers []string
 
 	// NodeGCThreshold controls how "old" a node must be to be collected by GC.
 	// Age is not the only requirement for a node to be GCed but the threshold
 	// can be used to filter by age.
-	NodeGCThreshold string `hcl:"node_gc_threshold"`
+	NodeGCThreshold string
 
 	// JobGCInterval controls how often we dispatch a job to GC jobs that are
 	// available for garbage collection.
-	JobGCInterval string `hcl:"job_gc_interval"`
+	JobGCInterval string
 
 	// JobGCThreshold controls how "old" a job must be to be collected by GC.
 	// Age is not the only requirement for a Job to be GCed but the threshold
 	// can be used to filter by age.
-	JobGCThreshold string `hcl:"job_gc_threshold"`
+	JobGCThreshold string
 
 	// EvalGCThreshold controls how "old" an eval must be to be collected by GC.
 	// Age is not the only requirement for a eval to be GCed but the threshold
 	// can be used to filter by age. Please note that batch job evaluations are
 	// controlled by 'BatchEvalGCThreshold' instead.
-	EvalGCThreshold string `hcl:"eval_gc_threshold"`
+	EvalGCThreshold string
 
 	// BatchEvalGCThreshold controls how "old" an evaluation must be to be eligible
 	// for GC if the eval belongs to a batch job.
-	BatchEvalGCThreshold string `hcl:"batch_eval_gc_threshold"`
+	BatchEvalGCThreshold string
 
 	// DeploymentGCThreshold controls how "old" a deployment must be to be
 	// collected by GC. Age is not the only requirement for a deployment to be
 	// GCed but the threshold can be used to filter by age.
-	DeploymentGCThreshold string `hcl:"deployment_gc_threshold"`
+	DeploymentGCThreshold string
 
 	// ACLTokenGCThreshold controls how "old" an expired ACL token must be to
 	// be collected by GC.
-	ACLTokenGCThreshold string `hcl:"acl_token_gc_threshold"`
+	ACLTokenGCThreshold string
 
 	// RootKeyGCInterval is how often we dispatch a job to GC
 	// encryption key metadata
-	RootKeyGCInterval string `hcl:"root_key_gc_interval"`
+	RootKeyGCInterval string
 
 	// RootKeyGCThreshold is how "old" encryption key metadata must be
 	// to be eligible for GC.
-	RootKeyGCThreshold string `hcl:"root_key_gc_threshold"`
+	RootKeyGCThreshold string
 
 	// RootKeyRotationThreshold is how "old" an encryption key must be
 	// before it is automatically rotated on the next garbage
 	// collection interval.
-	RootKeyRotationThreshold string `hcl:"root_key_rotation_threshold"`
+	RootKeyRotationThreshold string
 
 	// HeartbeatGrace is the grace period beyond the TTL to account for network,
 	// processing delays and clock skew before marking a node as "down".
-	HeartbeatGrace    time.Duration
-	HeartbeatGraceHCL string `hcl:"heartbeat_grace" json:"-"`
+	HeartbeatGrace time.Duration
 
 	// MinHeartbeatTTL is the minimum time between heartbeats. This is used as
 	// a floor to prevent excessive updates.
-	MinHeartbeatTTL    time.Duration
-	MinHeartbeatTTLHCL string `hcl:"min_heartbeat_ttl" json:"-"`
+	MinHeartbeatTTL time.Duration
 
 	// MaxHeartbeatsPerSecond is the maximum target rate of heartbeats
 	// being processed per second. This allows the TTL to be increased
 	// to meet the target rate.
-	MaxHeartbeatsPerSecond float64 `hcl:"max_heartbeats_per_second"`
+	MaxHeartbeatsPerSecond float64
 
 	// FailoverHeartbeatTTL is the TTL applied to heartbeats after
 	// a new leader is elected, since we no longer know the status
 	// of all the heartbeats.
-	FailoverHeartbeatTTL    time.Duration
-	FailoverHeartbeatTTLHCL string `hcl:"failover_heartbeat_ttl" json:"-"`
+	FailoverHeartbeatTTL time.Duration
 
 	// RejoinAfterLeave controls our interaction with the cluster after leave.
 	// When set to false (default), a leave causes Nomad to not rejoin
 	// the cluster until an explicit join is received. If this is set to
 	// true, we ignore the leave, and rejoin the cluster on start.
-	RejoinAfterLeave bool `hcl:"rejoin_after_leave"`
+	RejoinAfterLeave bool
 
 	// (Enterprise-only) NonVotingServer is whether this server will act as a
 	// non-voting member of the cluster to help provide read scalability.
-	NonVotingServer bool `hcl:"non_voting_server"`
+	NonVotingServer bool
 
 	// (Enterprise-only) RedundancyZone is the redundancy zone to use for this server.
-	RedundancyZone string `hcl:"redundancy_zone"`
+	RedundancyZone string
 
 	// (Enterprise-only) UpgradeVersion is the custom upgrade version to use when
 	// performing upgrade migrations.
-	UpgradeVersion string `hcl:"upgrade_version"`
+	UpgradeVersion string
 
 	// Encryption key to use for the Serf communication
-	EncryptKey string `hcl:"encrypt" json:"-"`
+	EncryptKey string
 
 	// ServerJoin contains information that is used to attempt to join servers
-	ServerJoin *ServerJoin `hcl:"server_join"`
+	ServerJoin *ServerJoin
 
 	// DefaultSchedulerConfig configures the initial scheduler config to be persisted in Raft.
 	// Once the cluster is bootstrapped, and Raft persists the config (from here or through API),
 	// This value is ignored.
-	DefaultSchedulerConfig *structs.SchedulerConfiguration `hcl:"default_scheduler_config"`
+	DefaultSchedulerConfig *structs.SchedulerConfiguration
 
 	// PlanRejectionTracker configures the node plan rejection tracker that
 	// detects potentially bad nodes.
-	PlanRejectionTracker *PlanRejectionTracker `hcl:"plan_rejection_tracker"`
+	PlanRejectionTracker *PlanRejectionTracker
 
 	// EnableEventBroker configures whether this server's state store
 	// will generate events for its event stream.
-	EnableEventBroker *bool `hcl:"enable_event_broker"`
+	EnableEventBroker *bool
 
 	// EventBufferSize configure the amount of events to be held in memory.
 	// If EnableEventBroker is set to true, the minimum allowable value
 	// for the EventBufferSize is 1.
-	EventBufferSize *int `hcl:"event_buffer_size"`
-
-	// ExtraKeysHCL is used by hcl to surface unexpected keys
-	ExtraKeysHCL []string `hcl:",unusedKeys" json:"-"`
+	EventBufferSize *int
 
 	// Search configures UI search features.
-	Search *Search `hcl:"search"`
+	Search *Search
 
 	// DeploymentQueryRateLimit is in queries per second and is used by the
 	// DeploymentWatcher to throttle the amount of simultaneously deployments
-	DeploymentQueryRateLimit float64 `hcl:"deploy_query_rate_limit"`
+	DeploymentQueryRateLimit float64
 
 	// RaftBoltConfig configures boltdb as used by raft.
-	RaftBoltConfig *RaftBoltConfig `hcl:"raft_boltdb"`
+	RaftBoltConfig *RaftBoltConfig
 
 	// RaftSnapshotThreshold controls how many outstanding logs there must be
 	// before we perform a snapshot. This is to prevent excessive snapshotting by
 	// replaying a small set of logs instead. The value passed here is the initial
 	// setting used. This can be tuned during operation with a hot reload.
-	RaftSnapshotThreshold *int `hcl:"raft_snapshot_threshold"`
+	RaftSnapshotThreshold *int
 
 	// RaftSnapshotInterval controls how often we check if we should perform a
 	// snapshot. We randomly stagger between this value and 2x this value to avoid
 	// the entire cluster from performing a snapshot at once. The value passed
 	// here is the initial setting used. This can be tuned during operation with a
 	// hot reload.
-	RaftSnapshotInterval *string `hcl:"raft_snapshot_interval"`
+	RaftSnapshotInterval *string
 
 	// RaftTrailingLogs controls how many logs are left after a snapshot. This is
 	// used so that we can quickly replay logs on a follower instead of being
 	// forced to send an entire snapshot. The value passed here is the initial
 	// setting used. This can be tuned during operation using a hot reload.
-	RaftTrailingLogs *int `hcl:"raft_trailing_logs"`
+	RaftTrailingLogs *int
 
 	// JobDefaultPriority is the default Job priority if not specified.
-	JobDefaultPriority *int `hcl:"job_default_priority"`
+	JobDefaultPriority *int
 
 	// JobMaxPriority is an upper bound on the Job priority.
-	JobMaxPriority *int `hcl:"job_max_priority"`
+	JobMaxPriority *int
 
 	// JobMaxSourceSize limits the maximum size of a jobs source hcl/json
 	// before being discarded automatically. If unset, the maximum size defaults
 	// to 1 MB. If the value is zero, no job sources will be stored.
-	JobMaxSourceSize *string `hcl:"job_max_source_size"`
+	JobMaxSourceSize *string
 }
 
 func (s *ServerConfig) Copy() *ServerConfig {
@@ -611,7 +580,6 @@ func (s *ServerConfig) Copy() *ServerConfig {
 	ns.EnableEventBroker = pointer.Copy(s.EnableEventBroker)
 	ns.EventBufferSize = pointer.Copy(s.EventBufferSize)
 	ns.JobMaxSourceSize = pointer.Copy(s.JobMaxSourceSize)
-	ns.ExtraKeysHCL = slices.Clone(s.ExtraKeysHCL)
 	ns.Search = s.Search.Copy()
 	ns.RaftBoltConfig = s.RaftBoltConfig.Copy()
 	ns.RaftSnapshotInterval = pointer.Copy(s.RaftSnapshotInterval)
@@ -630,7 +598,7 @@ type RaftBoltConfig struct {
 	// will be improved but at the expense of longer startup times.
 	//
 	// Default: false.
-	NoFreelistSync bool `hcl:"no_freelist_sync"`
+	NoFreelistSync bool
 }
 
 func (r *RaftBoltConfig) Copy() *RaftBoltConfig {
@@ -646,19 +614,15 @@ func (r *RaftBoltConfig) Copy() *RaftBoltConfig {
 // tracker.
 type PlanRejectionTracker struct {
 	// Enabled controls if the plan rejection tracker is active or not.
-	Enabled *bool `hcl:"enabled"`
+	Enabled *bool
 
 	// NodeThreshold is the number of times a node can have plan rejections
 	// before it is marked as ineligible.
-	NodeThreshold int `hcl:"node_threshold"`
+	NodeThreshold int
 
 	// NodeWindow is the time window used to track active plan rejections for
 	// nodes.
-	NodeWindow    time.Duration
-	NodeWindowHCL string `hcl:"node_window" json:"-"`
-
-	// ExtraKeysHCL is used by hcl to surface unexpected keys
-	ExtraKeysHCL []string `hcl:",unusedKeys" json:"-"`
+	NodeWindow time.Duration
 }
 
 func (p *PlanRejectionTracker) Copy() *PlanRejectionTracker {
@@ -668,7 +632,6 @@ func (p *PlanRejectionTracker) Copy() *PlanRejectionTracker {
 
 	np := *p
 	np.Enabled = pointer.Copy(p.Enabled)
-	np.ExtraKeysHCL = slices.Clone(p.ExtraKeysHCL)
 	return &np
 }
 
@@ -694,9 +657,6 @@ func (p *PlanRejectionTracker) Merge(b *PlanRejectionTracker) *PlanRejectionTrac
 	if b.NodeWindow != 0 {
 		result.NodeWindow = b.NodeWindow
 	}
-	if b.NodeWindowHCL != "" {
-		result.NodeWindowHCL = b.NodeWindowHCL
-	}
 	return &result
 }
 
@@ -706,7 +666,7 @@ type Search struct {
 	// enabled, requests to /v1/search/fuzzy will reply with a 404 response code.
 	//
 	// Default: enabled.
-	FuzzyEnabled bool `hcl:"fuzzy_enabled"`
+	FuzzyEnabled bool
 
 	// LimitQuery limits the number of objects searched in the FuzzySearch API.
 	// The results are indicated as truncated if the limit is reached.
@@ -715,7 +675,7 @@ type Search struct {
 	// the FuzzySearch API is enabled.
 	//
 	// Default value: 20.
-	LimitQuery int `hcl:"limit_query"`
+	LimitQuery int
 
 	// LimitResults limits the number of results provided by the FuzzySearch API.
 	// The results are indicated as truncate if the limit is reached.
@@ -724,7 +684,7 @@ type Search struct {
 	// fuzzy search request when the FuzzySearch API is enabled.
 	//
 	// Default value: 100.
-	LimitResults int `hcl:"limit_results"`
+	LimitResults int
 
 	// MinTermLength is the minimum length of Text required before the FuzzySearch
 	// API will return results.
@@ -733,7 +693,7 @@ type Search struct {
 	// reducing searches with less meaningful results.
 	//
 	// Default value: 2.
-	MinTermLength int `hcl:"min_term_length"`
+	MinTermLength int
 }
 
 func (s *Search) Copy() *Search {
@@ -751,25 +711,21 @@ type ServerJoin struct {
 	// StartJoin is a list of addresses to attempt to join when the
 	// agent starts. If Serf is unable to communicate with any of these
 	// addresses, then the agent will error and exit.
-	StartJoin []string `hcl:"start_join"`
+	StartJoin []string
 
 	// RetryJoin is a list of addresses to join with retry enabled, or a single
 	// value to find multiple servers with the provider syntax of retry_join.
-	RetryJoin []string `hcl:"retry_join"`
+	RetryJoin []string
 
 	// RetryMaxAttempts specifies the maximum number of times to retry joining a
 	// host on startup. This is useful for cases where we know the node will be
 	// online eventually.
-	RetryMaxAttempts int `hcl:"retry_max"`
+	RetryMaxAttempts int
 
 	// RetryInterval specifies the amount of time to wait in between join
 	// attempts on agent start. The minimum allowed value is 1 second and
 	// the default is 30s.
-	RetryInterval    time.Duration
-	RetryIntervalHCL string `hcl:"retry_interval" json:"-"`
-
-	// ExtraKeysHCL is used by hcl to surface unexpected keys
-	ExtraKeysHCL []string `hcl:",unusedKeys" json:"-"`
+	RetryInterval time.Duration
 }
 
 func (s *ServerJoin) Copy() *ServerJoin {
@@ -780,7 +736,6 @@ func (s *ServerJoin) Copy() *ServerJoin {
 	ns := *s
 	ns.StartJoin = slices.Clone(s.StartJoin)
 	ns.RetryJoin = slices.Clone(s.RetryJoin)
-	ns.ExtraKeysHCL = slices.Clone(s.ExtraKeysHCL)
 	return &ns
 }
 
@@ -818,36 +773,36 @@ func (s *ServerConfig) EncryptBytes() ([]byte, error) {
 
 // Telemetry is the telemetry configuration for the server
 type Telemetry struct {
-	StatsiteAddr             string        `hcl:"statsite_address"`
-	StatsdAddr               string        `hcl:"statsd_address"`
-	DataDogAddr              string        `hcl:"datadog_address"`
-	DataDogTags              []string      `hcl:"datadog_tags"`
-	PrometheusMetrics        bool          `hcl:"prometheus_metrics"`
-	DisableHostname          bool          `hcl:"disable_hostname"`
-	UseNodeName              bool          `hcl:"use_node_name"`
-	CollectionInterval       string        `hcl:"collection_interval"`
-	collectionInterval       time.Duration `hcl:"-"`
-	PublishAllocationMetrics bool          `hcl:"publish_allocation_metrics"`
-	PublishNodeMetrics       bool          `hcl:"publish_node_metrics"`
+	StatsiteAddr             string
+	StatsdAddr               string
+	DataDogAddr              string
+	DataDogTags              []string
+	PrometheusMetrics        bool
+	DisableHostname          bool
+	UseNodeName              bool
+	CollectionInterval       string
+	collectionInterval       time.Duration
+	PublishAllocationMetrics bool
+	PublishNodeMetrics       bool
 
 	// PrefixFilter allows for filtering out metrics from being collected
-	PrefixFilter []string `hcl:"prefix_filter"`
+	PrefixFilter []string
 
 	// FilterDefault controls whether to allow metrics that have not been specified
 	// by the filter
-	FilterDefault *bool `hcl:"filter_default"`
+	FilterDefault *bool
 
 	// DisableDispatchedJobSummaryMetrics allows ignoring dispatched jobs when
 	// publishing Job summary metrics. This is useful in environments that produce
 	// high numbers of single count dispatch jobs as the metrics for each take up
 	// a small memory overhead.
-	DisableDispatchedJobSummaryMetrics bool `hcl:"disable_dispatched_job_summary_metrics"`
+	DisableDispatchedJobSummaryMetrics bool
 
 	// DisableRPCRateMetricsLabels drops the label for the identity of the
 	// requester when publishing metrics on RPC rate on the server. This may be
 	// useful to control metrics collection costs in environments where request
 	// rate is well-controlled but cardinality of requesters is high.
-	DisableRPCRateMetricsLabels bool `hcl:"disable_rpc_rate_metrics_labels"`
+	DisableRPCRateMetricsLabels bool
 
 	// Circonus: see https://github.com/circonus-labs/circonus-gometrics
 	// for more details on the various configuration options.
@@ -865,46 +820,46 @@ type Telemetry struct {
 	// CirconusAPIToken is a valid API Token used to create/manage check. If provided,
 	// metric management is enabled.
 	// Default: none
-	CirconusAPIToken string `hcl:"circonus_api_token"`
+	CirconusAPIToken string
 	// CirconusAPIApp is an app name associated with API token.
 	// Default: "ronin"
-	CirconusAPIApp string `hcl:"circonus_api_app"`
+	CirconusAPIApp string
 	// CirconusAPIURL is the base URL to use for contacting the Circonus API.
 	// Default: "https://api.circonus.com/v2"
-	CirconusAPIURL string `hcl:"circonus_api_url"`
+	CirconusAPIURL string
 	// CirconusSubmissionInterval is the interval at which metrics are submitted to Circonus.
 	// Default: 10s
-	CirconusSubmissionInterval string `hcl:"circonus_submission_interval"`
+	CirconusSubmissionInterval string
 	// CirconusCheckSubmissionURL is the check.config.submission_url field from a
 	// previously created HTTPTRAP check.
 	// Default: none
-	CirconusCheckSubmissionURL string `hcl:"circonus_submission_url"`
+	CirconusCheckSubmissionURL string
 	// CirconusCheckID is the check id (not check bundle id) from a previously created
 	// HTTPTRAP check. The numeric portion of the check._cid field.
 	// Default: none
-	CirconusCheckID string `hcl:"circonus_check_id"`
+	CirconusCheckID string
 	// CirconusCheckForceMetricActivation will force enabling metrics, as they are encountered,
 	// if the metric already exists and is NOT active. If check management is enabled, the default
 	// behavior is to add new metrics as they are encountered. If the metric already exists in the
 	// check, it will *NOT* be activated. This setting overrides that behavior.
 	// Default: "false"
-	CirconusCheckForceMetricActivation string `hcl:"circonus_check_force_metric_activation"`
+	CirconusCheckForceMetricActivation string
 	// CirconusCheckInstanceID serves to uniquely identify the metrics coming from this "instance".
 	// It can be used to maintain metric continuity with transient or ephemeral instances as
 	// they move around within an infrastructure.
 	// Default: hostname:app
-	CirconusCheckInstanceID string `hcl:"circonus_check_instance_id"`
+	CirconusCheckInstanceID string
 	// CirconusCheckSearchTag is a special tag which, when coupled with the instance id, helps to
 	// narrow down the search results when neither a Submission URL or Check ID is provided.
 	// Default: service:app (e.g. service:nomad)
-	CirconusCheckSearchTag string `hcl:"circonus_check_search_tag"`
+	CirconusCheckSearchTag string
 	// CirconusCheckTags is a comma separated list of tags to apply to the check. Note that
 	// the value of CirconusCheckSearchTag will always be added to the check.
 	// Default: none
-	CirconusCheckTags string `hcl:"circonus_check_tags"`
+	CirconusCheckTags string
 	// CirconusCheckDisplayName is the name for the check which will be displayed in the Circonus UI.
 	// Default: value of CirconusCheckInstanceID
-	CirconusCheckDisplayName string `hcl:"circonus_check_display_name"`
+	CirconusCheckDisplayName string
 	// CirconusBrokerID is an explicit broker to use when creating a new check. The numeric portion
 	// of broker._cid. If metric management is enabled and neither a Submission URL nor Check ID
 	// is provided, an attempt will be made to search for an existing check using Instance ID and
@@ -912,16 +867,13 @@ type Telemetry struct {
 	// Default: use Select Tag if provided, otherwise, a random Enterprise Broker associated
 	// with the specified API token or the default Circonus Broker.
 	// Default: none
-	CirconusBrokerID string `hcl:"circonus_broker_id"`
+	CirconusBrokerID string
 	// CirconusBrokerSelectTag is a special tag which will be used to select a broker when
 	// a Broker ID is not provided. The best use of this is to as a hint for which broker
 	// should be used based on *where* this particular instance is running.
 	// (e.g. a specific geo location or datacenter, dc:sfo)
 	// Default: none
-	CirconusBrokerSelectTag string `hcl:"circonus_broker_select_tag"`
-
-	// ExtraKeysHCL is used by hcl to surface unexpected keys
-	ExtraKeysHCL []string `hcl:",unusedKeys" json:"-"`
+	CirconusBrokerSelectTag string
 }
 
 func (t *Telemetry) Copy() *Telemetry {
@@ -933,7 +885,6 @@ func (t *Telemetry) Copy() *Telemetry {
 	nt.DataDogTags = slices.Clone(t.DataDogTags)
 	nt.PrefixFilter = slices.Clone(t.PrefixFilter)
 	nt.FilterDefault = pointer.Copy(t.FilterDefault)
-	nt.ExtraKeysHCL = slices.Clone(t.ExtraKeysHCL)
 	return &nt
 }
 
@@ -958,11 +909,9 @@ func (a *Telemetry) PrefixFilters() (allowed, blocked []string, err error) {
 // Ports encapsulates the various ports we bind to for network services. If any
 // are not specified then the defaults are used instead.
 type Ports struct {
-	HTTP int `hcl:"http"`
-	RPC  int `hcl:"rpc"`
-	Serf int `hcl:"serf"`
-	// ExtraKeysHCL is used by hcl to surface unexpected keys
-	ExtraKeysHCL []string `hcl:",unusedKeys" json:"-"`
+	HTTP int
+	RPC  int
+	Serf int
 }
 
 func (p *Ports) Copy() *Ports {
@@ -971,18 +920,15 @@ func (p *Ports) Copy() *Ports {
 	}
 
 	np := *p
-	np.ExtraKeysHCL = slices.Clone(p.ExtraKeysHCL)
 	return &np
 }
 
 // Addresses encapsulates all of the addresses we bind to for various
 // network services. Everything is optional and defaults to BindAddr.
 type Addresses struct {
-	HTTP string `hcl:"http"`
-	RPC  string `hcl:"rpc"`
-	Serf string `hcl:"serf"`
-	// ExtraKeysHCL is used by hcl to surface unexpected keys
-	ExtraKeysHCL []string `hcl:",unusedKeys" json:"-"`
+	HTTP string
+	RPC  string
+	Serf string
 }
 
 func (a *Addresses) Copy() *Addresses {
@@ -991,7 +937,6 @@ func (a *Addresses) Copy() *Addresses {
 	}
 
 	na := *a
-	na.ExtraKeysHCL = slices.Clone(a.ExtraKeysHCL)
 	return &na
 }
 
@@ -1018,11 +963,9 @@ func (n *NormalizedAddrs) Copy() *NormalizedAddrs {
 // different network services. All are optional and default to BindAddr and
 // their default Port.
 type AdvertiseAddrs struct {
-	HTTP string `hcl:"http"`
-	RPC  string `hcl:"rpc"`
-	Serf string `hcl:"serf"`
-	// ExtraKeysHCL is used by hcl to surface unexpected keys
-	ExtraKeysHCL []string `hcl:",unusedKeys" json:"-"`
+	HTTP string
+	RPC  string
+	Serf string
 }
 
 func (a *AdvertiseAddrs) Copy() *AdvertiseAddrs {
@@ -1031,18 +974,15 @@ func (a *AdvertiseAddrs) Copy() *AdvertiseAddrs {
 	}
 
 	na := *a
-	na.ExtraKeysHCL = slices.Clone(a.ExtraKeysHCL)
 	return &na
 }
 
 type Resources struct {
-	CPU           int    `hcl:"cpu"`
-	MemoryMB      int    `hcl:"memory"`
-	DiskMB        int    `hcl:"disk"`
-	ReservedPorts string `hcl:"reserved_ports"`
-	Cores         string `hcl:"cores"`
-	// ExtraKeysHCL is used by hcl to surface unexpected keys
-	ExtraKeysHCL []string `hcl:",unusedKeys" json:"-"`
+	CPU           int
+	MemoryMB      int
+	DiskMB        int
+	ReservedPorts string
+	Cores         string
 }
 
 func (r *Resources) Copy() *Resources {
@@ -1051,7 +991,6 @@ func (r *Resources) Copy() *Resources {
 	}
 
 	nr := *r
-	nr.ExtraKeysHCL = slices.Clone(r.ExtraKeysHCL)
 	return &nr
 }
 
@@ -1470,7 +1409,6 @@ func (c *Config) Copy() *Config {
 	nc.Plugins = helper.CopySlice(c.Plugins)
 	nc.Limits = c.Limits.Copy()
 	nc.Audit = c.Audit.Copy()
-	nc.ExtraKeysHCL = slices.Clone(c.ExtraKeysHCL)
 	return &nc
 }
 
@@ -1696,32 +1634,17 @@ func (a *ACLConfig) Merge(b *ACLConfig) *ACLConfig {
 	if b.TokenTTL != 0 {
 		result.TokenTTL = b.TokenTTL
 	}
-	if b.TokenTTLHCL != "" {
-		result.TokenTTLHCL = b.TokenTTLHCL
-	}
 	if b.PolicyTTL != 0 {
 		result.PolicyTTL = b.PolicyTTL
-	}
-	if b.PolicyTTLHCL != "" {
-		result.PolicyTTLHCL = b.PolicyTTLHCL
 	}
 	if b.RoleTTL != 0 {
 		result.RoleTTL = b.RoleTTL
 	}
-	if b.RoleTTLHCL != "" {
-		result.RoleTTLHCL = b.RoleTTLHCL
-	}
 	if b.TokenMinExpirationTTL != 0 {
 		result.TokenMinExpirationTTL = b.TokenMinExpirationTTL
 	}
-	if b.TokenMinExpirationTTLHCL != "" {
-		result.TokenMinExpirationTTLHCL = b.TokenMinExpirationTTLHCL
-	}
 	if b.TokenMaxExpirationTTL != 0 {
 		result.TokenMaxExpirationTTL = b.TokenMaxExpirationTTL
-	}
-	if b.TokenMaxExpirationTTLHCL != "" {
-		result.TokenMaxExpirationTTLHCL = b.TokenMaxExpirationTTLHCL
 	}
 	if b.ReplicationToken != "" {
 		result.ReplicationToken = b.ReplicationToken
@@ -1794,23 +1717,14 @@ func (s *ServerConfig) Merge(b *ServerConfig) *ServerConfig {
 	if b.HeartbeatGrace != 0 {
 		result.HeartbeatGrace = b.HeartbeatGrace
 	}
-	if b.HeartbeatGraceHCL != "" {
-		result.HeartbeatGraceHCL = b.HeartbeatGraceHCL
-	}
 	if b.MinHeartbeatTTL != 0 {
 		result.MinHeartbeatTTL = b.MinHeartbeatTTL
-	}
-	if b.MinHeartbeatTTLHCL != "" {
-		result.MinHeartbeatTTLHCL = b.MinHeartbeatTTLHCL
 	}
 	if b.MaxHeartbeatsPerSecond != 0.0 {
 		result.MaxHeartbeatsPerSecond = b.MaxHeartbeatsPerSecond
 	}
 	if b.FailoverHeartbeatTTL != 0 {
 		result.FailoverHeartbeatTTL = b.FailoverHeartbeatTTL
-	}
-	if b.FailoverHeartbeatTTLHCL != "" {
-		result.FailoverHeartbeatTTLHCL = b.FailoverHeartbeatTTLHCL
 	}
 	if b.RejoinAfterLeave {
 		result.RejoinAfterLeave = true
@@ -1942,9 +1856,6 @@ func (a *ClientConfig) Merge(b *ClientConfig) *ClientConfig {
 	}
 	if b.GCInterval != 0 {
 		result.GCInterval = b.GCInterval
-	}
-	if b.GCIntervalHCL != "" {
-		result.GCIntervalHCL = b.GCIntervalHCL
 	}
 	if b.GCParallelDestroys != 0 {
 		result.GCParallelDestroys = b.GCParallelDestroys
@@ -2209,104 +2120,6 @@ func (r *Resources) Merge(b *Resources) *Resources {
 	return &result
 }
 
-// LoadConfig loads the configuration at the given path, regardless if its a file or
-// directory. Called for each -config to build up the runtime config value. Do not apply any
-// default values, defaults should be added once in DefaultConfig
-func LoadConfig(path string) (*Config, error) {
-	fi, err := os.Stat(path)
-	if err != nil {
-		return nil, err
-	}
-
-	if fi.IsDir() {
-		return LoadConfigDir(path)
-	}
-
-	cleaned := filepath.Clean(path)
-	config, err := ParseConfigFile(cleaned)
-	if err != nil {
-		return nil, fmt.Errorf("Error loading %s: %s", cleaned, err)
-	}
-
-	config.Files = append(config.Files, cleaned)
-	return config, nil
-}
-
-// LoadConfigDir loads all the configurations in the given directory
-// in alphabetical order.
-func LoadConfigDir(dir string) (*Config, error) {
-	f, err := os.Open(dir)
-	if err != nil {
-		return nil, err
-	}
-	defer f.Close()
-
-	fi, err := f.Stat()
-	if err != nil {
-		return nil, err
-	}
-	if !fi.IsDir() {
-		return nil, fmt.Errorf(
-			"configuration path must be a directory: %s", dir)
-	}
-
-	var files []string
-	err = nil
-	for err != io.EOF {
-		var fis []os.FileInfo
-		fis, err = f.Readdir(128)
-		if err != nil && err != io.EOF {
-			return nil, err
-		}
-
-		for _, fi := range fis {
-			// Ignore directories
-			if fi.IsDir() {
-				continue
-			}
-
-			// Only care about files that are valid to load.
-			name := fi.Name()
-			skip := true
-			if strings.HasSuffix(name, ".hcl") {
-				skip = false
-			} else if strings.HasSuffix(name, ".json") {
-				skip = false
-			}
-			if skip || isTemporaryFile(name) {
-				continue
-			}
-
-			path := filepath.Join(dir, name)
-			files = append(files, path)
-		}
-	}
-
-	// Fast-path if we have no files
-	if len(files) == 0 {
-		return &Config{}, nil
-	}
-
-	sort.Strings(files)
-
-	var result *Config
-	for _, f := range files {
-		config, err := ParseConfigFile(f)
-		if err != nil {
-			return nil, fmt.Errorf("Error loading %s: %s", f, err)
-		}
-		config.Files = append(config.Files, f)
-
-		if result == nil {
-			result = config
-		} else {
-			result = result.Merge(config)
-		}
-	}
-
-	return result, nil
-}
-
 // joinHostPorts joins every addr in addrs with the specified port
 func joinHostPorts(addrs []string, port string) []string {
 	localAddrs := make([]string, len(addrs))
@@ -2316,15 +2129,6 @@ func joinHostPorts(addrs []string, port string) []string {
 	}
 
 	return localAddrs
-}
-
-// isTemporaryFile returns true or false depending on whether the
-// provided file name is a temporary file for the following editors:
-// emacs or vim.
-func isTemporaryFile(name string) bool {
-	return strings.HasSuffix(name, "~") || // vim
-		strings.HasPrefix(name, ".#") || // emacs
-		(strings.HasPrefix(name, "#") && strings.HasSuffix(name, "#")) // emacs
 }
 
 func deduplicateAddrs(addrs []string) []string {

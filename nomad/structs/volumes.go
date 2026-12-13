@@ -30,9 +30,9 @@ func MountPropagationModeIsValid(propagationMode string) bool {
 
 // ClientHostVolumeConfig is used to configure access to host paths on a Nomad Client
 type ClientHostVolumeConfig struct {
-	Name     string `hcl:",key"`
-	Path     string `hcl:"path"`
-	ReadOnly bool   `hcl:"read_only"`
+	Name     string
+	Path     string
+	ReadOnly bool
 }
 
 func (p *ClientHostVolumeConfig) Copy() *ClientHostVolumeConfig {

@@ -356,7 +356,7 @@ type Config struct {
 	// DefaultSchedulerConfig configures the initial scheduler config to be persisted in Raft.
 	// Once the cluster is bootstrapped, and Raft persists the config (from here or through API)
 	// and this value is ignored.
-	DefaultSchedulerConfig structs.SchedulerConfiguration `hcl:"default_scheduler_config"`
+	DefaultSchedulerConfig structs.SchedulerConfiguration
 
 	// RPCHandshakeTimeout is the deadline by which RPC handshakes must
 	// complete. The RPC handshake includes the first byte read as well as

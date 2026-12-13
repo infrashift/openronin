@@ -7,11 +7,9 @@ import "github.com/mitchellh/copystructure"
 
 // PluginConfig is used to configure a plugin explicitly
 type PluginConfig struct {
-	Name   string                 `hcl:",key"`
-	Args   []string               `hcl:"args"`
-	Config map[string]interface{} `hcl:"config"`
-	// ExtraKeysHCL is used by hcl to surface unexpected keys
-	ExtraKeysHCL []string `hcl:",unusedKeys" json:"-"`
+	Name   string
+	Args   []string
+	Config map[string]interface{}
 }
 
 func (p *PluginConfig) Merge(o *PluginConfig) *PluginConfig {

@@ -319,13 +319,12 @@ func TestWaitConfig_ToConsulTemplate(t *testing.T) {
 
 func mockRetryConfig() *RetryConfig {
 	return &RetryConfig{
-		Attempts:      pointer.Of(5),
-		Backoff:       pointer.Of(5 * time.Second),
-		BackoffHCL:    "5s",
-		MaxBackoff:    pointer.Of(10 * time.Second),
-		MaxBackoffHCL: "10s",
+		Attempts:   pointer.Of(5),
+		Backoff:    pointer.Of(5 * time.Second),
+		MaxBackoff: pointer.Of(10 * time.Second),
 	}
 }
+
 func TestRetryConfig_Copy(t *testing.T) {
 	ci.Parallel(t)
 
@@ -338,11 +337,9 @@ func TestRetryConfig_Copy(t *testing.T) {
 			"fully-populated",
 			mockRetryConfig(),
 			&RetryConfig{
-				Attempts:      pointer.Of(5),
-				Backoff:       pointer.Of(5 * time.Second),
-				BackoffHCL:    "5s",
-				MaxBackoff:    pointer.Of(10 * time.Second),
-				MaxBackoffHCL: "10s",
+				Attempts:   pointer.Of(5),
+				Backoff:    pointer.Of(5 * time.Second),
+				MaxBackoff: pointer.Of(10 * time.Second),
 			},
 		},
 		{
@@ -365,12 +362,8 @@ func TestRetryConfig_Copy(t *testing.T) {
 		},
 		{
 			"backoff-hcl-only",
-			&RetryConfig{
-				BackoffHCL: "5s",
-			},
-			&RetryConfig{
-				BackoffHCL: "5s",
-			},
+			&RetryConfig{},
+			&RetryConfig{},
 		},
 		{
 			"max-backoff-only",
@@ -383,12 +376,8 @@ func TestRetryConfig_Copy(t *testing.T) {
 		},
 		{
 			"max-backoff-hcl-only",
-			&RetryConfig{
-				MaxBackoffHCL: "10s",
-			},
-			&RetryConfig{
-				MaxBackoffHCL: "10s",
-			},
+			&RetryConfig{},
+			&RetryConfig{},
 		},
 	}
 
@@ -450,11 +439,9 @@ func TestRetryConfig_IsEqual(t *testing.T) {
 			"are-equal",
 			mockRetryConfig(),
 			&RetryConfig{
-				Attempts:      pointer.Of(5),
-				Backoff:       pointer.Of(5 * time.Second),
-				BackoffHCL:    "5s",
-				MaxBackoff:    pointer.Of(10 * time.Second),
-				MaxBackoffHCL: "10s",
+				Attempts:   pointer.Of(5),
+				Backoff:    pointer.Of(5 * time.Second),
+				MaxBackoff: pointer.Of(10 * time.Second),
 			},
 			true,
 		},
@@ -462,11 +449,9 @@ func TestRetryConfig_IsEqual(t *testing.T) {
 			"attempts-different",
 			mockRetryConfig(),
 			&RetryConfig{
-				Attempts:      pointer.Of(4),
-				Backoff:       pointer.Of(5 * time.Second),
-				BackoffHCL:    "5s",
-				MaxBackoff:    pointer.Of(10 * time.Second),
-				MaxBackoffHCL: "10s",
+				Attempts:   pointer.Of(4),
+				Backoff:    pointer.Of(5 * time.Second),
+				MaxBackoff: pointer.Of(10 * time.Second),
 			},
 			false,
 		},
@@ -474,23 +459,9 @@ func TestRetryConfig_IsEqual(t *testing.T) {
 			"backoff-different",
 			mockRetryConfig(),
 			&RetryConfig{
-				Attempts:      pointer.Of(5),
-				Backoff:       pointer.Of(4 * time.Second),
-				BackoffHCL:    "5s",
-				MaxBackoff:    pointer.Of(10 * time.Second),
-				MaxBackoffHCL: "10s",
-			},
-			false,
-		},
-		{
-			"backoff-hcl-different",
-			mockRetryConfig(),
-			&RetryConfig{
-				Attempts:      pointer.Of(5),
-				Backoff:       pointer.Of(5 * time.Second),
-				BackoffHCL:    "4s",
-				MaxBackoff:    pointer.Of(10 * time.Second),
-				MaxBackoffHCL: "10s",
+				Attempts:   pointer.Of(5),
+				Backoff:    pointer.Of(4 * time.Second),
+				MaxBackoff: pointer.Of(10 * time.Second),
 			},
 			false,
 		},
@@ -498,23 +469,9 @@ func TestRetryConfig_IsEqual(t *testing.T) {
 			"max-backoff-different",
 			mockRetryConfig(),
 			&RetryConfig{
-				Attempts:      pointer.Of(5),
-				Backoff:       pointer.Of(5 * time.Second),
-				BackoffHCL:    "5s",
-				MaxBackoff:    pointer.Of(9 * time.Second),
-				MaxBackoffHCL: "10s",
-			},
-			false,
-		},
-		{
-			"max-backoff-hcl-different",
-			mockRetryConfig(),
-			&RetryConfig{
-				Attempts:      pointer.Of(5),
-				Backoff:       pointer.Of(5 * time.Second),
-				BackoffHCL:    "5s",
-				MaxBackoff:    pointer.Of(10 * time.Second),
-				MaxBackoffHCL: "9s",
+				Attempts:   pointer.Of(5),
+				Backoff:    pointer.Of(5 * time.Second),
+				MaxBackoff: pointer.Of(9 * time.Second),
 			},
 			false,
 		},
@@ -610,54 +567,42 @@ func TestRetryConfig_Merge(t *testing.T) {
 			"all-fields",
 			mockRetryConfig(),
 			&RetryConfig{
-				Attempts:      pointer.Of(4),
-				Backoff:       pointer.Of(4 * time.Second),
-				BackoffHCL:    "4s",
-				MaxBackoff:    pointer.Of(9 * time.Second),
-				MaxBackoffHCL: "9s",
+				Attempts:   pointer.Of(4),
+				Backoff:    pointer.Of(4 * time.Second),
+				MaxBackoff: pointer.Of(9 * time.Second),
 			},
 			&RetryConfig{
-				Attempts:      pointer.Of(4),
-				Backoff:       pointer.Of(4 * time.Second),
-				BackoffHCL:    "4s",
-				MaxBackoff:    pointer.Of(9 * time.Second),
-				MaxBackoffHCL: "9s",
+				Attempts:   pointer.Of(4),
+				Backoff:    pointer.Of(4 * time.Second),
+				MaxBackoff: pointer.Of(9 * time.Second),
 			},
 		},
 		{
 			"attempts-only",
 			mockRetryConfig(),
 			&RetryConfig{
-				Attempts:      pointer.Of(4),
-				Backoff:       pointer.Of(5 * time.Second),
-				BackoffHCL:    "5s",
-				MaxBackoff:    pointer.Of(10 * time.Second),
-				MaxBackoffHCL: "10s",
+				Attempts:   pointer.Of(4),
+				Backoff:    pointer.Of(5 * time.Second),
+				MaxBackoff: pointer.Of(10 * time.Second),
 			},
 			&RetryConfig{
-				Attempts:      pointer.Of(4),
-				Backoff:       pointer.Of(5 * time.Second),
-				BackoffHCL:    "5s",
-				MaxBackoff:    pointer.Of(10 * time.Second),
-				MaxBackoffHCL: "10s",
+				Attempts:   pointer.Of(4),
+				Backoff:    pointer.Of(5 * time.Second),
+				MaxBackoff: pointer.Of(10 * time.Second),
 			},
 		},
 		{
 			"multi-field",
 			mockRetryConfig(),
 			&RetryConfig{
-				Attempts:      pointer.Of(5),
-				Backoff:       pointer.Of(4 * time.Second),
-				BackoffHCL:    "4s",
-				MaxBackoff:    pointer.Of(9 * time.Second),
-				MaxBackoffHCL: "9s",
+				Attempts:   pointer.Of(5),
+				Backoff:    pointer.Of(4 * time.Second),
+				MaxBackoff: pointer.Of(9 * time.Second),
 			},
 			&RetryConfig{
-				Attempts:      pointer.Of(5),
-				Backoff:       pointer.Of(4 * time.Second),
-				BackoffHCL:    "4s",
-				MaxBackoff:    pointer.Of(9 * time.Second),
-				MaxBackoffHCL: "9s",
+				Attempts:   pointer.Of(5),
+				Backoff:    pointer.Of(4 * time.Second),
+				MaxBackoff: pointer.Of(9 * time.Second),
 			},
 		},
 	}

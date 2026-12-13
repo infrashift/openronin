@@ -8,7 +8,6 @@ import (
 	"net"
 	"os"
 	"path/filepath"
-	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -20,6 +19,7 @@ import (
 	"github.com/infrashift/openronin/helper/pointer"
 	"github.com/infrashift/openronin/nomad/structs"
 	"github.com/infrashift/openronin/nomad/structs/config"
+	"github.com/shoenig/test/must"
 	"github.com/stretchr/testify/require"
 )
 
@@ -93,7 +93,6 @@ func TestConfig_Merge(t *testing.T) {
 					Format:            "json",
 					Path:              "/opt/nomad/audit.log",
 					RotateDuration:    24 * time.Hour,
-					RotateDurationHCL: "24h",
 					RotateBytes:       100,
 					RotateMaxFiles:    10,
 				},
@@ -250,7 +249,6 @@ func TestConfig_Merge(t *testing.T) {
 					Format:            "json",
 					Path:              "/opt/nomad/audit.log",
 					RotateDuration:    24 * time.Hour,
-					RotateDurationHCL: "24h",
 					RotateBytes:       100,
 					RotateMaxFiles:    10,
 				},
@@ -441,187 +439,19 @@ func TestConfig_Merge(t *testing.T) {
 	require.Equal(t, c3, result)
 }
 
-func TestConfig_ParseConfigFile(t *testing.T) {
+// TestLoadConfig_FileOrder checks the order of Files: the files of a
+// directory in name order, then the next path.
+func TestLoadConfig_FileOrder(t *testing.T) {
 	ci.Parallel(t)
 
-	// Fails if the file doesn't exist
-	if _, err := ParseConfigFile("/unicorns/leprechauns"); err == nil {
-		t.Fatalf("expected error, got nothing")
-	}
-
-	fh, err := os.CreateTemp("", "nomad")
-	if err != nil {
-		t.Fatalf("err: %s", err)
-	}
-	defer os.RemoveAll(fh.Name())
-
-	// Invalid content returns error
-	if _, err := fh.WriteString("nope;!!!"); err != nil {
-		t.Fatalf("err: %s", err)
-	}
-	if _, err := ParseConfigFile(fh.Name()); err == nil {
-		t.Fatalf("expected load error, got nothing")
-	}
-
-	// Valid content parses successfully
-	if err := fh.Truncate(0); err != nil {
-		t.Fatalf("err: %s", err)
-	}
-	if _, err := fh.Seek(0, 0); err != nil {
-		t.Fatalf("err: %s", err)
-	}
-	if _, err := fh.WriteString(`{"region":"west"}`); err != nil {
-		t.Fatalf("err: %s", err)
-	}
-
-	config, err := ParseConfigFile(fh.Name())
-	if err != nil {
-		t.Fatalf("err: %s", err)
-	}
-	if config.Region != "west" {
-		t.Fatalf("bad region: %q", config.Region)
-	}
-}
-
-func TestConfig_LoadConfigDir(t *testing.T) {
-	ci.Parallel(t)
-
-	// Fails if the dir doesn't exist.
-	if _, err := LoadConfigDir("/unicorns/leprechauns"); err == nil {
-		t.Fatalf("expected error, got nothing")
-	}
-
-	dir := t.TempDir()
-
-	// Returns empty config on empty dir
-	config, err := LoadConfig(dir)
-	if err != nil {
-		t.Fatalf("err: %s", err)
-	}
-	if config == nil {
-		t.Fatalf("should not be nil")
-	}
-
-	file1 := filepath.Join(dir, "conf1.hcl")
-	err = os.WriteFile(file1, []byte(`{"region":"west"}`), 0600)
-	if err != nil {
-		t.Fatalf("err: %s", err)
-	}
-
-	file2 := filepath.Join(dir, "conf2.hcl")
-	err = os.WriteFile(file2, []byte(`{"datacenter":"sfo"}`), 0600)
-	if err != nil {
-		t.Fatalf("err: %s", err)
-	}
-
-	file3 := filepath.Join(dir, "conf3.hcl")
-	err = os.WriteFile(file3, []byte(`nope;!!!`), 0600)
-	if err != nil {
-		t.Fatalf("err: %s", err)
-	}
-
-	// Fails if we have a bad config file
-	if _, err := LoadConfigDir(dir); err == nil {
-		t.Fatalf("expected load error, got nothing")
-	}
-
-	if err := os.Remove(file3); err != nil {
-		t.Fatalf("err: %s", err)
-	}
-
-	// Works if configs are valid
-	config, err = LoadConfigDir(dir)
-	if err != nil {
-		t.Fatalf("err: %s", err)
-	}
-	if config.Region != "west" || config.Datacenter != "sfo" {
-		t.Fatalf("bad: %#v", config)
-	}
-}
-
-func TestConfig_LoadConfig(t *testing.T) {
-	ci.Parallel(t)
-
-	// Fails if the target doesn't exist
-	if _, err := LoadConfig("/unicorns/leprechauns"); err == nil {
-		t.Fatalf("expected error, got nothing")
-	}
-
-	fh, err := os.CreateTemp("", "nomad")
-	if err != nil {
-		t.Fatalf("err: %s", err)
-	}
-	defer os.Remove(fh.Name())
-
-	if _, err := fh.WriteString(`{"region":"west"}`); err != nil {
-		t.Fatalf("err: %s", err)
-	}
-
-	// Works on a config file
-	config, err := LoadConfig(fh.Name())
-	if err != nil {
-		t.Fatalf("err: %s", err)
-	}
-	if config.Region != "west" {
-		t.Fatalf("bad: %#v", config)
-	}
-
-	expectedConfigFiles := []string{fh.Name()}
-	if !reflect.DeepEqual(config.Files, expectedConfigFiles) {
-		t.Errorf("Loaded configs don't match\nExpected\n%+vGot\n%+v\n",
-			expectedConfigFiles, config.Files)
-	}
-
-	dir := t.TempDir()
-
-	file1 := filepath.Join(dir, "config1.hcl")
-	err = os.WriteFile(file1, []byte(`{"datacenter":"sfo"}`), 0600)
-	if err != nil {
-		t.Fatalf("err: %s", err)
-	}
-
-	// Works on config dir
-	config, err = LoadConfig(dir)
-	if err != nil {
-		t.Fatalf("err: %s", err)
-	}
-	if config.Datacenter != "sfo" {
-		t.Fatalf("bad: %#v", config)
-	}
-
-	expectedConfigFiles = []string{file1}
-	if !reflect.DeepEqual(config.Files, expectedConfigFiles) {
-		t.Errorf("Loaded configs don't match\nExpected\n%+vGot\n%+v\n",
-			expectedConfigFiles, config.Files)
-	}
-}
-
-func TestConfig_LoadConfigsFileOrder(t *testing.T) {
-	ci.Parallel(t)
-
-	config1, err := LoadConfigDir("test-resources/etcnomad")
-	if err != nil {
-		t.Fatalf("Failed to load config: %s", err)
-	}
-
-	config2, err := LoadConfig("test-resources/myconf")
-	if err != nil {
-		t.Fatalf("Failed to load config: %s", err)
-	}
-
-	expected := []string{
-		// filepath.FromSlash changes these to backslash \ on Windows
-		filepath.FromSlash("test-resources/etcnomad/common.hcl"),
+	cfg, err := LoadConfig([]string{"test-resources/etcnomad", "test-resources/myconf"}, nil, DefaultConfig())
+	must.NoError(t, err)
+	must.Eq(t, []string{
+		filepath.FromSlash("test-resources/etcnomad/common.cue"),
 		filepath.FromSlash("test-resources/etcnomad/server.json"),
 		filepath.FromSlash("test-resources/myconf"),
-	}
-
-	config := config1.Merge(config2)
-
-	if !reflect.DeepEqual(config.Files, expected) {
-		t.Errorf("Loaded configs don't match\nwant: %+v\n got: %+v\n",
-			expected, config.Files)
-	}
+	}, cfg.Files)
+	must.Eq(t, "/var/lib/nomad", cfg.DataDir)
 }
 
 func TestConfig_Listener(t *testing.T) {
@@ -1309,23 +1139,23 @@ func TestTelemetry_Parse(t *testing.T) {
 	require := require.New(t)
 	dir := t.TempDir()
 
-	file1 := filepath.Join(dir, "config1.hcl")
-	err := os.WriteFile(file1, []byte(`telemetry{
-		prefix_filter = ["+nomad.raft"]
-		filter_default = false
-		disable_dispatched_job_summary_metrics = true
-		disable_rpc_rate_metrics_labels = true
+	file1 := filepath.Join(dir, "config1.cue")
+	err := os.WriteFile(file1, []byte(`Telemetry: {
+		PrefixFilter: ["+nomad.raft"]
+		FilterDefault: false
+		DisableDispatchedJobSummaryMetrics: true
+		DisableRPCRateMetricsLabels: true
 	}`), 0600)
 	require.NoError(err)
 
 	// Works on config dir
-	config, err := LoadConfig(dir)
+	cfg, err := LoadConfig([]string{dir}, nil, DefaultConfig())
 	require.NoError(err)
 
-	require.False(*config.Telemetry.FilterDefault)
-	require.Exactly([]string{"+nomad.raft"}, config.Telemetry.PrefixFilter)
-	require.True(config.Telemetry.DisableDispatchedJobSummaryMetrics)
-	require.True(config.Telemetry.DisableRPCRateMetricsLabels)
+	require.False(*cfg.Telemetry.FilterDefault)
+	require.Exactly([]string{"+nomad.raft"}, cfg.Telemetry.PrefixFilter)
+	require.True(cfg.Telemetry.DisableDispatchedJobSummaryMetrics)
+	require.True(cfg.Telemetry.DisableRPCRateMetricsLabels)
 }
 
 func TestEventBroker_Parse(t *testing.T) {
@@ -1378,16 +1208,13 @@ func TestEventBroker_Parse(t *testing.T) {
 func TestConfig_LoadConsulTemplateConfig(t *testing.T) {
 	ci.Parallel(t)
 
-	defaultConfig := DefaultConfig()
 	// Test that loading without template config didn't create load errors
-	agentConfig, err := LoadConfig("test-resources/minimal_client.hcl")
+	_, err := LoadConfig([]string{"test-resources/minimal_client.cue"}, nil, DefaultConfig())
 	require.NoError(t, err)
 
 	// Test loading with this config didn't create load errors
-	agentConfig, err = LoadConfig("test-resources/client_with_template.hcl")
+	agentConfig, err := LoadConfig([]string{"test-resources/client_with_template.cue"}, nil, DefaultConfig())
 	require.NoError(t, err)
-
-	agentConfig = defaultConfig.Merge(agentConfig)
 
 	clientAgent := Agent{config: agentConfig}
 	clientConfig, err := clientAgent.clientConfig()
@@ -1436,66 +1263,52 @@ func TestConfig_LoadConsulTemplate_FunctionDenylist(t *testing.T) {
 		Expected *client.ClientTemplateConfig
 	}{
 		{
-			"test-resources/minimal_client.hcl",
+			"test-resources/minimal_client.cue",
 			nil,
 		},
 		{
-			"test-resources/client_with_basic_template.json",
+			"test-resources/client_with_basic_template.cue",
 			&client.ClientTemplateConfig{
 				DisableSandbox:   true,
 				FunctionDenylist: []string{},
 			},
 		},
 		{
-			"test-resources/client_with_basic_template.hcl",
-			&client.ClientTemplateConfig{
-				DisableSandbox:   true,
-				FunctionDenylist: []string{},
-			},
-		},
-		{
-			"test-resources/client_with_function_denylist.hcl",
+			"test-resources/client_with_function_denylist.cue",
 			&client.ClientTemplateConfig{
 				DisableSandbox:   false,
 				FunctionDenylist: []string{"foo"},
 			},
 		},
 		{
-			"test-resources/client_with_function_denylist_empty.hcl",
+			"test-resources/client_with_function_denylist_empty.cue",
 			&client.ClientTemplateConfig{
 				DisableSandbox:   false,
 				FunctionDenylist: []string{},
 			},
 		},
 		{
-			"test-resources/client_with_function_denylist_empty_string.hcl",
+			"test-resources/client_with_function_denylist_empty_string.cue",
 			&client.ClientTemplateConfig{
 				DisableSandbox:   true,
 				FunctionDenylist: []string{""},
 			},
 		},
 		{
-			"test-resources/client_with_function_denylist_empty_string.json",
-			&client.ClientTemplateConfig{
-				DisableSandbox:   true,
-				FunctionDenylist: []string{""},
-			},
-		},
-		{
-			"test-resources/client_with_function_denylist_nil.hcl",
+			"test-resources/client_with_function_denylist_nil.cue",
 			&client.ClientTemplateConfig{
 				DisableSandbox: true,
 			},
 		},
 		{
-			"test-resources/client_with_empty_template.hcl",
+			"test-resources/client_with_empty_template.cue",
 			nil,
 		},
 	}
 
 	for _, tc := range cases {
 		t.Run(tc.File, func(t *testing.T) {
-			agentConfig, err := LoadConfig(tc.File)
+			agentConfig, err := LoadConfig([]string{tc.File}, nil, &Config{Client: &ClientConfig{}})
 
 			require.NoError(t, err)
 

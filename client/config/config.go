@@ -349,12 +349,12 @@ type APIListenerRegistrar interface {
 type ClientTemplateConfig struct {
 	// FunctionDenylist disables functions in consul-template that
 	// are unsafe because they expose information from the client host.
-	FunctionDenylist []string `hcl:"function_denylist"`
+	FunctionDenylist []string
 
 	// DisableSandbox allows templates to access arbitrary files on the
 	// client host. By default templates can access files only within
 	// the task directory.
-	DisableSandbox bool `hcl:"disable_file_sandbox"`
+	DisableSandbox bool
 
 	// This is the maximum interval to allow "stale" data. By default, only the
 	// Consul leader will respond to queries; any requests to a follower will
@@ -365,8 +365,7 @@ type ClientTemplateConfig struct {
 	// NOTE: Since Consul Template uses a pointer, this field uses a pointer which
 	// is inconsistent with how Nomad typically works. This decision was made to
 	// maintain parity with the external subsystem, not to establish a new standard.
-	MaxStale    *time.Duration `hcl:"-"`
-	MaxStaleHCL string         `hcl:"max_stale,optional"`
+	MaxStale *time.Duration
 
 	// BlockQueryWaitTime is amount of time in seconds to do a blocking query for.
 	// Many endpoints in Consul support a feature known as "blocking queries".
@@ -374,42 +373,41 @@ type ClientTemplateConfig struct {
 	// NOTE: Since Consul Template uses a pointer, this field uses a pointer which
 	// is inconsistent with how Nomad typically works. This decision was made to
 	// maintain parity with the external subsystem, not to establish a new standard.
-	BlockQueryWaitTime    *time.Duration `hcl:"-"`
-	BlockQueryWaitTimeHCL string         `hcl:"block_query_wait,optional"`
+	BlockQueryWaitTime *time.Duration
 
 	// Wait is the quiescence timers; it defines the minimum and maximum amount of
 	// time to wait for the Consul cluster to reach a consistent state before rendering a
 	// template. This is useful to enable in systems where Consul is experiencing
 	// a lot of flapping because it will reduce the number of times a template is rendered.
-	Wait *WaitConfig `hcl:"wait,optional" json:"-"`
+	Wait *WaitConfig
 
 	// WaitBounds allows operators to define boundaries on individual template wait
 	// configuration overrides. If set, this ensures that if a job author specifies
 	// a wait configuration with values the cluster operator does not allow, the
 	// cluster operator's boundary will be applied rather than the job author's
 	// out of bounds configuration.
-	WaitBounds *WaitConfig `hcl:"wait_bounds,optional" json:"-"`
+	WaitBounds *WaitConfig
 
 	// This controls the retry behavior when an error is returned from Consul.
 	// Consul Template is highly fault tolerant, meaning it does not exit in the
 	// face of failure. Instead, it uses exponential back-off and retry functions
 	// to wait for the cluster to become available, as is customary in distributed
 	// systems.
-	ConsulRetry *RetryConfig `hcl:"consul_retry,optional"`
+	ConsulRetry *RetryConfig
 
 	// This controls the retry behavior when an error is returned from Vault.
 	// Consul Template is highly fault tolerant, meaning it does not exit in the
 	// face of failure. Instead, it uses exponential back-off and retry functions
 	// to wait for the cluster to become available, as is customary in distributed
 	// systems.
-	VaultRetry *RetryConfig `hcl:"vault_retry,optional"`
+	VaultRetry *RetryConfig
 
 	// This controls the retry behavior when an error is returned from Nomad.
 	// Consul Template is highly fault tolerant, meaning it does not exit in the
 	// face of failure. Instead, it uses exponential back-off and retry functions
 	// to wait for the cluster to become available, as is customary in distributed
 	// systems.
-	NomadRetry *RetryConfig `hcl:"nomad_retry,optional"`
+	NomadRetry *RetryConfig
 }
 
 // Copy returns a deep copy of a ClientTemplateConfig
@@ -463,25 +461,20 @@ func (c *ClientTemplateConfig) IsEmpty() bool {
 	return !c.DisableSandbox &&
 		c.FunctionDenylist == nil &&
 		c.BlockQueryWaitTime == nil &&
-		c.BlockQueryWaitTimeHCL == "" &&
 		c.MaxStale == nil &&
-		c.MaxStaleHCL == "" &&
 		c.Wait.IsEmpty() &&
 		c.ConsulRetry.IsEmpty() &&
 		c.VaultRetry.IsEmpty() &&
 		c.NomadRetry.IsEmpty()
 }
 
-// WaitConfig is mirrored from templateconfig.WaitConfig because we need to handle
-// the HCL conversion which happens in agent.ParseConfigFile
+// WaitConfig is a copy of templateconfig.WaitConfig.
 // NOTE: Since Consul Template requires pointers, this type uses pointers to fields
 // which is inconsistent with how Nomad typically works. This decision was made
 // to maintain parity with the external subsystem, not to establish a new standard.
 type WaitConfig struct {
-	Min    *time.Duration `hcl:"-"`
-	MinHCL string         `hcl:"min,optional" json:"-"`
-	Max    *time.Duration `hcl:"-"`
-	MaxHCL string         `hcl:"max,optional" json:"-"`
+	Min *time.Duration
+	Max *time.Duration
 }
 
 // Copy returns a deep copy of the receiver.
@@ -555,16 +548,8 @@ func (wc *WaitConfig) Merge(b *WaitConfig) *WaitConfig {
 		result.Min = &*b.Min
 	}
 
-	if b.MinHCL != "" {
-		result.MinHCL = b.MinHCL
-	}
-
 	if b.Max != nil {
 		result.Max = &*b.Max
-	}
-
-	if b.MaxHCL != "" {
-		result.MaxHCL = b.MaxHCL
 	}
 
 	return &result
@@ -593,8 +578,7 @@ func (wc *WaitConfig) ToConsulTemplate() (*config.WaitConfig, error) {
 	return result, nil
 }
 
-// RetryConfig is mirrored from templateconfig.WaitConfig because we need to handle
-// the HCL indirection to support mapping in agent.ParseConfigFile.
+// RetryConfig is a copy of templateconfig.RetryConfig.
 // NOTE: Since Consul Template requires pointers, this type uses pointers to fields
 // which is inconsistent with how Nomad typically works. However, since zero in
 // Attempts and MaxBackoff have special meaning, it is necessary to know if the
@@ -605,15 +589,13 @@ type RetryConfig struct {
 	// Attempts is the total number of maximum attempts to retry before letting
 	// the error fall through.
 	// 0 means unlimited.
-	Attempts *int `hcl:"attempts,optional"`
+	Attempts *int
 	// Backoff is the base of the exponential backoff. This number will be
 	// multiplied by the next power of 2 on each iteration.
-	Backoff    *time.Duration `hcl:"-"`
-	BackoffHCL string         `hcl:"backoff,optional" json:"-"`
+	Backoff *time.Duration
 	// MaxBackoff is an upper limit to the sleep time between retries
 	// A MaxBackoff of 0 means there is no limit to the exponential growth of the backoff.
-	MaxBackoff    *time.Duration `hcl:"-"`
-	MaxBackoffHCL string         `hcl:"max_backoff,optional" json:"-"`
+	MaxBackoff *time.Duration
 }
 
 func (rc *RetryConfig) Copy() *RetryConfig {
@@ -702,16 +684,8 @@ func (rc *RetryConfig) Merge(b *RetryConfig) *RetryConfig {
 		result.Backoff = &*b.Backoff
 	}
 
-	if b.BackoffHCL != "" {
-		result.BackoffHCL = b.BackoffHCL
-	}
-
 	if b.MaxBackoff != nil {
 		result.MaxBackoff = &*b.MaxBackoff
-	}
-
-	if b.MaxBackoffHCL != "" {
-		result.MaxBackoffHCL = b.MaxBackoffHCL
 	}
 
 	return &result

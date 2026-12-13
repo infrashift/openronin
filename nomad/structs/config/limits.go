@@ -23,11 +23,11 @@ type Limits struct {
 	// must complete.
 	//
 	// 0 means no timeout.
-	HTTPSHandshakeTimeout string `hcl:"https_handshake_timeout"`
+	HTTPSHandshakeTimeout string
 
 	// HTTPMaxConnsPerClient is the maximum number of concurrent HTTP
 	// connections from a single IP address. nil/0 means no limit.
-	HTTPMaxConnsPerClient *int `hcl:"http_max_conns_per_client"`
+	HTTPMaxConnsPerClient *int
 
 	// RPCHandshakeTimeout is the deadline by which RPC handshakes must
 	// complete. The RPC handshake includes the first byte read as well as
@@ -38,11 +38,11 @@ type Limits struct {
 	//
 	// The RPC handshake timeout only applies to servers. 0 means no
 	// timeout.
-	RPCHandshakeTimeout string `hcl:"rpc_handshake_timeout"`
+	RPCHandshakeTimeout string
 
 	// RPCMaxConnsPerClient is the maximum number of concurrent RPC
 	// connections from a single IP address. nil/0 means no limit.
-	RPCMaxConnsPerClient *int `hcl:"rpc_max_conns_per_client"`
+	RPCMaxConnsPerClient *int
 }
 
 // DefaultLimits returns the default limits values. User settings should be

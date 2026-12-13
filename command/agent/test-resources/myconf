@@ -1,1 +1,1 @@
-data_dir = "/var/lib/nomad"
+DataDir: "/var/lib/nomad"
