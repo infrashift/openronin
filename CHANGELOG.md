@@ -335,6 +335,11 @@ change it.
 
 ### Fixed
 
+- A `git::` artifact now downloads in the sandbox. The download sets
+  `GIT_CONFIG_GLOBAL`, so git does not read the personal git configuration of
+  the agent user, and the sandbox lets git read `/dev/urandom`. Before, git
+  stopped with "Permission denied".
+
 - A failed seek in an allocation file showed the offset as a quoted character,
   for example `'A'` for 65. It now shows the number.
 - The Podman driver used the error text of a container as a format string. A `%`

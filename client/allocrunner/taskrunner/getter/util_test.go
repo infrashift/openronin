@@ -157,6 +157,7 @@ func TestUtil_environment(t *testing.T) {
 		t.Setenv("HOME", "/test")
 		result := environment("/a/b/c", "")
 		must.Eq(t, []string{
+			"GIT_CONFIG_GLOBAL=/dev/null/gitconfig",
 			"HOME=/test",
 			"PATH=/usr/local/bin:/usr/bin:/bin",
 			"TMPDIR=/a/b/c/tmp",
@@ -169,6 +170,7 @@ func TestUtil_environment(t *testing.T) {
 		t.Setenv("TWO", "2")
 		result := environment("/a/b/c", "ONE,TWO")
 		must.Eq(t, []string{
+			"GIT_CONFIG_GLOBAL=/dev/null/gitconfig",
 			"HOME=/test",
 			"ONE=1",
 			"PATH=/usr/local/bin:/usr/bin:/bin",
@@ -183,6 +185,7 @@ func TestUtil_environment(t *testing.T) {
 		t.Setenv("TMPDIR", "/scratch")
 		result := environment("/a/b/c", "PATH,TMPDIR")
 		must.Eq(t, []string{
+			"GIT_CONFIG_GLOBAL=/dev/null/gitconfig",
 			"HOME=/test",
 			"PATH=/opt/bin",
 			"TMPDIR=/scratch",
@@ -194,6 +197,7 @@ func TestUtil_environment(t *testing.T) {
 		result := environment("/a/b/c", "DOES_NOT_EXIST")
 		must.Eq(t, []string{
 			"DOES_NOT_EXIST=",
+			"GIT_CONFIG_GLOBAL=/dev/null/gitconfig",
 			"HOME=/test",
 			"PATH=/usr/local/bin:/usr/bin:/bin",
 			"TMPDIR=/a/b/c/tmp",
@@ -212,6 +216,7 @@ func TestUtil_environment(t *testing.T) {
 
 		result := environment("/a/b/c", "")
 		must.Eq(t, []string{
+			"GIT_CONFIG_GLOBAL=/dev/null/gitconfig",
 			fmt.Sprintf("HOME=%s", userHome),
 			"PATH=/usr/local/bin:/usr/bin:/bin",
 			"TMPDIR=/a/b/c/tmp",
@@ -232,6 +237,7 @@ func TestUtil_environment(t *testing.T) {
 
 		result := environment("/a/b/c", "")
 		must.Eq(t, []string{
+			"GIT_CONFIG_GLOBAL=/dev/null/gitconfig",
 			fmt.Sprintf("HOME=%s", userHome),
 			"PATH=/usr/local/bin:/usr/bin:/bin",
 			"TMPDIR=/a/b/c/tmp",
