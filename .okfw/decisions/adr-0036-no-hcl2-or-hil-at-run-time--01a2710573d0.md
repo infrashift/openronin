@@ -35,3 +35,8 @@ After [ADR-0032](/decisions/adr-0032-job-files-are-cue--01a26f448f07.md) to [ADR
 - `github.com/hashicorp/hcl/v2`, `github.com/hashicorp/hil`, `github.com/zclconf/go-cty` and two of their modules are gone from `go.mod`.
 - The check of meta key parts accepts each identifier that `hclsyntax.ValidIdentifier` accepts. A test of all Unicode code points found no identifier that HCL accepts and the new check refuses. The new check uses newer Unicode tables, so it accepts some newer letters.
 - A binding rule with a HIL expression in its bind name now fails at login. The documented form of Nomad has only variables, so a usual rule does not change.
+
+## Results
+
+- Step 6 removed 331 `hcl` and `hcl1` struct tags from the `api` module and from `NodePoolSchedulerConfiguration`, and the field `api.VolumeRequest.ExtraKeysHCL`. No code decodes these types from HCL.
+- The `hcl` tags of the agent configuration types stay. The agent configuration is HCL until Phase 5b. These types are in `command/agent`, `client/config`, `nomad/structs/config` and some `nomad/structs` types, for example `SchedulerConfiguration`.

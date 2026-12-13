@@ -135,9 +135,9 @@ func (s *Services) Delete(serviceName, serviceID string, q *WriteOptions) (*Writ
 // CheckRestart describes if and when a task should be restarted based on
 // failing health checks.
 type CheckRestart struct {
-	Limit          int            `mapstructure:"limit" hcl:"limit,optional"`
-	Grace          *time.Duration `mapstructure:"grace" hcl:"grace,optional"`
-	IgnoreWarnings bool           `mapstructure:"ignore_warnings" hcl:"ignore_warnings,optional"`
+	Limit          int            `mapstructure:"limit"`
+	Grace          *time.Duration `mapstructure:"grace"`
+	IgnoreWarnings bool           `mapstructure:"ignore_warnings"`
 }
 
 // Canonicalize CheckRestart fields if not nil.
@@ -199,54 +199,54 @@ func (c *CheckRestart) Merge(o *CheckRestart) *CheckRestart {
 
 // ServiceCheck represents a Nomad job-submitters view of a Consul service health check.
 type ServiceCheck struct {
-	Name                   string              `hcl:"name,optional"`
-	Type                   string              `hcl:"type,optional"`
-	Command                string              `hcl:"command,optional"`
-	Args                   []string            `hcl:"args,optional"`
-	Path                   string              `hcl:"path,optional"`
-	Protocol               string              `hcl:"protocol,optional"`
-	PortLabel              string              `mapstructure:"port" hcl:"port,optional"`
-	Expose                 bool                `hcl:"expose,optional"`
-	AddressMode            string              `mapstructure:"address_mode" hcl:"address_mode,optional"`
-	Advertise              string              `hcl:"advertise,optional"`
-	Interval               time.Duration       `hcl:"interval,optional"`
-	Timeout                time.Duration       `hcl:"timeout,optional"`
-	InitialStatus          string              `mapstructure:"initial_status" hcl:"initial_status,optional"`
-	TLSServerName          string              `mapstructure:"tls_server_name" hcl:"tls_server_name,optional"`
-	TLSSkipVerify          bool                `mapstructure:"tls_skip_verify" hcl:"tls_skip_verify,optional"`
-	Header                 map[string][]string `hcl:"header,block"`
-	Method                 string              `hcl:"method,optional"`
-	CheckRestart           *CheckRestart       `mapstructure:"check_restart" hcl:"check_restart,block"`
-	GRPCService            string              `mapstructure:"grpc_service" hcl:"grpc_service,optional"`
-	GRPCUseTLS             bool                `mapstructure:"grpc_use_tls" hcl:"grpc_use_tls,optional"`
-	TaskName               string              `mapstructure:"task" hcl:"task,optional"`
-	SuccessBeforePassing   int                 `mapstructure:"success_before_passing" hcl:"success_before_passing,optional"`
-	FailuresBeforeCritical int                 `mapstructure:"failures_before_critical" hcl:"failures_before_critical,optional"`
-	Body                   string              `hcl:"body,optional"`
-	OnUpdate               string              `mapstructure:"on_update" hcl:"on_update,optional"`
+	Name                   string
+	Type                   string
+	Command                string
+	Args                   []string
+	Path                   string
+	Protocol               string
+	PortLabel              string `mapstructure:"port"`
+	Expose                 bool
+	AddressMode            string `mapstructure:"address_mode"`
+	Advertise              string
+	Interval               time.Duration
+	Timeout                time.Duration
+	InitialStatus          string `mapstructure:"initial_status"`
+	TLSServerName          string `mapstructure:"tls_server_name"`
+	TLSSkipVerify          bool   `mapstructure:"tls_skip_verify"`
+	Header                 map[string][]string
+	Method                 string
+	CheckRestart           *CheckRestart `mapstructure:"check_restart"`
+	GRPCService            string        `mapstructure:"grpc_service"`
+	GRPCUseTLS             bool          `mapstructure:"grpc_use_tls"`
+	TaskName               string        `mapstructure:"task"`
+	SuccessBeforePassing   int           `mapstructure:"success_before_passing"`
+	FailuresBeforeCritical int           `mapstructure:"failures_before_critical"`
+	Body                   string
+	OnUpdate               string `mapstructure:"on_update"`
 }
 
 // Service represents a Nomad job-submitters view of a Consul or Nomad service.
 type Service struct {
-	Name              string            `hcl:"name,optional"`
-	Tags              []string          `hcl:"tags,optional"`
-	CanaryTags        []string          `mapstructure:"canary_tags" hcl:"canary_tags,optional"`
-	EnableTagOverride bool              `mapstructure:"enable_tag_override" hcl:"enable_tag_override,optional"`
-	PortLabel         string            `mapstructure:"port" hcl:"port,optional"`
-	AddressMode       string            `mapstructure:"address_mode" hcl:"address_mode,optional"`
-	Address           string            `hcl:"address,optional"`
-	Checks            []ServiceCheck    `hcl:"check,block"`
-	CheckRestart      *CheckRestart     `mapstructure:"check_restart" hcl:"check_restart,block"`
-	Connect           *ConsulConnect    `hcl:"connect,block"`
-	Meta              map[string]string `hcl:"meta,block"`
-	CanaryMeta        map[string]string `hcl:"canary_meta,block"`
-	TaggedAddresses   map[string]string `hcl:"tagged_addresses,block"`
-	TaskName          string            `mapstructure:"task" hcl:"task,optional"`
-	OnUpdate          string            `mapstructure:"on_update" hcl:"on_update,optional"`
+	Name              string
+	Tags              []string
+	CanaryTags        []string `mapstructure:"canary_tags"`
+	EnableTagOverride bool     `mapstructure:"enable_tag_override"`
+	PortLabel         string   `mapstructure:"port"`
+	AddressMode       string   `mapstructure:"address_mode"`
+	Address           string
+	Checks            []ServiceCheck
+	CheckRestart      *CheckRestart `mapstructure:"check_restart"`
+	Connect           *ConsulConnect
+	Meta              map[string]string
+	CanaryMeta        map[string]string
+	TaggedAddresses   map[string]string
+	TaskName          string `mapstructure:"task"`
+	OnUpdate          string `mapstructure:"on_update"`
 
 	// Provider defines which backend system provides the service registration,
 	// either "consul" (default) or "nomad".
-	Provider string `hcl:"provider,optional"`
+	Provider string
 }
 
 const (

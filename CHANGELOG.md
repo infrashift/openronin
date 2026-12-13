@@ -40,6 +40,9 @@ change it.
 
 ### Added
 
+- The `smoke` task (`zmake smoke`) runs the local smoke suite (ADR-0037). It
+  tests a dev agent with the CLI, and OIDC and JWT logins with an Ory Hydra
+  container. It needs podman.
 - The `release` task (`zmake release`) builds the release archives
   `ronin_<version>_linux_amd64.tar.gz` and `ronin_<version>_linux_arm64.tar.gz`
   and a `SHA256SUMS` file (ADR-0025). Each archive holds `ronin`, `ronin-logmon`,
@@ -234,6 +237,8 @@ change it.
 
 ### Removed
 
+- The `hcl` struct tags of the `api` Go module, and the field
+  `api.VolumeRequest.ExtraKeysHCL` (ADR-0036).
 - HCL namespace and node pool specs, the `-json` flag of `ronin namespace
   apply` and `ronin node pool apply`, and the `-out` flag of `ronin node pool
   init` (ADR-0035).

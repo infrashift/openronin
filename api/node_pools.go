@@ -115,10 +115,10 @@ func (n *NodePools) ListNodes(poolName string, q *QueryOptions) ([]*NodeListStub
 
 // NodePool is used to serialize a node pool.
 type NodePool struct {
-	Name                   string                          `hcl:"name,label"`
-	Description            string                          `hcl:"description,optional"`
-	Meta                   map[string]string               `hcl:"meta,block"`
-	SchedulerConfiguration *NodePoolSchedulerConfiguration `hcl:"scheduler_config,block"`
+	Name                   string
+	Description            string
+	Meta                   map[string]string
+	SchedulerConfiguration *NodePoolSchedulerConfiguration
 	CreateIndex            uint64
 	ModifyIndex            uint64
 }
@@ -126,6 +126,6 @@ type NodePool struct {
 // NodePoolSchedulerConfiguration is used to serialize the scheduler
 // configuration of a node pool.
 type NodePoolSchedulerConfiguration struct {
-	SchedulerAlgorithm            SchedulerAlgorithm `hcl:"scheduler_algorithm,optional"`
-	MemoryOversubscriptionEnabled *bool              `hcl:"memory_oversubscription_enabled,optional"`
+	SchedulerAlgorithm            SchedulerAlgorithm
+	MemoryOversubscriptionEnabled *bool
 }

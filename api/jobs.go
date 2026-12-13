@@ -497,15 +497,15 @@ type periodicForceResponse struct {
 
 // UpdateStrategy defines a task groups update strategy.
 type UpdateStrategy struct {
-	Stagger          *time.Duration `mapstructure:"stagger" hcl:"stagger,optional"`
-	MaxParallel      *int           `mapstructure:"max_parallel" hcl:"max_parallel,optional"`
-	HealthCheck      *string        `mapstructure:"health_check" hcl:"health_check,optional"`
-	MinHealthyTime   *time.Duration `mapstructure:"min_healthy_time" hcl:"min_healthy_time,optional"`
-	HealthyDeadline  *time.Duration `mapstructure:"healthy_deadline" hcl:"healthy_deadline,optional"`
-	ProgressDeadline *time.Duration `mapstructure:"progress_deadline" hcl:"progress_deadline,optional"`
-	Canary           *int           `mapstructure:"canary" hcl:"canary,optional"`
-	AutoRevert       *bool          `mapstructure:"auto_revert" hcl:"auto_revert,optional"`
-	AutoPromote      *bool          `mapstructure:"auto_promote" hcl:"auto_promote,optional"`
+	Stagger          *time.Duration `mapstructure:"stagger"`
+	MaxParallel      *int           `mapstructure:"max_parallel"`
+	HealthCheck      *string        `mapstructure:"health_check"`
+	MinHealthyTime   *time.Duration `mapstructure:"min_healthy_time"`
+	HealthyDeadline  *time.Duration `mapstructure:"healthy_deadline"`
+	ProgressDeadline *time.Duration `mapstructure:"progress_deadline"`
+	Canary           *int           `mapstructure:"canary"`
+	AutoRevert       *bool          `mapstructure:"auto_revert"`
+	AutoPromote      *bool          `mapstructure:"auto_promote"`
 }
 
 // DefaultUpdateStrategy provides a baseline that can be used to upgrade
@@ -699,11 +699,11 @@ func (u *UpdateStrategy) Empty() bool {
 
 // PeriodicConfig is for serializing periodic config for a job.
 type PeriodicConfig struct {
-	Enabled         *bool   `hcl:"enabled,optional"`
-	Spec            *string `hcl:"cron,optional"`
+	Enabled         *bool
+	Spec            *string
 	SpecType        *string
-	ProhibitOverlap *bool   `mapstructure:"prohibit_overlap" hcl:"prohibit_overlap,optional"`
-	TimeZone        *string `mapstructure:"time_zone" hcl:"time_zone,optional"`
+	ProhibitOverlap *bool   `mapstructure:"prohibit_overlap"`
+	TimeZone        *string `mapstructure:"time_zone"`
 }
 
 func (p *PeriodicConfig) Canonicalize() {
@@ -765,9 +765,9 @@ func (p *PeriodicConfig) GetLocation() (*time.Location, error) {
 
 // ParameterizedJobConfig is used to configure the parameterized job.
 type ParameterizedJobConfig struct {
-	Payload      string   `hcl:"payload,optional"`
-	MetaRequired []string `mapstructure:"meta_required" hcl:"meta_required,optional"`
-	MetaOptional []string `mapstructure:"meta_optional" hcl:"meta_optional,optional"`
+	Payload      string
+	MetaRequired []string `mapstructure:"meta_required"`
+	MetaOptional []string `mapstructure:"meta_optional"`
 }
 
 // JobSubmission is used to hold information about the original content of a job
@@ -813,27 +813,27 @@ func (js *JobSubmission) Copy() *JobSubmission {
 type Job struct {
 	/* Fields parsed from HCL config */
 
-	Region           *string                 `hcl:"region,optional"`
-	Namespace        *string                 `hcl:"namespace,optional"`
-	ID               *string                 `hcl:"id,optional"`
-	Name             *string                 `hcl:"name,optional"`
-	Type             *string                 `hcl:"type,optional"`
-	Priority         *int                    `hcl:"priority,optional"`
-	AllAtOnce        *bool                   `mapstructure:"all_at_once" hcl:"all_at_once,optional"`
-	Datacenters      []string                `hcl:"datacenters,optional"`
-	NodePool         *string                 `hcl:"node_pool,optional"`
-	Constraints      []*Constraint           `hcl:"constraint,block"`
-	Affinities       []*Affinity             `hcl:"affinity,block"`
-	TaskGroups       []*TaskGroup            `hcl:"group,block"`
-	Update           *UpdateStrategy         `hcl:"update,block"`
-	Spreads          []*Spread               `hcl:"spread,block"`
-	Periodic         *PeriodicConfig         `hcl:"periodic,block"`
-	ParameterizedJob *ParameterizedJobConfig `hcl:"parameterized,block"`
-	Reschedule       *ReschedulePolicy       `hcl:"reschedule,block"`
-	Migrate          *MigrateStrategy        `hcl:"migrate,block"`
-	Meta             map[string]string       `hcl:"meta,block"`
-	ConsulToken      *string                 `mapstructure:"consul_token" hcl:"consul_token,optional"`
-	VaultToken       *string                 `mapstructure:"vault_token" hcl:"vault_token,optional"`
+	Region           *string
+	Namespace        *string
+	ID               *string
+	Name             *string
+	Type             *string
+	Priority         *int
+	AllAtOnce        *bool `mapstructure:"all_at_once"`
+	Datacenters      []string
+	NodePool         *string
+	Constraints      []*Constraint
+	Affinities       []*Affinity
+	TaskGroups       []*TaskGroup
+	Update           *UpdateStrategy
+	Spreads          []*Spread
+	Periodic         *PeriodicConfig
+	ParameterizedJob *ParameterizedJobConfig
+	Reschedule       *ReschedulePolicy
+	Migrate          *MigrateStrategy
+	Meta             map[string]string
+	ConsulToken      *string `mapstructure:"consul_token"`
+	VaultToken       *string `mapstructure:"vault_token"`
 
 	/* Fields set by server, not sourced from job config file */
 

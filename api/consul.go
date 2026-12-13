@@ -11,7 +11,7 @@ import (
 // Consul represents configuration related to consul.
 type Consul struct {
 	// (Enterprise-only) Namespace represents a Consul namespace.
-	Namespace string `mapstructure:"namespace" hcl:"namespace,optional"`
+	Namespace string `mapstructure:"namespace"`
 }
 
 // Canonicalize Consul into a canonical form. The Canonicalize structs containing
@@ -44,10 +44,10 @@ func (c *Consul) MergeNamespace(namespace *string) {
 
 // ConsulConnect represents a Consul Connect jobspec block.
 type ConsulConnect struct {
-	Native         bool                  `hcl:"native,optional"`
-	Gateway        *ConsulGateway        `hcl:"gateway,block"`
-	SidecarService *ConsulSidecarService `mapstructure:"sidecar_service" hcl:"sidecar_service,block"`
-	SidecarTask    *SidecarTask          `mapstructure:"sidecar_task" hcl:"sidecar_task,block"`
+	Native         bool
+	Gateway        *ConsulGateway
+	SidecarService *ConsulSidecarService `mapstructure:"sidecar_service"`
+	SidecarTask    *SidecarTask          `mapstructure:"sidecar_task"`
 }
 
 func (cc *ConsulConnect) Canonicalize() {
@@ -63,11 +63,11 @@ func (cc *ConsulConnect) Canonicalize() {
 // ConsulSidecarService represents a Consul Connect SidecarService jobspec
 // block.
 type ConsulSidecarService struct {
-	Tags                   []string          `hcl:"tags,optional"`
-	Port                   string            `hcl:"port,optional"`
-	Proxy                  *ConsulProxy      `hcl:"proxy,block"`
-	DisableDefaultTCPCheck bool              `mapstructure:"disable_default_tcp_check" hcl:"disable_default_tcp_check,optional"`
-	Meta                   map[string]string `hcl:"meta,block"`
+	Tags                   []string
+	Port                   string
+	Proxy                  *ConsulProxy
+	DisableDefaultTCPCheck bool `mapstructure:"disable_default_tcp_check"`
+	Meta                   map[string]string
 }
 
 func (css *ConsulSidecarService) Canonicalize() {
@@ -89,17 +89,17 @@ func (css *ConsulSidecarService) Canonicalize() {
 // SidecarTask represents a subset of Task fields that can be set to override
 // the fields of the Task generated for the sidecar
 type SidecarTask struct {
-	Name          string                 `hcl:"name,optional"`
-	Driver        string                 `hcl:"driver,optional"`
-	User          string                 `hcl:"user,optional"`
-	Config        map[string]interface{} `hcl:"config,block"`
-	Env           map[string]string      `hcl:"env,block"`
-	Resources     *Resources             `hcl:"resources,block"`
-	Meta          map[string]string      `hcl:"meta,block"`
-	KillTimeout   *time.Duration         `mapstructure:"kill_timeout" hcl:"kill_timeout,optional"`
-	LogConfig     *LogConfig             `mapstructure:"logs" hcl:"logs,block"`
-	ShutdownDelay *time.Duration         `mapstructure:"shutdown_delay" hcl:"shutdown_delay,optional"`
-	KillSignal    string                 `mapstructure:"kill_signal" hcl:"kill_signal,optional"`
+	Name          string
+	Driver        string
+	User          string
+	Config        map[string]interface{}
+	Env           map[string]string
+	Resources     *Resources
+	Meta          map[string]string
+	KillTimeout   *time.Duration `mapstructure:"kill_timeout"`
+	LogConfig     *LogConfig     `mapstructure:"logs"`
+	ShutdownDelay *time.Duration `mapstructure:"shutdown_delay"`
+	KillSignal    string         `mapstructure:"kill_signal"`
 }
 
 func (st *SidecarTask) Canonicalize() {
@@ -142,12 +142,12 @@ func (st *SidecarTask) Canonicalize() {
 
 // ConsulProxy represents a Consul Connect sidecar proxy jobspec block.
 type ConsulProxy struct {
-	LocalServiceAddress string                 `mapstructure:"local_service_address" hcl:"local_service_address,optional"`
-	LocalServicePort    int                    `mapstructure:"local_service_port" hcl:"local_service_port,optional"`
-	Expose              *ConsulExposeConfig    `mapstructure:"expose" hcl:"expose,block"`
-	ExposeConfig        *ConsulExposeConfig    // Deprecated: only to maintain backwards compatibility. Use Expose instead.
-	Upstreams           []*ConsulUpstream      `hcl:"upstreams,block"`
-	Config              map[string]interface{} `hcl:"config,block"`
+	LocalServiceAddress string              `mapstructure:"local_service_address"`
+	LocalServicePort    int                 `mapstructure:"local_service_port"`
+	Expose              *ConsulExposeConfig `mapstructure:"expose"`
+	ExposeConfig        *ConsulExposeConfig // Deprecated: only to maintain backwards compatibility. Use Expose instead.
+	Upstreams           []*ConsulUpstream
+	Config              map[string]interface{}
 }
 
 func (cp *ConsulProxy) Canonicalize() {
@@ -186,7 +186,7 @@ type ConsulMeshGateway struct {
 	// directly to destination services.
 	//
 	// https://www.consul.io/docs/connect/gateways/mesh-gateway#modes-of-operation
-	Mode string `mapstructure:"mode" hcl:"mode,optional"`
+	Mode string `mapstructure:"mode"`
 }
 
 func (c *ConsulMeshGateway) Canonicalize() {
@@ -207,13 +207,13 @@ func (c *ConsulMeshGateway) Copy() *ConsulMeshGateway {
 
 // ConsulUpstream represents a Consul Connect upstream jobspec block.
 type ConsulUpstream struct {
-	DestinationName      string             `mapstructure:"destination_name" hcl:"destination_name,optional"`
-	DestinationNamespace string             `mapstructure:"destination_namespace" hcl:"destination_namespace,optional"`
-	LocalBindPort        int                `mapstructure:"local_bind_port" hcl:"local_bind_port,optional"`
-	Datacenter           string             `mapstructure:"datacenter" hcl:"datacenter,optional"`
-	LocalBindAddress     string             `mapstructure:"local_bind_address" hcl:"local_bind_address,optional"`
-	MeshGateway          *ConsulMeshGateway `mapstructure:"mesh_gateway" hcl:"mesh_gateway,block"`
-	Config               map[string]any     `mapstructure:"config" hcl:"config,block"`
+	DestinationName      string             `mapstructure:"destination_name"`
+	DestinationNamespace string             `mapstructure:"destination_namespace"`
+	LocalBindPort        int                `mapstructure:"local_bind_port"`
+	Datacenter           string             `mapstructure:"datacenter"`
+	LocalBindAddress     string             `mapstructure:"local_bind_address"`
+	MeshGateway          *ConsulMeshGateway `mapstructure:"mesh_gateway"`
+	Config               map[string]any     `mapstructure:"config"`
 }
 
 func (cu *ConsulUpstream) Copy() *ConsulUpstream {
@@ -242,7 +242,7 @@ func (cu *ConsulUpstream) Canonicalize() {
 }
 
 type ConsulExposeConfig struct {
-	Paths []*ConsulExposePath `mapstructure:"path" hcl:"path,block"`
+	Paths []*ConsulExposePath `mapstructure:"path"`
 	Path  []*ConsulExposePath // Deprecated: only to maintain backwards compatibility. Use Paths instead.
 }
 
@@ -261,25 +261,25 @@ func (cec *ConsulExposeConfig) Canonicalize() {
 }
 
 type ConsulExposePath struct {
-	Path          string `hcl:"path,optional"`
-	Protocol      string `hcl:"protocol,optional"`
-	LocalPathPort int    `mapstructure:"local_path_port" hcl:"local_path_port,optional"`
-	ListenerPort  string `mapstructure:"listener_port" hcl:"listener_port,optional"`
+	Path          string
+	Protocol      string
+	LocalPathPort int    `mapstructure:"local_path_port"`
+	ListenerPort  string `mapstructure:"listener_port"`
 }
 
 // ConsulGateway is used to configure one of the Consul Connect Gateway types.
 type ConsulGateway struct {
 	// Proxy is used to configure the Envoy instance acting as the gateway.
-	Proxy *ConsulGatewayProxy `hcl:"proxy,block"`
+	Proxy *ConsulGatewayProxy
 
 	// Ingress represents the Consul Configuration Entry for an Ingress Gateway.
-	Ingress *ConsulIngressConfigEntry `hcl:"ingress,block"`
+	Ingress *ConsulIngressConfigEntry
 
 	// Terminating represents the Consul Configuration Entry for a Terminating Gateway.
-	Terminating *ConsulTerminatingConfigEntry `hcl:"terminating,block"`
+	Terminating *ConsulTerminatingConfigEntry
 
 	// Mesh indicates the Consul service should be a Mesh Gateway.
-	Mesh *ConsulMeshConfigEntry `hcl:"mesh,block"`
+	Mesh *ConsulMeshConfigEntry
 }
 
 func (g *ConsulGateway) Canonicalize() {
@@ -304,9 +304,9 @@ func (g *ConsulGateway) Copy() *ConsulGateway {
 }
 
 type ConsulGatewayBindAddress struct {
-	Name    string `hcl:",label"`
-	Address string `mapstructure:"address" hcl:"address,optional"`
-	Port    int    `mapstructure:"port" hcl:"port,optional"`
+	Name    string
+	Address string `mapstructure:"address"`
+	Port    int    `mapstructure:"port"`
 }
 
 var (
@@ -320,12 +320,12 @@ var (
 //
 // https://www.consul.io/docs/connect/proxies/envoy#gateway-options
 type ConsulGatewayProxy struct {
-	ConnectTimeout                  *time.Duration                       `mapstructure:"connect_timeout" hcl:"connect_timeout,optional"`
-	EnvoyGatewayBindTaggedAddresses bool                                 `mapstructure:"envoy_gateway_bind_tagged_addresses" hcl:"envoy_gateway_bind_tagged_addresses,optional"`
-	EnvoyGatewayBindAddresses       map[string]*ConsulGatewayBindAddress `mapstructure:"envoy_gateway_bind_addresses" hcl:"envoy_gateway_bind_addresses,block"`
-	EnvoyGatewayNoDefaultBind       bool                                 `mapstructure:"envoy_gateway_no_default_bind" hcl:"envoy_gateway_no_default_bind,optional"`
-	EnvoyDNSDiscoveryType           string                               `mapstructure:"envoy_dns_discovery_type" hcl:"envoy_dns_discovery_type,optional"`
-	Config                          map[string]interface{}               `hcl:"config,block"` // escape hatch envoy config
+	ConnectTimeout                  *time.Duration                       `mapstructure:"connect_timeout"`
+	EnvoyGatewayBindTaggedAddresses bool                                 `mapstructure:"envoy_gateway_bind_tagged_addresses"`
+	EnvoyGatewayBindAddresses       map[string]*ConsulGatewayBindAddress `mapstructure:"envoy_gateway_bind_addresses"`
+	EnvoyGatewayNoDefaultBind       bool                                 `mapstructure:"envoy_gateway_no_default_bind"`
+	EnvoyDNSDiscoveryType           string                               `mapstructure:"envoy_dns_discovery_type"`
+	Config                          map[string]interface{}               // escape hatch envoy config
 }
 
 func (p *ConsulGatewayProxy) Canonicalize() {
@@ -380,10 +380,10 @@ func (p *ConsulGatewayProxy) Copy() *ConsulGatewayProxy {
 
 // ConsulGatewayTLSConfig is used to configure TLS for a gateway.
 type ConsulGatewayTLSConfig struct {
-	Enabled       bool     `hcl:"enabled,optional"`
-	TLSMinVersion string   `hcl:"tls_min_version,optional" mapstructure:"tls_min_version"`
-	TLSMaxVersion string   `hcl:"tls_max_version,optional" mapstructure:"tls_max_version"`
-	CipherSuites  []string `hcl:"cipher_suites,optional" mapstructure:"cipher_suites"`
+	Enabled       bool
+	TLSMinVersion string   `mapstructure:"tls_min_version"`
+	TLSMaxVersion string   `mapstructure:"tls_max_version"`
+	CipherSuites  []string `mapstructure:"cipher_suites"`
 }
 
 func (tc *ConsulGatewayTLSConfig) Canonicalize() {
@@ -412,9 +412,9 @@ func (tc *ConsulGatewayTLSConfig) Copy() *ConsulGatewayTLSConfig {
 type ConsulIngressService struct {
 	// Namespace is not yet supported.
 	// Namespace string
-	Name string `hcl:"name,optional"`
+	Name string
 
-	Hosts []string `hcl:"hosts,optional"`
+	Hosts []string
 }
 
 func (s *ConsulIngressService) Canonicalize() {
@@ -451,9 +451,9 @@ const (
 // ConsulIngressListener is used to configure a listener on a Consul Ingress
 // Gateway.
 type ConsulIngressListener struct {
-	Port     int                     `hcl:"port,optional"`
-	Protocol string                  `hcl:"protocol,optional"`
-	Services []*ConsulIngressService `hcl:"service,block"`
+	Port     int
+	Protocol string
+	Services []*ConsulIngressService
 }
 
 func (l *ConsulIngressListener) Canonicalize() {
@@ -499,8 +499,8 @@ type ConsulIngressConfigEntry struct {
 	// Namespace is not yet supported.
 	// Namespace string
 
-	TLS       *ConsulGatewayTLSConfig  `hcl:"tls,block"`
-	Listeners []*ConsulIngressListener `hcl:"listener,block"`
+	TLS       *ConsulGatewayTLSConfig
+	Listeners []*ConsulIngressListener
 }
 
 func (e *ConsulIngressConfigEntry) Canonicalize() {
@@ -539,11 +539,11 @@ func (e *ConsulIngressConfigEntry) Copy() *ConsulIngressConfigEntry {
 }
 
 type ConsulLinkedService struct {
-	Name     string `hcl:"name,optional"`
-	CAFile   string `hcl:"ca_file,optional" mapstructure:"ca_file"`
-	CertFile string `hcl:"cert_file,optional" mapstructure:"cert_file"`
-	KeyFile  string `hcl:"key_file,optional" mapstructure:"key_file"`
-	SNI      string `hcl:"sni,optional"`
+	Name     string
+	CAFile   string `mapstructure:"ca_file"`
+	CertFile string `mapstructure:"cert_file"`
+	KeyFile  string `mapstructure:"key_file"`
+	SNI      string
 }
 
 func (s *ConsulLinkedService) Canonicalize() {
@@ -572,7 +572,7 @@ type ConsulTerminatingConfigEntry struct {
 	// Namespace is not yet supported.
 	// Namespace string
 
-	Services []*ConsulLinkedService `hcl:"service,block"`
+	Services []*ConsulLinkedService
 }
 
 func (e *ConsulTerminatingConfigEntry) Canonicalize() {

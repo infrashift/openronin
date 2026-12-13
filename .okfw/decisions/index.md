@@ -40,4 +40,5 @@
 * [ADR-0034: ACL policy rules are JSON](adr-0034-acl-policy-rules-are-json--01a270ad18fa.md) - ACL policy rules are strict JSON on the server; the CLI reads CUE or JSON policy files.
 * [ADR-0035: Namespace and node pool specs are CUE](adr-0035-namespace-and-node-pool-specs-are-cue--01a270df761b.md) - Namespace and node pool spec files are CUE or JSON with a top-level Namespace or NodePool field.
 * [ADR-0036: No HCL2 or HIL at run time](adr-0036-no-hcl2-or-hil-at-run-time--01a2710573d0.md) - Local code replaces hclsyntax for node meta keys and HIL for bind names.
+* [ADR-0037: Local smoke suite with Ory Hydra](adr-0037-local-smoke-suite-with-ory-hydra--01a271729b32.md) - zmake smoke tests a dev agent, the CLI, and OIDC and JWT logins with a standalone Ory Hydra.
 

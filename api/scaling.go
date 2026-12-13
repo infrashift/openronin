@@ -65,11 +65,11 @@ type ScalingRequest struct {
 type ScalingPolicy struct {
 	/* fields set by user in HCL config */
 
-	Min     *int64                 `hcl:"min,optional"`
-	Max     *int64                 `hcl:"max,optional"`
-	Policy  map[string]interface{} `hcl:"policy,block"`
-	Enabled *bool                  `hcl:"enabled,optional"`
-	Type    string                 `hcl:"type,optional"`
+	Min     *int64
+	Max     *int64
+	Policy  map[string]interface{}
+	Enabled *bool
+	Type    string
 
 	/* fields set by server */
 

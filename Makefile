@@ -47,7 +47,7 @@ HELP_FILE := Makefile
 
 .PHONY: help tools tools-install parity shellcheck fmt vet lint-go lint-code
 .PHONY: lint-docs secrets vuln wiki layering tidy tidy-check generate proto
-.PHONY: dev test test-quick test-api test-tools missing loc clean version verify ci changelog calver release
+.PHONY: dev test test-quick test-api test-tools smoke missing loc clean version verify ci changelog calver release
 
 ## help: list the targets
 help:
@@ -146,6 +146,10 @@ test: dev
 ## test-quick: run the unit tests of the quick package group
 test-quick: dev
 	GO="$(GO)" GOTESTSUM="$(GOTESTSUM)" GO_TAGS="$(GO_TAGS)" scripts/test.sh quick
+
+## smoke: run the local smoke suite: a dev agent, the CLI, and OIDC and JWT logins with Ory Hydra (needs podman)
+smoke: dev
+	GO="$(GO)" scripts/smoke.sh
 
 ## test-api: run the unit tests of the api module
 test-api: dev

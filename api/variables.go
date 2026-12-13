@@ -339,47 +339,47 @@ func (vars *Variables) writeChecked(endpoint string, in *Variable, out *Variable
 // encrypted Nomad backend.
 type Variable struct {
 	// Namespace is the Nomad namespace associated with the variable
-	Namespace string `hcl:"namespace"`
+	Namespace string
 
 	// Path is the path to the variable
-	Path string `hcl:"path"`
+	Path string
 
 	// CreateIndex tracks the index of creation time
-	CreateIndex uint64 `hcl:"create_index"`
+	CreateIndex uint64
 
 	// ModifyTime is the unix nano of the last modified time
-	ModifyIndex uint64 `hcl:"modify_index"`
+	ModifyIndex uint64
 
 	// CreateTime is the unix nano of the creation time
-	CreateTime int64 `hcl:"create_time"`
+	CreateTime int64
 
 	// ModifyTime is the unix nano of the last modified time
-	ModifyTime int64 `hcl:"modify_time"`
+	ModifyTime int64
 
 	// Items contains the k/v variable component
-	Items VariableItems `hcl:"items"`
+	Items VariableItems
 }
 
 // VariableMetadata specifies the metadata for a variable and
 // is used as the list object
 type VariableMetadata struct {
 	// Namespace is the Nomad namespace associated with the variable
-	Namespace string `hcl:"namespace"`
+	Namespace string
 
 	// Path is the path to the variable
-	Path string `hcl:"path"`
+	Path string
 
 	// CreateIndex tracks the index of creation time
-	CreateIndex uint64 `hcl:"create_index"`
+	CreateIndex uint64
 
 	// ModifyTime is the unix nano of the last modified time
-	ModifyIndex uint64 `hcl:"modify_index"`
+	ModifyIndex uint64
 
 	// CreateTime is the unix nano of the creation time
-	CreateTime int64 `hcl:"create_time"`
+	CreateTime int64
 
 	// ModifyTime is the unix nano of the last modified time
-	ModifyTime int64 `hcl:"modify_time"`
+	ModifyTime int64
 }
 
 // VariableItems are the key/value pairs of a Variable.
