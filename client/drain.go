@@ -10,6 +10,7 @@ import (
 
 	"github.com/infrashift/openronin/client/config"
 	"github.com/infrashift/openronin/helper"
+	"github.com/infrashift/openronin/helper/logging"
 	"github.com/infrashift/openronin/nomad/structs"
 )
 
@@ -19,7 +20,7 @@ func (c *Client) DrainSelf() error {
 		return nil
 	}
 
-	logger := c.logger.Named("drain")
+	logger := logging.Named(c.logger, "drain")
 
 	now := time.Now()
 	drainReq := &structs.NodeUpdateDrainRequest{

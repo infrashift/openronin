@@ -5,9 +5,9 @@ package loader
 
 import (
 	"context"
+	"log/slog"
 	"time"
 
-	log "github.com/hashicorp/go-hclog"
 	"github.com/infrashift/openronin/plugins/base"
 	"github.com/infrashift/openronin/plugins/device"
 	"github.com/infrashift/openronin/plugins/shared/hclspec"
@@ -15,11 +15,11 @@ import (
 
 // mockFactory returns a PluginFactory method which creates the mock plugin with
 // the passed parameters
-func mockFactory(name, ptype, version string, apiVersions []string, configSchema bool) func(context.Context, log.Logger) interface{} {
-	return func(ctx context.Context, log log.Logger) interface{} {
+func mockFactory(name, version string, apiVersions []string, configSchema bool) func(context.Context, *slog.Logger) interface{} {
+	return func(_ context.Context, _ *slog.Logger) interface{} {
 		return &mockPlugin{
 			name:         name,
-			ptype:        ptype,
+			ptype:        base.PluginTypeDevice,
 			version:      version,
 			apiVersions:  apiVersions,
 			configSchema: configSchema,

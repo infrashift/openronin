@@ -6,18 +6,19 @@ package exec
 import (
 	"context"
 	"fmt"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"sync"
 	"time"
 
 	"github.com/hashicorp/consul-template/signals"
-	hclog "github.com/hashicorp/go-hclog"
 	"github.com/infrashift/openronin/client/lib/cgutil"
 	"github.com/infrashift/openronin/drivers/shared/capabilities"
 	"github.com/infrashift/openronin/drivers/shared/eventer"
 	"github.com/infrashift/openronin/drivers/shared/executor"
 	"github.com/infrashift/openronin/drivers/shared/resolvconf"
+	"github.com/infrashift/openronin/helper/logging"
 	"github.com/infrashift/openronin/helper/pluginutils/loader"
 	"github.com/infrashift/openronin/helper/pointer"
 	"github.com/infrashift/openronin/plugins/base"
@@ -49,9 +50,10 @@ var (
 
 	// PluginConfig is the exec driver factory function registered in the
 	// plugin catalog.
+	// semscope: allow(NASA-P10-06) The plugin catalog registers this value at start.
 	PluginConfig = &loader.InternalPluginConfig{
 		Config:  map[string]interface{}{},
-		Factory: func(ctx context.Context, l hclog.Logger) interface{} { return NewExecDriver(ctx, l) },
+		Factory: func(ctx context.Context, l *slog.Logger) interface{} { return NewExecDriver(ctx, l) },
 	}
 
 	// pluginInfo is the response returned for the PluginInfo RPC
@@ -128,7 +130,7 @@ type Driver struct {
 	ctx context.Context
 
 	// logger will log to the Nomad agent
-	logger hclog.Logger
+	logger *slog.Logger
 
 	// A tri-state boolean to know if the fingerprinting has happened and
 	// whether it has been successful
@@ -236,8 +238,8 @@ type TaskState struct {
 }
 
 // NewExecDriver returns a new DrivePlugin implementation
-func NewExecDriver(ctx context.Context, logger hclog.Logger) drivers.DriverPlugin {
-	logger = logger.Named(pluginName)
+func NewExecDriver(ctx context.Context, logger *slog.Logger) drivers.DriverPlugin {
+	logger = logging.Named(logger, pluginName)
 	return &Driver{
 		eventer: eventer.NewEventer(ctx, logger),
 		tasks:   newTaskStore(),
@@ -371,7 +373,7 @@ func (d *Driver) RecoverTask(handle *drivers.TaskHandle) error {
 
 	// If already attached to handle there's nothing to recover.
 	if _, ok := d.tasks.Get(handle.Config.ID); ok {
-		d.logger.Trace("nothing to recover; task already exists",
+		logging.Trace(d.logger, "nothing to recover; task already exists",
 			"task_id", handle.Config.ID,
 			"task_name", handle.Config.Name,
 		)
@@ -424,7 +426,7 @@ func (d *Driver) StartTask(cfg *drivers.TaskConfig) (*drivers.TaskHandle, *drive
 		return nil, nil, fmt.Errorf("failed driver config validation: %v", err)
 	}
 
-	d.logger.Info("starting task", "driver_cfg", hclog.Fmt("%+v", driverConfig))
+	d.logger.Info("starting task", "driver_cfg", fmt.Sprintf("%+v", driverConfig))
 	handle := drivers.NewTaskHandle(taskHandleVersion)
 	handle.Config = cfg
 
@@ -582,7 +584,7 @@ func (d *Driver) resetCgroup(handle *taskHandle) {
 			handle.taskConfig.Resources.LinuxResources.CpusetCgroupPath != "" {
 			err := os.Mkdir(handle.taskConfig.Resources.LinuxResources.CpusetCgroupPath, 0755)
 			if err != nil {
-				d.logger.Trace("failed to reset cgroup", "path", handle.taskConfig.Resources.LinuxResources.CpusetCgroupPath)
+				logging.Trace(d.logger, "failed to reset cgroup", "path", handle.taskConfig.Resources.LinuxResources.CpusetCgroupPath)
 			}
 		}
 	}

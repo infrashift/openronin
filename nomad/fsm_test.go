@@ -57,7 +57,7 @@ func testStateStore(t *testing.T) *state.StateStore {
 func testFSM(t *testing.T) *nomadFSM {
 	broker := testBroker(t, 0)
 	dispatcher, _ := testPeriodicDispatcher(t)
-	logger := testlog.HCLogger(t)
+	logger := testlog.Logger(t)
 	fsmConfig := &FSMConfig{
 		EvalBroker:        broker,
 		Periodic:          dispatcher,

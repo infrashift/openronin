@@ -7,15 +7,16 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"sync"
 	"time"
 
-	"github.com/hashicorp/go-hclog"
 	"github.com/infrashift/openronin/client/allocrunner/interfaces"
 	ti "github.com/infrashift/openronin/client/allocrunner/taskrunner/interfaces"
 	"github.com/infrashift/openronin/client/consul"
+	"github.com/infrashift/openronin/helper/logging"
 	"github.com/infrashift/openronin/nomad/structs"
 )
 
@@ -50,7 +51,7 @@ type sidsHookConfig struct {
 	task       *structs.Task
 	sidsClient consul.ServiceIdentityAPI
 	lifecycle  ti.TaskLifecycle
-	logger     hclog.Logger
+	logger     *slog.Logger
 }
 
 // Service Identities hook for managing SI tokens of connect enabled tasks.
@@ -73,7 +74,7 @@ type sidsHook struct {
 	derivationTimeout time.Duration
 
 	// logger is used to log
-	logger hclog.Logger
+	logger *slog.Logger
 
 	// lock variables that can be manipulated after hook creation
 	lock sync.Mutex
@@ -89,7 +90,7 @@ func newSIDSHook(c sidsHookConfig) *sidsHook {
 		sidsClient:        c.sidsClient,
 		lifecycle:         c.lifecycle,
 		derivationTimeout: sidsDerivationTimeout,
-		logger:            c.logger.Named(sidsHookName),
+		logger:            logging.Named(c.logger, sidsHookName),
 		firstRun:          true,
 	}
 }
@@ -166,10 +167,10 @@ func (h *sidsHook) recoverToken(dir string) (string, error) {
 			h.logger.Error("failed to recover SI token", "error", err)
 			return "", fmt.Errorf("failed to recover SI token: %w", err)
 		}
-		h.logger.Trace("no pre-existing SI token to recover", "task", h.task.Name)
+		logging.Trace(h.logger, "no pre-existing SI token to recover", "task", h.task.Name)
 		return "", nil // token file does not exist yet
 	}
-	h.logger.Trace("recovered pre-existing SI token", "task", h.task.Name)
+	logging.Trace(h.logger, "recovered pre-existing SI token", "task", h.task.Name)
 	return string(token), nil
 }
 

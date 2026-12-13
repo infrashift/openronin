@@ -6,13 +6,13 @@ package mock
 import (
 	"context"
 	"io"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"sync"
 	"testing"
 	"time"
 
-	hclog "github.com/hashicorp/go-hclog"
 	"github.com/shoenig/test/must"
 	"github.com/shoenig/test/wait"
 
@@ -36,7 +36,7 @@ func TestMockDriver_StartWaitRecoverWaitStop(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
 
-	logger := testlog.HCLogger(t)
+	logger := testlog.Logger(t)
 	d := NewMockDriver(ctx, logger).(*Driver)
 	harness := dtestutil.NewDriverHarness(t, d)
 	defer harness.Kill()
@@ -130,7 +130,7 @@ func TestMockDriver_StartWaitRecoverWaitStop(t *testing.T) {
 	must.True(t, waitDone)
 }
 
-func mkTestAllocDir(t *testing.T, h *dtestutil.DriverHarness, logger hclog.Logger, tc *drivers.TaskConfig) func() {
+func mkTestAllocDir(t *testing.T, _ *dtestutil.DriverHarness, logger *slog.Logger, tc *drivers.TaskConfig) func() {
 	dir, err := os.MkdirTemp("", "nomad_driver_harness-")
 	must.NoError(t, err)
 

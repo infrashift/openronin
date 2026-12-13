@@ -5,12 +5,13 @@ package taskrunner
 
 import (
 	"context"
+	"log/slog"
 	"time"
 
-	log "github.com/hashicorp/go-hclog"
 	metrics "github.com/hashicorp/go-metrics"
 
 	"github.com/infrashift/openronin/client/allocrunner/taskrunner/interfaces"
+	"github.com/infrashift/openronin/helper/logging"
 )
 
 // contextExec allows canceling a interfaces.ScriptExecutor with a context.
@@ -73,7 +74,7 @@ type tasklet struct {
 	Timeout    time.Duration // Timeout of the tasklet
 	exec       interfaces.ScriptExecutor
 	callback   taskletCallback
-	logger     log.Logger
+	logger     *slog.Logger
 	shutdownCh <-chan struct{}
 }
 
@@ -109,6 +110,7 @@ func (t *tasklet) run() *taskletHandle {
 		defer close(exitCh)
 		timer := time.NewTimer(0)
 		defer timer.Stop()
+		// semscope: allow(NASA-P10-02) The loop ends when ctx ends, after one more run at shutdown.
 		for {
 			// Block until tasklet is removed, Nomad is shutting
 			// down, or the tasklet interval is up
@@ -126,7 +128,7 @@ func (t *tasklet) run() *taskletHandle {
 				"client", "allocrunner", "taskrunner", "tasklet_runs"}, 1)
 
 			// Execute check script with timeout
-			t.logger.Trace("tasklet executing")
+			t.logger.Log(ctx, logging.LevelTrace, "tasklet executing")
 			output, code, err := ctxExec.Exec(t.Timeout, t.Command, t.Args)
 			switch err {
 			case context.Canceled:

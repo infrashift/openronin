@@ -9,6 +9,8 @@ import (
 
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/prometheus/client_golang/prometheus/promhttp"
+
+	"github.com/infrashift/openronin/helper/logging"
 )
 
 var (
@@ -41,7 +43,7 @@ func (s *HTTPServer) MetricsRequest(resp http.ResponseWriter, req *http.Request)
 func (s *HTTPServer) prometheusHandler() http.Handler {
 	promOnce.Do(func() {
 		handlerOptions := promhttp.HandlerOpts{
-			ErrorLog:           s.logger.Named("prometheus_handler").StandardLogger(nil),
+			ErrorLog:           logging.StandardLogger(logging.Named(s.logger, "prometheus_handler"), logging.StdOptions{}),
 			ErrorHandling:      promhttp.ContinueOnError,
 			DisableCompression: true,
 		}

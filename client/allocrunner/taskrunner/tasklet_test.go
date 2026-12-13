@@ -6,13 +6,13 @@ package taskrunner
 import (
 	"context"
 	"fmt"
+	"log/slog"
 	"os"
 	"os/exec"
 	"sync/atomic"
 	"testing"
 	"time"
 
-	hclog "github.com/hashicorp/go-hclog"
 	"github.com/infrashift/openronin/ci"
 	"github.com/infrashift/openronin/client/allocrunner/taskrunner/interfaces"
 	"github.com/infrashift/openronin/helper/testlog"
@@ -37,7 +37,7 @@ func TestTasklet_Exec_HappyPath(t *testing.T) {
 		{[]byte("error9000"), 9000, nil},
 	}
 	exec := newScriptedExec(results)
-	tm := newTaskletMock(exec, testlog.HCLogger(t), time.Nanosecond, 3*time.Second)
+	tm := newTaskletMock(exec, testlog.Logger(t), time.Nanosecond, 3*time.Second)
 
 	handle := tm.run()
 	defer handle.cancel() // just-in-case cleanup
@@ -63,7 +63,7 @@ func TestTasklet_Exec_Cancel(t *testing.T) {
 
 	exec, cancel := newBlockingScriptExec()
 	defer cancel()
-	tm := newTaskletMock(exec, testlog.HCLogger(t), time.Hour, time.Hour)
+	tm := newTaskletMock(exec, testlog.Logger(t), time.Hour, time.Hour)
 
 	handle := tm.run()
 	<-exec.running  // wait until Exec is called
@@ -97,7 +97,7 @@ func TestTasklet_Exec_Timeout(t *testing.T) {
 	exec, cancel := newBlockingScriptExec()
 	defer cancel()
 
-	tm := newTaskletMock(exec, testlog.HCLogger(t), time.Hour, time.Second)
+	tm := newTaskletMock(exec, testlog.Logger(t), time.Hour, time.Second)
 
 	handle := tm.run()
 	defer handle.cancel() // just-in-case cleanup
@@ -137,7 +137,7 @@ func TestTasklet_Exec_Shutdown(t *testing.T) {
 
 	exec := newSimpleExec(0, nil)
 	shutdown := make(chan struct{})
-	tm := newTaskletMock(exec, testlog.HCLogger(t), time.Hour, 3*time.Second)
+	tm := newTaskletMock(exec, testlog.Logger(t), time.Hour, 3*time.Second)
 	tm.shutdownCh = shutdown
 	handle := tm.run()
 
@@ -167,9 +167,9 @@ type taskletMock struct {
 	calls chan execResult
 }
 
-func newTaskletMock(exec interfaces.ScriptExecutor, logger hclog.Logger, interval, timeout time.Duration) *taskletMock {
+func newTaskletMock(executor interfaces.ScriptExecutor, logger *slog.Logger, interval, timeout time.Duration) *taskletMock {
 	tm := &taskletMock{calls: make(chan execResult)}
-	tm.exec = exec
+	tm.exec = executor
 	tm.logger = logger
 	tm.Interval = interval
 	tm.Timeout = timeout

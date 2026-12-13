@@ -7,15 +7,16 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"reflect"
 	"sync"
 	"testing"
 	"time"
 
-	log "github.com/hashicorp/go-hclog"
 	"github.com/hashicorp/go-memdb"
 	"github.com/infrashift/openronin/ci"
 	"github.com/infrashift/openronin/helper"
+	"github.com/infrashift/openronin/helper/logging"
 	"github.com/shoenig/test/must"
 	"github.com/stretchr/testify/require"
 
@@ -48,7 +49,7 @@ func (n *NoopScheduler) Process(eval *structs.Evaluation) error {
 }
 
 func init() {
-	scheduler.BuiltinSchedulers["noop"] = func(logger log.Logger, eventsCh chan<- interface{}, s scheduler.State, p scheduler.Planner) scheduler.Scheduler {
+	scheduler.BuiltinSchedulers["noop"] = func(_ *slog.Logger, _ chan<- interface{}, s scheduler.State, p scheduler.Planner) scheduler.Scheduler {
 		n := &NoopScheduler{
 			state:   s,
 			planner: p,
@@ -65,7 +66,7 @@ func NewTestWorker(shutdownCtx context.Context, srv *Server) *Worker {
 		id:                uuid.Generate(),
 		enabledSchedulers: srv.config.EnabledSchedulers,
 	}
-	w.logger = srv.logger.ResetNamed("worker").With("worker_id", w.id)
+	w.logger = logging.ResetNamed(srv.logger, "worker").With("worker_id", w.id)
 	w.pauseCond = sync.NewCond(&w.pauseLock)
 	w.ctx, w.cancelFn = context.WithCancel(shutdownCtx)
 	return w
@@ -901,7 +902,7 @@ const (
 
 func TestWorker_SetPause(t *testing.T) {
 	ci.Parallel(t)
-	logger := testlog.HCLogger(t)
+	logger := testlog.Logger(t)
 	srv := &Server{
 		logger:      logger,
 		shutdownCtx: context.Background(),
@@ -945,7 +946,7 @@ func TestWorker_SetPause(t *testing.T) {
 
 func TestWorker_SetPause_OutOfOrderEvents(t *testing.T) {
 	ci.Parallel(t)
-	logger := testlog.HCLogger(t)
+	logger := testlog.Logger(t)
 	srv := &Server{
 		logger:      logger,
 		shutdownCtx: context.Background(),

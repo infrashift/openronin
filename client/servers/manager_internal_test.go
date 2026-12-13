@@ -35,7 +35,7 @@ func (cp *fauxConnPool) Ping(net.Addr) error {
 }
 
 func testManager(t *testing.T) (m *Manager) {
-	logger := testlog.HCLogger(t)
+	logger := testlog.Logger(t)
 	shutdownCh := make(chan struct{})
 	m = New(logger, shutdownCh, &fauxConnPool{})
 	return m
@@ -134,7 +134,7 @@ func TestManagerInternal_refreshServerRebalanceTimer(t *testing.T) {
 		{1000000, 19, 10 * time.Minute},
 	}
 
-	logger := testlog.HCLogger(t)
+	logger := testlog.Logger(t)
 	shutdownCh := make(chan struct{})
 
 	for _, s := range clusters {

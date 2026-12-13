@@ -6,16 +6,17 @@ package allochealth
 import (
 	"context"
 	"fmt"
+	"log/slog"
 	"maps"
 	"strings"
 	"sync"
 	"time"
 
 	"github.com/hashicorp/consul/api"
-	"github.com/hashicorp/go-hclog"
 	"github.com/infrashift/openronin/client/serviceregistration"
 	cstructs "github.com/infrashift/openronin/client/structs"
 	"github.com/infrashift/openronin/client/taskenv"
+	"github.com/infrashift/openronin/helper/logging"
 	"github.com/infrashift/openronin/nomad/structs"
 )
 
@@ -96,7 +97,7 @@ type Tracker struct {
 	taskEnvs map[string]*taskenv.TaskEnv
 
 	// logger is for logging things
-	logger hclog.Logger
+	logger *slog.Logger
 }
 
 // NewTracker returns a health tracker for the given allocation.
@@ -106,7 +107,7 @@ type Tracker struct {
 // - Consul checks (via consul API)
 func NewTracker(
 	parentCtx context.Context,
-	logger hclog.Logger,
+	logger *slog.Logger,
 	alloc *structs.Allocation,
 	allocUpdates *cstructs.AllocListener,
 	taskEnvBuilder *taskenv.Builder,
@@ -285,11 +286,12 @@ func (t *Tracker) watchTaskEvents() {
 
 	waiter := newHealthyFuture()
 
+	// semscope: allow(NASA-P10-02) The loop ends when the allocation stops, when the tracker sets the health, or when the tracker context ends.
 	for {
 		// If the alloc is being stopped by the server just exit
 		switch alloc.DesiredStatus {
 		case structs.AllocDesiredStatusStop, structs.AllocDesiredStatusEvict:
-			t.logger.Trace("desired status is terminal for alloc", "alloc_id", alloc.ID, "desired_status", alloc.DesiredStatus)
+			logging.Trace(t.logger, "desired status is terminal for alloc", "alloc_id", alloc.ID, "desired_status", alloc.DesiredStatus)
 			t.markAllocStopped()
 			return
 		}

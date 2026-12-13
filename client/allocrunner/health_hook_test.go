@@ -92,7 +92,7 @@ func TestHealthHook_PrerunPostrun(t *testing.T) {
 	ci.Parallel(t)
 	require := require.New(t)
 
-	logger := testlog.HCLogger(t)
+	logger := testlog.Logger(t)
 
 	b := cstructs.NewAllocBroadcaster(logger)
 	defer b.Close()
@@ -132,7 +132,7 @@ func TestHealthHook_PrerunUpdatePostrun(t *testing.T) {
 
 	alloc := mock.Alloc()
 
-	logger := testlog.HCLogger(t)
+	logger := testlog.Logger(t)
 	b := cstructs.NewAllocBroadcaster(logger)
 	defer b.Close()
 
@@ -173,7 +173,7 @@ func TestHealthHook_UpdatePrerunPostrun(t *testing.T) {
 
 	alloc := mock.Alloc()
 
-	logger := testlog.HCLogger(t)
+	logger := testlog.Logger(t)
 	b := cstructs.NewAllocBroadcaster(logger)
 	defer b.Close()
 
@@ -216,7 +216,7 @@ func TestHealthHook_Postrun(t *testing.T) {
 	ci.Parallel(t)
 	require := require.New(t)
 
-	logger := testlog.HCLogger(t)
+	logger := testlog.Logger(t)
 	b := cstructs.NewAllocBroadcaster(logger)
 	defer b.Close()
 
@@ -270,7 +270,7 @@ func TestHealthHook_SetHealth_healthy(t *testing.T) {
 		},
 	}
 
-	logger := testlog.HCLogger(t)
+	logger := testlog.Logger(t)
 	b := cstructs.NewAllocBroadcaster(logger)
 	defer b.Close()
 
@@ -360,7 +360,7 @@ func TestHealthHook_SetHealth_unhealthy(t *testing.T) {
 		},
 	}
 
-	logger := testlog.HCLogger(t)
+	logger := testlog.Logger(t)
 	b := cstructs.NewAllocBroadcaster(logger)
 	defer b.Close()
 
@@ -406,7 +406,7 @@ func TestHealthHook_SystemNoop(t *testing.T) {
 	ci.Parallel(t)
 
 	alloc := mock.SystemAlloc()
-	h := newAllocHealthWatcherHook(testlog.HCLogger(t), alloc.Copy(), taskEnvBuilderFactory(alloc), nil, nil, nil)
+	h := newAllocHealthWatcherHook(testlog.Logger(t), alloc.Copy(), taskEnvBuilderFactory(alloc), nil, nil, nil)
 
 	// Assert that it's the noop impl
 	_, ok := h.(noopAllocHealthWatcherHook)
@@ -428,7 +428,7 @@ func TestHealthHook_BatchNoop(t *testing.T) {
 	ci.Parallel(t)
 
 	alloc := mock.BatchAlloc()
-	h := newAllocHealthWatcherHook(testlog.HCLogger(t), alloc.Copy(), taskEnvBuilderFactory(alloc), nil, nil, nil)
+	h := newAllocHealthWatcherHook(testlog.Logger(t), alloc.Copy(), taskEnvBuilderFactory(alloc), nil, nil, nil)
 
 	// Assert that it's the noop impl
 	_, ok := h.(noopAllocHealthWatcherHook)

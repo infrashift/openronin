@@ -4,21 +4,23 @@
 package fingerprint
 
 import (
+	"log/slog"
 	"runtime"
 
-	log "github.com/hashicorp/go-hclog"
 	"github.com/shirou/gopsutil/v3/host"
+
+	"github.com/infrashift/openronin/helper/logging"
 )
 
 // HostFingerprint is used to fingerprint the host
 type HostFingerprint struct {
 	StaticFingerprinter
-	logger log.Logger
+	logger *slog.Logger
 }
 
 // NewHostFingerprint is used to create a Host fingerprint
-func NewHostFingerprint(logger log.Logger) Fingerprint {
-	f := &HostFingerprint{logger: logger.Named("host")}
+func NewHostFingerprint(logger *slog.Logger) Fingerprint {
+	f := &HostFingerprint{logger: logging.Named(logger, "host")}
 	return f
 }
 

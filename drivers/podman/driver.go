@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net"
 	"path/filepath"
 	"runtime"
@@ -16,7 +17,6 @@ import (
 	"time"
 
 	"github.com/armon/circbuf"
-	"github.com/hashicorp/go-hclog"
 	"github.com/infrashift/openronin/client/lib/fifo"
 	"github.com/infrashift/openronin/client/stats"
 	"github.com/infrashift/openronin/client/taskenv"
@@ -24,6 +24,7 @@ import (
 	"github.com/infrashift/openronin/drivers/podman/registry"
 	"github.com/infrashift/openronin/drivers/shared/eventer"
 	"github.com/infrashift/openronin/helper/assert"
+	"github.com/infrashift/openronin/helper/logging"
 	"github.com/infrashift/openronin/helper/pluginutils/loader"
 	shelpers "github.com/infrashift/openronin/helper/stats"
 	nstructs "github.com/infrashift/openronin/nomad/structs"
@@ -70,7 +71,7 @@ func CatalogEntry() (loader.PluginID, *loader.InternalPluginConfig) {
 	id := loader.PluginID{Name: pluginName, PluginType: base.PluginTypeDriver}
 	cfg := &loader.InternalPluginConfig{
 		Config:  map[string]interface{}{},
-		Factory: func(_ context.Context, l hclog.Logger) interface{} { return NewPodmanDriver(l) },
+		Factory: func(ctx context.Context, l *slog.Logger) interface{} { return NewPodmanDriver(ctx, l) },
 	}
 	assert.That(id.Name != "", "the plugin must have a name")
 	assert.That(cfg.Factory != nil, "the plugin must have a factory")
@@ -125,7 +126,7 @@ type Driver struct {
 	signalShutdown context.CancelFunc
 
 	// logger will log to the Nomad agent
-	logger hclog.Logger
+	logger *slog.Logger
 
 	// podmanClient encapsulates podman remote calls
 	podman *api.API
@@ -154,16 +155,17 @@ type TaskState struct {
 	LogStreamer bool
 }
 
-// NewPodmanDriver returns a new DriverPlugin implementation
-func NewPodmanDriver(logger hclog.Logger) drivers.DriverPlugin {
-	ctx, cancel := context.WithCancel(context.Background())
+// NewPodmanDriver returns a Podman driver. The driver stops its work when
+// ctx ends or when it shuts down.
+func NewPodmanDriver(ctx context.Context, logger *slog.Logger) drivers.DriverPlugin {
+	ctx, cancel := context.WithCancel(ctx) //nolint:gosec // G118: Shutdown calls signalShutdown, which is this cancel function.
 	return &Driver{
 		eventer:        eventer.NewEventer(ctx, logger),
 		config:         &PluginConfig{},
 		tasks:          newTaskStore(),
 		ctx:            ctx,
 		signalShutdown: cancel,
-		logger:         logger.Named(pluginName),
+		logger:         logging.Named(logger, pluginName),
 	}
 }
 
@@ -377,7 +379,7 @@ func (d *Driver) RecoverTask(handle *drivers.TaskHandle) error {
 		procState:          drivers.TaskStateUnknown,
 		startedAt:          taskState.StartedAt,
 		exitResult:         &drivers.ExitResult{},
-		logger:             d.logger.Named("podmanHandle"),
+		logger:             logging.Named(d.logger, "podmanHandle"),
 		logPointer:         time.Now(), // do not rewind log to the startetAt date.
 		logStreamer:        taskState.LogStreamer,
 		collectionInterval: time.Second,
@@ -790,7 +792,7 @@ func (d *Driver) StartTask(cfg *drivers.TaskConfig) (*drivers.TaskHandle, *drive
 		procState:          drivers.TaskStateRunning,
 		exitResult:         &drivers.ExitResult{},
 		startedAt:          time.Now(),
-		logger:             d.logger.Named("podmanHandle"),
+		logger:             logging.Named(d.logger, "podmanHandle"),
 		logStreamer:        driverConfig.Logging.Driver == LOG_DRIVER_JOURNALD,
 		logPointer:         time.Now(),
 		collectionInterval: time.Second,
@@ -1250,7 +1252,7 @@ func (d *Driver) ExecTask(taskID string, cmd []string, timeout time.Duration) (*
 		Stdout: stdout.Bytes(),
 		Stderr: stderr.Bytes(),
 	}
-	d.logger.Trace("ExecTask result", "code", execResult.ExitResult.ExitCode, "out", string(execResult.Stdout), "error", string(execResult.Stderr))
+	logging.Trace(d.logger, "ExecTask result", "code", execResult.ExitResult.ExitCode, "out", string(execResult.Stdout), "error", string(execResult.Stderr))
 
 	return execResult, nil
 }

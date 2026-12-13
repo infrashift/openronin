@@ -4,12 +4,13 @@
 package state
 
 import (
+	"log/slog"
 	"sync"
 
-	"github.com/hashicorp/go-hclog"
 	arstate "github.com/infrashift/openronin/client/allocrunner/state"
 	"github.com/infrashift/openronin/client/allocrunner/taskrunner/state"
 	cstructs "github.com/infrashift/openronin/client/structs"
+	"github.com/infrashift/openronin/helper/logging"
 	"github.com/infrashift/openronin/nomad/structs"
 )
 
@@ -37,13 +38,14 @@ type MemDB struct {
 
 	nodeRegistration *cstructs.NodeRegistration
 
-	logger hclog.Logger
+	logger *slog.Logger
 
 	mu sync.RWMutex
 }
 
-func NewMemDB(logger hclog.Logger) *MemDB {
-	logger = logger.Named("memdb")
+// NewMemDB returns a state database in memory. Tests use it.
+func NewMemDB(logger *slog.Logger) *MemDB {
+	logger = logging.Named(logger, "memdb")
 	return &MemDB{
 		allocs:            make(map[string]*structs.Allocation),
 		deployStatus:      make(map[string]*structs.AllocDeploymentStatus),

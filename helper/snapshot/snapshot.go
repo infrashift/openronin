@@ -12,9 +12,9 @@ import (
 	"encoding/base64"
 	"fmt"
 	"io"
+	"log/slog"
 	"os"
 
-	"github.com/hashicorp/go-hclog"
 	"github.com/hashicorp/raft"
 )
 
@@ -31,7 +31,7 @@ type Snapshot struct {
 // and returns an object that gives access to the file as an io.Reader. You must
 // arrange to call Close() on the returned object or else you will leak a
 // temporary file.
-func New(logger hclog.Logger, r *raft.Raft) (*Snapshot, error) {
+func New(logger *slog.Logger, r *raft.Raft) (*Snapshot, error) {
 	// Take the snapshot.
 	future := r.Snapshot()
 	if err := future.Error(); err != nil {
@@ -70,6 +70,18 @@ func New(logger hclog.Logger, r *raft.Raft) (*Snapshot, error) {
 		}
 	}()
 
+	checksum, err := writeArchive(archive, metadata, snap)
+	if err != nil {
+		return nil, err
+	}
+
+	keep = true
+	return &Snapshot{archive, metadata.Index, checksum}, nil
+}
+
+// writeArchive writes the compressed snapshot to archive and rewinds it. It
+// returns the checksum of the compressed data.
+func writeArchive(archive *os.File, metadata *raft.SnapshotMeta, snap io.Reader) (string, error) {
 	hash := sha256.New()
 	out := io.MultiWriter(hash, archive)
 
@@ -78,27 +90,23 @@ func New(logger hclog.Logger, r *raft.Raft) (*Snapshot, error) {
 
 	// Write the archive.
 	if err := write(compressor, metadata, snap); err != nil {
-		return nil, fmt.Errorf("failed to write snapshot file: %v", err)
+		return "", fmt.Errorf("failed to write snapshot file: %w", err)
 	}
 
 	// Finish the compressed stream.
 	if err := compressor.Close(); err != nil {
-		return nil, fmt.Errorf("failed to compress snapshot file: %v", err)
+		return "", fmt.Errorf("failed to compress snapshot file: %w", err)
 	}
 
 	// Sync the compressed file and rewind it so it's ready to be streamed
 	// out by the caller.
 	if err := archive.Sync(); err != nil {
-		return nil, fmt.Errorf("failed to sync snapshot: %v", err)
+		return "", fmt.Errorf("failed to sync snapshot: %w", err)
 	}
-	if _, err := archive.Seek(0, 0); err != nil {
-		return nil, fmt.Errorf("failed to rewind snapshot: %v", err)
+	if _, err := archive.Seek(0, io.SeekStart); err != nil {
+		return "", fmt.Errorf("failed to rewind snapshot: %w", err)
 	}
-
-	checksum := "sha-256=" + base64.StdEncoding.EncodeToString(hash.Sum(nil))
-
-	keep = true
-	return &Snapshot{archive, metadata.Index, checksum}, nil
+	return "sha-256=" + base64.StdEncoding.EncodeToString(hash.Sum(nil)), nil
 }
 
 // Index returns the index of the snapshot. This is safe to call on a nil
@@ -207,7 +215,7 @@ func (r *readWrapper) Read(b []byte) (int, error) {
 
 // Restore takes the snapshot from the reader and attempts to apply it to the
 // given Raft instance.
-func Restore(logger hclog.Logger, in io.Reader, r *raft.Raft) error {
+func Restore(logger *slog.Logger, in io.Reader, r *raft.Raft) error {
 	// Wrap the reader in a gzip decompressor.
 	decomp, err := gzip.NewReader(&readWrapper{in, 0})
 	if err != nil {

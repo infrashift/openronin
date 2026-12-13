@@ -6,26 +6,27 @@ package taskrunner
 import (
 	"context"
 	"fmt"
+	"log/slog"
 
-	log "github.com/hashicorp/go-hclog"
 	multierror "github.com/hashicorp/go-multierror"
 	"github.com/infrashift/openronin/client/allocrunner/interfaces"
 	"github.com/infrashift/openronin/client/config"
 	"github.com/infrashift/openronin/client/taskenv"
+	"github.com/infrashift/openronin/helper/logging"
 	"github.com/infrashift/openronin/nomad/structs"
 )
 
 // validateHook validates the task is able to be run.
 type validateHook struct {
 	config *config.Config
-	logger log.Logger
+	logger *slog.Logger
 }
 
-func newValidateHook(config *config.Config, logger log.Logger) *validateHook {
+func newValidateHook(clientConfig *config.Config, logger *slog.Logger) *validateHook {
 	h := &validateHook{
-		config: config,
+		config: clientConfig,
 	}
-	h.logger = logger.Named(h.Name())
+	h.logger = logging.Named(logger, h.Name())
 	return h
 }
 

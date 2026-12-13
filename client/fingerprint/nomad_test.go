@@ -16,7 +16,7 @@ import (
 func TestNomadFingerprint(t *testing.T) {
 	ci.Parallel(t)
 
-	f := NewNomadFingerprint(testlog.HCLogger(t))
+	f := NewNomadFingerprint(testlog.Logger(t))
 
 	v := "foo"
 	r := "123"

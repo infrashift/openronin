@@ -5,11 +5,11 @@ package fingerprint
 
 import (
 	"fmt"
+	"log/slog"
 	"os"
 	"strings"
 
 	"github.com/containernetworking/cni/libcni"
-	"github.com/hashicorp/go-hclog"
 	"github.com/infrashift/openronin/nomad/structs"
 )
 
@@ -17,10 +17,12 @@ import (
 // Nomad client.
 type CNIFingerprint struct {
 	StaticFingerprinter
-	logger hclog.Logger
+	logger *slog.Logger
 }
 
-func NewCNIFingerprint(logger hclog.Logger) Fingerprint {
+// NewCNIFingerprint returns the fingerprint of the CNI network
+// configurations.
+func NewCNIFingerprint(logger *slog.Logger) Fingerprint {
 	return &CNIFingerprint{logger: logger}
 }
 

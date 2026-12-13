@@ -6,9 +6,10 @@ package allocrunner
 import (
 	"context"
 	"fmt"
+	"log/slog"
 
-	hclog "github.com/hashicorp/go-hclog"
 	"github.com/infrashift/openronin/client/taskenv"
+	"github.com/infrashift/openronin/helper/logging"
 	"github.com/infrashift/openronin/nomad/structs"
 	"github.com/infrashift/openronin/plugins/drivers"
 	"github.com/miekg/dns"
@@ -64,10 +65,10 @@ type networkHook struct {
 	// taskEnv is used to perform interpolation within the network blocks.
 	taskEnv *taskenv.TaskEnv
 
-	logger hclog.Logger
+	logger *slog.Logger
 }
 
-func newNetworkHook(logger hclog.Logger,
+func newNetworkHook(logger *slog.Logger,
 	ns networkIsolationSetter,
 	alloc *structs.Allocation,
 	netManager drivers.DriverNetworkManager,
@@ -97,7 +98,7 @@ func (h *networkHook) Prerun() error {
 	}
 
 	if h.manager == nil || h.networkConfigurator == nil {
-		h.logger.Trace("shared network namespaces are not supported on this platform, skipping network hook")
+		logging.Trace(h.logger, "shared network namespaces are not supported on this platform, skipping network hook")
 		return nil
 	}
 

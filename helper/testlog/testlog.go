@@ -14,7 +14,6 @@ import (
 	"log/slog"
 	"os"
 
-	hclog "github.com/hashicorp/go-hclog"
 	"github.com/infrashift/openronin/helper/assert"
 	"github.com/infrashift/openronin/helper/logging"
 )
@@ -46,67 +45,64 @@ func WithPrefix(t LogPrinter, prefix string) *log.Logger {
 	return New(t, prefix, log.Lmicroseconds)
 }
 
-// Logger returns a new test logger with the Lmicroseconds flag set and no prefix.
-//
-// Note: only use this where HCLogger cannot be used (i.e. RPC yamux configuration).
-func Logger(t LogPrinter) *log.Logger {
+// StdLogger returns a new log.Logger with the Lmicroseconds flag set and no
+// prefix. Use it only where a library needs a log.Logger, for example yamux.
+func StdLogger(t LogPrinter) *log.Logger {
 	return WithPrefix(t, "")
 }
 
-// HCLogger returns a new test hc-logger.
-//
-// Default log level is TRACE. Set RONIN_TEST_LOG_LEVEL for custom log level.
-func HCLogger(t LogPrinter) hclog.Logger {
-	logger, _ := HCLoggerNode(t, -1)
-	return logger
-}
-
-// HCLoggerTestLevel returns the level in which hc log should emit logs.
-//
-// Default log level is TRACE. Set RONIN_TEST_LOG_LEVEL for custom log level.
-func HCLoggerTestLevel() hclog.Level {
-	level := hclog.Trace
-	envLogLevel := os.Getenv("RONIN_TEST_LOG_LEVEL")
-	if envLogLevel != "" {
-		level = hclog.LevelFromString(envLogLevel)
+// LevelName returns the name of the level of the test loggers: the value of
+// RONIN_TEST_LOG_LEVEL, or "trace".
+func LevelName() string {
+	if name := os.Getenv("RONIN_TEST_LOG_LEVEL"); name != "" {
+		return name
 	}
-	return level
+	return "trace"
 }
 
-// HCLoggerNode returns a new hc-logger, but with a prefix indicating the node number
-// on each log line. Useful for TestServer in tests with more than one server.
+// level returns the level of the test loggers. A name that is not a level
+// gives the trace level.
+func level() slog.Level {
+	parsed, err := logging.ParseLevel(LevelName())
+	if err != nil {
+		return logging.LevelTrace
+	}
+	return parsed
+}
+
+// Logger returns a new test logger with no name.
 //
 // Default log level is TRACE. Set RONIN_TEST_LOG_LEVEL for custom log level.
-func HCLoggerNode(t LogPrinter, node int32) (hclog.Logger, io.Writer) {
-	logger, sinks, output := HCLoggerNodeSinks(t, node)
+func Logger(_ LogPrinter) *slog.Logger {
+	handler, sinks := newHandler(os.Stderr)
 	assert.That(sinks != nil, "testlog: the logger has sinks")
-	return logger, output
+	return logging.New(handler, "")
 }
 
-// HCLoggerSinks returns a new hc-logger and its log sinks. A test that
+// LoggerSinks returns a new test logger and its log sinks. A test that
 // streams logs with the monitor gives the sinks to the agent.
-//
-// Default log level is TRACE. Set RONIN_TEST_LOG_LEVEL for custom log level.
-func HCLoggerSinks(t LogPrinter) (hclog.Logger, *logging.Sinks) {
-	logger, sinks, output := HCLoggerNodeSinks(t, -1)
-	assert.That(output != nil, "testlog: the logger has an output")
-	return logger, sinks
+func LoggerSinks(_ LogPrinter) (*slog.Logger, *logging.Sinks) {
+	handler, sinks := newHandler(os.Stderr)
+	return logging.New(handler, ""), sinks
 }
 
-// HCLoggerNodeSinks returns a new hc-logger, its log sinks and its output.
-// A node of -1 adds no prefix.
-//
-// Default log level is TRACE. Set RONIN_TEST_LOG_LEVEL for custom log level.
-func HCLoggerNodeSinks(t LogPrinter, node int32) (hclog.Logger, *logging.Sinks, io.Writer) {
+// LoggerNodeSinks returns a new test logger, its log sinks and its output.
+// Each line starts with the node number. A node of -1 adds no prefix.
+func LoggerNodeSinks(_ LogPrinter, node int32) (*slog.Logger, *logging.Sinks, io.Writer) {
 	var output io.Writer = os.Stderr
 	if node > -1 {
-		output = NewPrefixWriter(t, fmt.Sprintf("node-%03d ", node))
+		output = &prefixStderr{[]byte(fmt.Sprintf("node-%03d ", node))}
 	}
-	level := &slog.LevelVar{}
-	level.Set(logging.FromHCLog(HCLoggerTestLevel()))
+	handler, sinks := newHandler(output)
+	return logging.New(handler, ""), sinks, output
+}
+
+// newHandler returns the handler of a test logger that writes to output, and
+// its sinks.
+func newHandler(output io.Writer) (slog.Handler, *logging.Sinks) {
 	sinks := logging.NewSinks()
-	handler := slog.NewMultiHandler(logging.NewHandler(output, false, level), sinks)
-	return logging.NewHCLog(handler, level, ""), sinks, output
+	handler := slog.NewMultiHandler(logging.NewHandler(output, false, level()), sinks)
+	return handler, sinks
 }
 
 type prefixStderr struct {

@@ -6,6 +6,7 @@ package fingerprint
 import (
 	"fmt"
 	"io"
+	"log/slog"
 	"net/http"
 	"net/url"
 	"os"
@@ -13,8 +14,8 @@ import (
 	"time"
 
 	cleanhttp "github.com/hashicorp/go-cleanhttp"
-	log "github.com/hashicorp/go-hclog"
 
+	"github.com/infrashift/openronin/helper/logging"
 	"github.com/infrashift/openronin/helper/useragent"
 	"github.com/infrashift/openronin/nomad/structs"
 )
@@ -38,12 +39,12 @@ type DigitalOceanMetadataPair struct {
 type EnvDigitalOceanFingerprint struct {
 	StaticFingerprinter
 	client      *http.Client
-	logger      log.Logger
+	logger      *slog.Logger
 	metadataURL string
 }
 
 // NewEnvDigitalOceanFingerprint is used to create a fingerprint from DigitalOcean metadata
-func NewEnvDigitalOceanFingerprint(logger log.Logger) Fingerprint {
+func NewEnvDigitalOceanFingerprint(logger *slog.Logger) Fingerprint {
 	// Read the internal metadata URL from the environment, allowing test files to
 	// provide their own
 	metadataURL := os.Getenv("DO_ENV_URL")
@@ -59,7 +60,7 @@ func NewEnvDigitalOceanFingerprint(logger log.Logger) Fingerprint {
 
 	return &EnvDigitalOceanFingerprint{
 		client:      client,
-		logger:      logger.Named("env_digitalocean"),
+		logger:      logging.Named(logger, "env_digitalocean"),
 		metadataURL: metadataURL,
 	}
 }

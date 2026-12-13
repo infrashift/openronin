@@ -6,14 +6,16 @@ package cgutil
 import (
 	"errors"
 	"fmt"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"strconv"
 	"time"
 
-	"github.com/hashicorp/go-hclog"
 	"github.com/opencontainers/cgroups"
 	"github.com/opencontainers/cgroups/fs"
+
+	"github.com/infrashift/openronin/helper/logging"
 )
 
 // freezer is the name of the cgroup subsystem used for stopping / starting
@@ -33,15 +35,15 @@ type GroupKiller interface {
 }
 
 // NewGroupKiller creates a GroupKiller with executor PID pid.
-func NewGroupKiller(logger hclog.Logger, pid int) GroupKiller {
+func NewGroupKiller(logger *slog.Logger, pid int) GroupKiller {
 	return &killer{
-		logger: logger.Named("group_killer"),
+		logger: logging.Named(logger, "group_killer"),
 		pid:    pid,
 	}
 }
 
 type killer struct {
-	logger hclog.Logger
+	logger *slog.Logger
 	pid    int
 }
 
@@ -62,7 +64,7 @@ func (d *killer) v1(cgroup *cgroups.Cgroup) error {
 	// the actual path to our tasks freezer cgroup
 	path := cgroup.Path
 
-	d.logger.Trace("killing processes", "cgroup_path", path, "cgroup_version", "v1", "executor_pid", d.pid)
+	logging.Trace(d.logger, "killing processes", "cgroup_path", path, "cgroup_version", "v1", "executor_pid", d.pid)
 
 	// move executor PID into the init freezer cgroup so we can kill the task
 	// pids without killing the executor (which is the process running this code,
@@ -160,7 +162,7 @@ func (d *killer) kill(cgroup string, freeze func(), thaw func()) error {
 	// freeze the cgroup stopping further forking
 	freeze()
 
-	d.logger.Trace("search for pids in", "cgroup", cgroup)
+	logging.Trace(d.logger, "search for pids in", "cgroup", cgroup)
 
 	// find all the pids we intend to kill
 	pids, err := cgroups.GetPids(cgroup)
@@ -171,7 +173,7 @@ func (d *killer) kill(cgroup string, freeze func(), thaw func()) error {
 		return fmt.Errorf("failed to find pids: %w", err)
 	}
 
-	d.logger.Trace("send sigkill to frozen processes", "cgroup", cgroup, "pids", pids)
+	logging.Trace(d.logger, "send sigkill to frozen processes", "cgroup", cgroup, "pids", pids)
 
 	var processes []*os.Process
 
@@ -179,12 +181,12 @@ func (d *killer) kill(cgroup string, freeze func(), thaw func()) error {
 	for _, pid := range pids {
 		p, findErr := os.FindProcess(pid)
 		if findErr != nil {
-			d.logger.Trace("failed to find process of pid to kill", "pid", pid, "error", findErr)
+			logging.Trace(d.logger, "failed to find process of pid to kill", "pid", pid, "error", findErr)
 			continue
 		}
 		processes = append(processes, p)
 		if killErr := p.Kill(); killErr != nil {
-			d.logger.Trace("failed to kill process", "pid", pid, "error", killErr)
+			logging.Trace(d.logger, "failed to kill process", "pid", pid, "error", killErr)
 			continue
 		}
 	}
@@ -196,7 +198,7 @@ func (d *killer) kill(cgroup string, freeze func(), thaw func()) error {
 	for _, p := range processes {
 		// do not capture error; errors are normal here
 		pState, _ := p.Wait()
-		d.logger.Trace("return from wait on process", "pid", p.Pid, "state", pState)
+		logging.Trace(d.logger, "return from wait on process", "pid", p.Pid, "state", pState)
 	}
 
 	// cgroups are not atomic, the OS takes a moment to un-mark the cgroup as in-use;

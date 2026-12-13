@@ -4,16 +4,18 @@
 package consul
 
 import (
+	"log/slog"
 	"sync"
 
 	"github.com/hashicorp/consul/api"
-	"github.com/hashicorp/go-hclog"
+
+	"github.com/infrashift/openronin/helper/logging"
 )
 
 var _ ConfigAPI = (*MockConfigsAPI)(nil)
 
 type MockConfigsAPI struct {
-	logger hclog.Logger
+	logger *slog.Logger
 
 	lock  sync.Mutex
 	state struct {
@@ -22,9 +24,11 @@ type MockConfigsAPI struct {
 	}
 }
 
-func NewMockConfigsAPI(l hclog.Logger) *MockConfigsAPI {
+// NewMockConfigsAPI returns a Consul configuration entry API in memory for
+// tests.
+func NewMockConfigsAPI(l *slog.Logger) *MockConfigsAPI {
 	return &MockConfigsAPI{
-		logger: l.Named("mock_consul"),
+		logger: logging.Named(l, "mock_consul"),
 		state: struct {
 			error   error
 			entries map[string]api.ConfigEntry

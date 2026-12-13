@@ -4,9 +4,10 @@
 package singleton
 
 import (
+	"log/slog"
 	"sync"
 
-	log "github.com/hashicorp/go-hclog"
+	"github.com/infrashift/openronin/helper/logging"
 	"github.com/infrashift/openronin/helper/pluginutils/loader"
 	"github.com/infrashift/openronin/plugins/base"
 )
@@ -23,15 +24,15 @@ type SingletonLoader struct {
 	instanceLock sync.Mutex
 
 	// logger is the logger used by the singleton
-	logger log.Logger
+	logger *slog.Logger
 }
 
 // NewSingletonLoader wraps a plugin catalog and provides singleton behavior on
 // top by caching running instances.
-func NewSingletonLoader(logger log.Logger, catalog loader.PluginCatalog) *SingletonLoader {
+func NewSingletonLoader(logger *slog.Logger, catalog loader.PluginCatalog) *SingletonLoader {
 	return &SingletonLoader{
 		loader:    catalog,
-		logger:    logger.Named("singleton_plugin_loader"),
+		logger:    logging.Named(logger, "singleton_plugin_loader"),
 		instances: make(map[loader.PluginID]*future, 4),
 	}
 }
@@ -44,13 +45,13 @@ func (s *SingletonLoader) Catalog() map[string][]*base.PluginInfoResponse {
 // Dispense returns the plugin given its name and type. This will also
 // configure the plugin. If there is an instance of an already running plugin,
 // this is used.
-func (s *SingletonLoader) Dispense(name, pluginType string, config *base.AgentConfig, logger log.Logger) (loader.PluginInstance, error) {
+func (s *SingletonLoader) Dispense(name, pluginType string, config *base.AgentConfig, logger *slog.Logger) (loader.PluginInstance, error) {
 	return s.getPlugin(name, pluginType, logger, config)
 }
 
 // getPlugin dispenses a plugin. It uses futures so that each plugin has only
 // one instance.
-func (s *SingletonLoader) getPlugin(name, pluginType string, logger log.Logger,
+func (s *SingletonLoader) getPlugin(name, pluginType string, logger *slog.Logger,
 	nomadConfig *base.AgentConfig,
 ) (loader.PluginInstance, error) {
 
@@ -83,7 +84,7 @@ func (s *SingletonLoader) getPlugin(name, pluginType string, logger log.Logger,
 
 // dispense should be called in a go routine to not block and creates the
 // desired plugin, setting the results in the future.
-func (s *SingletonLoader) dispense(f *future, name, pluginType string, config *base.AgentConfig, logger log.Logger) {
+func (s *SingletonLoader) dispense(f *future, name, pluginType string, config *base.AgentConfig, logger *slog.Logger) {
 	i, err := s.loader.Dispense(name, pluginType, config, logger)
 	f.set(i, err)
 }

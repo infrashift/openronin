@@ -54,4 +54,12 @@ Phase 4b moves the agent code from `hclog.Logger` to `*slog.Logger`. The phase c
 - The server and the client get an `hclog.Logger` and the sinks (`LogSinks`) in place of the `hclog` intercept logger.
 - A logger writes a level when the agent output or a sink wants that level. So `IsDebug` is true while a debug stream runs, and the stream gets the debug messages that code writes only after an `IsDebug` check.
 
-Step 3 changes the packages from `hclog.Logger` to `*slog.Logger`, one at a time.
+### Step 3: done on 2026-12-13
+
+- All first-party code uses `*slog.Logger`. A script changed the 190 files in one step, because the plugin loader factory type joins the helpers, all drivers and the client. A change in parts needed a conversion at each border.
+- `logging.Named` and `logging.ResetNamed` keep the hclog names: a name handler holds the name apart from the other attributes, so `Named` makes `client.alloc_runner.task_runner`. `logging.Trace` writes at the trace level. Code that has a context calls `logger.Log(ctx, logging.LevelTrace, ...)`.
+- `logging.HCLog` gives an `hclog.Logger` for the three dependencies that need one: raft, the raft snapshot store and raft-autopilot. Its `SetLevel` has no effect; the level of the agent applies.
+- The helper programs write slog JSON lines to stderr. The agent reads each line and writes the message again with its level and attributes (`logging.WriteJSONLine`).
+- `go vet` checks the key and value pairs of slog calls. It found eight calls from Nomad 1.6.1 that have a value with no key, for example a printf verb in the message. They are in the bug register.
+- The ratchet made the changed code obey the gates. Three long functions became smaller functions: `evaluatePlanPlacements`, `proxyConn` and `snapshot.New`. Event loops, factory types and the driver registrations got `semscope: allow` comments with a reason.
+- `go-hclog` stays in `go.mod` for raft and raft-autopilot.

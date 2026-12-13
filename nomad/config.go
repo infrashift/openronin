@@ -5,13 +5,12 @@ package nomad
 
 import (
 	"io"
+	"log/slog"
 	"net"
 	"os"
 	"runtime"
 	"slices"
 	"time"
-
-	log "github.com/hashicorp/go-hclog"
 
 	"github.com/hashicorp/memberlist"
 	"github.com/hashicorp/raft"
@@ -78,7 +77,7 @@ type Config struct {
 	LogOutput io.Writer
 
 	// Logger is the logger used by the server.
-	Logger log.Logger
+	Logger *slog.Logger
 
 	// LogSinks are the log sinks of the agent. The monitor endpoint adds a
 	// sink to them for each stream. It can be nil.
@@ -403,7 +402,7 @@ func (c *Config) Copy() *Config {
 
 	// Can't deep copy interfaces
 	// LogOutput io.Writer
-	// Logger log.Logger
+	// Logger *slog.Logger
 	// PluginLoader loader.PluginCatalog
 	// PluginSingletonLoader loader.PluginCatalog
 

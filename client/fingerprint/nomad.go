@@ -4,18 +4,20 @@
 package fingerprint
 
 import (
-	log "github.com/hashicorp/go-hclog"
+	"log/slog"
+
+	"github.com/infrashift/openronin/helper/logging"
 )
 
 // NomadFingerprint is used to fingerprint the Nomad version
 type NomadFingerprint struct {
 	StaticFingerprinter
-	logger log.Logger
+	logger *slog.Logger
 }
 
 // NewNomadFingerprint is used to create a Nomad fingerprint
-func NewNomadFingerprint(logger log.Logger) Fingerprint {
-	f := &NomadFingerprint{logger: logger.Named("ronin")}
+func NewNomadFingerprint(logger *slog.Logger) Fingerprint {
+	f := &NomadFingerprint{logger: logging.Named(logger, "ronin")}
 	return f
 }
 

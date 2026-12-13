@@ -790,7 +790,7 @@ func TestAgent_Client_TelemetryConfiguration(t *testing.T) {
 // API health check depending on configuration.
 func TestAgent_HTTPCheck(t *testing.T) {
 	ci.Parallel(t)
-	logger := testlog.HCLogger(t)
+	logger := testlog.Logger(t)
 	agent := func() *Agent {
 		return &Agent{
 			logger: logger,
@@ -871,7 +871,7 @@ func TestAgent_HTTPCheckPath(t *testing.T) {
 	// Agent.agentHTTPCheck only needs a config and logger
 	a := &Agent{
 		config: DevConfig(nil),
-		logger: testlog.HCLogger(t),
+		logger: testlog.Logger(t),
 	}
 	if err := a.config.normalizeAddrs(); err != nil {
 		t.Fatalf("error normalizing config: %v", err)
@@ -1116,7 +1116,7 @@ func TestServer_Reload_TLS_WithNilConfiguration(t *testing.T) {
 	ci.Parallel(t)
 	assert := assert.New(t)
 
-	logger := testlog.HCLogger(t)
+	logger := testlog.Logger(t)
 
 	agent := &Agent{
 		logger: logger,
@@ -1138,7 +1138,7 @@ func TestServer_Reload_TLS_UpgradeToTLS(t *testing.T) {
 		fookey  = "../../helper/tlsutil/testdata/regionFoo-client-ronin-key.pem"
 	)
 
-	logger := testlog.HCLogger(t)
+	logger := testlog.Logger(t)
 
 	agentConfig := &Config{
 		TLSConfig: &config.TLSConfig{},
@@ -1179,7 +1179,7 @@ func TestServer_Reload_TLS_DowngradeFromTLS(t *testing.T) {
 		fookey  = "../../helper/tlsutil/testdata/regionFoo-client-ronin-key.pem"
 	)
 
-	logger := testlog.HCLogger(t)
+	logger := testlog.Logger(t)
 
 	agentConfig := &Config{
 		TLSConfig: &config.TLSConfig{
@@ -1433,7 +1433,7 @@ func TestServer_ShouldReload_ReturnTrueForFileChanges(t *testing.T) {
 		key    = "../../helper/tlsutil/testdata/regionFoo-client-ronin-key.pem"
 	)
 
-	logger := testlog.HCLogger(t)
+	logger := testlog.Logger(t)
 
 	agentConfig := &Config{
 		TLSConfig: &config.TLSConfig{

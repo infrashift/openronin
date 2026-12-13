@@ -5,17 +5,18 @@ package consul
 
 import (
 	"context"
+	"log/slog"
 	"strings"
 	"time"
 
-	log "github.com/hashicorp/go-hclog"
 	version "github.com/hashicorp/go-version"
 	"github.com/infrashift/openronin/helper"
+	"github.com/infrashift/openronin/helper/logging"
 )
 
 // checkConsulTLSSkipVerify logs if Consul does not support TLSSkipVerify on
 // checks and is intended to be run in a goroutine.
-func checkConsulTLSSkipVerify(ctx context.Context, logger log.Logger, client AgentAPI, done chan struct{}) {
+func checkConsulTLSSkipVerify(ctx context.Context, logger *slog.Logger, client AgentAPI, done chan struct{}) {
 	const (
 		baseline = time.Second
 		limit    = 20 * time.Second
@@ -28,11 +29,12 @@ func checkConsulTLSSkipVerify(ctx context.Context, logger log.Logger, client Age
 	timer, stop := helper.NewSafeTimer(limit)
 	defer stop()
 
+	// semscope: allow(NASA-P10-02) The loop ends when Consul answers or ctx ends.
 	for {
 		self, err := client.Self()
 		if err == nil {
 			if supportsTLSSkipVerify(self) {
-				logger.Trace("Consul supports TLSSkipVerify")
+				logger.Log(ctx, logging.LevelTrace, "Consul supports TLSSkipVerify")
 			} else {
 				logger.Warn("Consul does NOT support TLSSkipVerify; please upgrade Consul",
 					"min_version", consulTLSSkipVerifyMinVersion)

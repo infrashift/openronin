@@ -8,13 +8,14 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"strings"
 	"sync"
 	"time"
 
-	log "github.com/hashicorp/go-hclog"
 	memdb "github.com/hashicorp/go-memdb"
 	metrics "github.com/hashicorp/go-metrics"
+	"github.com/infrashift/openronin/helper/logging"
 	"github.com/infrashift/openronin/helper/uuid"
 	"github.com/infrashift/openronin/nomad/state"
 	"github.com/infrashift/openronin/nomad/structs"
@@ -88,7 +89,7 @@ const (
 // of the scheduler with the plumbing required to make it all work.
 type Worker struct {
 	srv    *Server
-	logger log.Logger
+	logger *slog.Logger
 	start  time.Time
 	id     string
 
@@ -135,7 +136,7 @@ func newWorker(ctx context.Context, srv *Server, args SchedulerWorkerPoolArgs) *
 	}
 	copy(w.enabledSchedulers, args.EnabledSchedulers)
 
-	w.logger = srv.logger.ResetNamed("worker").With("worker_id", w.id)
+	w.logger = logging.ResetNamed(srv.logger, "worker").With("worker_id", w.id)
 	w.pauseCond = sync.NewCond(&w.pauseLock)
 	w.ctx, w.cancelFn = context.WithCancel(ctx)
 
@@ -237,7 +238,7 @@ func (w *Worker) setWorkerStatusLocked(newStatus WorkerStatus) {
 	if newStatus == w.status {
 		return
 	}
-	w.logger.Trace("changed worker status", "from", w.status, "to", newStatus)
+	logging.Trace(w.logger, "changed worker status", "from", w.status, "to", newStatus)
 	w.status = newStatus
 }
 
@@ -260,7 +261,7 @@ func (w *Worker) setWorkloadStatusLocked(newStatus SchedulerWorkerStatus) {
 	if newStatus == w.workloadStatus {
 		return
 	}
-	w.logger.Trace("changed workload status", "from", w.workloadStatus, "to", newStatus)
+	logging.Trace(w.logger, "changed workload status", "from", w.workloadStatus, "to", newStatus)
 	w.workloadStatus = newStatus
 }
 
@@ -330,7 +331,7 @@ func (w *Worker) maybeWait() {
 	w.status = WorkerPaused
 	originalWorkloadStatus := w.workloadStatus
 	w.workloadStatus = WorkloadPaused
-	w.logger.Trace("changed workload status", "from", originalWorkloadStatus, "to", w.workloadStatus)
+	logging.Trace(w.logger, "changed workload status", "from", originalWorkloadStatus, "to", w.workloadStatus)
 
 	w.statusLock.Unlock()
 
@@ -340,12 +341,12 @@ func (w *Worker) maybeWait() {
 
 	w.statusLock.Lock()
 
-	w.logger.Trace("changed workload status", "from", w.workloadStatus, "to", originalWorkloadStatus)
+	logging.Trace(w.logger, "changed workload status", "from", w.workloadStatus, "to", originalWorkloadStatus)
 	w.workloadStatus = originalWorkloadStatus
 
 	// only reset the worker status if the worker is not resuming to stop the paused workload.
 	if w.status != WorkerStopping {
-		w.logger.Trace("changed worker status", "from", w.status, "to", WorkerStarted)
+		logging.Trace(w.logger, "changed worker status", "from", w.status, "to", WorkerStarted)
 		w.status = WorkerStarted
 	}
 	w.statusLock.Unlock()
@@ -358,7 +359,7 @@ func (w *Worker) shutdown() {
 	w.pauseFlag = false
 	w.pauseLock.Unlock()
 
-	w.logger.Trace("shutdown request received")
+	logging.Trace(w.logger, "shutdown request received")
 	w.cancelFn()
 	if wasPaused {
 		w.pauseCond.Broadcast()
@@ -392,6 +393,7 @@ func (w *Worker) run(raftSyncLimit time.Duration) {
 	}()
 	w.setStatuses(WorkerStarted, WorkloadRunning)
 	w.logger.Debug("running")
+	// semscope: allow(NASA-P10-02) The loop ends when the worker or the server shuts down.
 	for {
 		// Check to see if the context has been cancelled. Server shutdown and Shutdown()
 		// should do this.
@@ -409,7 +411,7 @@ func (w *Worker) run(raftSyncLimit time.Duration) {
 		// check the server whether to allow this eval to be processed.
 		if w.srv.IsShutdown() {
 			w.logger.Warn("nacking eval because the server is shutting down",
-				"eval", log.Fmt("%#v", eval))
+				"eval", fmt.Sprintf("%#v", eval))
 			w.sendNack(eval, token)
 			return
 		}
@@ -724,13 +726,13 @@ func (w *Worker) UpdateEval(eval *structs.Evaluation) error {
 SUBMIT:
 	// Make the RPC call
 	if err := w.srv.RPC("Eval.Update", &req, &resp); err != nil {
-		w.logger.Error("failed to update evaluation", "eval", log.Fmt("%#v", eval), "error", err)
+		w.logger.Error("failed to update evaluation", "eval", fmt.Sprintf("%#v", eval), "error", err)
 		if w.shouldResubmit(err) && !w.backoffErr(backoffBaselineSlow, backoffLimitSlow) {
 			goto SUBMIT
 		}
 		return err
 	} else {
-		w.logger.Debug("updated evaluation", "eval", log.Fmt("%#v", eval))
+		w.logger.Debug("updated evaluation", "eval", fmt.Sprintf("%#v", eval))
 		w.backoffReset()
 	}
 	return nil
@@ -766,13 +768,13 @@ func (w *Worker) CreateEval(eval *structs.Evaluation) error {
 SUBMIT:
 	// Make the RPC call
 	if err := w.srv.RPC("Eval.Create", &req, &resp); err != nil {
-		w.logger.Error("failed to create evaluation", "eval", log.Fmt("%#v", eval), "error", err)
+		w.logger.Error("failed to create evaluation", "eval", fmt.Sprintf("%#v", eval), "error", err)
 		if w.shouldResubmit(err) && !w.backoffErr(backoffBaselineSlow, backoffLimitSlow) {
 			goto SUBMIT
 		}
 		return err
 	} else {
-		w.logger.Debug("created evaluation", "eval", log.Fmt("%#v", eval))
+		w.logger.Debug("created evaluation", "eval", fmt.Sprintf("%#v", eval))
 		w.backoffReset()
 	}
 	return nil
@@ -829,13 +831,13 @@ func (w *Worker) ReblockEval(eval *structs.Evaluation) error {
 SUBMIT:
 	// Make the RPC call
 	if err := w.srv.RPC("Eval.Reblock", &req, &resp); err != nil {
-		w.logger.Error("failed to reblock evaluation", "eval", log.Fmt("%#v", eval), "error", err)
+		w.logger.Error("failed to reblock evaluation", "eval", fmt.Sprintf("%#v", eval), "error", err)
 		if w.shouldResubmit(err) && !w.backoffErr(backoffBaselineSlow, backoffLimitSlow) {
 			goto SUBMIT
 		}
 		return err
 	} else {
-		w.logger.Debug("reblocked evaluation", "eval", log.Fmt("%#v", eval))
+		w.logger.Debug("reblocked evaluation", "eval", fmt.Sprintf("%#v", eval))
 		w.backoffReset()
 	}
 	return nil

@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net"
 	"net/http"
 	"net/http/pprof"
@@ -21,7 +22,6 @@ import (
 	"github.com/gorilla/handlers"
 	"github.com/gorilla/websocket"
 	"github.com/hashicorp/go-connlimit"
-	log "github.com/hashicorp/go-hclog"
 	"github.com/hashicorp/go-metrics"
 	"github.com/hashicorp/go-msgpack/codec"
 	multierror "github.com/hashicorp/go-multierror"
@@ -31,6 +31,7 @@ import (
 	"github.com/infrashift/openronin/acl"
 	"github.com/infrashift/openronin/client"
 	"github.com/infrashift/openronin/command/agent/event"
+	"github.com/infrashift/openronin/helper/logging"
 	"github.com/infrashift/openronin/helper/noxssrw"
 	"github.com/infrashift/openronin/helper/tlsutil"
 	"github.com/infrashift/openronin/nomad"
@@ -89,7 +90,7 @@ type HTTPServer struct {
 	mux        *http.ServeMux
 	listener   net.Listener
 	listenerCh chan struct{}
-	logger     log.Logger
+	logger     *slog.Logger
 	Addr       string
 
 	wsUpgrader *websocket.Upgrader
@@ -233,7 +234,8 @@ func NewHTTPServers(agent *Agent, config *Config) ([]*HTTPServer, error) {
 //
 // If limit > 0, a per-address connection limit will be enabled regardless of
 // TLS. If connLimit == 0 there is no connection limit.
-func makeConnState(isTLS bool, handshakeTimeout time.Duration, connLimit int, logger log.Logger) func(conn net.Conn, state http.ConnState) {
+// semscope: allow(NASA-P10-09) http.Server.ConnState needs a callback.
+func makeConnState(isTLS bool, handshakeTimeout time.Duration, connLimit int, logger *slog.Logger) func(conn net.Conn, state http.ConnState) {
 	connLimiter := connLimiter(connLimit, logger)
 	if !isTLS || handshakeTimeout == 0 {
 		if connLimit > 0 {
@@ -287,7 +289,8 @@ func makeConnState(isTLS bool, handshakeTimeout time.Duration, connLimit int, lo
 // connLimiter returns a connection-limiter function with a rate-limited 429-response error handler.
 // The rate-limit prevents the TLS handshake necessary to write the HTTP response
 // from consuming too many server resources.
-func connLimiter(connLimit int, logger log.Logger) func(conn net.Conn, state http.ConnState) {
+// semscope: allow(NASA-P10-09) http.Server.ConnState needs a callback.
+func connLimiter(connLimit int, logger *slog.Logger) func(conn net.Conn, state http.ConnState) {
 	// Global rate-limit of 10 responses per second with a 100-response burst.
 	limiter := rate.NewLimiter(10, 100)
 
@@ -1121,6 +1124,6 @@ func (a *authMiddleware) ServeHTTP(resp http.ResponseWriter, req *http.Request) 
 		return
 	}
 
-	a.srv.logger.Trace("Authenticated request", "id", reply.Identity, "method", req.Method, "url", req.URL)
+	a.srv.logger.Log(req.Context(), logging.LevelTrace, "Authenticated request", "id", reply.Identity, "method", req.Method, "url", req.URL)
 	a.wrapped.ServeHTTP(resp, req)
 }

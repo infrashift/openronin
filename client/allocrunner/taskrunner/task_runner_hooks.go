@@ -14,6 +14,7 @@ import (
 	multierror "github.com/hashicorp/go-multierror"
 	"github.com/infrashift/openronin/client/allocrunner/interfaces"
 	"github.com/infrashift/openronin/client/allocrunner/taskrunner/state"
+	"github.com/infrashift/openronin/helper/logging"
 	"github.com/infrashift/openronin/nomad/structs"
 	"github.com/infrashift/openronin/plugins/drivers"
 )
@@ -51,7 +52,7 @@ func (h *hookResources) getMounts() []*drivers.MountConfig {
 
 // initHooks initializes the tasks hooks.
 func (tr *TaskRunner) initHooks() {
-	hookLogger := tr.logger.Named("task_hook")
+	hookLogger := logging.Named(tr.logger, "task_hook")
 	task := tr.Task()
 
 	tr.logmonHookConfig = newLogMonHookConfig(task.Name, task.LogConfig, tr.taskDir.LogDir)
@@ -189,16 +190,16 @@ func (tr *TaskRunner) prestart() error {
 	// Determine if the allocation is terminal and we should avoid running
 	// prestart hooks.
 	if tr.shouldShutdown() {
-		tr.logger.Trace("skipping prestart hooks since allocation is terminal")
+		logging.Trace(tr.logger, "skipping prestart hooks since allocation is terminal")
 		return errPrestartSkipped
 	}
 
-	if tr.logger.IsTrace() {
+	if logging.IsTrace(tr.logger) {
 		start := time.Now()
-		tr.logger.Trace("running prestart hooks", "start", start)
+		logging.Trace(tr.logger, "running prestart hooks", "start", start)
 		defer func() {
 			end := time.Now()
-			tr.logger.Trace("finished prestart hooks", "end", end, "duration", end.Sub(start))
+			logging.Trace(tr.logger, "finished prestart hooks", "end", end, "duration", end.Sub(start))
 		}()
 	}
 
@@ -229,7 +230,7 @@ func (tr *TaskRunner) prestart() error {
 		origHookState := tr.hookState(name)
 		if origHookState != nil {
 			if origHookState.PrestartDone {
-				tr.logger.Trace("skipping done prestart hook", "name", pre.Name())
+				logging.Trace(tr.logger, "skipping done prestart hook", "name", pre.Name())
 
 				// Always set env vars from hooks
 				if name == HookNameDevices {
@@ -250,9 +251,9 @@ func (tr *TaskRunner) prestart() error {
 
 		// Time the prestart hook
 		var start time.Time
-		if tr.logger.IsTrace() {
+		if logging.IsTrace(tr.logger) {
 			start = time.Now()
-			tr.logger.Trace("running prestart hook", "name", name, "start", start)
+			logging.Trace(tr.logger, "running prestart hook", "name", name, "start", start)
 		}
 
 		// Run the prestart hook
@@ -297,9 +298,9 @@ func (tr *TaskRunner) prestart() error {
 			tr.hookResources.setMounts(resp.Mounts)
 		}
 
-		if tr.logger.IsTrace() {
+		if logging.IsTrace(tr.logger) {
 			end := time.Now()
-			tr.logger.Trace("finished prestart hook", "name", name, "end", end, "duration", end.Sub(start))
+			logging.Trace(tr.logger, "finished prestart hook", "name", name, "end", end, "duration", end.Sub(start))
 		}
 	}
 
@@ -308,12 +309,12 @@ func (tr *TaskRunner) prestart() error {
 
 // poststart is used to run the runners poststart hooks.
 func (tr *TaskRunner) poststart() error {
-	if tr.logger.IsTrace() {
+	if logging.IsTrace(tr.logger) {
 		start := time.Now()
-		tr.logger.Trace("running poststart hooks", "start", start)
+		logging.Trace(tr.logger, "running poststart hooks", "start", start)
 		defer func() {
 			end := time.Now()
-			tr.logger.Trace("finished poststart hooks", "end", end, "duration", end.Sub(start))
+			logging.Trace(tr.logger, "finished poststart hooks", "end", end, "duration", end.Sub(start))
 		}()
 	}
 
@@ -333,9 +334,9 @@ func (tr *TaskRunner) poststart() error {
 
 		name := post.Name()
 		var start time.Time
-		if tr.logger.IsTrace() {
+		if logging.IsTrace(tr.logger) {
 			start = time.Now()
-			tr.logger.Trace("running poststart hook", "name", name, "start", start)
+			logging.Trace(tr.logger, "running poststart hook", "name", name, "start", start)
 		}
 
 		req := interfaces.TaskPoststartRequest{
@@ -352,9 +353,9 @@ func (tr *TaskRunner) poststart() error {
 
 		// No need to persist as PoststartResponse is currently empty
 
-		if tr.logger.IsTrace() {
+		if logging.IsTrace(tr.logger) {
 			end := time.Now()
-			tr.logger.Trace("finished poststart hooks", "name", name, "end", end, "duration", end.Sub(start))
+			logging.Trace(tr.logger, "finished poststart hooks", "name", name, "end", end, "duration", end.Sub(start))
 		}
 	}
 
@@ -363,12 +364,12 @@ func (tr *TaskRunner) poststart() error {
 
 // exited is used to run the exited hooks before a task is stopped.
 func (tr *TaskRunner) exited() error {
-	if tr.logger.IsTrace() {
+	if logging.IsTrace(tr.logger) {
 		start := time.Now()
-		tr.logger.Trace("running exited hooks", "start", start)
+		logging.Trace(tr.logger, "running exited hooks", "start", start)
 		defer func() {
 			end := time.Now()
-			tr.logger.Trace("finished exited hooks", "end", end, "duration", end.Sub(start))
+			logging.Trace(tr.logger, "finished exited hooks", "end", end, "duration", end.Sub(start))
 		}()
 	}
 
@@ -381,9 +382,9 @@ func (tr *TaskRunner) exited() error {
 
 		name := post.Name()
 		var start time.Time
-		if tr.logger.IsTrace() {
+		if logging.IsTrace(tr.logger) {
 			start = time.Now()
-			tr.logger.Trace("running exited hook", "name", name, "start", start)
+			logging.Trace(tr.logger, "running exited hook", "name", name, "start", start)
 		}
 
 		req := interfaces.TaskExitedRequest{}
@@ -395,9 +396,9 @@ func (tr *TaskRunner) exited() error {
 
 		// No need to persist as TaskExitedResponse is currently empty
 
-		if tr.logger.IsTrace() {
+		if logging.IsTrace(tr.logger) {
 			end := time.Now()
-			tr.logger.Trace("finished exited hooks", "name", name, "end", end, "duration", end.Sub(start))
+			logging.Trace(tr.logger, "finished exited hooks", "name", name, "end", end, "duration", end.Sub(start))
 		}
 	}
 
@@ -407,12 +408,12 @@ func (tr *TaskRunner) exited() error {
 
 // stop is used to run the stop hooks.
 func (tr *TaskRunner) stop() error {
-	if tr.logger.IsTrace() {
+	if logging.IsTrace(tr.logger) {
 		start := time.Now()
-		tr.logger.Trace("running stop hooks", "start", start)
+		logging.Trace(tr.logger, "running stop hooks", "start", start)
 		defer func() {
 			end := time.Now()
-			tr.logger.Trace("finished stop hooks", "end", end, "duration", end.Sub(start))
+			logging.Trace(tr.logger, "finished stop hooks", "end", end, "duration", end.Sub(start))
 		}()
 	}
 
@@ -425,9 +426,9 @@ func (tr *TaskRunner) stop() error {
 
 		name := post.Name()
 		var start time.Time
-		if tr.logger.IsTrace() {
+		if logging.IsTrace(tr.logger) {
 			start = time.Now()
-			tr.logger.Trace("running stop hook", "name", name, "start", start)
+			logging.Trace(tr.logger, "running stop hook", "name", name, "start", start)
 		}
 
 		req := interfaces.TaskStopRequest{
@@ -449,9 +450,9 @@ func (tr *TaskRunner) stop() error {
 		// Stop hooks cannot alter state and must be idempotent, so
 		// unlike prestart there's no state to persist here.
 
-		if tr.logger.IsTrace() {
+		if logging.IsTrace(tr.logger) {
 			end := time.Now()
-			tr.logger.Trace("finished stop hook", "name", name, "end", end, "duration", end.Sub(start))
+			logging.Trace(tr.logger, "finished stop hook", "name", name, "end", end, "duration", end.Sub(start))
 		}
 	}
 
@@ -462,12 +463,12 @@ func (tr *TaskRunner) stop() error {
 // Run(). To trigger an update, update state on the TaskRunner and call
 // triggerUpdateHooks.
 func (tr *TaskRunner) updateHooks() {
-	if tr.logger.IsTrace() {
+	if logging.IsTrace(tr.logger) {
 		start := time.Now()
-		tr.logger.Trace("running update hooks", "start", start)
+		logging.Trace(tr.logger, "running update hooks", "start", start)
 		defer func() {
 			end := time.Now()
-			tr.logger.Trace("finished update hooks", "end", end, "duration", end.Sub(start))
+			logging.Trace(tr.logger, "finished update hooks", "end", end, "duration", end.Sub(start))
 		}()
 	}
 
@@ -493,9 +494,9 @@ func (tr *TaskRunner) updateHooks() {
 
 		// Time the update hook
 		var start time.Time
-		if tr.logger.IsTrace() {
+		if logging.IsTrace(tr.logger) {
 			start = time.Now()
-			tr.logger.Trace("running update hook", "name", name, "start", start)
+			logging.Trace(tr.logger, "running update hook", "name", name, "start", start)
 		}
 
 		// Run the update hook
@@ -507,9 +508,9 @@ func (tr *TaskRunner) updateHooks() {
 
 		// No need to persist as TaskUpdateResponse is currently empty
 
-		if tr.logger.IsTrace() {
+		if logging.IsTrace(tr.logger) {
 			end := time.Now()
-			tr.logger.Trace("finished update hooks", "name", name, "end", end, "duration", end.Sub(start))
+			logging.Trace(tr.logger, "finished update hooks", "name", name, "end", end, "duration", end.Sub(start))
 		}
 	}
 }
@@ -518,12 +519,12 @@ func (tr *TaskRunner) updateHooks() {
 // preKill hooks contain logic that must be executed before
 // a task is killed or restarted
 func (tr *TaskRunner) preKill() {
-	if tr.logger.IsTrace() {
+	if logging.IsTrace(tr.logger) {
 		start := time.Now()
-		tr.logger.Trace("running pre kill hooks", "start", start)
+		logging.Trace(tr.logger, "running pre kill hooks", "start", start)
 		defer func() {
 			end := time.Now()
-			tr.logger.Trace("finished pre kill hooks", "end", end, "duration", end.Sub(start))
+			logging.Trace(tr.logger, "finished pre kill hooks", "end", end, "duration", end.Sub(start))
 		}()
 	}
 
@@ -537,9 +538,9 @@ func (tr *TaskRunner) preKill() {
 
 		// Time the pre kill hook
 		var start time.Time
-		if tr.logger.IsTrace() {
+		if logging.IsTrace(tr.logger) {
 			start = time.Now()
-			tr.logger.Trace("running prekill hook", "name", name, "start", start)
+			logging.Trace(tr.logger, "running prekill hook", "name", name, "start", start)
 		}
 
 		// Run the pre kill hook
@@ -552,9 +553,9 @@ func (tr *TaskRunner) preKill() {
 
 		// No need to persist as TaskKillResponse is currently empty
 
-		if tr.logger.IsTrace() {
+		if logging.IsTrace(tr.logger) {
 			end := time.Now()
-			tr.logger.Trace("finished prekill hook", "name", name, "end", end, "duration", end.Sub(start))
+			logging.Trace(tr.logger, "finished prekill hook", "name", name, "end", end, "duration", end.Sub(start))
 		}
 	}
 }
@@ -572,16 +573,16 @@ func (tr *TaskRunner) shutdownHooks() {
 
 		// Time the update hook
 		var start time.Time
-		if tr.logger.IsTrace() {
+		if logging.IsTrace(tr.logger) {
 			start = time.Now()
-			tr.logger.Trace("running shutdown hook", "name", name, "start", start)
+			logging.Trace(tr.logger, "running shutdown hook", "name", name, "start", start)
 		}
 
 		sh.Shutdown()
 
-		if tr.logger.IsTrace() {
+		if logging.IsTrace(tr.logger) {
 			end := time.Now()
-			tr.logger.Trace("finished shutdown hook", "name", name, "end", end, "duration", end.Sub(start))
+			logging.Trace(tr.logger, "finished shutdown hook", "name", name, "end", end, "duration", end.Sub(start))
 		}
 	}
 }

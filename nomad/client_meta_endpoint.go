@@ -4,22 +4,23 @@
 package nomad
 
 import (
+	"log/slog"
 	"time"
 
-	log "github.com/hashicorp/go-hclog"
 	metrics "github.com/hashicorp/go-metrics"
+	"github.com/infrashift/openronin/helper/logging"
 	"github.com/infrashift/openronin/nomad/structs"
 )
 
 type NodeMeta struct {
 	srv    *Server
-	logger log.Logger
+	logger *slog.Logger
 }
 
 func newNodeMetaEndpoint(srv *Server) *NodeMeta {
 	n := &NodeMeta{
 		srv:    srv,
-		logger: srv.logger.Named("node_meta"),
+		logger: logging.Named(srv.logger, "node_meta"),
 	}
 	return n
 }

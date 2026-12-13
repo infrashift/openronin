@@ -29,7 +29,7 @@ func artifactConfig(timeout time.Duration) *config.ArtifactConfig {
 
 func TestSandbox_Get_http(t *testing.T) {
 	testutil.RequireRoot(t)
-	logger := testlog.HCLogger(t)
+	logger := testlog.Logger(t)
 
 	ac := artifactConfig(10 * time.Second)
 	sbox := New(ac, logger)

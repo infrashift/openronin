@@ -23,7 +23,7 @@ func TestConsulACLsAPI_CheckPermissions_oss(t *testing.T) {
 	// always contain one key - the empty string.
 
 	try := func(t *testing.T, namespace string, usage *structs.ConsulUsage, secretID string, exp error) {
-		logger := testlog.HCLogger(t)
+		logger := testlog.Logger(t)
 		aclAPI := consul.NewMockACLsAPI(logger)
 		cAPI := NewConsulACLsAPI(aclAPI, logger, nil)
 

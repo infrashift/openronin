@@ -5,12 +5,13 @@ package resources
 
 import (
 	"fmt"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"sync"
 
-	"github.com/hashicorp/go-hclog"
 	"github.com/infrashift/openronin/client/lib/cgutil"
+	"github.com/infrashift/openronin/helper/logging"
 	"github.com/opencontainers/cgroups"
 	"github.com/opencontainers/cgroups/fs2"
 )
@@ -18,14 +19,14 @@ import (
 type containment struct {
 	lock   sync.RWMutex
 	cgroup *cgroups.Cgroup
-	logger hclog.Logger
+	logger *slog.Logger
 }
 
 // Contain returns the value that keeps the processes of a task in cgroup.
-func Contain(logger hclog.Logger, cgroup *cgroups.Cgroup) *containment {
+func Contain(logger *slog.Logger, cgroup *cgroups.Cgroup) *containment {
 	return &containment{
 		cgroup: cgroup,
-		logger: logger.Named("containment"),
+		logger: logging.Named(logger, "containment"),
 	}
 }
 
@@ -33,7 +34,7 @@ func (c *containment) Apply(pid int) error {
 	c.lock.Lock()
 	defer c.lock.Unlock()
 
-	c.logger.Trace("create containment for", "cgroup", c.cgroup, "pid", pid)
+	logging.Trace(c.logger, "create containment for", "cgroup", c.cgroup, "pid", pid)
 
 	// for v2 use manager to create and enter the cgroup
 	if cgutil.UseV2 {
@@ -71,7 +72,7 @@ func (c *containment) Cleanup() error {
 
 	// the current pid is of the executor, who manages the task process cleanup
 	executorPID := os.Getpid()
-	c.logger.Trace("cleanup on", "cgroup", c.cgroup, "executor_pid", executorPID)
+	logging.Trace(c.logger, "cleanup on", "cgroup", c.cgroup, "executor_pid", executorPID)
 
 	// destroy the task processes
 	destroyer := cgutil.NewGroupKiller(c.logger, executorPID)

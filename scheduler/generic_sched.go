@@ -5,14 +5,15 @@ package scheduler
 
 import (
 	"fmt"
+	"log/slog"
 	"runtime/debug"
 	"sort"
 	"time"
 
-	log "github.com/hashicorp/go-hclog"
 	"github.com/hashicorp/go-memdb"
 	"github.com/hashicorp/go-multierror"
 	"github.com/infrashift/openronin/helper"
+	"github.com/infrashift/openronin/helper/logging"
 	"github.com/infrashift/openronin/helper/uuid"
 	"github.com/infrashift/openronin/nomad/structs"
 )
@@ -93,7 +94,7 @@ func (s *SetStatusError) Error() string {
 // most workloads. It also supports a 'batch' mode to optimize for fast decision
 // making at the cost of quality.
 type GenericScheduler struct {
-	logger   log.Logger
+	logger   *slog.Logger
 	eventsCh chan<- interface{}
 	state    State
 	planner  Planner
@@ -118,9 +119,9 @@ type GenericScheduler struct {
 }
 
 // NewServiceScheduler is a factory function to instantiate a new service scheduler
-func NewServiceScheduler(logger log.Logger, eventsCh chan<- interface{}, state State, planner Planner) Scheduler {
+func NewServiceScheduler(logger *slog.Logger, eventsCh chan<- interface{}, state State, planner Planner) Scheduler {
 	s := &GenericScheduler{
-		logger:   logger.Named("service_sched"),
+		logger:   logging.Named(logger, "service_sched"),
 		eventsCh: eventsCh,
 		state:    state,
 		planner:  planner,
@@ -130,9 +131,9 @@ func NewServiceScheduler(logger log.Logger, eventsCh chan<- interface{}, state S
 }
 
 // NewBatchScheduler is a factory function to instantiate a new batch scheduler
-func NewBatchScheduler(logger log.Logger, eventsCh chan<- interface{}, state State, planner Planner) Scheduler {
+func NewBatchScheduler(logger *slog.Logger, eventsCh chan<- interface{}, state State, planner Planner) Scheduler {
 	s := &GenericScheduler{
-		logger:   logger.Named("batch_sched"),
+		logger:   logging.Named(logger, "batch_sched"),
 		eventsCh: eventsCh,
 		state:    state,
 		planner:  planner,
@@ -392,7 +393,7 @@ func (s *GenericScheduler) computeJobAllocs() error {
 		s.eval.Priority)
 
 	results := reconciler.Compute()
-	s.logger.Debug("reconciled current state with desired state", "results", log.Fmt("%#v", results))
+	s.logger.Debug("reconciled current state with desired state", "results", fmt.Sprintf("%#v", results))
 
 	if s.eval.AnnotatePlan {
 		s.plan.Annotations = &structs.PlanAnnotations{

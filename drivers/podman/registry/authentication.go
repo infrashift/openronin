@@ -6,8 +6,7 @@ package registry
 import (
 	"encoding/base64"
 	"encoding/json"
-
-	"github.com/hashicorp/go-hclog"
+	"log/slog"
 )
 
 // PullConfig represents the necessary information needed for an image pull query.
@@ -55,7 +54,7 @@ func (pc *PullConfig) AuthAvailable() bool {
 }
 
 // Log the components of PullConfig in a safe way.
-func (pc *PullConfig) Log(logger hclog.Logger) {
+func (pc *PullConfig) Log(logger *slog.Logger) {
 	var (
 		repository = pc.Image
 		tls        bool

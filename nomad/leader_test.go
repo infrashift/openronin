@@ -11,7 +11,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/hashicorp/go-hclog"
 	memdb "github.com/hashicorp/go-memdb"
 	"github.com/shoenig/test"
 	"github.com/shoenig/test/must"
@@ -874,19 +873,16 @@ func TestLeader_ClusterID_noUpgrade(t *testing.T) {
 	}
 
 	s1, cleanupS1 := TestServer(t, func(c *Config) {
-		c.Logger.SetLevel(hclog.Trace)
 		c.NumSchedulers = 0
 		c.BootstrapExpect = 3
 	})
 	defer cleanupS1()
 	s2, cleanupS2 := TestServer(t, func(c *Config) {
-		c.Logger.SetLevel(hclog.Trace)
 		c.NumSchedulers = 0
 		c.BootstrapExpect = 3
 	})
 	defer cleanupS2()
 	s3, cleanupS3 := TestServer(t, func(c *Config) {
-		c.Logger.SetLevel(hclog.Trace)
 		c.NumSchedulers = 0
 		c.BootstrapExpect = 3
 	})

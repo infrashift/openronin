@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"log/slog"
 	"net/http"
 	"net/url"
 	"os"
@@ -16,8 +17,8 @@ import (
 	"time"
 
 	cleanhttp "github.com/hashicorp/go-cleanhttp"
-	log "github.com/hashicorp/go-hclog"
 
+	"github.com/infrashift/openronin/helper/logging"
 	"github.com/infrashift/openronin/helper/useragent"
 	"github.com/infrashift/openronin/nomad/structs"
 )
@@ -59,12 +60,12 @@ func lastToken(s string) string {
 type EnvGCEFingerprint struct {
 	StaticFingerprinter
 	client      *http.Client
-	logger      log.Logger
+	logger      *slog.Logger
 	metadataURL string
 }
 
 // NewEnvGCEFingerprint is used to create a fingerprint from GCE metadata
-func NewEnvGCEFingerprint(logger log.Logger) Fingerprint {
+func NewEnvGCEFingerprint(logger *slog.Logger) Fingerprint {
 	// Read the internal metadata URL from the environment, allowing test files to
 	// provide their own
 	metadataURL := os.Getenv("GCE_ENV_URL")
@@ -80,7 +81,7 @@ func NewEnvGCEFingerprint(logger log.Logger) Fingerprint {
 
 	return &EnvGCEFingerprint{
 		client:      client,
-		logger:      logger.Named("env_gce"),
+		logger:      logging.Named(logger, "env_gce"),
 		metadataURL: metadataURL,
 	}
 }
@@ -128,7 +129,7 @@ func (f *EnvGCEFingerprint) Get(attribute string, recursive bool) (string, error
 	return string(resp), nil
 }
 
-func checkError(err error, logger log.Logger, desc string) error {
+func checkError(err error, logger *slog.Logger, desc string) error {
 	// If it's a URL error, assume we're not actually in an GCE environment.
 	// To the outer layers, this isn't an error so return nil.
 	if _, ok := err.(*url.Error); ok {

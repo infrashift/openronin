@@ -4,12 +4,13 @@
 package stats
 
 import (
+	"log/slog"
 	"math"
 	"runtime"
 	"sync"
 	"time"
 
-	hclog "github.com/hashicorp/go-hclog"
+	"github.com/infrashift/openronin/helper/logging"
 	"github.com/infrashift/openronin/plugins/device"
 	"github.com/shirou/gopsutil/v3/cpu"
 	"github.com/shirou/gopsutil/v3/disk"
@@ -84,14 +85,14 @@ type HostStatsCollector struct {
 	// squelch logspam.
 	badParts map[string]struct{}
 
-	logger hclog.Logger
+	logger *slog.Logger
 }
 
 // NewHostStatsCollector returns a HostStatsCollector. The allocDir is passed in
 // so that we can present the disk related statistics for the mountpoint where
 // the allocation directory lives
-func NewHostStatsCollector(logger hclog.Logger, allocDir string, deviceStatsCollector DeviceStatsCollector) *HostStatsCollector {
-	logger = logger.Named("host_stats")
+func NewHostStatsCollector(logger *slog.Logger, allocDir string, deviceStatsCollector DeviceStatsCollector) *HostStatsCollector {
+	logger = logging.Named(logger, "host_stats")
 	numCores := runtime.NumCPU()
 	statsCalculator := make(map[string]*HostCpuStatsCalculator)
 	collector := &HostStatsCollector{

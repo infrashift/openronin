@@ -19,7 +19,7 @@ import (
 func TestAzureFingerprint_nonAzure(t *testing.T) {
 
 	t.Setenv("AZURE_ENV_URL", "http://127.0.0.1/metadata/instance/")
-	f := NewEnvAzureFingerprint(testlog.HCLogger(t))
+	f := NewEnvAzureFingerprint(testlog.Logger(t))
 	node := &structs.Node{
 		Attributes: make(map[string]string),
 	}
@@ -96,7 +96,7 @@ func testFingerprint_Azure(t *testing.T, withExternalIp bool) {
 	}))
 	defer ts.Close()
 	t.Setenv("AZURE_ENV_URL", ts.URL+"/metadata/instance/")
-	f := NewEnvAzureFingerprint(testlog.HCLogger(t))
+	f := NewEnvAzureFingerprint(testlog.Logger(t))
 
 	request := &FingerprintRequest{Config: &config.Config{}, Node: node}
 	var response FingerprintResponse

@@ -7,20 +7,19 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"log/slog"
 	"net"
 	"net/http"
 	"os"
 	"strings"
 	"time"
-
-	"github.com/hashicorp/go-hclog"
 )
 
 type API struct {
 	baseUrl          string
 	httpClient       *http.Client
 	httpStreamClient *http.Client
-	logger           hclog.Logger
+	logger           *slog.Logger
 }
 
 type ClientConfig struct {
@@ -43,7 +42,9 @@ func DefaultClientConfig() ClientConfig {
 	return cfg
 }
 
-func NewClient(logger hclog.Logger, config ClientConfig) *API {
+// NewClient returns a client of the Podman API with the configuration
+// config.
+func NewClient(logger *slog.Logger, config ClientConfig) *API {
 	ac := &API{
 		logger: logger,
 	}

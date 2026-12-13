@@ -7,10 +7,10 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
+	"log/slog"
 	"os"
 	"path/filepath"
 
-	log "github.com/hashicorp/go-hclog"
 	"github.com/hashicorp/memberlist"
 	"github.com/hashicorp/serf/serf"
 )
@@ -20,7 +20,7 @@ const (
 )
 
 // initKeyring will create a keyring file at a given path.
-func initKeyring(path, key string, l log.Logger) error {
+func initKeyring(path, key string, l *slog.Logger) error {
 	var keys []string
 
 	if keyBytes, err := base64.StdEncoding.DecodeString(key); err != nil {

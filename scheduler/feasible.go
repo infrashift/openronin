@@ -13,6 +13,7 @@ import (
 
 	"github.com/hashicorp/go-version"
 	"github.com/infrashift/openronin/helper/constraints/semver"
+	"github.com/infrashift/openronin/helper/logging"
 	"github.com/infrashift/openronin/nomad/structs"
 	psstructs "github.com/infrashift/openronin/plugins/shared/structs"
 )
@@ -408,7 +409,7 @@ func (iter *DistinctHostsIterator) satisfiesDistinctHosts(option *structs.Node) 
 	// Get the proposed allocations
 	proposed, err := iter.ctx.ProposedAllocs(option.ID)
 	if err != nil {
-		iter.ctx.Logger().Named("distinct_hosts").Error("failed to get proposed allocations", "error", err)
+		logging.Named(iter.ctx.Logger(), "distinct_hosts").Error("failed to get proposed allocations", "error", err)
 		return false
 	}
 

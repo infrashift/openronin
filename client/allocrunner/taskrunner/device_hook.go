@@ -6,10 +6,11 @@ package taskrunner
 import (
 	"context"
 	"fmt"
+	"log/slog"
 
-	log "github.com/hashicorp/go-hclog"
 	"github.com/infrashift/openronin/client/allocrunner/interfaces"
 	"github.com/infrashift/openronin/client/devicemanager"
+	"github.com/infrashift/openronin/helper/logging"
 	"github.com/infrashift/openronin/plugins/device"
 	"github.com/infrashift/openronin/plugins/drivers"
 )
@@ -21,15 +22,15 @@ const (
 
 // deviceHook is used to retrieve device mounting information.
 type deviceHook struct {
-	logger log.Logger
+	logger *slog.Logger
 	dm     devicemanager.Manager
 }
 
-func newDeviceHook(dm devicemanager.Manager, logger log.Logger) *deviceHook {
+func newDeviceHook(dm devicemanager.Manager, logger *slog.Logger) *deviceHook {
 	h := &deviceHook{
 		dm: dm,
 	}
-	h.logger = logger.Named(h.Name())
+	h.logger = logging.Named(logger, h.Name())
 	return h
 }
 

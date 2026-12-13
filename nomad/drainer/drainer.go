@@ -5,11 +5,11 @@ package drainer
 
 import (
 	"context"
+	"log/slog"
 	"sync"
 	"time"
 
-	log "github.com/hashicorp/go-hclog"
-
+	"github.com/infrashift/openronin/helper/logging"
 	"github.com/infrashift/openronin/helper/pointer"
 	"github.com/infrashift/openronin/helper/uuid"
 	"github.com/infrashift/openronin/nomad/state"
@@ -67,17 +67,19 @@ type NodeTracker interface {
 }
 
 // DrainingJobWatcherFactory returns a new DrainingJobWatcher
-type DrainingJobWatcherFactory func(context.Context, *rate.Limiter, *state.StateStore, log.Logger) DrainingJobWatcher
+// semscope: allow(NASA-P10-09) A factory type lets tests replace the job watcher.
+type DrainingJobWatcherFactory func(context.Context, *rate.Limiter, *state.StateStore, *slog.Logger) DrainingJobWatcher
 
 // DrainingNodeWatcherFactory returns a new DrainingNodeWatcher
-type DrainingNodeWatcherFactory func(context.Context, *rate.Limiter, *state.StateStore, log.Logger, NodeTracker) DrainingNodeWatcher
+// semscope: allow(NASA-P10-09) A factory type lets tests replace the node watcher.
+type DrainingNodeWatcherFactory func(context.Context, *rate.Limiter, *state.StateStore, *slog.Logger, NodeTracker) DrainingNodeWatcher
 
 // DrainDeadlineNotifierFactory returns a new DrainDeadlineNotifier
 type DrainDeadlineNotifierFactory func(context.Context) DrainDeadlineNotifier
 
 // GetDrainingJobWatcher returns a draining job watcher
-func GetDrainingJobWatcher(ctx context.Context, limiter *rate.Limiter, state *state.StateStore, logger log.Logger) DrainingJobWatcher {
-	return NewDrainingJobWatcher(ctx, limiter, state, logger)
+func GetDrainingJobWatcher(ctx context.Context, limiter *rate.Limiter, store *state.StateStore, logger *slog.Logger) DrainingJobWatcher {
+	return NewDrainingJobWatcher(ctx, limiter, store, logger)
 }
 
 // GetDeadlineNotifier returns a node deadline notifier with default coalescing.
@@ -87,7 +89,7 @@ func GetDeadlineNotifier(ctx context.Context) DrainDeadlineNotifier {
 
 // GetNodeWatcherFactory returns a DrainingNodeWatcherFactory
 func GetNodeWatcherFactory() DrainingNodeWatcherFactory {
-	return func(ctx context.Context, limiter *rate.Limiter, state *state.StateStore, logger log.Logger, tracker NodeTracker) DrainingNodeWatcher {
+	return func(ctx context.Context, limiter *rate.Limiter, state *state.StateStore, logger *slog.Logger, tracker NodeTracker) DrainingNodeWatcher {
 		return NewNodeDrainWatcher(ctx, limiter, state, logger, tracker)
 	}
 }
@@ -113,7 +115,7 @@ type allocMigrateBatcher struct {
 
 // NodeDrainerConfig is used to configure a new node drainer.
 type NodeDrainerConfig struct {
-	Logger               log.Logger
+	Logger               *slog.Logger
 	Raft                 RaftApplier
 	JobFactory           DrainingJobWatcherFactory
 	NodeFactory          DrainingNodeWatcherFactory
@@ -132,7 +134,7 @@ type NodeDrainerConfig struct {
 // nodes.
 type NodeDrainer struct {
 	enabled bool
-	logger  log.Logger
+	logger  *slog.Logger
 
 	// nodes is the set of draining nodes
 	nodes map[string]*drainingNode
@@ -176,7 +178,7 @@ type NodeDrainer struct {
 func NewNodeDrainer(c *NodeDrainerConfig) *NodeDrainer {
 	return &NodeDrainer{
 		raft:                    c.Raft,
-		logger:                  c.Logger.Named("drain"),
+		logger:                  logging.Named(c.Logger, "drain"),
 		jobFactory:              c.JobFactory,
 		nodeFactory:             c.NodeFactory,
 		deadlineNotifierFactory: c.DrainDeadlineFactory,

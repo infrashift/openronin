@@ -7,6 +7,7 @@ import (
 	"bufio"
 	"bytes"
 	"fmt"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"sort"
@@ -15,7 +16,7 @@ import (
 	"sync"
 	"time"
 
-	hclog "github.com/hashicorp/go-hclog"
+	"github.com/infrashift/openronin/helper/logging"
 )
 
 const (
@@ -54,15 +55,16 @@ type FileRotator struct {
 	bufLock     sync.Mutex
 
 	flushTicker *time.Ticker
-	logger      hclog.Logger
+	logger      *slog.Logger
 	purgeCh     chan struct{}
 	doneCh      chan struct{}
 }
 
 // NewFileRotator returns a new file rotator
 func NewFileRotator(path string, baseFile string, maxFiles int,
-	fileSize int64, logger hclog.Logger) (*FileRotator, error) {
-	logger = logger.Named("rotator")
+	fileSize int64, logger *slog.Logger,
+) (*FileRotator, error) {
+	logger = logging.Named(logger, "rotator")
 	rotator := &FileRotator{
 		MaxFiles: maxFiles,
 		FileSize: fileSize,
@@ -221,7 +223,7 @@ func (f *FileRotator) lastFile() error {
 // createFile opens a new or existing file for writing
 func (f *FileRotator) createFile() error {
 	logFileName := filepath.Join(f.path, fmt.Sprintf("%s.%d", f.baseFileName, f.logFileIdx))
-	cFile, err := os.OpenFile(logFileName, os.O_RDWR|os.O_CREATE|os.O_APPEND, 0644)
+	cFile, err := os.OpenFile(logFileName, os.O_RDWR|os.O_CREATE|os.O_APPEND, 0o644) //nolint:gosec // G302: Task log files keep the mode of Nomad 1.6.1. A change needs a review of who reads them.
 	if err != nil {
 		return err
 	}
@@ -246,7 +248,6 @@ func (f *FileRotator) flushPeriodically() {
 		case <-f.doneCh:
 			return
 		}
-
 	}
 }
 

@@ -52,7 +52,7 @@ func testArchive(t *testing.T, entries []tarEntry) io.ReadCloser {
 func testRemotePrevAlloc(t *testing.T) *remotePrevAlloc {
 	t.Helper()
 	return &remotePrevAlloc{
-		logger:      testlog.HCLogger(t),
+		logger:      testlog.Logger(t),
 		allocID:     "new",
 		prevAllocID: "old",
 		migrate:     true,

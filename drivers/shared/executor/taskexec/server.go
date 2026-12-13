@@ -7,10 +7,10 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"net"
 	"syscall"
 
-	hclog "github.com/hashicorp/go-hclog"
 	"github.com/infrashift/openronin/helper/assert"
 )
 
@@ -19,7 +19,7 @@ const streamQueue = 8
 
 // Serve accepts connections on l and runs each call on e. It returns nil when
 // l closes.
-func Serve(l *net.UnixListener, e Executor, logger hclog.Logger) error {
+func Serve(l *net.UnixListener, e Executor, logger *slog.Logger) error {
 	assert.That(l != nil && e != nil, "Serve needs a listener and an executor")
 	// semscope: allow(NASA-P10-02) The loop ends when the listener closes.
 	for {
@@ -39,7 +39,7 @@ func Serve(l *net.UnixListener, e Executor, logger hclog.Logger) error {
 type session struct {
 	c      *codec
 	e      Executor
-	logger hclog.Logger
+	logger *slog.Logger
 	ctx    context.Context
 
 	// in holds the stream messages from the agent. watch closes it when the
@@ -48,7 +48,7 @@ type session struct {
 }
 
 // serveConn runs the call on conn.
-func serveConn(conn *net.UnixConn, e Executor, logger hclog.Logger) {
+func serveConn(conn *net.UnixConn, e Executor, logger *slog.Logger) {
 	defer closeConn(conn, logger)
 	if err := checkPeerUser(conn); err != nil {
 		logger.Warn("refused a connection", "error", err)
@@ -166,7 +166,7 @@ func (s *session) Recv() (*StreamIn, error) {
 
 // closeConn closes a connection or a listener, and logs an error when logger
 // is not nil.
-func closeConn(conn io.Closer, logger hclog.Logger) {
+func closeConn(conn io.Closer, logger *slog.Logger) {
 	if err := conn.Close(); err != nil && !errors.Is(err, net.ErrClosed) && logger != nil {
 		logger.Debug("failed to close a connection", "error", err)
 	}

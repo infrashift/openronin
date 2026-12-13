@@ -19,7 +19,6 @@ import (
 	"syscall"
 	"time"
 
-	hclog "github.com/hashicorp/go-hclog"
 	metrics "github.com/hashicorp/go-metrics"
 	"github.com/hashicorp/go-metrics/circonus"
 	"github.com/hashicorp/go-metrics/datadog"
@@ -531,7 +530,7 @@ func newLogFile(conf *Config) (*logFile, error) {
 }
 
 // setupAgent is used to start the agent and various interfaces
-func (c *Command) setupAgent(conf *Config, logger hclog.Logger, logSinks *logging.Sinks, logOutput io.Writer, inmem *metrics.InmemSink) error {
+func (c *Command) setupAgent(conf *Config, logger *slog.Logger, logSinks *logging.Sinks, logOutput io.Writer, inmem *metrics.InmemSink) error {
 	c.Ui.Output("Starting OpenRonin agent...")
 
 	agent, err := NewAgent(conf, logger, logSinks, logOutput, inmem)
@@ -656,14 +655,14 @@ func (c *Command) Run(args []string) int {
 	}
 	c.logLevel = logs.level
 	logGate := logs.gate
-	logger := logging.NewHCLog(logs.handler, logs.level, "agent")
+	logger := logging.New(logs.handler, "agent")
 
 	// Send the messages of the 'log' package to the agent logger. These
 	// usually come from external dependencies. Writers that raft and
 	// memberlist get go to the same place.
-	logOutput := logger.StandardWriter(&hclog.StandardLoggerOptions{
-		InferLevels:              true,
-		InferLevelsWithTimestamp: true,
+	logOutput := logging.StandardWriter(logger, logging.StdOptions{
+		InferLevels:   true,
+		WithTimestamp: true,
 	})
 	log.SetOutput(logOutput)
 	log.SetPrefix("")
@@ -671,7 +670,7 @@ func (c *Command) Run(args []string) int {
 
 	// Swap out UI implementation if json logging is enabled
 	if config.LogJson {
-		c.Ui = &logging.HcLogUI{Log: logger}
+		c.Ui = &logging.LogUI{Log: logger}
 		// Don't buffer json logs because they aren't reordered anyway.
 		logGate.Flush()
 	}
@@ -776,7 +775,7 @@ func (c *Command) handleRetryJoin(config *Config) error {
 		joiner := retryJoiner{
 			discover:      newJoinDiscover(),
 			errCh:         c.retryJoinErrCh,
-			logger:        c.agent.logger.Named("joiner"),
+			logger:        logging.Named(c.agent.logger, "joiner"),
 			serverJoin:    c.agent.server.Join,
 			serverEnabled: true,
 		}
@@ -794,7 +793,7 @@ func (c *Command) handleRetryJoin(config *Config) error {
 		joiner := retryJoiner{
 			discover:      newJoinDiscover(),
 			errCh:         c.retryJoinErrCh,
-			logger:        c.agent.logger.Named("joiner"),
+			logger:        logging.Named(c.agent.logger, "joiner"),
 			clientJoin:    c.agent.client.SetServers,
 			clientEnabled: true,
 		}

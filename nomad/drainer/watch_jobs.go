@@ -6,12 +6,13 @@ package drainer
 import (
 	"context"
 	"fmt"
+	"log/slog"
 	"sync"
 
-	log "github.com/hashicorp/go-hclog"
 	memdb "github.com/hashicorp/go-memdb"
 
 	"github.com/infrashift/openronin/helper"
+	"github.com/infrashift/openronin/helper/logging"
 	"github.com/infrashift/openronin/nomad/state"
 	"github.com/infrashift/openronin/nomad/structs"
 	"golang.org/x/time/rate"
@@ -46,7 +47,7 @@ type DrainingJobWatcher interface {
 // draining allocations have replacements
 type drainingJobWatcher struct {
 	ctx    context.Context
-	logger log.Logger
+	logger *slog.Logger
 
 	// state is the state that is watched for state changes.
 	state *state.StateStore
@@ -70,7 +71,7 @@ type drainingJobWatcher struct {
 
 // NewDrainingJobWatcher returns a new job watcher. The caller is expected to
 // cancel the context to clean up the drainer.
-func NewDrainingJobWatcher(ctx context.Context, limiter *rate.Limiter, state *state.StateStore, logger log.Logger) *drainingJobWatcher {
+func NewDrainingJobWatcher(ctx context.Context, limiter *rate.Limiter, store *state.StateStore, logger *slog.Logger) *drainingJobWatcher {
 
 	// Create a context that can cancel the blocking query so that when a new
 	// job gets registered it is handled.
@@ -81,8 +82,8 @@ func NewDrainingJobWatcher(ctx context.Context, limiter *rate.Limiter, state *st
 		queryCtx:    queryCtx,
 		queryCancel: queryCancel,
 		limiter:     limiter,
-		logger:      logger.Named("job_watcher"),
-		state:       state,
+		logger:      logging.Named(logger, "job_watcher"),
+		state:       store,
 		jobs:        make(map[structs.NamespacedID]struct{}, 64),
 		drainCh:     make(chan *DrainRequest),
 		migratedCh:  make(chan []*structs.Allocation),
@@ -104,7 +105,7 @@ func (w *drainingJobWatcher) RegisterJobs(jobs []structs.NamespacedID) {
 		}
 
 		// Add the job and cancel the context
-		w.logger.Trace("registering job", "job", jns)
+		logging.Trace(w.logger, "registering job", "job", jns)
 		w.jobs[jns] = struct{}{}
 		updated = true
 	}
@@ -137,7 +138,7 @@ func (w *drainingJobWatcher) deregisterJob(jobID, namespace string) {
 		Namespace: namespace,
 	}
 	delete(w.jobs, jns)
-	w.logger.Trace("deregistering job", "job", jns)
+	logging.Trace(w.logger, "deregistering job", "job", jns)
 }
 
 // watch is the long lived watching routine that detects job drain changes.
@@ -147,10 +148,11 @@ func (w *drainingJobWatcher) watch() {
 
 	waitIndex := uint64(1)
 
+	// semscope: allow(NASA-P10-02) The loop ends when the watcher context ends.
 	for {
 		timer.Reset(stateReadErrorDelay)
 
-		w.logger.Trace("getting job allocs at index", "index", waitIndex)
+		logging.Trace(w.logger, "getting job allocs at index", "index", waitIndex)
 		jobAllocs, index, err := w.getJobAllocs(w.getQueryCtx(), waitIndex)
 
 		if err != nil {
@@ -171,13 +173,13 @@ func (w *drainingJobWatcher) watch() {
 			w.logger.Error("error watching job allocs updates at index", "index", waitIndex, "error", err)
 			select {
 			case <-w.ctx.Done():
-				w.logger.Trace("shutting down")
+				logging.Trace(w.logger, "shutting down")
 				return
 			case <-timer.C:
 				continue
 			}
 		}
-		w.logger.Trace("retrieved allocs for draining jobs", "num_allocs", len(jobAllocs), "index", index)
+		logging.Trace(w.logger, "retrieved allocs for draining jobs", "num_allocs", len(jobAllocs), "index", index)
 
 		lastHandled := waitIndex
 		waitIndex = index
@@ -194,11 +196,11 @@ func (w *drainingJobWatcher) watch() {
 		for jns, allocs := range jobAllocs {
 			// Check if the job is still registered
 			if _, ok := currentJobs[jns]; !ok {
-				w.logger.Trace("skipping job as it is no longer registered for draining", "job", jns)
+				logging.Trace(w.logger, "skipping job as it is no longer registered for draining", "job", jns)
 				continue
 			}
 
-			w.logger.Trace("handling job", "job", jns)
+			logging.Trace(w.logger, "handling job", "job", jns)
 
 			// Lookup the job
 			job, err := snap.JobByID(nil, jns.Namespace, jns.ID)
@@ -209,7 +211,7 @@ func (w *drainingJobWatcher) watch() {
 
 			// Ignore purged jobs
 			if job == nil {
-				w.logger.Trace("ignoring garbage collected job", "job", jns)
+				logging.Trace(w.logger, "ignoring garbage collected job", "job", jns)
 				w.deregisterJob(jns.ID, jns.Namespace)
 				continue
 			}
@@ -226,7 +228,7 @@ func (w *drainingJobWatcher) watch() {
 				continue
 			}
 
-			w.logger.Trace("received result for job", "job", jns, "result", result)
+			logging.Trace(w.logger, "received result for job", "job", jns, "result", result)
 
 			allDrain = append(allDrain, result.drain...)
 			allMigrated = append(allMigrated, result.migrated...)
@@ -240,12 +242,12 @@ func (w *drainingJobWatcher) watch() {
 		if len(allDrain) != 0 {
 			// Create the request
 			req := NewDrainRequest(allDrain)
-			w.logger.Trace("sending drain request for allocs", "num_allocs", len(allDrain))
+			logging.Trace(w.logger, "sending drain request for allocs", "num_allocs", len(allDrain))
 
 			select {
 			case w.drainCh <- req:
 			case <-w.ctx.Done():
-				w.logger.Trace("shutting down")
+				logging.Trace(w.logger, "shutting down")
 				return
 			}
 
@@ -253,7 +255,7 @@ func (w *drainingJobWatcher) watch() {
 			select {
 			case <-req.Resp.WaitCh():
 			case <-w.ctx.Done():
-				w.logger.Trace("shutting down")
+				logging.Trace(w.logger, "shutting down")
 				return
 			}
 
@@ -269,11 +271,11 @@ func (w *drainingJobWatcher) watch() {
 		}
 
 		if len(allMigrated) != 0 {
-			w.logger.Trace("sending migrated for allocs", "num_allocs", len(allMigrated))
+			logging.Trace(w.logger, "sending migrated for allocs", "num_allocs", len(allMigrated))
 			select {
 			case w.migratedCh <- allMigrated:
 			case <-w.ctx.Done():
-				w.logger.Trace("shutting down")
+				logging.Trace(w.logger, "shutting down")
 				return
 			}
 		}

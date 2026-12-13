@@ -4,23 +4,25 @@
 package getter
 
 import (
-	"github.com/hashicorp/go-hclog"
+	"log/slog"
+
 	"github.com/infrashift/openronin/client/config"
 	"github.com/infrashift/openronin/client/interfaces"
+	"github.com/infrashift/openronin/helper/logging"
 	"github.com/infrashift/openronin/nomad/structs"
 )
 
 // New creates a Sandbox with the given ArtifactConfig.
-func New(ac *config.ArtifactConfig, logger hclog.Logger) *Sandbox {
+func New(ac *config.ArtifactConfig, logger *slog.Logger) *Sandbox {
 	return &Sandbox{
-		logger: logger.Named("artifact"),
+		logger: logging.Named(logger, "artifact"),
 		ac:     ac,
 	}
 }
 
 // A Sandbox is used to download artifacts.
 type Sandbox struct {
-	logger hclog.Logger
+	logger *slog.Logger
 	ac     *config.ArtifactConfig
 }
 

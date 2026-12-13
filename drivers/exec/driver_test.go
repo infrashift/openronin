@@ -79,7 +79,7 @@ func TestExecDriver_Fingerprint(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 
-	d := NewExecDriver(ctx, testlog.HCLogger(t))
+	d := NewExecDriver(ctx, testlog.Logger(t))
 	harness := dtestutil.NewDriverHarness(t, d)
 
 	fingerCh, err := harness.Fingerprint(context.Background())
@@ -100,7 +100,7 @@ func TestExecDriver_StartWait(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 
-	logger := testlog.HCLogger(t)
+	logger := testlog.Logger(t)
 
 	d := NewExecDriver(ctx, logger)
 	harness := dtestutil.NewDriverHarness(t, d)
@@ -138,7 +138,7 @@ func TestExecDriver_StartWaitStopKill(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 
-	d := NewExecDriver(ctx, testlog.HCLogger(t))
+	d := NewExecDriver(ctx, testlog.Logger(t))
 	harness := dtestutil.NewDriverHarness(t, d)
 	allocID := uuid.Generate()
 	task := &drivers.TaskConfig{
@@ -203,7 +203,7 @@ func TestExecDriver_StartWaitRecover(t *testing.T) {
 	dCtx, dCancel := context.WithCancel(context.Background())
 	defer dCancel()
 
-	d := NewExecDriver(dCtx, testlog.HCLogger(t))
+	d := NewExecDriver(dCtx, testlog.Logger(t))
 	harness := dtestutil.NewDriverHarness(t, d)
 	allocID := uuid.Generate()
 	task := &drivers.TaskConfig{
@@ -279,7 +279,7 @@ func TestExecDriver_NoOrphans(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 
-	d := NewExecDriver(ctx, testlog.HCLogger(t))
+	d := NewExecDriver(ctx, testlog.Logger(t))
 	harness := dtestutil.NewDriverHarness(t, d)
 	defer harness.Kill()
 
@@ -400,7 +400,7 @@ func TestExecDriver_Stats(t *testing.T) {
 	dctx, dcancel := context.WithCancel(context.Background())
 	defer dcancel()
 
-	d := NewExecDriver(dctx, testlog.HCLogger(t))
+	d := NewExecDriver(dctx, testlog.Logger(t))
 	harness := dtestutil.NewDriverHarness(t, d)
 
 	allocID := uuid.Generate()
@@ -448,7 +448,7 @@ func TestExecDriver_Start_Wait_AllocDir(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 
-	d := NewExecDriver(ctx, testlog.HCLogger(t))
+	d := NewExecDriver(ctx, testlog.Logger(t))
 	harness := dtestutil.NewDriverHarness(t, d)
 	allocID := uuid.Generate()
 	task := &drivers.TaskConfig{
@@ -501,7 +501,7 @@ func TestExecDriver_User(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 
-	d := NewExecDriver(ctx, testlog.HCLogger(t))
+	d := NewExecDriver(ctx, testlog.Logger(t))
 	harness := dtestutil.NewDriverHarness(t, d)
 	allocID := uuid.Generate()
 	task := &drivers.TaskConfig{
@@ -539,7 +539,7 @@ func TestExecDriver_HandlerExec(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 
-	d := NewExecDriver(ctx, testlog.HCLogger(t))
+	d := NewExecDriver(ctx, testlog.Logger(t))
 	harness := dtestutil.NewDriverHarness(t, d)
 	allocID := uuid.Generate()
 	task := &drivers.TaskConfig{
@@ -608,7 +608,7 @@ func TestExecDriver_DevicesAndMounts(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 
-	d := NewExecDriver(ctx, testlog.HCLogger(t))
+	d := NewExecDriver(ctx, testlog.Logger(t))
 	harness := dtestutil.NewDriverHarness(t, d)
 	allocID := uuid.Generate()
 	task := &drivers.TaskConfig{
@@ -716,7 +716,7 @@ func TestExecDriver_NoPivotRoot(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 
-	d := NewExecDriver(ctx, testlog.HCLogger(t))
+	d := NewExecDriver(ctx, testlog.Logger(t))
 	harness := dtestutil.NewDriverHarness(t, d)
 
 	config := &Config{

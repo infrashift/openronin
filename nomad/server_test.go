@@ -549,7 +549,7 @@ func TestServer_InvalidSchedulers(t *testing.T) {
 
 	// Set the config to not have the core scheduler
 	config := DefaultConfig()
-	logger := testlog.HCLogger(t)
+	logger := testlog.Logger(t)
 	s := &Server{
 		config: config,
 		logger: logger,
@@ -639,7 +639,7 @@ func TestServer_ReloadSchedulers_InvalidSchedulers(t *testing.T) {
 
 	// Set the config to not have the core scheduler
 	config := DefaultConfig()
-	logger := testlog.HCLogger(t)
+	logger := testlog.Logger(t)
 	s := &Server{
 		config: config,
 		logger: logger,

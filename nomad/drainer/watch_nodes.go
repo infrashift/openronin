@@ -5,10 +5,11 @@ package drainer
 
 import (
 	"context"
+	"log/slog"
 
-	log "github.com/hashicorp/go-hclog"
 	memdb "github.com/hashicorp/go-memdb"
 	"github.com/infrashift/openronin/helper"
+	"github.com/infrashift/openronin/helper/logging"
 
 	"github.com/infrashift/openronin/nomad/state"
 	"github.com/infrashift/openronin/nomad/structs"
@@ -74,7 +75,7 @@ func (n *NodeDrainer) Update(node *structs.Node) {
 		n.logger.Error("error retrieving draining jobs on node", "node_id", node.ID, "error", err)
 		return
 	}
-	n.logger.Trace("node has draining jobs on it", "node_id", node.ID, "num_jobs", len(jobs))
+	logging.Trace(n.logger, "node has draining jobs on it", "node_id", node.ID, "num_jobs", len(jobs))
 	n.jobWatcher.RegisterJobs(jobs)
 
 	// Check if the node is done such that if an operator drains a node with
@@ -117,7 +118,7 @@ func (n *NodeDrainer) Update(node *structs.Node) {
 // changing their drain strategy.
 type nodeDrainWatcher struct {
 	ctx    context.Context
-	logger log.Logger
+	logger *slog.Logger
 
 	// state is the state that is watched for state changes.
 	state *state.StateStore
@@ -131,13 +132,13 @@ type nodeDrainWatcher struct {
 }
 
 // NewNodeDrainWatcher returns a new node drain watcher.
-func NewNodeDrainWatcher(ctx context.Context, limiter *rate.Limiter, state *state.StateStore, logger log.Logger, tracker NodeTracker) *nodeDrainWatcher {
+func NewNodeDrainWatcher(ctx context.Context, limiter *rate.Limiter, store *state.StateStore, logger *slog.Logger, tracker NodeTracker) *nodeDrainWatcher {
 	w := &nodeDrainWatcher{
 		ctx:     ctx,
 		limiter: limiter,
-		logger:  logger.Named("node_watcher"),
+		logger:  logging.Named(logger, "node_watcher"),
 		tracker: tracker,
-		state:   state,
+		state:   store,
 	}
 
 	go w.watch()

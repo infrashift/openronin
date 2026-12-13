@@ -51,7 +51,7 @@ func TestReconciler_Reconnect_FailedReplacement(t *testing.T) {
 	// allocation that does not run yet.
 	original = newOriginal(structs.AllocClientStatusPending)
 	replacement := newFailedReplacement(original, job)
-	reconciler := NewAllocReconciler(testlog.HCLogger(t), allocUpdateFnIgnore, false, job.ID, job,
+	reconciler := NewAllocReconciler(testlog.Logger(t), allocUpdateFnIgnore, false, job.ID, job,
 		nil, nil, nil, "", 50)
 	reconnect, stop := reconciler.reconcileReconnecting(
 		allocSet{original.ID: original},

@@ -27,18 +27,18 @@ func TestSinks_LateSinkGetsAttrs(t *testing.T) {
 	root := slog.NewMultiHandler(NewHandler(&out, false, lv), sinks)
 
 	// The logger exists before the sink, as in the agent.
-	logger := NewHCLog(root, lv, "agent").Named("client").With("alloc_id", "a1")
+	logger := Named(New(root, "agent"), "client").With("alloc_id", "a1")
 	logger.Debug("before the sink")
-	must.False(t, logger.IsDebug())
+	must.False(t, IsDebug(logger))
 
 	var monitor bytes.Buffer
 	sink := NewSink(NewHandler(&monitor, true, slog.LevelDebug), slog.LevelDebug)
 	must.NoError(t, sinks.Register(sink))
-	must.True(t, logger.IsDebug())
-	must.False(t, logger.IsTrace())
+	must.True(t, IsDebug(logger))
+	must.False(t, IsTrace(logger))
 
 	logger.Debug("to the sink", "k", "v")
-	logger.Trace("below the sink")
+	Trace(logger, "below the sink")
 	got := lines(t, &monitor)
 	must.Len(t, 1, got)
 	must.Eq(t, "agent.client", got[0][NameKey])
@@ -49,7 +49,7 @@ func TestSinks_LateSinkGetsAttrs(t *testing.T) {
 	must.Eq(t, 0, out.Len())
 
 	sinks.Deregister(sink)
-	must.False(t, logger.IsDebug())
+	must.False(t, IsDebug(logger))
 	logger.Error("after the sink")
 	must.Len(t, 1, lines(t, &monitor))
 	must.True(t, strings.Contains(out.String(), "after the sink"))

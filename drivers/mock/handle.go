@@ -5,17 +5,17 @@ package mock
 
 import (
 	"context"
+	"log/slog"
 	"sync"
 	"time"
 
-	hclog "github.com/hashicorp/go-hclog"
 	"github.com/infrashift/openronin/client/lib/fifo"
 	"github.com/infrashift/openronin/plugins/drivers"
 )
 
 // taskHandle supervises a mock task
 type taskHandle struct {
-	logger hclog.Logger
+	logger *slog.Logger
 
 	pluginExitAfter time.Duration
 	killAfter       time.Duration
@@ -96,5 +96,5 @@ func (h *taskHandle) run() {
 		return
 	}
 
-	h.exitResult = runCommand(h.command, stdout, stderr, h.killCh, pluginExitTimer, h.logger)
+	h.exitResult = runCommand(&h.command, stdout, stderr, h.killCh, pluginExitTimer, h.logger)
 }

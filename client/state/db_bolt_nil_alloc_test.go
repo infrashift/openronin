@@ -5,9 +5,9 @@ package state
 import (
 	"testing"
 
-	"github.com/hashicorp/go-hclog"
 	"github.com/infrashift/openronin/ci"
 	"github.com/infrashift/openronin/helper/boltdd"
+	"github.com/infrashift/openronin/helper/logging"
 	"github.com/infrashift/openronin/nomad/mock"
 	"github.com/shoenig/test/must"
 )
@@ -18,7 +18,7 @@ import (
 func TestBoltStateDB_GetAllAllocations_NilAlloc(t *testing.T) {
 	ci.Parallel(t)
 
-	sdb, err := NewBoltStateDB(hclog.NewNullLogger(), t.TempDir())
+	sdb, err := NewBoltStateDB(logging.Discard(), t.TempDir())
 	must.NoError(t, err)
 	db, ok := sdb.(*BoltStateDB)
 	must.True(t, ok)

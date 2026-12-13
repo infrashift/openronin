@@ -81,7 +81,7 @@ func TestWriteFileFor_Linux(t *testing.T) {
 func TestSocketFileFor_Linux(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "api.sock")
 
-	logger := testlog.HCLogger(t)
+	logger := testlog.Logger(t)
 	ln, err := SocketFileFor(logger, path, "nobody")
 	must.NoError(t, err)
 	must.NotNil(t, ln)

@@ -66,7 +66,10 @@ change it.
   `time=... level=INFO msg="..." logger=agent.client key=value`. The JSON keys
   are `time`, `level`, `msg` and `logger`, in place of `@timestamp`, `@level`,
   `@message` and `@module`. The console, the log file, syslog and the
-  `monitor` streams use the same formats. Change the log parsers.
+  `monitor` streams use the same formats. In JSON, a duration is a number of
+  nanoseconds. Change the log parsers.
+- The `ronin-logmon` and `ronin-executor` helpers write JSON log lines. The
+  agent log shows each helper message with its level and its attributes.
 - An agent accepts at most 256 `monitor` streams at one time. Another stream
   gets an error.
 - Task artifacts and the CLI use go-getter v2 (ADR-0029). The artifact

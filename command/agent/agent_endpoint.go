@@ -16,13 +16,13 @@ import (
 	"strings"
 	"time"
 
-	log "github.com/hashicorp/go-hclog"
 	"github.com/hashicorp/go-msgpack/codec"
 	"github.com/hashicorp/serf/serf"
 	"github.com/infrashift/openronin/api"
 	cstructs "github.com/infrashift/openronin/client/structs"
 	"github.com/infrashift/openronin/command/agent/host"
 	"github.com/infrashift/openronin/command/agent/pprof"
+	"github.com/infrashift/openronin/helper/logging"
 	"github.com/infrashift/openronin/nomad"
 	"github.com/infrashift/openronin/nomad/structs"
 )
@@ -154,7 +154,7 @@ func (s *HTTPServer) AgentMonitor(resp http.ResponseWriter, req *http.Request) (
 		logLevel = "INFO"
 	}
 
-	if log.LevelFromString(logLevel) == log.NoLevel {
+	if _, err := logging.ParseLevel(logLevel); err != nil {
 		return nil, CodedError(400, fmt.Sprintf("Unknown log level: %s", logLevel))
 	}
 
@@ -470,7 +470,7 @@ func (s *HTTPServer) updateServers(resp http.ResponseWriter, req *http.Request) 
 	}
 
 	// Set the servers list into the client
-	s.logger.Trace("adding servers to the client's primary server list", "servers", servers, "path", "/v1/agent/servers", "method", "PUT")
+	logging.Trace(s.logger, "adding servers to the client's primary server list", "servers", servers, "path", "/v1/agent/servers", "method", "PUT")
 	if _, err := client.SetServers(servers); err != nil {
 		s.logger.Error("failed adding servers to client's server list", "servers", servers, "error", err, "path", "/v1/agent/servers", "method", "PUT")
 		//TODO is this the right error to return?

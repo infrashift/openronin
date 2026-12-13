@@ -34,7 +34,7 @@ func newDeniedRemotePrevAlloc(t *testing.T, rpc RPCer) *remotePrevAlloc {
 		migrate:     true,
 		config:      &config.Config{Region: "global", Node: mock.Node()},
 		rpc:         rpc,
-		logger:      testlog.HCLogger(t),
+		logger:      testlog.Logger(t),
 	}
 }
 

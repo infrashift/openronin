@@ -24,7 +24,7 @@ func TestSetupLoggers_FileAndLevel(t *testing.T) {
 	must.NoError(t, err)
 	logs.gate.Flush()
 
-	logger := logging.NewHCLog(logs.handler, logs.level, "agent")
+	logger := logging.New(logs.handler, "agent")
 	logger.Debug("hidden")
 	logger.Info("shown")
 

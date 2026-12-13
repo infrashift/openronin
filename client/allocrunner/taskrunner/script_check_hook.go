@@ -6,16 +6,17 @@ package taskrunner
 import (
 	"context"
 	"fmt"
+	"log/slog"
 	"sync"
 	"time"
 
 	"github.com/hashicorp/consul/api"
-	log "github.com/hashicorp/go-hclog"
 	"github.com/infrashift/openronin/client/allocrunner/interfaces"
 	tinterfaces "github.com/infrashift/openronin/client/allocrunner/taskrunner/interfaces"
 	"github.com/infrashift/openronin/client/serviceregistration"
 	"github.com/infrashift/openronin/client/taskenv"
 	agentconsul "github.com/infrashift/openronin/command/agent/consul"
+	"github.com/infrashift/openronin/helper/logging"
 	"github.com/infrashift/openronin/nomad/structs"
 )
 
@@ -30,7 +31,7 @@ type scriptCheckHookConfig struct {
 	alloc        *structs.Allocation
 	task         *structs.Task
 	consul       serviceregistration.Handler
-	logger       log.Logger
+	logger       *slog.Logger
 	shutdownWait time.Duration
 }
 
@@ -41,7 +42,7 @@ type scriptCheckHook struct {
 	consulNamespace string
 	alloc           *structs.Allocation
 	task            *structs.Task
-	logger          log.Logger
+	logger          *slog.Logger
 	shutdownWait    time.Duration // max time to wait for scripts to shutdown
 	shutdownCh      chan struct{} // closed when all scripts should shutdown
 
@@ -76,7 +77,7 @@ func newScriptCheckHook(c scriptCheckHookConfig) *scriptCheckHook {
 	if c.shutdownWait != 0 {
 		h.shutdownWait = c.shutdownWait // override for testing
 	}
-	h.logger = c.logger.Named(h.Name())
+	h.logger = logging.Named(c.logger, h.Name())
 	return h
 }
 
@@ -289,7 +290,7 @@ type scriptCheckConfig struct {
 	ttlUpdater      TTLUpdater
 	driverExec      tinterfaces.ScriptExecutor
 	taskEnv         *taskenv.TaskEnv
-	logger          log.Logger
+	logger          *slog.Logger
 	shutdownCh      chan struct{}
 	isGroup         bool
 }

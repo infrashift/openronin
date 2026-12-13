@@ -6,17 +6,16 @@ package taskexec
 import (
 	"fmt"
 	"io"
+	"log/slog"
 	"os"
 	"os/exec"
 	"sync"
 	"syscall"
-
-	hclog "github.com/hashicorp/go-hclog"
 )
 
 // execHelper is a convenient wrapper for starting and executing commands, and handling their output
 type execHelper struct {
-	logger hclog.Logger
+	logger *slog.Logger
 
 	// newTerminal function creates a tty appropriate for the command
 	// The returned pty end of tty function is to be called after process start.

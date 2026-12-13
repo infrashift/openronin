@@ -9,8 +9,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/hashicorp/go-hclog"
 	"github.com/infrashift/openronin/ci"
+	"github.com/infrashift/openronin/helper/logging"
 	"github.com/infrashift/openronin/helper/testlog"
 )
 
@@ -35,7 +35,7 @@ func TestAgent_LoadKeyrings(t *testing.T) {
 		T:      t,
 		Name:   t.Name() + "2",
 		Key:    key,
-		logger: testlog.HCLogger(t),
+		logger: testlog.Logger(t),
 	}
 	agent2.Start()
 	defer agent2.Shutdown()
@@ -59,7 +59,7 @@ func TestAgent_InitKeyring(t *testing.T) {
 
 	file := filepath.Join(dir, "keyring")
 
-	logger := hclog.NewNullLogger()
+	logger := logging.Discard()
 
 	// First initialize the keyring
 	if err := initKeyring(file, key1, logger); err != nil {

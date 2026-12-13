@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"math"
 
+	"github.com/infrashift/openronin/helper/logging"
 	"github.com/infrashift/openronin/lib/cpuset"
 
 	"github.com/infrashift/openronin/nomad/structs"
@@ -214,7 +215,7 @@ OUTER:
 		// that have been placed as part of this same evaluation
 		proposed, err := option.ProposedAllocs(iter.ctx)
 		if err != nil {
-			iter.ctx.Logger().Named("binpack").Error("failed retrieving proposed allocations", "error", err)
+			logging.Named(iter.ctx.Logger(), "binpack").Error("failed retrieving proposed allocations", "error", err)
 			continue
 		}
 
@@ -288,7 +289,7 @@ OUTER:
 					if hostNetworkValue, hostNetworkOk := resolveTarget(port.HostNetwork, option.Node); hostNetworkOk {
 						ask.DynamicPorts[i].HostNetwork = hostNetworkValue
 					} else {
-						iter.ctx.Logger().Named("binpack").Error(fmt.Sprintf("Invalid template for %s host network in port %s", port.HostNetwork, port.Label))
+						logging.Named(iter.ctx.Logger(), "binpack").Error(fmt.Sprintf("Invalid template for %s host network in port %s", port.HostNetwork, port.Label))
 						netIdx.Release()
 						continue OUTER
 					}
@@ -299,7 +300,7 @@ OUTER:
 					if hostNetworkValue, hostNetworkOk := resolveTarget(port.HostNetwork, option.Node); hostNetworkOk {
 						ask.ReservedPorts[i].HostNetwork = hostNetworkValue
 					} else {
-						iter.ctx.Logger().Named("binpack").Error(fmt.Sprintf("Invalid template for %s host network in port %s", port.HostNetwork, port.Label))
+						logging.Named(iter.ctx.Logger(), "binpack").Error(fmt.Sprintf("Invalid template for %s host network in port %s", port.HostNetwork, port.Label))
 						netIdx.Release()
 						continue OUTER
 					}
@@ -320,7 +321,7 @@ OUTER:
 
 				netPreemptions := preemptor.PreemptForNetwork(ask)
 				if netPreemptions == nil {
-					iter.ctx.Logger().Named("binpack").Debug("preemption not possible ", "network_resource", ask)
+					logging.Named(iter.ctx.Logger(), "binpack").Debug("preemption not possible ", "network_resource", ask)
 					netIdx.Release()
 					continue OUTER
 				}
@@ -337,7 +338,7 @@ OUTER:
 
 				offer, err = netIdx.AssignPorts(ask)
 				if err != nil {
-					iter.ctx.Logger().Named("binpack").Debug("unexpected error, unable to create network offer after considering preemption", "error", err)
+					logging.Named(iter.ctx.Logger(), "binpack").Debug("unexpected error, unable to create network offer after considering preemption", "error", err)
 					netIdx.Release()
 					continue OUTER
 				}
@@ -387,7 +388,7 @@ OUTER:
 					devicePreemptions := preemptor.PreemptForDevice(req, devAllocator)
 
 					if devicePreemptions == nil {
-						iter.ctx.Logger().Named("binpack").Debug("preemption not possible", "requested_device", req)
+						logging.Named(iter.ctx.Logger(), "binpack").Debug("preemption not possible", "requested_device", req)
 						netIdx.Release()
 						continue OUTER
 					}
@@ -406,7 +407,7 @@ OUTER:
 					// Try offer again
 					offer, sumAffinities, err = devAllocator.AssignDevice(req)
 					if offer == nil {
-						iter.ctx.Logger().Named("binpack").Debug("unexpected error, unable to create device offer after considering preemption", "error", err)
+						logging.Named(iter.ctx.Logger(), "binpack").Debug("unexpected error, unable to create device offer after considering preemption", "error", err)
 						continue OUTER
 					}
 				}
@@ -553,6 +554,7 @@ func (iter *JobAntiAffinityIterator) SetTaskGroup(tg *structs.TaskGroup) {
 }
 
 func (iter *JobAntiAffinityIterator) Next() *RankedNode {
+	// semscope: allow(NASA-P10-02) The loop ends when the source has no more nodes. The node list is finite.
 	for {
 		option := iter.source.Next()
 		if option == nil {
@@ -562,7 +564,7 @@ func (iter *JobAntiAffinityIterator) Next() *RankedNode {
 		// Get the proposed allocations
 		proposed, err := option.ProposedAllocs(iter.ctx)
 		if err != nil {
-			iter.ctx.Logger().Named("job_anti_affinity").Error("failed retrieving proposed allocations", "error", err)
+			logging.Named(iter.ctx.Logger(), "job_anti_affinity").Error("failed retrieving proposed allocations", "error", err)
 			continue
 		}
 

@@ -18,6 +18,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -25,8 +26,8 @@ import (
 	"syscall"
 	"time"
 
-	hclog "github.com/hashicorp/go-hclog"
 	"github.com/infrashift/openronin/helper/assert"
+	"github.com/infrashift/openronin/helper/logging"
 	"golang.org/x/sys/unix"
 )
 
@@ -68,7 +69,7 @@ type Process struct {
 	// to a different process that has the same process ID later.
 	pidfd int
 
-	logger hclog.Logger
+	logger *slog.Logger
 }
 
 // Path returns the path of the helper program name. A release installs it in
@@ -76,7 +77,7 @@ type Process struct {
 // path of the agent binary. The agent binary then runs as the helper, because
 // an init function in the agent runs the helper when argument 0 is name. That
 // uses more memory.
-func Path(name string, logger hclog.Logger) string {
+func Path(name string, logger *slog.Logger) string {
 	exe, err := os.Executable()
 	if err != nil {
 		logger.Warn("cannot find the agent binary", "error", err)
@@ -92,7 +93,7 @@ func Path(name string, logger hclog.Logger) string {
 
 // Start starts the program at path as the helper name, with cfg as its
 // configuration. It returns when the helper writes ReadyLine.
-func Start(path, name string, cfg any, logger hclog.Logger) (*Process, error) {
+func Start(path, name string, cfg any, logger *slog.Logger) (*Process, error) {
 	assert.That(name != "", "Start needs a helper name")
 	data, err := json.Marshal(cfg)
 	if err != nil {
@@ -145,7 +146,7 @@ func Start(path, name string, cfg any, logger hclog.Logger) (*Process, error) {
 }
 
 // newProcess returns a Process for the child process pid.
-func newProcess(name string, pid int, logger hclog.Logger) (*Process, error) {
+func newProcess(name string, pid int, logger *slog.Logger) (*Process, error) {
 	pidfd, err := unix.PidfdOpen(pid, 0)
 	if err != nil {
 		return nil, fmt.Errorf("open a pidfd for the helper %s: %w", name, err)
@@ -159,22 +160,19 @@ func newProcess(name string, pid int, logger hclog.Logger) (*Process, error) {
 }
 
 // reap waits for the end of the helper process cmd.
-func reap(cmd *exec.Cmd, logger hclog.Logger) {
+func reap(cmd *exec.Cmd, logger *slog.Logger) {
 	if err := cmd.Wait(); err != nil {
 		logger.Debug("the helper stopped", "helper", cmd.Args[0], "error", err)
 	}
 }
 
-// forwardLogs writes each log line of the helper to logger, at the level of
-// the line.
-func forwardLogs(r *os.File, logger hclog.Logger) {
+// forwardLogs writes each log line of the helper to logger. A helper writes
+// slog JSON lines, so each message keeps its level and attributes.
+func forwardLogs(r *os.File, logger *slog.Logger) {
 	defer closeFile(r, logger)
-	w := logger.StandardWriter(&hclog.StandardLoggerOptions{InferLevels: true})
 	scanner := bufio.NewScanner(r)
 	for scanner.Scan() {
-		if _, err := w.Write(scanner.Bytes()); err != nil {
-			return
-		}
+		logging.WriteJSONLine(logger, scanner.Bytes())
 	}
 }
 
@@ -196,7 +194,7 @@ func waitReady(r *os.File, name string) error {
 // Reattach finds the helper name of st again, for example after an agent
 // restart. It returns an error if the process st.Pid is not that helper. Then
 // the caller must not send a signal to st.Pid.
-func Reattach(st State, name string, logger hclog.Logger) (*Process, error) {
+func Reattach(st State, name string, logger *slog.Logger) (*Process, error) {
 	if st.Pid <= 0 || st.StartTime == 0 {
 		return nil, fmt.Errorf("the helper state is not complete: %+v", st)
 	}
@@ -314,7 +312,7 @@ func (h *Process) Release() {
 }
 
 // closeFile closes f and logs an error.
-func closeFile(f *os.File, logger hclog.Logger) {
+func closeFile(f *os.File, logger *slog.Logger) {
 	if err := f.Close(); err != nil && !errors.Is(err, os.ErrClosed) {
 		logger.Debug("failed to close a pipe of a helper", "error", err)
 	}

@@ -47,7 +47,7 @@ func TestTaskLog_NewError(t *testing.T) {
 	path := filepath.Join(uuid.Generate(), uuid.Generate(), uuid.Generate())
 	rotator := &countWriter{}
 
-	w, err := newLogRotatorWrapper(path, testlog.HCLogger(t), rotator)
+	w, err := newLogRotatorWrapper(path, testlog.Logger(t), rotator)
 	must.Error(t, err)
 	must.Nil(t, w)
 	must.Eq(t, 0, rotator.calls.Load())
@@ -73,7 +73,7 @@ func testConfig(t *testing.T) *Config {
 func TestTaskLogger_Rotate(t *testing.T) {
 	ci.Parallel(t)
 	cfg := testConfig(t)
-	tl, err := NewTaskLogger(cfg, testlog.HCLogger(t))
+	tl, err := NewTaskLogger(cfg, testlog.Logger(t))
 	must.NoError(t, err)
 
 	stdout, err := fifo.OpenWriter(cfg.StdoutFifo)
@@ -104,7 +104,7 @@ func TestTaskLogger_Rotate(t *testing.T) {
 // task opened the FIFO, and that Done closes.
 func TestStream_CloseWithoutWriter(t *testing.T) {
 	ci.Parallel(t)
-	s, err := NewStream(testConfig(t).Stdout(), testlog.HCLogger(t))
+	s, err := NewStream(testConfig(t).Stdout(), testlog.Logger(t))
 	must.NoError(t, err)
 
 	start := time.Now()
@@ -124,7 +124,7 @@ func TestStream_CloseWithoutWriter(t *testing.T) {
 func TestStream_ContinuesAfterWriterCloses(t *testing.T) {
 	ci.Parallel(t)
 	cfg := testConfig(t)
-	s, err := NewStream(cfg.Stderr(), testlog.HCLogger(t))
+	s, err := NewStream(cfg.Stderr(), testlog.Logger(t))
 	must.NoError(t, err)
 	t.Cleanup(s.Close)
 
@@ -164,11 +164,11 @@ func TestNewStream_RefusesBadConfig(t *testing.T) {
 	ci.Parallel(t)
 	cfg := testConfig(t).Stdout()
 	cfg.Fifo = ""
-	_, err := NewStream(cfg, testlog.HCLogger(t))
+	_, err := NewStream(cfg, testlog.Logger(t))
 	must.Error(t, err)
 
 	cfg = testConfig(t).Stdout()
 	cfg.MaxFiles = 0
-	_, err = NewStream(cfg, testlog.HCLogger(t))
+	_, err = NewStream(cfg, testlog.Logger(t))
 	must.Error(t, err)
 }

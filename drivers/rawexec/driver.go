@@ -6,6 +6,7 @@ package rawexec
 import (
 	"context"
 	"fmt"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -13,9 +14,9 @@ import (
 	"time"
 
 	"github.com/hashicorp/consul-template/signals"
-	"github.com/hashicorp/go-hclog"
 	"github.com/infrashift/openronin/drivers/shared/eventer"
 	"github.com/infrashift/openronin/drivers/shared/executor"
+	"github.com/infrashift/openronin/helper/logging"
 	"github.com/infrashift/openronin/helper/pluginutils/loader"
 	"github.com/infrashift/openronin/plugins/base"
 	"github.com/infrashift/openronin/plugins/drivers"
@@ -45,9 +46,10 @@ var (
 
 	// PluginConfig is the rawexec factory function registered in the
 	// plugin catalog.
+	// semscope: allow(NASA-P10-06) The plugin catalog registers this value at start.
 	PluginConfig = &loader.InternalPluginConfig{
 		Config:  map[string]interface{}{},
-		Factory: func(ctx context.Context, l hclog.Logger) interface{} { return NewRawExecDriver(ctx, l) },
+		Factory: func(ctx context.Context, l *slog.Logger) interface{} { return NewRawExecDriver(ctx, l) },
 	}
 
 	errDisabledDriver = fmt.Errorf("raw_exec is disabled")
@@ -129,7 +131,7 @@ type Driver struct {
 	ctx context.Context
 
 	// logger will log to the Nomad agent
-	logger hclog.Logger
+	logger *slog.Logger
 }
 
 // Config is the driver configuration set by the SetConfig RPC call
@@ -159,8 +161,8 @@ type TaskState struct {
 }
 
 // NewRawExecDriver returns a new DriverPlugin implementation
-func NewRawExecDriver(ctx context.Context, logger hclog.Logger) drivers.DriverPlugin {
-	logger = logger.Named(pluginName)
+func NewRawExecDriver(ctx context.Context, logger *slog.Logger) drivers.DriverPlugin {
+	logger = logging.Named(logger, pluginName)
 	return &Driver{
 		eventer: eventer.NewEventer(ctx, logger),
 		config:  &Config{},
@@ -250,7 +252,7 @@ func (d *Driver) RecoverTask(handle *drivers.TaskHandle) error {
 
 	// If already attached to handle there's nothing to recover.
 	if _, ok := d.tasks.Get(handle.Config.ID); ok {
-		d.logger.Trace("nothing to recover; task already exists",
+		logging.Trace(d.logger, "nothing to recover; task already exists",
 			"task_id", handle.Config.ID,
 			"task_name", handle.Config.Name,
 		)
@@ -303,7 +305,7 @@ func (d *Driver) StartTask(cfg *drivers.TaskConfig) (*drivers.TaskHandle, *drive
 		return nil, nil, fmt.Errorf("failed to decode driver config: %v", err)
 	}
 
-	d.logger.Info("starting task", "driver_cfg", hclog.Fmt("%+v", driverConfig))
+	d.logger.Info("starting task", "driver_cfg", fmt.Sprintf("%+v", driverConfig))
 	handle := drivers.NewTaskHandle(taskHandleVersion)
 	handle.Config = cfg
 

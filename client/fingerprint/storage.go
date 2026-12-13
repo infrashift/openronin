@@ -5,10 +5,11 @@ package fingerprint
 
 import (
 	"fmt"
+	"log/slog"
 	"os"
 	"strconv"
 
-	log "github.com/hashicorp/go-hclog"
+	"github.com/infrashift/openronin/helper/logging"
 	"github.com/infrashift/openronin/nomad/structs"
 )
 
@@ -18,11 +19,13 @@ const bytesPerMegabyte = 1024 * 1024
 // applications that the Nomad agent will run on this machine.
 type StorageFingerprint struct {
 	StaticFingerprinter
-	logger log.Logger
+	logger *slog.Logger
 }
 
-func NewStorageFingerprint(logger log.Logger) Fingerprint {
-	fp := &StorageFingerprint{logger: logger.Named("storage")}
+// NewStorageFingerprint returns the fingerprint of the disk of the
+// allocation directory.
+func NewStorageFingerprint(logger *slog.Logger) Fingerprint {
+	fp := &StorageFingerprint{logger: logging.Named(logger, "storage")}
 	return fp
 }
 

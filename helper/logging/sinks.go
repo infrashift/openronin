@@ -159,6 +159,22 @@ func (n *attrNode) with(op attrOp) *attrNode {
 	return &attrNode{ops: append(ops, op)}
 }
 
+// apply returns handler with the operations of the node, in order. A nil
+// node has no operations.
+func (n *attrNode) apply(handler slog.Handler) slog.Handler {
+	if n == nil {
+		return handler
+	}
+	for _, op := range n.ops {
+		if op.group != "" {
+			handler = handler.WithGroup(op.group)
+			continue
+		}
+		handler = handler.WithAttrs(op.attrs)
+	}
+	return handler
+}
+
 // handlerFor returns the handler of the sink with the operations of node.
 func (sink *Sink) handlerFor(node *attrNode) slog.Handler {
 	if node == nil {
@@ -169,14 +185,7 @@ func (sink *Sink) handlerFor(node *attrNode) slog.Handler {
 	if handler, ok := sink.derived[node]; ok {
 		return handler
 	}
-	handler := sink.handler
-	for _, op := range node.ops {
-		if op.group != "" {
-			handler = handler.WithGroup(op.group)
-			continue
-		}
-		handler = handler.WithAttrs(op.attrs)
-	}
+	handler := node.apply(sink.handler)
 	if len(sink.derived) < maxDerived {
 		sink.derived[node] = handler
 	}

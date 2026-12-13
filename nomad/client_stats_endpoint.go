@@ -4,10 +4,11 @@
 package nomad
 
 import (
+	"log/slog"
 	"time"
 
-	log "github.com/hashicorp/go-hclog"
 	metrics "github.com/hashicorp/go-metrics"
+	"github.com/infrashift/openronin/helper/logging"
 	nstructs "github.com/infrashift/openronin/nomad/structs"
 
 	"github.com/infrashift/openronin/client/structs"
@@ -17,11 +18,11 @@ import (
 // ClientStats endpoint.
 type ClientStats struct {
 	srv    *Server
-	logger log.Logger
+	logger *slog.Logger
 }
 
 func NewClientStatsEndpoint(srv *Server) *ClientStats {
-	return &ClientStats{srv: srv, logger: srv.logger.Named("client_stats")}
+	return &ClientStats{srv: srv, logger: logging.Named(srv.logger, "client_stats")}
 }
 
 func (s *ClientStats) Stats(args *nstructs.NodeSpecificRequest, reply *structs.ClientStatsResponse) error {

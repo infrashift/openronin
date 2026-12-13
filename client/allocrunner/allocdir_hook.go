@@ -4,22 +4,24 @@
 package allocrunner
 
 import (
-	log "github.com/hashicorp/go-hclog"
+	"log/slog"
+
 	"github.com/infrashift/openronin/client/allocdir"
+	"github.com/infrashift/openronin/helper/logging"
 )
 
 // allocDirHook creates and destroys the root directory and shared directories
 // for an allocation.
 type allocDirHook struct {
 	allocDir *allocdir.AllocDir
-	logger   log.Logger
+	logger   *slog.Logger
 }
 
-func newAllocDirHook(logger log.Logger, allocDir *allocdir.AllocDir) *allocDirHook {
+func newAllocDirHook(logger *slog.Logger, allocDir *allocdir.AllocDir) *allocDirHook {
 	ad := &allocDirHook{
 		allocDir: allocDir,
 	}
-	ad.logger = logger.Named(ad.Name())
+	ad.logger = logging.Named(logger, ad.Name())
 	return ad
 }
 

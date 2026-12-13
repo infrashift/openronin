@@ -11,7 +11,7 @@ import (
 
 func TestStateStore(t testing.TB) *StateStore {
 	config := &StateStoreConfig{
-		Logger: testlog.HCLogger(t),
+		Logger: testlog.Logger(t),
 		Region: "global",
 	}
 	state, err := NewStateStore(config)
@@ -26,7 +26,7 @@ func TestStateStore(t testing.TB) *StateStore {
 
 func TestStateStorePublisher(t testing.TB) *StateStoreConfig {
 	return &StateStoreConfig{
-		Logger:          testlog.HCLogger(t),
+		Logger:          testlog.Logger(t),
 		Region:          "global",
 		EnablePublisher: true,
 	}

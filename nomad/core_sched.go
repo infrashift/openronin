@@ -5,12 +5,13 @@ package nomad
 
 import (
 	"fmt"
+	"log/slog"
 	"math"
 	"strings"
 	"time"
 
-	log "github.com/hashicorp/go-hclog"
 	memdb "github.com/hashicorp/go-memdb"
+	"github.com/infrashift/openronin/helper/logging"
 	"github.com/infrashift/openronin/nomad/state"
 	"github.com/infrashift/openronin/nomad/structs"
 	"github.com/infrashift/openronin/scheduler"
@@ -22,7 +23,7 @@ import (
 type CoreScheduler struct {
 	srv    *Server
 	snap   *state.StateSnapshot
-	logger log.Logger
+	logger *slog.Logger
 }
 
 // NewCoreScheduler is used to return a new system scheduler instance
@@ -30,7 +31,7 @@ func NewCoreScheduler(srv *Server, snap *state.StateSnapshot) scheduler.Schedule
 	s := &CoreScheduler{
 		srv:    srv,
 		snap:   snap,
-		logger: srv.logger.ResetNamed("core.sched"),
+		logger: logging.ResetNamed(srv.logger, "core.sched"),
 	}
 	return s
 }

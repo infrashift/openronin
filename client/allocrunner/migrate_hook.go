@@ -6,10 +6,11 @@ package allocrunner
 import (
 	"context"
 	"fmt"
+	"log/slog"
 
-	log "github.com/hashicorp/go-hclog"
 	"github.com/infrashift/openronin/client/allocdir"
 	"github.com/infrashift/openronin/client/config"
+	"github.com/infrashift/openronin/helper/logging"
 )
 
 // diskMigrationHook migrates ephemeral disk volumes. Depends on alloc dir
@@ -17,15 +18,15 @@ import (
 type diskMigrationHook struct {
 	allocDir     *allocdir.AllocDir
 	allocWatcher config.PrevAllocMigrator
-	logger       log.Logger
+	logger       *slog.Logger
 }
 
-func newDiskMigrationHook(logger log.Logger, allocWatcher config.PrevAllocMigrator, allocDir *allocdir.AllocDir) *diskMigrationHook {
+func newDiskMigrationHook(logger *slog.Logger, allocWatcher config.PrevAllocMigrator, allocDir *allocdir.AllocDir) *diskMigrationHook {
 	h := &diskMigrationHook{
 		allocDir:     allocDir,
 		allocWatcher: allocWatcher,
 	}
-	h.logger = logger.Named(h.Name())
+	h.logger = logging.Named(logger, h.Name())
 	return h
 }
 

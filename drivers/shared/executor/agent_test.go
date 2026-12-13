@@ -66,7 +66,7 @@ func TestTaskResources(t *testing.T) {
 func testExecutor(t *testing.T) (Executor, *Helper, *ExecCommand) {
 	t.Helper()
 	dir := t.TempDir()
-	exec, h, err := CreateExecutor(testlog.HCLogger(t), &Config{
+	exec, h, err := CreateExecutor(testlog.Logger(t), &Config{
 		LogFile:  filepath.Join(dir, "executor.out"),
 		LogLevel: "debug",
 	})
@@ -109,7 +109,7 @@ func TestExecutor_Reattach(t *testing.T) {
 	_, err := exec.Launch(cmd)
 	must.NoError(t, err)
 
-	again, h2, err := ReattachToExecutor(h.State(), testlog.HCLogger(t))
+	again, h2, err := ReattachToExecutor(h.State(), testlog.Logger(t))
 	must.NoError(t, err)
 	must.Eq(t, h.State(), h2.State())
 
@@ -119,9 +119,9 @@ func TestExecutor_Reattach(t *testing.T) {
 	must.NoError(t, err)
 	must.Eq(t, 7, ps.ExitCode)
 
-	_, _, err = ReattachToExecutor(&State{Pid: h.State().Pid}, testlog.HCLogger(t))
+	_, _, err = ReattachToExecutor(&State{Pid: h.State().Pid}, testlog.Logger(t))
 	must.ErrorContains(t, err, "not complete")
-	_, _, err = ReattachToExecutor(&State{Pid: os.Getpid(), StartTime: 1, Socket: "x"}, testlog.HCLogger(t))
+	_, _, err = ReattachToExecutor(&State{Pid: os.Getpid(), StartTime: 1, Socket: "x"}, testlog.Logger(t))
 	must.Error(t, err)
 }
 

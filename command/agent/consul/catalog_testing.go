@@ -5,13 +5,15 @@ package consul
 
 import (
 	"fmt"
+	"log/slog"
 	"maps"
 	"slices"
 	"sort"
 	"sync"
 
 	"github.com/hashicorp/consul/api"
-	"github.com/hashicorp/go-hclog"
+
+	"github.com/infrashift/openronin/helper/logging"
 )
 
 // MockNamespaces is a mock implementation of NamespaceAPI.
@@ -51,23 +53,24 @@ func (m *MockNamespaces) List(*api.QueryOptions) ([]*api.Namespace, *api.QueryMe
 
 // MockCatalog can be used for testing where the CatalogAPI is needed.
 type MockCatalog struct {
-	logger hclog.Logger
+	logger *slog.Logger
 }
 
 var _ CatalogAPI = (*MockCatalog)(nil)
 
-func NewMockCatalog(l hclog.Logger) *MockCatalog {
-	return &MockCatalog{logger: l.Named("mock_consul")}
+// NewMockCatalog returns a Consul catalog API in memory for tests.
+func NewMockCatalog(l *slog.Logger) *MockCatalog {
+	return &MockCatalog{logger: logging.Named(l, "mock_consul")}
 }
 
 func (m *MockCatalog) Datacenters() ([]string, error) {
 	dcs := []string{"dc1"}
-	m.logger.Trace("Datacenters()", "dcs", dcs, "error", "nil")
+	logging.Trace(m.logger, "Datacenters()", "dcs", dcs, "error", "nil")
 	return dcs, nil
 }
 
 func (m *MockCatalog) Service(service, tag string, q *api.QueryOptions) ([]*api.CatalogService, *api.QueryMeta, error) {
-	m.logger.Trace("Services()", "service", service, "tag", tag, "query_options", q)
+	logging.Trace(m.logger, "Services()", "service", service, "tag", tag, "query_options", q)
 	return nil, nil, nil
 }
 

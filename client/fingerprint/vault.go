@@ -5,12 +5,13 @@ package fingerprint
 
 import (
 	"fmt"
+	"log/slog"
 	"strconv"
 	"strings"
 	"time"
 
-	log "github.com/hashicorp/go-hclog"
 	"github.com/infrashift/openronin/helper"
+	"github.com/infrashift/openronin/helper/logging"
 	"github.com/infrashift/openronin/helper/useragent"
 	vapi "github.com/openbao/openbao/api/v2"
 )
@@ -22,14 +23,14 @@ const (
 
 // VaultFingerprint is used to fingerprint for Vault
 type VaultFingerprint struct {
-	logger    log.Logger
+	logger    *slog.Logger
 	client    *vapi.Client
 	lastState string
 }
 
 // NewVaultFingerprint is used to create a Vault fingerprint
-func NewVaultFingerprint(logger log.Logger) Fingerprint {
-	return &VaultFingerprint{logger: logger.Named("vault"), lastState: vaultUnavailable}
+func NewVaultFingerprint(logger *slog.Logger) Fingerprint {
+	return &VaultFingerprint{logger: logging.Named(logger, "vault"), lastState: vaultUnavailable}
 }
 
 func (f *VaultFingerprint) Fingerprint(req *FingerprintRequest, resp *FingerprintResponse) error {

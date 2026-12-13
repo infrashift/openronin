@@ -59,7 +59,7 @@ func (ipt *mockIPTables) assert(t *testing.T, jumpChain string) {
 
 func TestCNI_forceCleanup(t *testing.T) {
 	t.Run("ok", func(t *testing.T) {
-		c := cniNetworkConfigurator{logger: testlog.HCLogger(t)}
+		c := cniNetworkConfigurator{logger: testlog.Logger(t)}
 		ipt := &mockIPTables{
 			listRules: []string{
 				`-A POSTROUTING -m comment --comment "CNI portfwd requiring masquerade" -j CNI-HOSTPORT-MASQ`,
@@ -77,7 +77,7 @@ func TestCNI_forceCleanup(t *testing.T) {
 	})
 
 	t.Run("missing allocation", func(t *testing.T) {
-		c := cniNetworkConfigurator{logger: testlog.HCLogger(t)}
+		c := cniNetworkConfigurator{logger: testlog.Logger(t)}
 		ipt := &mockIPTables{
 			listRules: []string{
 				`-A POSTROUTING -m comment --comment "CNI portfwd requiring masquerade" -j CNI-HOSTPORT-MASQ`,
@@ -94,14 +94,14 @@ func TestCNI_forceCleanup(t *testing.T) {
 	})
 
 	t.Run("list error", func(t *testing.T) {
-		c := cniNetworkConfigurator{logger: testlog.HCLogger(t)}
+		c := cniNetworkConfigurator{logger: testlog.Logger(t)}
 		ipt := &mockIPTables{listErr: errors.New("list error")}
 		err := c.forceCleanup(ipt, "2dd71cac-2b1e-ff08-167c-735f7f9f4964")
 		must.EqError(t, err, "failed to list iptables rules: list error")
 	})
 
 	t.Run("delete error", func(t *testing.T) {
-		c := cniNetworkConfigurator{logger: testlog.HCLogger(t)}
+		c := cniNetworkConfigurator{logger: testlog.Logger(t)}
 		ipt := &mockIPTables{
 			deleteErr: errors.New("delete error"),
 			listRules: []string{
@@ -113,7 +113,7 @@ func TestCNI_forceCleanup(t *testing.T) {
 	})
 
 	t.Run("clear error", func(t *testing.T) {
-		c := cniNetworkConfigurator{logger: testlog.HCLogger(t)}
+		c := cniNetworkConfigurator{logger: testlog.Logger(t)}
 		ipt := &mockIPTables{
 			clearErr: errors.New("clear error"),
 			listRules: []string{
@@ -134,7 +134,7 @@ func TestCNI_cniToAllocNet_NoInterfaces(t *testing.T) {
 
 	// Only need a logger
 	c := &cniNetworkConfigurator{
-		logger: testlog.HCLogger(t),
+		logger: testlog.Logger(t),
 	}
 	allocNet, err := c.cniToAllocNet(cniResult)
 	require.Error(t, err)
@@ -163,7 +163,7 @@ func TestCNI_cniToAllocNet_Fallback(t *testing.T) {
 
 	// Only need a logger
 	c := &cniNetworkConfigurator{
-		logger: testlog.HCLogger(t),
+		logger: testlog.Logger(t),
 	}
 	allocNet, err := c.cniToAllocNet(cniResult)
 	require.NoError(t, err)
@@ -190,7 +190,7 @@ func TestCNI_cniToAllocNet_Invalid(t *testing.T) {
 
 	// Only need a logger
 	c := &cniNetworkConfigurator{
-		logger: testlog.HCLogger(t),
+		logger: testlog.Logger(t),
 	}
 	allocNet, err := c.cniToAllocNet(cniResult)
 	require.Error(t, err)

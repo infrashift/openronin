@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net"
 	"net/rpc"
 	"os"
@@ -22,7 +23,6 @@ import (
 	"time"
 
 	consulapi "github.com/hashicorp/consul/api"
-	log "github.com/hashicorp/go-hclog"
 	"github.com/hashicorp/go-metrics"
 	multierror "github.com/hashicorp/go-multierror"
 	"github.com/hashicorp/raft"
@@ -30,6 +30,7 @@ import (
 	raftboltdb "github.com/hashicorp/raft-boltdb/v2"
 	"github.com/hashicorp/serf/serf"
 	"github.com/infrashift/openronin/acl"
+	"github.com/infrashift/openronin/helper/logging"
 	"go.etcd.io/bbolt"
 
 	"github.com/infrashift/openronin/command/agent/consul"
@@ -100,7 +101,7 @@ const (
 type Server struct {
 	config *Config
 
-	logger log.Logger
+	logger *slog.Logger
 
 	// Connection pool to other Nomad servers
 	connPool *pool.ConnPool
@@ -309,7 +310,7 @@ func NewServer(config *Config, consulCatalog consul.CatalogAPI, consulConfigEntr
 	aclCache := structs.NewACLCache[*acl.ACL](aclCacheSize)
 
 	// Create the logger
-	logger := config.Logger.ResetNamed("nomad")
+	logger := logging.ResetNamed(config.Logger, "nomad")
 
 	// Create the server
 	s := &Server{
@@ -985,7 +986,7 @@ func (s *Server) setupBootstrapHandler() error {
 			// Log the error and return nil so future handlers
 			// can attempt to register the `nomad` service.
 			pollInterval := peersPollInterval + helper.RandomStagger(peersPollInterval/peersPollJitterFactor)
-			s.logger.Trace("no Nomad Servers advertising Nomad service in Consul datacenters", "service_name", nomadServerServiceName, "datacenters", dcs, "retry", pollInterval)
+			logging.Trace(s.logger, "no Nomad Servers advertising Nomad service in Consul datacenters", "service_name", nomadServerServiceName, "datacenters", dcs, "retry", pollInterval)
 			peersTimeout.Reset(pollInterval)
 			return nil
 		}
@@ -1258,7 +1259,7 @@ func (s *Server) setupRaft() error {
 	s.raftTransport = trans
 
 	// Make sure we set the Logger.
-	s.config.RaftConfig.Logger = s.logger.Named("raft")
+	s.config.RaftConfig.Logger = logging.HCLog(logging.Named(s.logger, "raft"))
 	s.config.RaftConfig.LogOutput = nil
 
 	// Our version of Raft protocol 2 requires the LocalID to match the network
@@ -1477,7 +1478,7 @@ func (s *Server) setupSerf(conf *serf.Config, ch chan serf.Event, path string) (
 	if s.config.UpgradeVersion != "" {
 		conf.Tags[AutopilotVersionTag] = s.config.UpgradeVersion
 	}
-	logger := s.logger.StandardLogger(&log.StandardLoggerOptions{InferLevels: true})
+	logger := logging.StandardLogger(s.logger, logging.StdOptions{InferLevels: true})
 	conf.MemberlistConfig.Logger = logger
 	conf.Logger = logger
 	conf.MemberlistConfig.LogOutput = nil
@@ -1995,7 +1996,7 @@ func (s *Server) ClusterID() (string, error) {
 	fsmState := s.fsm.State()
 	existingMeta, err := fsmState.ClusterMetadata(nil)
 	if err != nil {
-		s.logger.Named("core").Error("failed to get cluster ID", "error", err)
+		logging.Named(s.logger, "core").Error("failed to get cluster ID", "error", err)
 		return "", err
 	}
 

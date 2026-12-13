@@ -4,9 +4,9 @@
 package api
 
 import (
-	"github.com/hashicorp/go-hclog"
+	"log/slog"
 )
 
 func newApi() *API {
-	return NewClient(hclog.Default(), DefaultClientConfig())
+	return NewClient(slog.Default(), DefaultClientConfig())
 }

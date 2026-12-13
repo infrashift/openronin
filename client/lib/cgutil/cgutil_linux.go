@@ -5,10 +5,11 @@ package cgutil
 
 import (
 	"fmt"
+	"log/slog"
 	"os"
 	"path/filepath"
 
-	"github.com/hashicorp/go-hclog"
+	"github.com/infrashift/openronin/helper/logging"
 	"github.com/infrashift/openronin/helper/pointer"
 	"github.com/infrashift/openronin/helper/uuid"
 	"github.com/opencontainers/cgroups"
@@ -49,13 +50,13 @@ func GetCgroupParent(parent string) string {
 }
 
 // CreateCPUSetManager creates a V1 or V2 CpusetManager depending on system configuration.
-func CreateCPUSetManager(parent string, reservable []uint16, logger hclog.Logger) CpusetManager {
+func CreateCPUSetManager(parent string, reservable []uint16, logger *slog.Logger) CpusetManager {
 	parent = GetCgroupParent(parent) // use appropriate default parent if not set in client config
 	switch {
 	case UseV2:
-		return NewCpusetManagerV2(parent, reservable, logger.Named("cpuset.v2"))
+		return NewCpusetManagerV2(parent, reservable, logging.Named(logger, "cpuset.v2"))
 	default:
-		return NewCpusetManagerV1(parent, reservable, logger.Named("cpuset.v1"))
+		return NewCpusetManagerV1(parent, reservable, logging.Named(logger, "cpuset.v1"))
 	}
 }
 

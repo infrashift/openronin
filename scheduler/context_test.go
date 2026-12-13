@@ -24,7 +24,7 @@ func testContext(t testing.TB) (*state.StateStore, *EvalContext) {
 		NodePreemptions: make(map[string][]*structs.Allocation),
 	}
 
-	logger := testlog.HCLogger(t)
+	logger := testlog.Logger(t)
 
 	ctx := NewEvalContext(nil, state, plan, logger)
 	return state, ctx

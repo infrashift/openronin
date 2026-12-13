@@ -6,14 +6,16 @@ package fingerprint
 import (
 	"context"
 	"fmt"
+	"log/slog"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
 	"time"
 
-	"github.com/hashicorp/go-hclog"
 	"github.com/hashicorp/go-version"
+
+	"github.com/infrashift/openronin/helper/logging"
 )
 
 const (
@@ -24,13 +26,15 @@ const (
 // CNI plugin path specified for the Nomad client.
 type PluginsCNIFingerprint struct {
 	StaticFingerprinter
-	logger hclog.Logger
+	logger *slog.Logger
 	lister func(string) ([]os.DirEntry, error)
 }
 
-func NewPluginsCNIFingerprint(logger hclog.Logger) Fingerprint {
+// NewPluginsCNIFingerprint returns the fingerprint of the CNI plugins in the
+// CNI plugin directory.
+func NewPluginsCNIFingerprint(logger *slog.Logger) Fingerprint {
 	return &PluginsCNIFingerprint{
-		logger: logger.Named("cni_plugins"),
+		logger: logging.Named(logger, "cni_plugins"),
 		lister: os.ReadDir,
 	}
 }

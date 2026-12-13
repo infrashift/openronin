@@ -108,7 +108,7 @@ func TestClient_WatchAllocations_IgnoresStaleServer(t *testing.T) {
 			Node:       mock.Node(),
 			RPCHandler: server,
 		},
-		logger:        testlog.HCLogger(t),
+		logger:        testlog.Logger(t),
 		allocs:        map[string]interfaces.AllocRunner{},
 		invalidAllocs: map[string]struct{}{},
 		registeredCh:  make(chan struct{}),

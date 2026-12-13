@@ -15,7 +15,7 @@ import (
 )
 
 func newTestPool(t *testing.T) *ConnPool {
-	l := testlog.HCLogger(t)
+	l := testlog.Logger(t)
 	p := NewPool(l, 1*time.Minute, 10, nil)
 	return p
 }

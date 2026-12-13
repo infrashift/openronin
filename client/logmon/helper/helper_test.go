@@ -70,7 +70,7 @@ func startRun(t *testing.T, cfg *tasklog.Config) func() {
 	ready := &syncBuffer{}
 	done := make(chan error, 1)
 	go func() {
-		done <- Run(ctx, bytes.NewReader(data), ready, testlog.HCLogger(t))
+		done <- Run(ctx, bytes.NewReader(data), ready, testlog.Logger(t))
 	}()
 	must.Wait(t, wait.InitialSuccess(
 		wait.BoolFunc(func() bool { return ready.String() == ReadyLine+"\n" }),
@@ -212,7 +212,7 @@ func TestRun_StopsWhenLogDirGone(t *testing.T) {
 			ready := &syncBuffer{}
 			done := make(chan error, 1)
 			go func() {
-				done <- run(ctx, bytes.NewReader(data), ready, testlog.HCLogger(t), 20*time.Millisecond)
+				done <- run(ctx, bytes.NewReader(data), ready, testlog.Logger(t), 20*time.Millisecond)
 			}()
 			must.Wait(t, wait.InitialSuccess(
 				wait.BoolFunc(func() bool { return ready.String() == ReadyLine+"\n" }),
@@ -243,7 +243,7 @@ func TestRun_ContinuesWithLogDir(t *testing.T) {
 	ready := &syncBuffer{}
 	done := make(chan error, 1)
 	go func() {
-		done <- run(ctx, bytes.NewReader(data), ready, testlog.HCLogger(t), 20*time.Millisecond)
+		done <- run(ctx, bytes.NewReader(data), ready, testlog.Logger(t), 20*time.Millisecond)
 	}()
 	select {
 	case err := <-done:

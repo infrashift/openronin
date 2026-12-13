@@ -6,9 +6,9 @@ package command
 import (
 	"encoding/json"
 	"fmt"
+	"log/slog"
 	"strings"
 
-	"github.com/hashicorp/go-hclog"
 	trstate "github.com/infrashift/openronin/client/allocrunner/taskrunner/state"
 	"github.com/infrashift/openronin/client/state"
 	"github.com/posener/complete"
@@ -47,7 +47,7 @@ func (c *OperatorClientStateCommand) Run(args []string) int {
 		return 1
 	}
 
-	logger := hclog.L()
+	logger := slog.Default()
 	db, err := state.NewBoltStateDB(logger, args[0])
 	if err != nil {
 		c.Ui.Error(fmt.Sprintf("failed to open client state: %v", err))

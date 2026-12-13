@@ -5,11 +5,11 @@ package qemu
 
 import (
 	"context"
+	"log/slog"
 	"strconv"
 	"sync"
 	"time"
 
-	hclog "github.com/hashicorp/go-hclog"
 	"github.com/infrashift/openronin/drivers/shared/executor"
 	"github.com/infrashift/openronin/plugins/drivers"
 )
@@ -18,7 +18,7 @@ type taskHandle struct {
 	exec         executor.Executor
 	pid          int
 	pluginClient *executor.Helper
-	logger       hclog.Logger
+	logger       *slog.Logger
 	monitorPath  string
 
 	// stateLock syncs access to all fields below

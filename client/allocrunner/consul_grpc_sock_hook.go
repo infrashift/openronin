@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"net"
 	"os"
 	"path/filepath"
@@ -15,9 +16,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/hashicorp/go-hclog"
 	"github.com/infrashift/openronin/client/allocdir"
 	"github.com/infrashift/openronin/client/allocrunner/interfaces"
+	"github.com/infrashift/openronin/helper/logging"
 	"github.com/infrashift/openronin/nomad/structs"
 	"github.com/infrashift/openronin/nomad/structs/config"
 )
@@ -44,7 +45,7 @@ var (
 //
 // Noop for allocations without a group Connect block using bridge networking.
 type consulGRPCSocketHook struct {
-	logger hclog.Logger
+	logger *slog.Logger
 
 	// mu synchronizes proxy and alloc which may be mutated and read concurrently
 	// via Prerun, Update, Postrun.
@@ -54,7 +55,7 @@ type consulGRPCSocketHook struct {
 }
 
 func newConsulGRPCSocketHook(
-	logger hclog.Logger, alloc *structs.Allocation, allocDir *allocdir.AllocDir,
+	logger *slog.Logger, alloc *structs.Allocation, allocDir *allocdir.AllocDir,
 	config *config.ConsulConfig, nodeAttrs map[string]string) *consulGRPCSocketHook {
 
 	// Attempt to find the gRPC port via the node attributes, otherwise use the
@@ -67,7 +68,7 @@ func newConsulGRPCSocketHook(
 	return &consulGRPCSocketHook{
 		alloc:  alloc,
 		proxy:  newGRPCSocketProxy(logger, allocDir, config, consulGRPCPort),
-		logger: logger.Named(consulGRPCSockHookName),
+		logger: logging.Named(logger, consulGRPCSockHookName),
 	}
 }
 
@@ -133,7 +134,7 @@ func (h *consulGRPCSocketHook) Postrun() error {
 }
 
 type grpcSocketProxy struct {
-	logger   hclog.Logger
+	logger   *slog.Logger
 	allocDir *allocdir.AllocDir
 	config   *config.ConsulConfig
 
@@ -148,13 +149,13 @@ type grpcSocketProxy struct {
 }
 
 func newGRPCSocketProxy(
-	logger hclog.Logger, allocDir *allocdir.AllocDir, config *config.ConsulConfig,
+	logger *slog.Logger, allocDir *allocdir.AllocDir, consulConfig *config.ConsulConfig,
 	consulGRPCFallbackPort string) *grpcSocketProxy {
 
 	ctx, cancel := context.WithCancel(context.Background())
 	return &grpcSocketProxy{
 		allocDir:               allocDir,
-		config:                 config,
+		config:                 consulConfig,
 		consulGRPCFallbackPort: consulGRPCFallbackPort,
 		ctx:                    ctx,
 		cancel:                 cancel,
@@ -176,10 +177,10 @@ func (p *grpcSocketProxy) run(alloc *structs.Allocation) error {
 	// Only run once. Never restart.
 	select {
 	case <-p.doneCh:
-		p.logger.Trace("socket proxy already shutdown; exiting")
+		logging.Trace(p.logger, "socket proxy already shutdown; exiting")
 		return nil
 	case <-p.ctx.Done():
-		p.logger.Trace("socket proxy already done; exiting")
+		logging.Trace(p.logger, "socket proxy already done; exiting")
 		return nil
 	default:
 	}
@@ -257,7 +258,7 @@ func (p *grpcSocketProxy) stop() error {
 }
 
 // Proxy between a listener and destination.
-func proxy(ctx context.Context, logger hclog.Logger, destAddr string, l net.Listener) {
+func proxy(ctx context.Context, logger *slog.Logger, destAddr string, l net.Listener) {
 	// Wait for all connections to be done before exiting to prevent
 	// goroutine leaks.
 	wg := sync.WaitGroup{}
@@ -300,14 +301,42 @@ func proxy(ctx context.Context, logger hclog.Logger, destAddr string, l net.List
 //
 // When the context is cancelled proxyConn blocks until all goroutines shutdown
 // to prevent leaks.
-func proxyConn(ctx context.Context, logger hclog.Logger, destAddr string, conn net.Conn) {
+func proxyConn(ctx context.Context, logger *slog.Logger, destAddr string, conn net.Conn) {
 	// Close the connection when we're done with it.
 	defer conn.Close()
 
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 
-	// Detect unix sockets
+	logger = logger.With("dest", destAddr)
+	dest := dialProxyDest(ctx, logger, destAddr, conn)
+	if dest == nil {
+		return
+	}
+
+	// Wait for the two copy goroutines to stop before the function returns.
+	wg := sync.WaitGroup{}
+	defer wg.Wait()
+	wg.Go(func() { proxyCopy(ctx, cancel, logger, dest, conn, "to", conn) })
+	wg.Go(func() { proxyCopy(ctx, cancel, logger, conn, dest, "from", conn) })
+
+	// When cancelled close connections to break out of copies goroutines.
+	<-ctx.Done()
+	closeConn(logger, conn)
+	closeConn(logger, dest)
+}
+
+// closeConn closes c. It ignores net.ErrClosed, because the other side can
+// close c first.
+func closeConn(logger *slog.Logger, c net.Conn) {
+	if err := c.Close(); err != nil && !errors.Is(err, net.ErrClosed) {
+		logger.Debug("error closing proxy connection", "error", err)
+	}
+}
+
+// dialProxyDest connects to destAddr. An address that starts with "unix://"
+// is a unix socket. It returns nil when the connection fails or ctx ends.
+func dialProxyDest(ctx context.Context, logger *slog.Logger, destAddr string, conn net.Conn) net.Conn {
 	network := "tcp"
 	const unixPrefix = "unix://"
 	if strings.HasPrefix(destAddr, unixPrefix) {
@@ -317,59 +346,28 @@ func proxyConn(ctx context.Context, logger hclog.Logger, destAddr string, conn n
 
 	dialer := &net.Dialer{}
 	dest, err := dialer.DialContext(ctx, network, destAddr)
-	if err == context.Canceled || err == context.DeadlineExceeded {
-		logger.Trace("proxy exiting gracefully", "error", err, "dest", destAddr,
+	if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
+		logger.Log(ctx, logging.LevelTrace, "proxy exiting gracefully", "error", err,
 			"src_local", conn.LocalAddr(), "src_remote", conn.RemoteAddr())
-		return
+		return nil
 	}
 	if err != nil {
-		logger.Error("error connecting to grpc", "error", err, "dest", destAddr)
+		logger.Error("error connecting to grpc", "error", err)
+		return nil
+	}
+	return dest
+}
+
+// proxyCopy copies src to dst until one side closes or ctx ends. Then it
+// cancels the proxy. The direction is "to" or "from" Consul.
+func proxyCopy(ctx context.Context, cancel context.CancelFunc, logger *slog.Logger, dst io.Writer, src io.Reader, direction string, conn net.Conn) {
+	defer cancel()
+	n, err := io.Copy(dst, src)
+	attrs := []any{"src_local", conn.LocalAddr(), "src_remote", conn.RemoteAddr(), "bytes", n}
+	if ctx.Err() == nil && err != nil {
+		// An HTTP client can disconnect at any time.
+		logger.Log(ctx, logging.LevelTrace, "error message received proxying "+direction+" Consul", append([]any{"msg", err}, attrs...)...)
 		return
 	}
-
-	// Wait for goroutines to exit before exiting to prevent leaking.
-	wg := sync.WaitGroup{}
-	defer wg.Wait()
-
-	// socket -> consul
-	wg.Add(1)
-	go func() {
-		defer wg.Done()
-		defer cancel()
-		n, err := io.Copy(dest, conn)
-		if ctx.Err() == nil && err != nil {
-			// expect disconnects when proxying http
-			logger.Trace("error message received proxying to Consul",
-				"msg", err, "dest", destAddr, "src_local", conn.LocalAddr(),
-				"src_remote", conn.RemoteAddr(), "bytes", n)
-			return
-		}
-		logger.Trace("proxy to Consul complete",
-			"src_local", conn.LocalAddr(), "src_remote", conn.RemoteAddr(),
-			"bytes", n,
-		)
-	}()
-
-	// consul -> socket
-	wg.Add(1)
-	go func() {
-		defer wg.Done()
-		defer cancel()
-		n, err := io.Copy(conn, dest)
-		if ctx.Err() == nil && err != nil {
-			logger.Trace("error message received proxying from Consul",
-				"msg", err, "dest", destAddr, "src_local", conn.LocalAddr(),
-				"src_remote", conn.RemoteAddr(), "bytes", n)
-			return
-		}
-		logger.Trace("proxy from Consul complete",
-			"src_local", conn.LocalAddr(), "src_remote", conn.RemoteAddr(),
-			"bytes", n,
-		)
-	}()
-
-	// When cancelled close connections to break out of copies goroutines.
-	<-ctx.Done()
-	_ = conn.Close()
-	_ = dest.Close()
+	logger.Log(ctx, logging.LevelTrace, "proxy "+direction+" Consul complete", attrs...)
 }

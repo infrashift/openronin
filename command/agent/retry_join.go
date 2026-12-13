@@ -6,10 +6,11 @@ package agent
 import (
 	"fmt"
 	golog "log"
+	"log/slog"
 	"strings"
 	"time"
 
-	log "github.com/hashicorp/go-hclog"
+	"github.com/infrashift/openronin/helper/logging"
 )
 
 // DiscoverInterface finds the addresses of servers for retry_join. The agent
@@ -53,7 +54,7 @@ type retryJoiner struct {
 	errCh chan struct{}
 
 	// logger is the retry joiners logger
-	logger log.Logger
+	logger *slog.Logger
 }
 
 // Validate ensures that the configuration passes validity checks for the
@@ -105,7 +106,7 @@ func (r *retryJoiner) RetryJoin(serverJoin *ServerJoin) {
 	addrsToJoin := strings.Join(serverJoin.RetryJoin, " ")
 	r.logger.Info("starting retry join", "servers", addrsToJoin)
 
-	standardLogger := r.logger.StandardLogger(&log.StandardLoggerOptions{InferLevels: true})
+	standardLogger := logging.StandardLogger(r.logger, logging.StdOptions{InferLevels: true})
 	for {
 		var addrs []string
 		var n int

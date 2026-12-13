@@ -30,7 +30,7 @@ func TestReattach_RefusesOtherProcess(t *testing.T) {
 
 	startTime, err := processStartTime(cmd.Process.Pid)
 	must.NoError(t, err)
-	_, err = Reattach(State{Pid: cmd.Process.Pid, StartTime: startTime}, "ronin-test", testlog.HCLogger(t))
+	_, err = Reattach(State{Pid: cmd.Process.Pid, StartTime: startTime}, "ronin-test", testlog.Logger(t))
 	must.ErrorContains(t, err, "not the helper ronin-test")
 
 	// The other process still runs. Signal 0 only checks that.

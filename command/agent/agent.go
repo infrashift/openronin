@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	golog "log"
+	"log/slog"
 	"net"
 	"os"
 	"path/filepath"
@@ -17,7 +18,6 @@ import (
 
 	"github.com/dustin/go-humanize"
 	consulapi "github.com/hashicorp/consul/api"
-	log "github.com/hashicorp/go-hclog"
 	metrics "github.com/hashicorp/go-metrics"
 	multierror "github.com/hashicorp/go-multierror"
 	uuidparse "github.com/hashicorp/go-uuid"
@@ -71,10 +71,10 @@ type Agent struct {
 	config     *Config
 	configLock sync.Mutex
 
-	logger     log.Logger
+	logger     *slog.Logger
 	logSinks   *logging.Sinks
 	auditor    event.Auditor
-	httpLogger log.Logger
+	httpLogger *slog.Logger
 	logOutput  io.Writer
 
 	// consulService is Nomad's custom Consul client for managing services
@@ -126,7 +126,7 @@ type Agent struct {
 }
 
 // NewAgent is used to create a new agent with the given configuration
-func NewAgent(agentConfig *Config, logger log.Logger, logSinks *logging.Sinks, logOutput io.Writer, inmem *metrics.InmemSink) (*Agent, error) {
+func NewAgent(agentConfig *Config, logger *slog.Logger, logSinks *logging.Sinks, logOutput io.Writer, inmem *metrics.InmemSink) (*Agent, error) {
 	a := &Agent{
 		config:     agentConfig,
 		logOutput:  logOutput,
@@ -137,7 +137,7 @@ func NewAgent(agentConfig *Config, logger log.Logger, logSinks *logging.Sinks, l
 
 	// Create the loggers
 	a.logger = logger
-	a.httpLogger = a.logger.ResetNamed("http")
+	a.httpLogger = logging.ResetNamed(a.logger, "http")
 
 	// Global logger should match internal logger as much as possible
 	golog.SetFlags(golog.LstdFlags | golog.Lmicroseconds)
@@ -1254,9 +1254,9 @@ func (a *Agent) Reload(newConfig *Config) error {
 		return fmt.Errorf("cannot reload agent with nil configuration")
 	}
 
+	// The command sets the level of the agent logs (handleReload).
 	if updatedLogging {
 		current.LogLevel = newConfig.LogLevel
-		a.logger.SetLevel(log.LevelFromString(current.LogLevel))
 	}
 
 	// Update eventer config

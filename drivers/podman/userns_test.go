@@ -5,9 +5,9 @@ package podman
 import (
 	"testing"
 
-	"github.com/hashicorp/go-hclog"
 	"github.com/infrashift/openronin/ci"
 	"github.com/infrashift/openronin/drivers/podman/api"
+	"github.com/infrashift/openronin/helper/logging"
 	"github.com/infrashift/openronin/nomad/structs"
 	"github.com/infrashift/openronin/plugins/drivers"
 	"github.com/shoenig/test/must"
@@ -71,7 +71,7 @@ func TestParseUserNSConfig(t *testing.T) {
 // userns option. Before #511, the driver ignored the parse error.
 func TestStartTask_BadUserNS(t *testing.T) {
 	ci.Parallel(t)
-	d := &Driver{config: &PluginConfig{}, tasks: newTaskStore(), logger: hclog.NewNullLogger()}
+	d := &Driver{config: &PluginConfig{}, tasks: newTaskStore(), logger: logging.Discard()}
 	d.systemInfo.Host = &api.HostInfo{}
 	cfg := &drivers.TaskConfig{
 		ID: "x", Name: "web", AllocDir: t.TempDir(), Env: map[string]string{},

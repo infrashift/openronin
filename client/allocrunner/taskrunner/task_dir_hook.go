@@ -5,14 +5,14 @@ package taskrunner
 
 import (
 	"context"
+	"log/slog"
 	"strings"
-
-	log "github.com/hashicorp/go-hclog"
 
 	"github.com/infrashift/openronin/client/allocdir"
 	"github.com/infrashift/openronin/client/allocrunner/interfaces"
 	cconfig "github.com/infrashift/openronin/client/config"
 	"github.com/infrashift/openronin/client/taskenv"
+	"github.com/infrashift/openronin/helper/logging"
 	"github.com/infrashift/openronin/nomad/structs"
 	"github.com/infrashift/openronin/plugins/drivers"
 )
@@ -28,14 +28,14 @@ const (
 
 type taskDirHook struct {
 	runner *TaskRunner
-	logger log.Logger
+	logger *slog.Logger
 }
 
-func newTaskDirHook(runner *TaskRunner, logger log.Logger) *taskDirHook {
+func newTaskDirHook(runner *TaskRunner, logger *slog.Logger) *taskDirHook {
 	td := &taskDirHook{
 		runner: runner,
 	}
-	td.logger = logger.Named(td.Name())
+	td.logger = logging.Named(logger, td.Name())
 	return td
 }
 

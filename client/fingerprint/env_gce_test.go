@@ -19,7 +19,7 @@ import (
 func TestGCEFingerprint_nonGCE(t *testing.T) {
 
 	t.Setenv("GCE_ENV_URL", "http://127.0.0.1/computeMetadata/v1/instance/")
-	f := NewEnvGCEFingerprint(testlog.HCLogger(t))
+	f := NewEnvGCEFingerprint(testlog.Logger(t))
 	node := &structs.Node{
 		Attributes: make(map[string]string),
 	}
@@ -93,7 +93,7 @@ func testFingerprint_GCE(t *testing.T, withExternalIp bool) {
 	}))
 	defer ts.Close()
 	t.Setenv("GCE_ENV_URL", ts.URL+"/computeMetadata/v1/instance/")
-	f := NewEnvGCEFingerprint(testlog.HCLogger(t))
+	f := NewEnvGCEFingerprint(testlog.Logger(t))
 
 	request := &FingerprintRequest{Config: &config.Config{}, Node: node}
 	var response FingerprintResponse

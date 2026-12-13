@@ -11,7 +11,6 @@ import (
 	"io"
 	"log"
 	"log/slog"
-	"slices"
 	"time"
 
 	"github.com/hashicorp/go-hclog"
@@ -27,40 +26,19 @@ const (
 )
 
 // hcLogger is an hclog.Logger that sends each message to a slog.Handler.
-// Dependencies such as raft, the Consul and OpenBao clients and
-// consul-template need an hclog.Logger.
+// Dependencies such as raft and raft-autopilot need an hclog.Logger.
 type hcLogger struct {
-	// base is the handler with no name and no implied arguments.
-	base slog.Handler
-
-	// handler is base with the name and the implied arguments.
-	handler slog.Handler
-
-	// level is the level that SetLevel changes. It can be nil.
-	level *slog.LevelVar
-
-	name    string
-	implied []any
+	// handler holds the name, the implied arguments and the output.
+	handler *nameHandler
 }
 
-// NewHCLog returns an hclog.Logger with the name name that sends each
-// message to handler. SetLevel changes level, which can be nil. The handler
-// must read level to make SetLevel have an effect.
-func NewHCLog(handler slog.Handler, level *slog.LevelVar, name string) hclog.Logger {
-	return newHCLogger(handler, level, name, nil)
-}
-
-func newHCLogger(base slog.Handler, level *slog.LevelVar, name string, implied []any) *hcLogger {
-	attrs := make([]slog.Attr, 0, 1+len(implied)/2)
-	if name != "" {
-		attrs = append(attrs, slog.String(NameKey, name))
+// HCLog returns an hclog.Logger that writes to logger, with the same name
+// and attributes. The level of logger applies. SetLevel has no effect.
+func HCLog(logger *slog.Logger) hclog.Logger {
+	if h, ok := logger.Handler().(*nameHandler); ok {
+		return &hcLogger{handler: h}
 	}
-	attrs = append(attrs, toAttrs(implied)...)
-	handler := base
-	if len(attrs) > 0 {
-		handler = base.WithAttrs(attrs)
-	}
-	return &hcLogger{base: base, handler: handler, level: level, name: name, implied: implied}
+	return &hcLogger{handler: newNameHandler(logger.Handler(), "", nil)}
 }
 
 // Log writes a message at level. It writes nothing at hclog.Off.
@@ -87,13 +65,18 @@ func (l *hcLogger) Warn(msg string, args ...any) { l.log(slog.LevelWarn, msg, ar
 func (l *hcLogger) Error(msg string, args ...any) { l.log(slog.LevelError, msg, args) }
 
 func (l *hcLogger) log(level slog.Level, msg string, args []any) {
+	writeRecord(l.handler, level, msg, toAttrs(args))
+}
+
+// writeRecord writes one record to handler when handler writes level.
+func writeRecord(handler slog.Handler, level slog.Level, msg string, attrs []slog.Attr) {
 	ctx := context.Background()
-	if !l.handler.Enabled(ctx, level) {
+	if !handler.Enabled(ctx, level) {
 		return
 	}
 	record := slog.NewRecord(time.Now(), level, msg, 0)
-	record.AddAttrs(toAttrs(args)...)
-	if err := l.handler.Handle(ctx, record); err != nil {
+	record.AddAttrs(attrs...)
+	if err := handler.Handle(ctx, record); err != nil {
 		// A log message has no other place to report its own failure.
 		return
 	}
@@ -119,45 +102,50 @@ func (l *hcLogger) enabled(level slog.Level) bool {
 }
 
 // ImpliedArgs returns a copy of the arguments that With added.
-func (l *hcLogger) ImpliedArgs() []any { return slices.Clone(l.implied) }
+func (l *hcLogger) ImpliedArgs() []any {
+	var args []any
+	if l.handler.node == nil {
+		return args
+	}
+	for _, op := range l.handler.node.ops {
+		for _, attr := range op.attrs {
+			args = append(args, attr.Key, attr.Value.Any())
+		}
+	}
+	return args
+}
 
 // With returns a logger that adds args to each message.
 func (l *hcLogger) With(args ...any) hclog.Logger {
-	implied := append(slices.Clone(l.implied), args...)
-	return newHCLogger(l.base, l.level, l.name, implied)
+	if len(args) == 0 {
+		return l
+	}
+	h := l.handler
+	return &hcLogger{handler: newNameHandler(h.root, h.name, h.node.with(attrOp{attrs: toAttrs(args)}))}
 }
 
 // Name returns the name of the logger.
-func (l *hcLogger) Name() string { return l.name }
+func (l *hcLogger) Name() string { return l.handler.name }
 
 // Named returns a logger with name added to the current name.
 func (l *hcLogger) Named(name string) hclog.Logger {
 	full := name
-	if l.name != "" {
-		full = l.name + "." + name
+	if l.handler.name != "" {
+		full = l.handler.name + "." + name
 	}
-	return newHCLogger(l.base, l.level, full, l.implied)
+	return &hcLogger{handler: newNameHandler(l.handler.root, full, l.handler.node)}
 }
 
 // ResetNamed returns a logger with the name name.
 func (l *hcLogger) ResetNamed(name string) hclog.Logger {
-	return newHCLogger(l.base, l.level, name, l.implied)
+	return &hcLogger{handler: newNameHandler(l.handler.root, name, l.handler.node)}
 }
 
-// SetLevel changes the shared level. It has no effect when the logger has
-// no level.
-func (l *hcLogger) SetLevel(level hclog.Level) {
-	if l.level != nil {
-		l.level.Set(FromHCLog(level))
-	}
-}
+// SetLevel has no effect. The level of the slog handler applies.
+func (l *hcLogger) SetLevel(_ hclog.Level) {}
 
-// GetLevel returns the shared level, or the lowest level that the handler
-// writes when the logger has no level.
+// GetLevel returns the lowest level that the handler writes.
 func (l *hcLogger) GetLevel() hclog.Level {
-	if l.level != nil {
-		return ToHCLog(l.level.Level())
-	}
 	for _, level := range []slog.Level{LevelTrace, slog.LevelDebug, slog.LevelInfo, slog.LevelWarn, slog.LevelError} {
 		if l.enabled(level) {
 			return ToHCLog(level)
@@ -173,10 +161,17 @@ func (l *hcLogger) StandardLogger(opts *hclog.StandardLoggerOptions) *log.Logger
 
 // StandardWriter returns a writer that writes each write as one message.
 func (l *hcLogger) StandardWriter(opts *hclog.StandardLoggerOptions) io.Writer {
+	w := &stdWriter{handler: l.handler, level: slog.LevelInfo}
 	if opts == nil {
-		opts = &hclog.StandardLoggerOptions{}
+		return w
 	}
-	return &stdWriter{logger: l, opts: *opts}
+	w.infer = opts.InferLevels
+	w.skipTimestamp = opts.InferLevelsWithTimestamp
+	if opts.ForceLevel != hclog.NoLevel {
+		w.level = FromHCLog(opts.ForceLevel)
+		w.infer = false
+	}
+	return w
 }
 
 // toAttrs converts hclog key and value pairs to attributes.

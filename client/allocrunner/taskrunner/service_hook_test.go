@@ -25,7 +25,7 @@ var _ interfaces.TaskUpdateHook = (*serviceHook)(nil)
 func TestUpdate_beforePoststart(t *testing.T) {
 	alloc := mock.Alloc()
 	alloc.Job.Canonicalize()
-	logger := testlog.HCLogger(t)
+	logger := testlog.Logger(t)
 
 	c := regMock.NewServiceRegistrationHandler(logger)
 	regWrap := c
@@ -95,7 +95,7 @@ func Test_serviceHook_multipleDeRegisterCall(t *testing.T) {
 	ci.Parallel(t)
 
 	alloc := mock.Alloc()
-	logger := testlog.HCLogger(t)
+	logger := testlog.Logger(t)
 
 	c := regMock.NewServiceRegistrationHandler(logger)
 	regWrap := c

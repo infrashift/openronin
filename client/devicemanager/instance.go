@@ -6,11 +6,12 @@ package devicemanager
 import (
 	"context"
 	"fmt"
+	"log/slog"
 	"sync"
 	"time"
 
-	log "github.com/hashicorp/go-hclog"
 	multierror "github.com/hashicorp/go-multierror"
+	"github.com/infrashift/openronin/helper/logging"
 	"github.com/infrashift/openronin/helper/pluginutils/loader"
 	"github.com/infrashift/openronin/nomad/structs"
 	"github.com/infrashift/openronin/plugins/base"
@@ -31,7 +32,7 @@ const (
 // instanceManagerConfig configures a device instance manager
 type instanceManagerConfig struct {
 	// Logger is the logger used by the device instance manager
-	Logger log.Logger
+	Logger *slog.Logger
 
 	// Ctx is used to shutdown the device instance manager
 	Ctx context.Context
@@ -55,7 +56,7 @@ type instanceManagerConfig struct {
 // instanceManager is used to manage a single device plugin
 type instanceManager struct {
 	// logger is the logger used by the device instance manager
-	logger log.Logger
+	logger *slog.Logger
 
 	// ctx is used to shutdown the device manager
 	ctx context.Context
@@ -329,6 +330,7 @@ START:
 
 	var fresp *device.FingerprintResponse
 	var ok bool
+	// semscope: allow(NASA-P10-02) The loop ends when the context ends or the fingerprint channel closes.
 	for {
 		select {
 		case <-i.ctx.Done():
@@ -337,7 +339,7 @@ START:
 		}
 
 		if !ok {
-			i.logger.Trace("exiting since fingerprinting gracefully shutdown")
+			logging.Trace(i.logger, "exiting since fingerprinting gracefully shutdown")
 			i.handleFingerprintError()
 			return
 		}
@@ -448,6 +450,7 @@ START:
 
 	var sresp *device.StatsResponse
 	var ok bool
+	// semscope: allow(NASA-P10-02) The loop ends when the context ends or the stats channel closes.
 	for {
 		select {
 		case <-i.ctx.Done():
@@ -456,7 +459,7 @@ START:
 		}
 
 		if !ok {
-			i.logger.Trace("exiting since stats gracefully shutdown")
+			logging.Trace(i.logger, "exiting since stats gracefully shutdown")
 			return
 		}
 

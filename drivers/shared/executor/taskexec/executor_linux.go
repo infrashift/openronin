@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"os"
 	"os/exec"
 	"path"
@@ -17,10 +18,10 @@ import (
 	"time"
 
 	"github.com/armon/circbuf"
-	hclog "github.com/hashicorp/go-hclog"
 	"github.com/infrashift/openronin/client/lib/cgutil"
 	"github.com/infrashift/openronin/client/lib/resources"
 	"github.com/infrashift/openronin/drivers/shared/capabilities"
+	"github.com/infrashift/openronin/helper/logging"
 	"github.com/infrashift/openronin/helper/stats"
 	"github.com/infrashift/openronin/helper/uuid"
 	ldevices "github.com/moby/sys/devices"
@@ -50,7 +51,7 @@ type LibcontainerExecutor struct {
 	id      string
 	command *Command
 
-	logger hclog.Logger
+	logger *slog.Logger
 
 	totalCpuStats  *stats.CpuStats
 	userCpuStats   *stats.CpuStats
@@ -65,8 +66,8 @@ type LibcontainerExecutor struct {
 
 // NewExecutorWithIsolation returns an Executor that runs the task in a
 // container with libcontainer.
-func NewExecutorWithIsolation(logger hclog.Logger, cpuTotalTicks uint64) Executor {
-	logger = logger.Named("isolated_executor")
+func NewExecutorWithIsolation(logger *slog.Logger, cpuTotalTicks uint64) Executor {
+	logger = logging.Named(logger, "isolated_executor")
 	stats.SetCpuTotalTicks(cpuTotalTicks)
 
 	return &LibcontainerExecutor{
@@ -81,7 +82,7 @@ func NewExecutorWithIsolation(logger hclog.Logger, cpuTotalTicks uint64) Executo
 
 // Launch creates a new container in libcontainer and starts a new process with it
 func (l *LibcontainerExecutor) Launch(command *Command) (*ProcessState, error) {
-	l.logger.Trace("preparing to launch command", "command", command.Cmd, "args", strings.Join(command.Args, " "))
+	logging.Trace(l.logger, "preparing to launch command", "command", command.Cmd, "args", strings.Join(command.Args, " "))
 
 	if command.Resources == nil {
 		command.Resources = &Resources{Limits: &Limits{}}
@@ -347,7 +348,7 @@ func (l *LibcontainerExecutor) handleStats(ch chan *TaskResourceUsage, ctx conte
 			timer.Reset(interval)
 		}
 
-		usage, err := l.sampleUsage(measuredMemStats)
+		usage, err := l.sampleUsage(ctx, measuredMemStats)
 		if err != nil {
 			l.logger.Warn("error collecting stats", "error", err)
 			return
@@ -363,12 +364,12 @@ func (l *LibcontainerExecutor) handleStats(ch chan *TaskResourceUsage, ctx conte
 
 // sampleUsage returns one resource usage sample of the container and its
 // processes.
-func (l *LibcontainerExecutor) sampleUsage(measuredMemStats []string) (*TaskResourceUsage, error) {
+func (l *LibcontainerExecutor) sampleUsage(ctx context.Context, measuredMemStats []string) (*TaskResourceUsage, error) {
 	lstats, err := l.container.Stats()
 	if err != nil {
 		return nil, err
 	}
-	pidStats := l.pidCollector.pidStats()
+	pidStats := l.pidCollector.pidStats(ctx)
 
 	cg := lstats.CgroupStats
 	return &TaskResourceUsage{

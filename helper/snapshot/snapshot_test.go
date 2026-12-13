@@ -18,6 +18,7 @@ import (
 	"github.com/hashicorp/consul/sdk/testutil"
 	"github.com/hashicorp/go-msgpack/codec"
 	"github.com/hashicorp/raft"
+	"github.com/infrashift/openronin/helper/testlog"
 	"github.com/infrashift/openronin/nomad/structs"
 	"github.com/stretchr/testify/require"
 )
@@ -152,7 +153,7 @@ func TestSnapshot(t *testing.T) {
 	}
 
 	// Take a snapshot.
-	logger := testutil.Logger(t)
+	logger := testlog.Logger(t)
 	snap, err := New(logger, before)
 	if err != nil {
 		t.Fatalf("err: %v", err)
@@ -260,7 +261,7 @@ func TestSnapshot_TruncatedVerify(t *testing.T) {
 	}
 
 	// Take a snapshot.
-	logger := testutil.Logger(t)
+	logger := testlog.Logger(t)
 	snap, err := New(logger, before)
 	require.NoError(t, err)
 	defer snap.Close()
@@ -303,7 +304,7 @@ func TestSnapshot_BadRestore(t *testing.T) {
 	}
 
 	// Take a snapshot.
-	logger := testutil.Logger(t)
+	logger := testlog.Logger(t)
 	snap, err := New(logger, before)
 	if err != nil {
 		t.Fatalf("err: %v", err)

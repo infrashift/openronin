@@ -6,11 +6,11 @@ package state
 import (
 	"bytes"
 	"fmt"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"time"
 
-	hclog "github.com/hashicorp/go-hclog"
 	arstate "github.com/infrashift/openronin/client/allocrunner/state"
 	trstate "github.com/infrashift/openronin/client/allocrunner/taskrunner/state"
 	cstructs "github.com/infrashift/openronin/client/structs"
@@ -96,13 +96,14 @@ func taskBucketName(taskName string) []byte {
 }
 
 // NewStateDBFunc creates a StateDB given a state directory.
-type NewStateDBFunc func(logger hclog.Logger, stateDir string) (StateDB, error)
+// semscope: allow(NASA-P10-09) A factory type lets tests choose the state database.
+type NewStateDBFunc func(logger *slog.Logger, stateDir string) (StateDB, error)
 
 // GetStateDBFactory returns a func for creating a StateDB
 func GetStateDBFactory(devMode bool) NewStateDBFunc {
 	// Return a noop state db implementation when in debug mode
 	if devMode {
-		return func(hclog.Logger, string) (StateDB, error) {
+		return func(*slog.Logger, string) (StateDB, error) {
 			return NoopDB{}, nil
 		}
 	}
@@ -114,12 +115,12 @@ func GetStateDBFactory(devMode bool) NewStateDBFunc {
 // methods are safe for concurrent access.
 type BoltStateDB struct {
 	db     *boltdd.DB
-	logger hclog.Logger
+	logger *slog.Logger
 }
 
 // NewBoltStateDB creates or opens an existing boltdb state file or returns an
 // error.
-func NewBoltStateDB(logger hclog.Logger, stateDir string) (StateDB, error) {
+func NewBoltStateDB(logger *slog.Logger, stateDir string) (StateDB, error) {
 	fn := filepath.Join(stateDir, "state.db")
 
 	// Check to see if the DB already exists

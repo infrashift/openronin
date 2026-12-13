@@ -8,14 +8,15 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"math/rand"
 	"strconv"
 	"strings"
 	"sync"
 	"time"
 
-	hclog "github.com/hashicorp/go-hclog"
 	"github.com/infrashift/openronin/drivers/shared/eventer"
+	"github.com/infrashift/openronin/helper/logging"
 	"github.com/infrashift/openronin/helper/pluginutils/loader"
 	"github.com/infrashift/openronin/nomad/structs"
 	"github.com/infrashift/openronin/plugins/base"
@@ -46,9 +47,10 @@ var (
 
 	// PluginConfig is the mock driver factory function registered in the
 	// plugin catalog.
+	// semscope: allow(NASA-P10-06) The plugin catalog registers this value at start.
 	PluginConfig = &loader.InternalPluginConfig{
 		Config:  map[string]interface{}{},
-		Factory: func(ctx context.Context, l hclog.Logger) interface{} { return NewMockDriver(ctx, l) },
+		Factory: func(ctx context.Context, l *slog.Logger) interface{} { return NewMockDriver(ctx, l) },
 	}
 
 	// pluginInfo is the response returned for the PluginInfo RPC
@@ -144,12 +146,12 @@ type Driver struct {
 	lastMu sync.Mutex
 
 	// logger will log to the Nomad agent
-	logger hclog.Logger
+	logger *slog.Logger
 }
 
 // NewMockDriver returns a new DriverPlugin implementation
-func NewMockDriver(ctx context.Context, logger hclog.Logger) drivers.DriverPlugin {
-	logger = logger.Named(pluginName)
+func NewMockDriver(ctx context.Context, logger *slog.Logger) drivers.DriverPlugin {
+	logger = logging.Named(logger, pluginName)
 
 	capabilities := &drivers.Capabilities{
 		SendSignals:  true,
@@ -681,7 +683,7 @@ func (d *Driver) ExecTaskStreaming(ctx context.Context, taskID string, execOpts 
 		}
 	}
 
-	return runCommand(cmd, execOpts.Stdout, execOpts.Stderr, cancelCh, exitTimer, d.logger), nil
+	return runCommand(&cmd, execOpts.Stdout, execOpts.Stderr, cancelCh, exitTimer, d.logger), nil
 }
 
 // GetTaskConfig is unique to the mock driver and for testing purposes only. It

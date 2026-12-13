@@ -8,12 +8,12 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"log/slog"
 	"net"
 	"strings"
 	"testing"
 	"time"
 
-	"github.com/hashicorp/go-hclog"
 	"github.com/hashicorp/go-msgpack/codec"
 	"github.com/infrashift/openronin/acl"
 	"github.com/infrashift/openronin/ci"
@@ -167,7 +167,7 @@ func TestMonitor_Monitor_RemoteServer(t *testing.T) {
 		desc        string
 		serverID    string
 		expectedLog string
-		logger      hclog.Logger
+		logger      *slog.Logger
 		origin      *Server
 		region      string
 		expectedErr string

@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/hashicorp/go-hclog"
 	"github.com/infrashift/openronin/ci"
+	"github.com/infrashift/openronin/helper/logging"
 	"github.com/stretchr/testify/require"
 )
 
@@ -19,7 +19,7 @@ func TestCachedtBadNodeTracker(t *testing.T) {
 	config := DefaultCachedBadNodeTrackerConfig()
 	config.CacheSize = 3
 
-	tracker, err := NewCachedBadNodeTracker(hclog.NewNullLogger(), config)
+	tracker, err := NewCachedBadNodeTracker(logging.Discard(), config)
 	require.NoError(t, err)
 
 	for i := 0; i < 10; i++ {
@@ -40,7 +40,7 @@ func TestCachedBadNodeTracker_isBad(t *testing.T) {
 	config.CacheSize = 3
 	config.Threshold = 4
 
-	tracker, err := NewCachedBadNodeTracker(hclog.NewNullLogger(), config)
+	tracker, err := NewCachedBadNodeTracker(logging.Discard(), config)
 	require.NoError(t, err)
 
 	// Populate cache.
@@ -107,7 +107,7 @@ func TesCachedtBadNodeTracker_rateLimit(t *testing.T) {
 	config.RateLimit = float64(1) // Get a new token every second.
 	config.BurstSize = 3
 
-	tracker, err := NewCachedBadNodeTracker(hclog.NewNullLogger(), config)
+	tracker, err := NewCachedBadNodeTracker(logging.Discard(), config)
 	require.NoError(t, err)
 
 	tracker.Add("node-1")

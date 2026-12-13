@@ -6,12 +6,12 @@ package taskrunner
 import (
 	"context"
 	"fmt"
+	"log/slog"
 	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/hashicorp/consul/api"
-	"github.com/hashicorp/go-hclog"
 	"github.com/infrashift/openronin/ci"
 	"github.com/infrashift/openronin/client/allocrunner/taskrunner/interfaces"
 	"github.com/infrashift/openronin/client/serviceregistration"
@@ -25,7 +25,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func newScriptMock(hb TTLUpdater, exec interfaces.ScriptExecutor, logger hclog.Logger, interval, timeout time.Duration) *scriptCheck {
+func newScriptMock(hb TTLUpdater, exec interfaces.ScriptExecutor, logger *slog.Logger, interval, timeout time.Duration) *scriptCheck {
 	script := newScriptCheck(&scriptCheckConfig{
 		allocID:   "allocid",
 		taskName:  "testtask",
@@ -74,7 +74,7 @@ func TestScript_Exec_Cancel(t *testing.T) {
 	exec, cancel := newBlockingScriptExec()
 	defer cancel()
 
-	logger := testlog.HCLogger(t)
+	logger := testlog.Logger(t)
 	script := newScriptMock(nil, // TTLUpdater should never be called
 		exec, logger, time.Hour, time.Hour)
 
@@ -101,7 +101,7 @@ func TestScript_Exec_TimeoutBasic(t *testing.T) {
 	exec, cancel := newBlockingScriptExec()
 	defer cancel()
 
-	logger := testlog.HCLogger(t)
+	logger := testlog.Logger(t)
 	hb := newFakeHeartbeater()
 	script := newScriptMock(hb, exec, logger, time.Hour, time.Second)
 
@@ -139,7 +139,7 @@ func TestScript_Exec_TimeoutBasic(t *testing.T) {
 // Exec returns.
 func TestScript_Exec_TimeoutCritical(t *testing.T) {
 	ci.Parallel(t)
-	logger := testlog.HCLogger(t)
+	logger := testlog.Logger(t)
 	hb := newFakeHeartbeater()
 	script := newScriptMock(hb, sleeperExec{}, logger, time.Hour, time.Nanosecond)
 
@@ -163,7 +163,7 @@ func TestScript_Exec_Shutdown(t *testing.T) {
 
 	shutdown := make(chan struct{})
 	exec := newSimpleExec(0, nil)
-	logger := testlog.HCLogger(t)
+	logger := testlog.Logger(t)
 	hb := newFakeHeartbeater()
 	script := newScriptMock(hb, exec, logger, time.Hour, 3*time.Second)
 	script.shutdownCh = shutdown
@@ -201,7 +201,7 @@ func TestScript_Exec_Codes(t *testing.T) {
 		{[]byte("output"), 0, nil},
 		{[]byte("error9000"), 9000, nil},
 	})
-	logger := testlog.HCLogger(t)
+	logger := testlog.Logger(t)
 	hb := newFakeHeartbeater()
 	script := newScriptMock(
 		hb, exec, logger, time.Nanosecond, 3*time.Second)
@@ -237,7 +237,7 @@ func TestScript_Exec_Codes(t *testing.T) {
 func TestScript_TaskEnvInterpolation(t *testing.T) {
 	ci.Parallel(t)
 
-	logger := testlog.HCLogger(t)
+	logger := testlog.Logger(t)
 	consulClient := regMock.NewServiceRegistrationHandler(logger)
 	regWrap := consulClient
 	exec, cancel := newBlockingScriptExec()

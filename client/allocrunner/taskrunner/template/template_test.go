@@ -1884,7 +1884,7 @@ func TestTaskTemplateManager_Escapes(t *testing.T) {
 	clientConf.Node = mock.Node()
 	alloc := mock.Alloc()
 	task := alloc.Job.TaskGroups[0].Tasks[0]
-	logger := testlog.HCLogger(t)
+	logger := testlog.Logger(t)
 	allocDir := allocdir.NewAllocDir(logger, clientConf.AllocDir, alloc.ID)
 	taskDir := allocDir.NewTaskDir(task.Name)
 

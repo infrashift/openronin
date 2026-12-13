@@ -6,16 +6,17 @@ package nomad
 import (
 	"errors"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"time"
 
 	"github.com/hashicorp/go-bexpr"
-	"github.com/hashicorp/go-hclog"
 	"github.com/hashicorp/go-memdb"
 	"github.com/hashicorp/go-metrics"
 	"github.com/hashicorp/go-multierror"
 
 	"github.com/infrashift/openronin/acl"
+	"github.com/infrashift/openronin/helper/logging"
 	"github.com/infrashift/openronin/nomad/state"
 	"github.com/infrashift/openronin/nomad/state/paginator"
 	"github.com/infrashift/openronin/nomad/structs"
@@ -31,11 +32,11 @@ const (
 type Eval struct {
 	srv    *Server
 	ctx    *RPCContext
-	logger hclog.Logger
+	logger *slog.Logger
 }
 
 func NewEvalEndpoint(srv *Server, ctx *RPCContext) *Eval {
-	return &Eval{srv: srv, ctx: ctx, logger: srv.logger.Named("eval")}
+	return &Eval{srv: srv, ctx: ctx, logger: logging.Named(srv.logger, "eval")}
 }
 
 // GetEval is used to request information about a specific evaluation
@@ -162,7 +163,7 @@ func (e *Eval) Dequeue(args *structs.EvalDequeueRequest,
 	// produces a large amount of logging.
 	if !e.srv.evalBroker.Enabled() {
 		message := e.srv.evalBroker.enabledNotifier.WaitForChange(args.Timeout)
-		e.logger.Trace("eval broker wait for un-pause", "message", message)
+		logging.Trace(e.logger, "eval broker wait for un-pause", "message", message)
 		return nil
 	}
 

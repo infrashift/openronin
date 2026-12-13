@@ -30,7 +30,7 @@ func TestPluginLoaderWithOptions(t testing.T,
 	configs []*config.PluginConfig) loader.PluginCatalog {
 
 	// Get a logger
-	logger := testlog.HCLogger(t)
+	logger := testlog.Logger(t)
 
 	// Get the registered plugins
 	catalog := Catalog()

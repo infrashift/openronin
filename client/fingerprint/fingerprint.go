@@ -5,10 +5,10 @@ package fingerprint
 
 import (
 	"fmt"
+	"log/slog"
 	"sort"
 	"time"
 
-	log "github.com/hashicorp/go-hclog"
 	cstructs "github.com/infrashift/openronin/client/structs"
 )
 
@@ -74,7 +74,7 @@ func BuiltinFingerprints() []string {
 
 // NewFingerprint is used to instantiate and return a new fingerprint
 // given the name and a logger
-func NewFingerprint(name string, logger log.Logger) (Fingerprint, error) {
+func NewFingerprint(name string, logger *slog.Logger) (Fingerprint, error) {
 	// Lookup the factory function
 	factory, ok := hostFingerprinters()[name]
 	if !ok {
@@ -90,7 +90,8 @@ func NewFingerprint(name string, logger log.Logger) (Fingerprint, error) {
 }
 
 // Factory is used to instantiate a new Fingerprint
-type Factory func(log.Logger) Fingerprint
+// semscope: allow(NASA-P10-09) A factory type lets the fingerprint manager make each fingerprinter.
+type Factory func(*slog.Logger) Fingerprint
 
 // HealthCheck is used for doing periodic health checks. On a given time
 // interfal, a health check will be called by the fingerprint manager of the

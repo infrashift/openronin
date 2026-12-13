@@ -14,6 +14,7 @@ import (
 	"github.com/containernetworking/plugins/pkg/ns"
 	"github.com/infrashift/openronin/client/lib/cgutil"
 	"github.com/infrashift/openronin/client/lib/resources"
+	"github.com/infrashift/openronin/helper/logging"
 	"github.com/infrashift/openronin/helper/users"
 	"github.com/opencontainers/cgroups"
 	"github.com/opencontainers/runc/libcontainer/configs"
@@ -112,7 +113,7 @@ func (e *UniversalExecutor) configureResourceContainer(pid int) error {
 			return nil
 		}
 		path := cfg.Cgroups.Path
-		e.logger.Trace("cgroup created, now need to apply", "path", path)
+		logging.Trace(e.logger, "cgroup created, now need to apply", "path", path)
 		e.containment = resources.Contain(e.logger, cfg.Cgroups)
 		return e.containment.Apply(pid)
 	}

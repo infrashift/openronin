@@ -5,12 +5,13 @@ package scheduler
 
 import (
 	"fmt"
+	"log/slog"
 	"strconv"
 
-	log "github.com/hashicorp/go-hclog"
 	memdb "github.com/hashicorp/go-memdb"
 	"github.com/hashicorp/go-set"
 
+	"github.com/infrashift/openronin/helper/logging"
 	"github.com/infrashift/openronin/nomad/structs"
 )
 
@@ -20,7 +21,7 @@ type propertySet struct {
 	ctx Context
 
 	// logger is the logger for the property set
-	logger log.Logger
+	logger *slog.Logger
 
 	// jobID is the job we are operating on
 	jobID string
@@ -68,7 +69,7 @@ func NewPropertySet(ctx Context, job *structs.Job) *propertySet {
 		namespace:      job.Namespace,
 		existingValues: make(map[string]uint64),
 		targetValues:   set.From([]string{}),
-		logger:         ctx.Logger().Named("property_set"),
+		logger:         logging.Named(ctx.Logger(), "property_set"),
 	}
 
 	return p

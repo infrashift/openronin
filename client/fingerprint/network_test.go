@@ -192,7 +192,7 @@ func TestNetworkFingerprint_basic(t *testing.T) {
 		t.Skipf("Environment variable %+q not empty, skipping test", skipOnlineTestsEnvVar)
 	}
 
-	f := &NetworkFingerprint{logger: testlog.HCLogger(t), interfaceDetector: &DefaultNetworkInterfaceDetector{}}
+	f := &NetworkFingerprint{logger: testlog.Logger(t), interfaceDetector: &DefaultNetworkInterfaceDetector{}}
 	node := &structs.Node{
 		Attributes: make(map[string]string),
 	}
@@ -245,7 +245,7 @@ func TestNetworkFingerprint_basic(t *testing.T) {
 func TestNetworkFingerprint_default_device_absent(t *testing.T) {
 	ci.Parallel(t)
 
-	f := &NetworkFingerprint{logger: testlog.HCLogger(t), interfaceDetector: &NetworkInterfaceDetectorOnlyLo{}}
+	f := &NetworkFingerprint{logger: testlog.Logger(t), interfaceDetector: &NetworkInterfaceDetectorOnlyLo{}}
 	node := &structs.Node{
 		Attributes: make(map[string]string),
 	}
@@ -270,7 +270,7 @@ func TestNetworkFingerprint_default_device_absent(t *testing.T) {
 func TestNetworkFingerPrint_default_device(t *testing.T) {
 	ci.Parallel(t)
 
-	f := &NetworkFingerprint{logger: testlog.HCLogger(t), interfaceDetector: &NetworkInterfaceDetectorOnlyLo{}}
+	f := &NetworkFingerprint{logger: testlog.Logger(t), interfaceDetector: &NetworkInterfaceDetectorOnlyLo{}}
 	node := &structs.Node{
 		Attributes: make(map[string]string),
 	}
@@ -323,7 +323,7 @@ func TestNetworkFingerPrint_default_device(t *testing.T) {
 func TestNetworkFingerPrint_LinkLocal_Allowed(t *testing.T) {
 	ci.Parallel(t)
 
-	f := &NetworkFingerprint{logger: testlog.HCLogger(t), interfaceDetector: &NetworkInterfaceDetectorMultipleInterfaces{}}
+	f := &NetworkFingerprint{logger: testlog.Logger(t), interfaceDetector: &NetworkInterfaceDetectorMultipleInterfaces{}}
 	node := &structs.Node{
 		Attributes: make(map[string]string),
 	}
@@ -372,7 +372,7 @@ func TestNetworkFingerPrint_LinkLocal_Allowed(t *testing.T) {
 func TestNetworkFingerPrint_LinkLocal_Allowed_MixedIntf(t *testing.T) {
 	ci.Parallel(t)
 
-	f := &NetworkFingerprint{logger: testlog.HCLogger(t), interfaceDetector: &NetworkInterfaceDetectorMultipleInterfaces{}}
+	f := &NetworkFingerprint{logger: testlog.Logger(t), interfaceDetector: &NetworkInterfaceDetectorMultipleInterfaces{}}
 	node := &structs.Node{
 		Attributes: make(map[string]string),
 	}
@@ -428,7 +428,7 @@ func TestNetworkFingerPrint_LinkLocal_Allowed_MixedIntf(t *testing.T) {
 func TestNetworkFingerPrint_LinkLocal_Disallowed(t *testing.T) {
 	ci.Parallel(t)
 
-	f := &NetworkFingerprint{logger: testlog.HCLogger(t), interfaceDetector: &NetworkInterfaceDetectorMultipleInterfaces{}}
+	f := &NetworkFingerprint{logger: testlog.Logger(t), interfaceDetector: &NetworkInterfaceDetectorMultipleInterfaces{}}
 	node := &structs.Node{
 		Attributes: make(map[string]string),
 	}
@@ -459,7 +459,7 @@ func TestNetworkFingerPrint_LinkLocal_Disallowed(t *testing.T) {
 func TestNetworkFingerPrint_MultipleAliases(t *testing.T) {
 	ci.Parallel(t)
 
-	f := &NetworkFingerprint{logger: testlog.HCLogger(t), interfaceDetector: &NetworkInterfaceDetectorMultipleInterfaces{}}
+	f := &NetworkFingerprint{logger: testlog.Logger(t), interfaceDetector: &NetworkInterfaceDetectorMultipleInterfaces{}}
 	node := &structs.Node{
 		Attributes: make(map[string]string),
 	}
@@ -571,7 +571,7 @@ func TestNetworkFingerPrint_HostNetworkReservedPorts(t *testing.T) {
 	for _, tc := range testCases {
 		t.Run(tc.name, func(t *testing.T) {
 			f := &NetworkFingerprint{
-				logger:            testlog.HCLogger(t),
+				logger:            testlog.Logger(t),
 				interfaceDetector: &NetworkInterfaceDetectorMultipleInterfaces{},
 			}
 			node := &structs.Node{

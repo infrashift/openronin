@@ -24,7 +24,7 @@ func TestBlockedEvals_Unblock_DoesNotBlock(t *testing.T) {
 
 	broker := testBroker(t, 0)
 	broker.SetEnabled(true)
-	blocked := NewBlockedEvals(broker, testlog.HCLogger(t))
+	blocked := NewBlockedEvals(broker, testlog.Logger(t))
 
 	// Enable the tracker but do not start the watcher yet, so nothing reads
 	// the updates. This is a watcher that falls behind.

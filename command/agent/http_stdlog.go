@@ -6,11 +6,12 @@ package agent
 import (
 	"bytes"
 	"log"
+	"log/slog"
 
-	hclog "github.com/hashicorp/go-hclog"
+	"github.com/infrashift/openronin/helper/logging"
 )
 
-func newHTTPServerLogger(logger hclog.Logger) *log.Logger {
+func newHTTPServerLogger(logger *slog.Logger) *log.Logger {
 	return log.New(&httpServerLoggerAdapter{logger}, "", 0)
 }
 
@@ -20,16 +21,16 @@ func newHTTPServerLogger(logger hclog.Logger) *log.Logger {
 // HTTP server logs are typically spurious as they represent HTTP
 // client errors (e.g. TLS handshake failures).
 type httpServerLoggerAdapter struct {
-	logger hclog.Logger
+	logger *slog.Logger
 }
 
 func (l *httpServerLoggerAdapter) Write(data []byte) (int, error) {
 	if bytes.Contains(data, []byte("panic")) {
 		str := string(bytes.TrimRight(data, " \t\n"))
 		l.logger.Error(str)
-	} else if l.logger.IsTrace() {
+	} else if logging.IsTrace(l.logger) {
 		str := string(bytes.TrimRight(data, " \t\n"))
-		l.logger.Trace(str)
+		logging.Trace(l.logger, str)
 	}
 
 	return len(data), nil

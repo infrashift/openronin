@@ -6,13 +6,14 @@ package raftutil
 import (
 	"fmt"
 	"io"
+	"log/slog"
 	"path/filepath"
 	"strings"
 
-	"github.com/hashicorp/go-hclog"
 	"github.com/hashicorp/go-memdb"
 	"github.com/hashicorp/raft"
 	raftboltdb "github.com/hashicorp/raft-boltdb/v2"
+	"github.com/infrashift/openronin/helper/logging"
 	"github.com/infrashift/openronin/nomad"
 	"github.com/infrashift/openronin/nomad/state"
 )
@@ -29,7 +30,7 @@ type nomadFSM interface {
 type FSMHelper struct {
 	path string
 
-	logger hclog.Logger
+	logger *slog.Logger
 
 	// nomad state
 	store *raftboltdb.BoltStore
@@ -48,9 +49,9 @@ func NewFSM(p string) (*FSMHelper, error) {
 		return nil, fmt.Errorf("failed to open raft database %v: %v", p, err)
 	}
 
-	logger := hclog.L()
+	logger := slog.Default()
 
-	snaps, err := raft.NewFileSnapshotStoreWithLogger(p, 1000, logger)
+	snaps, err := raft.NewFileSnapshotStoreWithLogger(p, 1000, logging.HCLog(logger))
 	if err != nil {
 		store.Close()
 		return nil, fmt.Errorf("failed to open snapshot dir: %v", err)
@@ -75,7 +76,7 @@ func NewFSM(p string) (*FSMHelper, error) {
 	}, nil
 }
 
-func dummyFSM(logger hclog.Logger) (nomadFSM, error) {
+func dummyFSM(logger *slog.Logger) (nomadFSM, error) {
 	// use dummy non-enabled FSM dependencies
 	periodicDispatch := nomad.NewPeriodicDispatch(logger, nil)
 	blockedEvals := nomad.NewBlockedEvals(nil, logger)

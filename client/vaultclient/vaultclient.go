@@ -6,13 +6,14 @@ package vaultclient
 import (
 	"container/heap"
 	"fmt"
+	"log/slog"
 	"math/rand"
 	"strings"
 	"sync"
 	"time"
 
-	hclog "github.com/hashicorp/go-hclog"
 	metrics "github.com/hashicorp/go-metrics"
+	"github.com/infrashift/openronin/helper/logging"
 	"github.com/infrashift/openronin/helper/useragent"
 	"github.com/infrashift/openronin/nomad/structs"
 	"github.com/infrashift/openronin/nomad/structs/config"
@@ -79,7 +80,7 @@ type vaultClient struct {
 	config *config.VaultConfig
 
 	lock   sync.RWMutex
-	logger hclog.Logger
+	logger *slog.Logger
 }
 
 // vaultClientRenewalRequest is a request object for renewal of both tokens and
@@ -119,15 +120,15 @@ type vaultClientHeap struct {
 type vaultDataHeapImp []*vaultClientHeapEntry
 
 // NewVaultClient returns a new vault client from the given config.
-func NewVaultClient(config *config.VaultConfig, logger hclog.Logger, tokenDeriver TokenDeriverFunc) (*vaultClient, error) {
-	if config == nil {
+func NewVaultClient(vaultConfig *config.VaultConfig, logger *slog.Logger, tokenDeriver TokenDeriverFunc) (*vaultClient, error) {
+	if vaultConfig == nil {
 		return nil, fmt.Errorf("nil vault config")
 	}
 
-	logger = logger.Named("vault")
+	logger = logging.Named(logger, "vault")
 
 	c := &vaultClient{
-		config: config,
+		config: vaultConfig,
 		stopCh: make(chan struct{}),
 		// Update channel should be a buffered channel
 		updateCh:     make(chan struct{}, 1),
@@ -136,12 +137,12 @@ func NewVaultClient(config *config.VaultConfig, logger hclog.Logger, tokenDerive
 		tokenDeriver: tokenDeriver,
 	}
 
-	if !config.IsEnabled() {
+	if !vaultConfig.IsEnabled() {
 		return c, nil
 	}
 
 	// Get the Vault API configuration
-	apiConf, err := config.ApiConfig()
+	apiConf, err := vaultConfig.ApiConfig()
 	if err != nil {
 		logger.Error("error creating vault API config", "error", err)
 		return nil, err
@@ -158,9 +159,9 @@ func NewVaultClient(config *config.VaultConfig, logger hclog.Logger, tokenDerive
 	useragent.SetHeaders(client)
 
 	// SetHeaders above will replace all headers, make this call second
-	if config.Namespace != "" {
-		logger.Debug("configuring Vault namespace", "namespace", config.Namespace)
-		client.SetNamespace(config.Namespace)
+	if vaultConfig.Namespace != "" {
+		logger.Debug("configuring Vault namespace", "namespace", vaultConfig.Namespace)
+		client.SetNamespace(vaultConfig.Namespace)
 	}
 
 	c.client = client

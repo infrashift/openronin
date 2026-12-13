@@ -5,11 +5,12 @@ package consul
 
 import (
 	"errors"
+	"log/slog"
 	"sync"
 	"time"
 
 	"github.com/hashicorp/consul/api"
-	"github.com/hashicorp/go-hclog"
+	"github.com/infrashift/openronin/helper/logging"
 	"github.com/infrashift/openronin/helper/uuid"
 )
 
@@ -17,7 +18,7 @@ var _ ACLsAPI = (*MockACLsAPI)(nil)
 
 // MockACLsAPI is a mock of consul.ACLsAPI
 type MockACLsAPI struct {
-	logger hclog.Logger
+	logger *slog.Logger
 
 	lock  sync.Mutex
 	state struct {
@@ -27,9 +28,10 @@ type MockACLsAPI struct {
 	}
 }
 
-func NewMockACLsAPI(l hclog.Logger) *MockACLsAPI {
+// NewMockACLsAPI returns a Consul ACL API in memory for tests.
+func NewMockACLsAPI(l *slog.Logger) *MockACLsAPI {
 	return &MockACLsAPI{
-		logger: l.Named("mock_consul"),
+		logger: logging.Named(l, "mock_consul"),
 		state: struct {
 			index  uint64
 			error  error
@@ -456,7 +458,7 @@ func (m *MockACLsAPI) TokenCreate(token *api.ACLToken, opts *api.WriteOptions) (
 		return token.SecretID
 	}(created)
 
-	m.logger.Trace("TokenCreate()", "description", description, "service_identities", services, "accessor", accessor, "secret", secret, "index", index, "error", err)
+	logging.Trace(m.logger, "TokenCreate()", "description", description, "service_identities", services, "accessor", accessor, "secret", secret, "index", index, "error", err)
 	return created, meta, err
 }
 
@@ -493,7 +495,7 @@ func (m *MockACLsAPI) tokenCreate(token *api.ACLToken, _ *api.WriteOptions) (uin
 // TokenDelete is a mock of ACLsAPI.TokenDelete
 func (m *MockACLsAPI) TokenDelete(accessorID string, opts *api.WriteOptions) (*api.WriteMeta, error) {
 	meta, err := m.tokenDelete(accessorID, opts)
-	m.logger.Trace("TokenDelete()", "accessor", accessorID, "error", err)
+	logging.Trace(m.logger, "TokenDelete()", "accessor", accessorID, "error", err)
 	return meta, err
 }
 
@@ -513,7 +515,7 @@ func (m *MockACLsAPI) tokenDelete(tokenID string, _ *api.WriteOptions) (*api.Wri
 
 	delete(m.state.tokens, tokenID)
 
-	m.logger.Trace("TokenDelete()")
+	logging.Trace(m.logger, "TokenDelete()")
 
 	return nil, nil
 }

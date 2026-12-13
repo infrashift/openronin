@@ -6,8 +6,8 @@ package raftutil
 import (
 	"fmt"
 	"io"
+	"log/slog"
 
-	"github.com/hashicorp/go-hclog"
 	"github.com/hashicorp/raft"
 
 	"github.com/infrashift/openronin/helper/snapshot"
@@ -16,7 +16,7 @@ import (
 )
 
 func RestoreFromArchive(archive io.Reader, filter *nomad.FSMFilter) (*state.StateStore, *raft.SnapshotMeta, error) {
-	logger := hclog.L()
+	logger := slog.Default()
 
 	fsm, err := dummyFSM(logger)
 	if err != nil {

@@ -86,7 +86,7 @@ func TestNetworkHook_Prerun_Postrun_group(t *testing.T) {
 	}
 
 	envBuilder := taskenv.NewBuilder(mock.Node(), alloc, nil, alloc.Job.Region)
-	logger := testlog.HCLogger(t)
+	logger := testlog.Logger(t)
 	hook := newNetworkHook(logger, setter, alloc, nm, &hostNetworkConfigurator{}, statusSetter, envBuilder.Build())
 	must.NoError(t, hook.Prerun())
 	must.True(t, setter.called)
@@ -129,7 +129,7 @@ func TestNetworkHook_Prerun_Postrun_host(t *testing.T) {
 	}
 
 	envBuilder := taskenv.NewBuilder(mock.Node(), alloc, nil, alloc.Job.Region)
-	logger := testlog.HCLogger(t)
+	logger := testlog.Logger(t)
 	hook := newNetworkHook(logger, setter, alloc, nm, &hostNetworkConfigurator{}, statusSetter, envBuilder.Build())
 	must.NoError(t, hook.Prerun())
 	must.False(t, setter.called)

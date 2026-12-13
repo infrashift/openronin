@@ -38,9 +38,9 @@ func TestSyslogHandler(t *testing.T) {
 	fake := &fakeSyslog{}
 	level := &slog.LevelVar{}
 	level.Set(logging.LevelTrace)
-	logger := logging.NewHCLog(newSyslogHandler(fake, false, level), level, "agent").With("k", "v")
+	logger := logging.New(newSyslogHandler(fake, false, level), "agent").With("k", "v")
 
-	logger.Trace("t")
+	logging.Trace(logger, "t")
 	logger.Debug("d")
 	logger.Info("i")
 	logger.Warn("w")

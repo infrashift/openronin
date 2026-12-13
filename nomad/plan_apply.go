@@ -5,15 +5,17 @@ package nomad
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"log/slog"
 	"runtime"
 	"time"
 
-	log "github.com/hashicorp/go-hclog"
 	memdb "github.com/hashicorp/go-memdb"
 	metrics "github.com/hashicorp/go-metrics"
 	multierror "github.com/hashicorp/go-multierror"
 	"github.com/hashicorp/raft"
+	"github.com/infrashift/openronin/helper/logging"
 	"github.com/infrashift/openronin/helper/uuid"
 	"github.com/infrashift/openronin/nomad/state"
 	"github.com/infrashift/openronin/nomad/structs"
@@ -23,7 +25,7 @@ import (
 // to be accessed by the leader
 type planner struct {
 	*Server
-	log log.Logger
+	log *slog.Logger
 
 	// planQueue is used to manage the submitted allocation
 	// plans that are waiting to be assessed by the leader
@@ -38,7 +40,7 @@ type planner struct {
 
 // newPlanner returns a new planner to be used for managing allocation plans.
 func newPlanner(s *Server) (*planner, error) {
-	log := s.logger.Named("planner")
+	log := logging.Named(s.logger, "planner")
 
 	// Create a plan queue
 	planQueue, err := NewPlanQueue()
@@ -426,10 +428,10 @@ func (p *planner) asyncPlanWait(indexCh chan<- uint64, future raft.ApplyFuture,
 // evaluatePlan is used to determine what portions of a plan
 // can be applied if any. Returns if there should be a plan application
 // which may be partial or if there was an error
-func evaluatePlan(pool *EvaluatePool, snap *state.StateSnapshot, plan *structs.Plan, logger log.Logger) (*structs.PlanResult, error) {
+func evaluatePlan(pool *EvaluatePool, snap *state.StateSnapshot, plan *structs.Plan, logger *slog.Logger) (*structs.PlanResult, error) {
 	defer metrics.MeasureSince([]string{"nomad", "plan", "evaluate"}, time.Now())
 
-	logger.Trace("evaluating plan", "plan", log.Fmt("%#v", plan))
+	logging.Trace(logger, "evaluating plan", "plan", fmt.Sprintf("%#v", plan))
 
 	// Denormalize without the job
 	err := snap.DenormalizeAllocationsMap(plan.NodeUpdate)
@@ -465,174 +467,189 @@ func evaluatePlan(pool *EvaluatePool, snap *state.StateSnapshot, plan *structs.P
 // evaluatePlanPlacements is used to determine what portions of a plan can be
 // applied if any, looking for node over commitment. Returns if there should be
 // a plan application which may be partial or if there was an error
-func evaluatePlanPlacements(pool *EvaluatePool, snap *state.StateSnapshot, plan *structs.Plan, logger log.Logger) (*structs.PlanResult, error) {
-	// Create a result holder for the plan
-	result := &structs.PlanResult{
-		NodeUpdate:        make(map[string][]*structs.Allocation),
-		NodeAllocation:    make(map[string][]*structs.Allocation),
-		Deployment:        plan.Deployment.Copy(),
-		DeploymentUpdates: plan.DeploymentUpdates,
-		NodePreemptions:   make(map[string][]*structs.Allocation),
+func evaluatePlanPlacements(pool *EvaluatePool, snap *state.StateSnapshot, plan *structs.Plan, logger *slog.Logger) (*structs.PlanResult, error) {
+	e := &placementEval{
+		snap:   snap,
+		plan:   plan,
+		logger: logger,
+		result: &structs.PlanResult{
+			NodeUpdate:        make(map[string][]*structs.Allocation),
+			NodeAllocation:    make(map[string][]*structs.Allocation),
+			Deployment:        plan.Deployment.Copy(),
+			DeploymentUpdates: plan.DeploymentUpdates,
+			NodePreemptions:   make(map[string][]*structs.Allocation),
+		},
+		rejectedNodes: make(map[string]struct{}),
 	}
+	e.evaluateNodes(pool, planNodeIDs(plan))
+	e.finish()
+	return e.result, e.mErr.ErrorOrNil()
+}
 
-	// Collect all the nodeIDs
-	nodeIDs := make(map[string]struct{})
+// placementEval holds the state of one evaluatePlanPlacements call.
+type placementEval struct {
+	snap   *state.StateSnapshot
+	plan   *structs.Plan
+	logger *slog.Logger
+	result *structs.PlanResult
+
+	// mErr holds the errors of the nodes, because the pool evaluates the
+	// nodes in parallel.
+	mErr multierror.Error
+
+	// partialCommit is true when the plan does not fit on a node.
+	partialCommit bool
+	rejectedNodes map[string]struct{}
+}
+
+// planNodeIDs returns the IDs of the nodes that the plan changes, each one
+// time.
+func planNodeIDs(plan *structs.Plan) []string {
+	nodeIDs := make(map[string]struct{}, len(plan.NodeUpdate)+len(plan.NodeAllocation))
 	nodeIDList := make([]string, 0, len(plan.NodeUpdate)+len(plan.NodeAllocation))
-	for nodeID := range plan.NodeUpdate {
-		if _, ok := nodeIDs[nodeID]; !ok {
-			nodeIDs[nodeID] = struct{}{}
-			nodeIDList = append(nodeIDList, nodeID)
+	for _, nodes := range []map[string][]*structs.Allocation{plan.NodeUpdate, plan.NodeAllocation} {
+		for nodeID := range nodes {
+			if _, ok := nodeIDs[nodeID]; !ok {
+				nodeIDs[nodeID] = struct{}{}
+				nodeIDList = append(nodeIDList, nodeID)
+			}
 		}
 	}
-	for nodeID := range plan.NodeAllocation {
-		if _, ok := nodeIDs[nodeID]; !ok {
-			nodeIDs[nodeID] = struct{}{}
-			nodeIDList = append(nodeIDList, nodeID)
-		}
-	}
+	return nodeIDList
+}
 
-	// Setup a multierror to handle potentially getting many
-	// errors since we are processing in parallel.
-	var mErr multierror.Error
-	partialCommit := false
-	rejectedNodes := make(map[string]struct{}, 0)
-
-	// handleResult is used to process the result of evaluateNodePlan
-	handleResult := func(nodeID string, fit bool, reason string, err error) (cancel bool) {
-		// Evaluate the plan for this node
-		if err != nil {
-			mErr.Errors = append(mErr.Errors, err)
-			return true
-		}
-		if !fit {
-			metrics.IncrCounterWithLabels([]string{"nomad", "plan", "node_rejected"}, 1, []metrics.Label{{Name: "node_id", Value: nodeID}})
-
-			// Log the reason why the node's allocations could not be made
-			if reason != "" {
-				//TODO This was debug level and should return
-				//to debug level in the future. However until
-				//https://github.com/hashicorp/nomad/issues/9506
-				//is resolved this log line is the only way to
-				//monitor the disagreement between workers and
-				//the plan applier.
-				logger.Info("plan for node rejected, refer to https://www.nomadproject.io/s/port-plan-failure for more information",
-					"node_id", nodeID, "reason", reason, "eval_id", plan.EvalID,
-					"namespace", plan.Job.Namespace)
-			}
-			// Set that this is a partial commit and store the node that was
-			// rejected so the plan applier can detect repeated plan rejections
-			// for the same node.
-			partialCommit = true
-			rejectedNodes[nodeID] = struct{}{}
-
-			// If we require all-at-once scheduling, there is no point
-			// to continue the evaluation, as we've already failed.
-			if plan.AllAtOnce {
-				result.NodeUpdate = nil
-				result.NodeAllocation = nil
-				result.DeploymentUpdates = nil
-				result.Deployment = nil
-				result.NodePreemptions = nil
-				return true
-			}
-
-			// Skip this node, since it cannot be used.
-			return
-		}
-
-		// Add this to the plan result
-		if nodeUpdate := plan.NodeUpdate[nodeID]; len(nodeUpdate) > 0 {
-			result.NodeUpdate[nodeID] = nodeUpdate
-		}
-		if nodeAlloc := plan.NodeAllocation[nodeID]; len(nodeAlloc) > 0 {
-			result.NodeAllocation[nodeID] = nodeAlloc
-		}
-
-		if nodePreemptions := plan.NodePreemptions[nodeID]; nodePreemptions != nil {
-
-			// Do a pass over preempted allocs in the plan to check
-			// whether the alloc is already in a terminal state
-			var filteredNodePreemptions []*structs.Allocation
-			for _, preemptedAlloc := range nodePreemptions {
-				alloc, err := snap.AllocByID(nil, preemptedAlloc.ID)
-				if err != nil {
-					mErr.Errors = append(mErr.Errors, err)
-					continue
-				}
-				if alloc != nil && !alloc.TerminalStatus() {
-					filteredNodePreemptions = append(filteredNodePreemptions, preemptedAlloc)
-				}
-			}
-
-			result.NodePreemptions[nodeID] = filteredNodePreemptions
-		}
-
-		return
-	}
-
-	// Get the pool channels
+// evaluateNodes sends each node to the pool and handles each result when it
+// is ready, so that neither side blocks. A result can stop the evaluation of
+// the other nodes.
+func (e *placementEval) evaluateNodes(pool *EvaluatePool, nodeIDList []string) {
 	req := pool.RequestCh()
 	resp := pool.ResultCh()
 	outstanding := 0
 	didCancel := false
 
-	// Evaluate each node in the plan, handling results as they are ready to
-	// avoid blocking.
-OUTER:
-	for len(nodeIDList) > 0 {
-		nodeID := nodeIDList[0]
+	for len(nodeIDList) > 0 && !didCancel {
 		select {
-		case req <- evaluateRequest{snap, plan, nodeID}:
+		case req <- evaluateRequest{e.snap, e.plan, nodeIDList[0]}:
 			outstanding++
 			nodeIDList = nodeIDList[1:]
 		case r := <-resp:
 			outstanding--
-
-			// Handle a result that allows us to cancel evaluation,
-			// which may save time processing additional entries.
-			if cancel := handleResult(r.nodeID, r.fit, r.reason, r.err); cancel {
-				didCancel = true
-				break OUTER
-			}
+			didCancel = e.handleResult(r)
 		}
 	}
 
 	// Drain the remaining results
-	for outstanding > 0 {
+	for ; outstanding > 0; outstanding-- {
 		r := <-resp
 		if !didCancel {
-			if cancel := handleResult(r.nodeID, r.fit, r.reason, r.err); cancel {
-				didCancel = true
-			}
+			didCancel = e.handleResult(r)
 		}
-		outstanding--
 	}
+}
 
+// handleResult adds the result of one node to the plan result. It returns
+// true when the evaluation of the other nodes has no use.
+func (e *placementEval) handleResult(r evaluateResult) (cancel bool) {
+	if r.err != nil {
+		e.mErr.Errors = append(e.mErr.Errors, r.err)
+		return true
+	}
+	if !r.fit {
+		return e.reject(r.nodeID, r.reason)
+	}
+	e.accept(r.nodeID)
+	return false
+}
+
+// reject records that the plan does not fit on the node. It returns true
+// when the plan must apply on all nodes or on none.
+func (e *placementEval) reject(nodeID, reason string) (cancel bool) {
+	metrics.IncrCounterWithLabels([]string{"nomad", "plan", "node_rejected"}, 1, []metrics.Label{{Name: "node_id", Value: nodeID}})
+
+	// Log why the plan does not fit on the node.
+	if reason != "" {
+		// TODO: Change this message back to the debug level. Until upstream
+		// issue https://github.com/hashicorp/nomad/issues/9506 has a fix,
+		// this message is the only way to see when the workers and the plan
+		// applier do not agree.
+		e.logger.Info("plan for node rejected, refer to https://www.nomadproject.io/s/port-plan-failure for more information",
+			"node_id", nodeID, "reason", reason, "eval_id", e.plan.EvalID,
+			"namespace", e.plan.Job.Namespace)
+	}
+	// Record a partial commit and the rejected node. Then the plan applier
+	// can find a node that rejects plans again and again.
+	e.partialCommit = true
+	e.rejectedNodes[nodeID] = struct{}{}
+
+	// A plan with AllAtOnce applies on all nodes or on none. One rejected
+	// node stops the evaluation.
+	if !e.plan.AllAtOnce {
+		return false
+	}
+	e.result.NodeUpdate = nil
+	e.result.NodeAllocation = nil
+	e.result.DeploymentUpdates = nil
+	e.result.Deployment = nil
+	e.result.NodePreemptions = nil
+	return true
+}
+
+// accept adds the changes of the plan for the node to the plan result.
+func (e *placementEval) accept(nodeID string) {
+	if nodeUpdate := e.plan.NodeUpdate[nodeID]; len(nodeUpdate) > 0 {
+		e.result.NodeUpdate[nodeID] = nodeUpdate
+	}
+	if nodeAlloc := e.plan.NodeAllocation[nodeID]; len(nodeAlloc) > 0 {
+		e.result.NodeAllocation[nodeID] = nodeAlloc
+	}
+	if nodePreemptions := e.plan.NodePreemptions[nodeID]; nodePreemptions != nil {
+		e.result.NodePreemptions[nodeID] = e.livePreemptions(nodePreemptions)
+	}
+}
+
+// livePreemptions returns the preempted allocations that are not in a
+// terminal state yet.
+func (e *placementEval) livePreemptions(preemptions []*structs.Allocation) []*structs.Allocation {
+	var filtered []*structs.Allocation
+	for _, preemptedAlloc := range preemptions {
+		alloc, err := e.snap.AllocByID(nil, preemptedAlloc.ID)
+		if err != nil {
+			e.mErr.Errors = append(e.mErr.Errors, err)
+			continue
+		}
+		if alloc != nil && !alloc.TerminalStatus() {
+			filtered = append(filtered, preemptedAlloc)
+		}
+	}
+	return filtered
+}
+
+// finish sets the refresh index after a partial commit, and the rejected
+// nodes.
+func (e *placementEval) finish() {
 	// If the plan resulted in a partial commit, we need to determine
 	// a minimum refresh index to force the scheduler to work on a more
 	// up-to-date state to avoid the failures.
-	if partialCommit {
-		index, err := refreshIndex(snap)
+	if e.partialCommit {
+		index, err := refreshIndex(e.snap)
 		if err != nil {
-			mErr.Errors = append(mErr.Errors, err)
+			e.mErr.Errors = append(e.mErr.Errors, err)
 		}
-		result.RefreshIndex = index
+		e.result.RefreshIndex = index
 
-		if result.RefreshIndex == 0 {
-			err := fmt.Errorf("partialCommit with RefreshIndex of 0")
-			mErr.Errors = append(mErr.Errors, err)
+		if e.result.RefreshIndex == 0 {
+			e.mErr.Errors = append(e.mErr.Errors, errors.New("partialCommit with RefreshIndex of 0"))
 		}
 
 		// If there was a partial commit and we are operating within a
 		// deployment correct for any canary that may have been desired to be
 		// placed but wasn't actually placed
-		correctDeploymentCanaries(result)
+		correctDeploymentCanaries(e.result)
 	}
 
-	for n := range rejectedNodes {
-		result.RejectedNodes = append(result.RejectedNodes, n)
+	for n := range e.rejectedNodes {
+		e.result.RejectedNodes = append(e.result.RejectedNodes, n)
 	}
-	return result, mErr.ErrorOrNil()
 }
 
 // correctDeploymentCanaries ensures that the deployment object doesn't list any

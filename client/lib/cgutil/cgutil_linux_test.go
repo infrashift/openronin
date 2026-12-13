@@ -55,7 +55,7 @@ func TestUtil_GetCgroupParent(t *testing.T) {
 func TestUtil_CreateCPUSetManager(t *testing.T) {
 	ci.Parallel(t)
 
-	logger := testlog.HCLogger(t)
+	logger := testlog.Logger(t)
 
 	t.Run("v1", func(t *testing.T) {
 		testutil.CgroupsCompatibleV1(t)

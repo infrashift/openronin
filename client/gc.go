@@ -6,13 +6,13 @@ package client
 import (
 	"container/heap"
 	"fmt"
+	"log/slog"
 	"sync"
 	"time"
 
-	hclog "github.com/hashicorp/go-hclog"
-
 	"github.com/infrashift/openronin/client/allocrunner/interfaces"
 	"github.com/infrashift/openronin/client/stats"
+	"github.com/infrashift/openronin/helper/logging"
 	"github.com/infrashift/openronin/nomad/structs"
 )
 
@@ -62,14 +62,14 @@ type AllocGarbageCollector struct {
 	// triggerCh is ticked by the Trigger method to cause a GC
 	triggerCh chan struct{}
 
-	logger hclog.Logger
+	logger *slog.Logger
 }
 
 // NewAllocGarbageCollector returns a garbage collector for terminated
 // allocations on a node. Must call Run() in a goroutine enable periodic
 // garbage collection.
-func NewAllocGarbageCollector(logger hclog.Logger, statsCollector stats.NodeStatsCollector, ac AllocCounter, config *GCConfig) *AllocGarbageCollector {
-	logger = logger.Named("gc")
+func NewAllocGarbageCollector(logger *slog.Logger, statsCollector stats.NodeStatsCollector, ac AllocCounter, config *GCConfig) *AllocGarbageCollector {
+	logger = logging.Named(logger, "gc")
 	// Require at least 1 to make progress
 	if config.ParallelDestroys <= 0 {
 		logger.Warn("garbage collector defaulting parallelism to 1 due to invalid input value", "gc_parallel_destroys", config.ParallelDestroys)

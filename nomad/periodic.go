@@ -7,14 +7,15 @@ import (
 	"container/heap"
 	"context"
 	"fmt"
+	"log/slog"
 	"strconv"
 	"strings"
 	"sync"
 	"time"
 
-	log "github.com/hashicorp/go-hclog"
 	memdb "github.com/hashicorp/go-memdb"
 
+	"github.com/infrashift/openronin/helper/logging"
 	"github.com/infrashift/openronin/helper/uuid"
 	"github.com/infrashift/openronin/nomad/structs"
 )
@@ -31,7 +32,7 @@ type PeriodicDispatch struct {
 
 	updateCh chan struct{}
 	stopFn   context.CancelFunc
-	logger   log.Logger
+	logger   *slog.Logger
 	l        sync.RWMutex
 }
 
@@ -136,13 +137,13 @@ func (s *Server) RunningChildren(job *structs.Job) (bool, error) {
 
 // NewPeriodicDispatch returns a periodic dispatcher that is used to track and
 // launch periodic jobs.
-func NewPeriodicDispatch(logger log.Logger, dispatcher JobEvalDispatcher) *PeriodicDispatch {
+func NewPeriodicDispatch(logger *slog.Logger, dispatcher JobEvalDispatcher) *PeriodicDispatch {
 	return &PeriodicDispatch{
 		dispatcher: dispatcher,
 		tracked:    make(map[structs.NamespacedID]*structs.Job),
 		heap:       NewPeriodicHeap(),
 		updateCh:   make(chan struct{}, 1),
-		logger:     logger.Named("periodic"),
+		logger:     logging.Named(logger, "periodic"),
 	}
 }
 

@@ -6,14 +6,15 @@ package deploymentwatcher
 import (
 	"context"
 	"fmt"
+	"log/slog"
 	"sync"
 	"time"
 
 	"golang.org/x/time/rate"
 
-	log "github.com/hashicorp/go-hclog"
 	memdb "github.com/hashicorp/go-memdb"
 
+	"github.com/infrashift/openronin/helper/logging"
 	"github.com/infrashift/openronin/nomad/state"
 	"github.com/infrashift/openronin/nomad/structs"
 )
@@ -62,7 +63,7 @@ type DeploymentRaftEndpoints interface {
 // transitions.
 type Watcher struct {
 	enabled bool
-	logger  log.Logger
+	logger  *slog.Logger
 
 	// queryLimiter is used to limit the rate of blocking queries
 	queryLimiter *rate.Limiter
@@ -94,7 +95,7 @@ type Watcher struct {
 
 // NewDeploymentsWatcher returns a deployments watcher that is used to watch
 // deployments and trigger the scheduler as needed.
-func NewDeploymentsWatcher(logger log.Logger,
+func NewDeploymentsWatcher(logger *slog.Logger,
 	raft DeploymentRaftEndpoints,
 	stateQueriesPerSecond float64,
 	updateBatchDuration time.Duration,
@@ -104,7 +105,7 @@ func NewDeploymentsWatcher(logger log.Logger,
 		raft:                raft,
 		queryLimiter:        rate.NewLimiter(rate.Limit(stateQueriesPerSecond), 100),
 		updateBatchDuration: updateBatchDuration,
-		logger:              logger.Named("deployments_watcher"),
+		logger:              logging.Named(logger, "deployments_watcher"),
 	}
 }
 

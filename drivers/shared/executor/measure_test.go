@@ -65,7 +65,7 @@ func measureHelper(t *testing.T, path string) int {
 		LogFile:  filepath.Join(dir, "executor.out"),
 		LogLevel: "info",
 	}
-	h, err := helperproc.Start(path, taskexec.Name, cfg, testlog.HCLogger(t))
+	h, err := helperproc.Start(path, taskexec.Name, cfg, testlog.Logger(t))
 	must.NoError(t, err)
 	c := taskexec.NewClient(cfg.Socket, h.State().Pid)
 	_, err = c.Launch(&taskexec.Command{

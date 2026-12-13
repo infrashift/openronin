@@ -4,8 +4,9 @@
 package nomad
 
 import (
-	"github.com/hashicorp/go-hclog"
+	"log/slog"
 
+	"github.com/infrashift/openronin/helper/logging"
 	"github.com/infrashift/openronin/nomad/structs"
 )
 
@@ -13,11 +14,11 @@ import (
 type Region struct {
 	srv    *Server
 	ctx    *RPCContext
-	logger hclog.Logger
+	logger *slog.Logger
 }
 
 func NewRegionEndpoint(srv *Server, ctx *RPCContext) *Region {
-	return &Region{srv: srv, ctx: ctx, logger: srv.logger.Named("region")}
+	return &Region{srv: srv, ctx: ctx, logger: logging.Named(srv.logger, "region")}
 }
 
 // List is used to list all of the known regions. No leader forwarding is

@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"math/rand"
 	"strconv"
 	"strings"
@@ -15,10 +16,10 @@ import (
 	"time"
 
 	"github.com/infrashift/openronin/helper"
+	"github.com/infrashift/openronin/helper/logging"
 	"github.com/infrashift/openronin/helper/useragent"
 	tomb "gopkg.in/tomb.v2"
 
-	log "github.com/hashicorp/go-hclog"
 	metrics "github.com/hashicorp/go-metrics"
 	multierror "github.com/hashicorp/go-multierror"
 	"github.com/infrashift/openronin/nomad/structs"
@@ -240,7 +241,7 @@ type vaultClient struct {
 	renewalTimeLock       sync.Mutex
 
 	tomb   *tomb.Tomb
-	logger log.Logger
+	logger *slog.Logger
 
 	// l is used to lock the configuration aspects of the client such that
 	// multiple callers can't cause conflicting config updates
@@ -262,7 +263,7 @@ type taskClientHandler interface {
 
 // NewVaultClient returns a Vault client from the given config. If the client
 // couldn't be made an error is returned.
-func NewVaultClient(c *config.VaultConfig, logger log.Logger, purgeFn PurgeVaultAccessorFn, delegate taskClientHandler) (*vaultClient, error) {
+func NewVaultClient(c *config.VaultConfig, logger *slog.Logger, purgeFn PurgeVaultAccessorFn, delegate taskClientHandler) (*vaultClient, error) {
 	if c == nil {
 		return nil, fmt.Errorf("must pass valid VaultConfig")
 	}
@@ -279,7 +280,7 @@ func NewVaultClient(c *config.VaultConfig, logger log.Logger, purgeFn PurgeVault
 
 	v := &vaultClient{
 		config:             c,
-		logger:             logger.Named("vault"),
+		logger:             logging.Named(logger, "vault"),
 		limiter:            rate.NewLimiter(requestRateLimit, int(requestRateLimit)),
 		revoking:           make(map[*structs.VaultAccessor]time.Time),
 		purgeFn:            purgeFn,

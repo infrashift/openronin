@@ -4,12 +4,13 @@
 package nomad
 
 import (
+	"log/slog"
 	"sync"
 	"time"
 
-	"github.com/hashicorp/go-hclog"
 	"github.com/hashicorp/go-metrics"
 	"github.com/infrashift/openronin/helper"
+	"github.com/infrashift/openronin/helper/logging"
 	"github.com/infrashift/openronin/nomad/structs"
 )
 
@@ -29,7 +30,7 @@ const (
 // failed allocation becomes available.
 type BlockedEvals struct {
 	// logger is the logger to use by the blocked eval tracker.
-	logger hclog.Logger
+	logger *slog.Logger
 
 	evalBroker *EvalBroker
 	enabled    bool
@@ -102,9 +103,9 @@ type wrappedEval struct {
 
 // NewBlockedEvals creates a new blocked eval tracker that will enqueue
 // unblocked evals into the passed broker.
-func NewBlockedEvals(evalBroker *EvalBroker, logger hclog.Logger) *BlockedEvals {
+func NewBlockedEvals(evalBroker *EvalBroker, logger *slog.Logger) *BlockedEvals {
 	return &BlockedEvals{
-		logger:           logger.Named("blocked_evals"),
+		logger:           logging.Named(logger, "blocked_evals"),
 		evalBroker:       evalBroker,
 		captured:         make(map[string]wrappedEval),
 		escaped:          make(map[string]wrappedEval),

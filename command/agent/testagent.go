@@ -5,6 +5,7 @@ package agent
 
 import (
 	"fmt"
+	"log/slog"
 	"math/rand"
 	"net/http"
 	"net/http/httptest"
@@ -14,7 +15,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/hashicorp/go-hclog"
 	metrics "github.com/hashicorp/go-metrics"
 	"github.com/infrashift/openronin/api"
 	"github.com/infrashift/openronin/ci"
@@ -55,7 +55,7 @@ type TestAgent struct {
 	Config *Config
 
 	// logger is used for logging
-	logger   hclog.Logger
+	logger   *slog.Logger
 	logSinks *logging.Sinks
 
 	// DataDir is the data directory which is used when Config.DataDir
@@ -93,8 +93,7 @@ type TestAgent struct {
 // configuration. The caller should call Shutdown() to stop the agent and
 // remove temporary directories.
 func NewTestAgent(t testing.TB, name string, configCallback func(*Config)) *TestAgent {
-	logger, logSinks := testlog.HCLoggerSinks(t)
-	logger.SetLevel(testlog.HCLoggerTestLevel())
+	logger, logSinks := testlog.LoggerSinks(t)
 	a := &TestAgent{
 		T:              t,
 		Name:           name,
@@ -148,7 +147,7 @@ RETRY:
 
 	// Create a null logger before initializing the keyring. This is typically
 	// done using the agent's logger. However, it hasn't been created yet.
-	logger := hclog.NewNullLogger()
+	logger := logging.Discard()
 
 	// write the keyring
 	if a.Key != "" {
@@ -350,7 +349,7 @@ func (a *TestAgent) config() *Config {
 	// Setup client config
 	conf.ClientConfig = client.DefaultConfig()
 
-	conf.LogLevel = testlog.HCLoggerTestLevel().String()
+	conf.LogLevel = testlog.LevelName()
 	conf.NomadConfig.Logger = a.logger
 	conf.ClientConfig.Logger = a.logger
 

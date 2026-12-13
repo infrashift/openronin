@@ -6,6 +6,7 @@ package client
 import (
 	"errors"
 	"fmt"
+	"log/slog"
 	"maps"
 	"net"
 	"net/rpc"
@@ -18,7 +19,6 @@ import (
 	"time"
 
 	consulapi "github.com/hashicorp/consul/api"
-	hclog "github.com/hashicorp/go-hclog"
 	metrics "github.com/hashicorp/go-metrics"
 	multierror "github.com/hashicorp/go-multierror"
 	"github.com/infrashift/openronin/client/allocdir"
@@ -44,6 +44,7 @@ import (
 	"github.com/infrashift/openronin/command/agent/consul"
 	"github.com/infrashift/openronin/helper"
 	"github.com/infrashift/openronin/helper/envoy"
+	"github.com/infrashift/openronin/helper/logging"
 	"github.com/infrashift/openronin/helper/pointer"
 	"github.com/infrashift/openronin/helper/pool"
 	hstats "github.com/infrashift/openronin/helper/stats"
@@ -158,8 +159,8 @@ type Client struct {
 	// at runtime it may be accessed outside of locks.
 	metaStatic map[string]string
 
-	logger    hclog.Logger
-	rpcLogger hclog.Logger
+	logger    *slog.Logger
+	rpcLogger *slog.Logger
 
 	connPool *pool.ConnPool
 
@@ -331,7 +332,7 @@ func NewClient(cfg *config.Config, consulCatalog consul.CatalogAPI, consulProxie
 	}
 
 	// Create the logger
-	logger := cfg.Logger.ResetNamed("client")
+	logger := logging.ResetNamed(cfg.Logger, "client")
 
 	// Create the client
 	c := &Client{
@@ -344,7 +345,7 @@ func NewClient(cfg *config.Config, consulCatalog consul.CatalogAPI, consulProxie
 		tlsWrap:              tlsWrap,
 		streamingRpcs:        structs.NewStreamingRpcRegistry(),
 		logger:               logger,
-		rpcLogger:            logger.Named("rpc"),
+		rpcLogger:            logging.Named(logger, "rpc"),
 		allocs:               make(map[string]interfaces.AllocRunner),
 		pendingUpdates:       newPendingClientUpdates(),
 		shutdownCh:           make(chan struct{}),
@@ -1173,7 +1174,7 @@ func (c *Client) restoreState() error {
 		allocState, err := c.stateDB.GetAcknowledgedState(alloc.ID)
 		if err != nil {
 			c.logger.Error("error restoring last acknowledged alloc state, will update again",
-				err, "alloc_id", alloc.ID)
+				"error", err, "alloc_id", alloc.ID)
 		} else {
 			ar.AcknowledgeState(allocState)
 		}
@@ -1967,7 +1968,7 @@ func (c *Client) updateNodeStatus() error {
 	c.heartbeatTTL = resp.HeartbeatTTL
 	c.haveHeartbeated = true
 	c.heartbeatLock.Unlock()
-	c.logger.Trace("next heartbeat", "period", resp.HeartbeatTTL)
+	logging.Trace(c.logger, "next heartbeat", "period", resp.HeartbeatTTL)
 
 	if resp.Index != 0 {
 		c.logger.Debug("state updated", "node_status", req.Status)
@@ -2658,7 +2659,7 @@ func (c *Client) setupVaultClient() error {
 // tokens for each of the tasks, unwraps all of them using the supplied vault
 // client and returns a map of unwrapped tokens, indexed by the task name.
 func (c *Client) deriveToken(alloc *structs.Allocation, taskNames []string, vclient *vaultapi.Client) (map[string]string, error) {
-	vlogger := c.logger.Named("vault")
+	vlogger := logging.Named(c.logger, "vault")
 
 	verifiedTasks, err := verifiedTasks(vlogger, alloc, taskNames)
 	if err != nil {
@@ -2790,7 +2791,7 @@ func (c *Client) deriveSIToken(alloc *structs.Allocation, taskNames []string) (m
 
 // verifiedTasks asserts each task in taskNames actually exists in the given alloc,
 // otherwise an error is returned.
-func verifiedTasks(logger hclog.Logger, alloc *structs.Allocation, taskNames []string) ([]string, error) {
+func verifiedTasks(logger *slog.Logger, alloc *structs.Allocation, taskNames []string) ([]string, error) {
 	if alloc == nil {
 		return nil, fmt.Errorf("nil allocation")
 	}
@@ -2857,7 +2858,7 @@ func (c *Client) consulDiscovery() {
 }
 
 func (c *Client) consulDiscoveryImpl() error {
-	consulLogger := c.logger.Named("consul")
+	consulLogger := logging.Named(c.logger, "consul")
 
 	dcs, err := c.consulCatalog.Datacenters()
 	if err != nil {

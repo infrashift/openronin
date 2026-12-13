@@ -6,6 +6,7 @@ package taskrunner
 import (
 	"context"
 	"fmt"
+	"log/slog"
 	"os"
 	"path"
 	"path/filepath"
@@ -13,11 +14,11 @@ import (
 	"time"
 
 	"github.com/hashicorp/consul-template/signals"
-	log "github.com/hashicorp/go-hclog"
 
 	"github.com/infrashift/openronin/client/allocrunner/interfaces"
 	ti "github.com/infrashift/openronin/client/allocrunner/taskrunner/interfaces"
 	"github.com/infrashift/openronin/client/vaultclient"
+	"github.com/infrashift/openronin/helper/logging"
 	"github.com/infrashift/openronin/nomad/structs"
 )
 
@@ -53,7 +54,7 @@ type vaultHookConfig struct {
 	events     ti.EventEmitter
 	lifecycle  ti.TaskLifecycle
 	updater    vaultTokenUpdateHandler
-	logger     log.Logger
+	logger     *slog.Logger
 	alloc      *structs.Allocation
 	task       string
 }
@@ -75,7 +76,7 @@ type vaultHook struct {
 	client vaultclient.VaultClient
 
 	// logger is used to log
-	logger log.Logger
+	logger *slog.Logger
 
 	// ctx and cancel are used to kill the long running token manager
 	ctx    context.Context
@@ -117,7 +118,7 @@ func newVaultHook(config *vaultHookConfig) *vaultHook {
 		cancel:       cancel,
 		future:       newTokenFuture(),
 	}
-	h.logger = config.logger.Named(h.Name())
+	h.logger = logging.Named(config.logger, h.Name())
 	return h
 }
 

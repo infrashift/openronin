@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"log/slog"
 	"net/http"
 	"net/url"
 	"os"
@@ -14,8 +15,8 @@ import (
 	"time"
 
 	cleanhttp "github.com/hashicorp/go-cleanhttp"
-	log "github.com/hashicorp/go-hclog"
 
+	"github.com/infrashift/openronin/helper/logging"
 	"github.com/infrashift/openronin/helper/useragent"
 	"github.com/infrashift/openronin/nomad/structs"
 )
@@ -48,12 +49,12 @@ type AzureMetadataPair struct {
 type EnvAzureFingerprint struct {
 	StaticFingerprinter
 	client      *http.Client
-	logger      log.Logger
+	logger      *slog.Logger
 	metadataURL string
 }
 
 // NewEnvAzureFingerprint is used to create a fingerprint from Azure metadata
-func NewEnvAzureFingerprint(logger log.Logger) Fingerprint {
+func NewEnvAzureFingerprint(logger *slog.Logger) Fingerprint {
 	// Read the internal metadata URL from the environment, allowing test files to
 	// provide their own
 	metadataURL := os.Getenv("AZURE_ENV_URL")
@@ -69,7 +70,7 @@ func NewEnvAzureFingerprint(logger log.Logger) Fingerprint {
 
 	return &EnvAzureFingerprint{
 		client:      client,
-		logger:      logger.Named("env_azure"),
+		logger:      logging.Named(logger, "env_azure"),
 		metadataURL: metadataURL,
 	}
 }
@@ -113,7 +114,7 @@ func (f *EnvAzureFingerprint) Get(attribute string, format string) (string, erro
 	return string(resp), nil
 }
 
-func checkAzureError(err error, logger log.Logger, desc string) error {
+func checkAzureError(err error, logger *slog.Logger, desc string) error {
 	// If it's a URL error, assume we're not actually in an Azure environment.
 	// To the outer layers, this isn't an error so return nil.
 	if _, ok := err.(*url.Error); ok {

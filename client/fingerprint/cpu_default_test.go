@@ -21,7 +21,7 @@ func TestCPUFingerprint_Classic(t *testing.T) {
 	// The cpuset manager makes the reserved cgroup. Only root can do that.
 	testutil.RequireRoot(t)
 
-	logger := testlog.HCLogger(t)
+	logger := testlog.Logger(t)
 
 	// create cpuset manager so we can ensure cgroup tree is correct
 	mgr := cgutil.CreateCPUSetManager("", nil, logger)
@@ -59,7 +59,7 @@ func TestCPUFingerprint_Classic(t *testing.T) {
 func TestCPUFingerprint_OverrideCompute(t *testing.T) {
 	ci.Parallel(t)
 
-	f := NewCPUFingerprint(testlog.HCLogger(t))
+	f := NewCPUFingerprint(testlog.Logger(t))
 	node := &structs.Node{
 		Attributes: make(map[string]string),
 	}

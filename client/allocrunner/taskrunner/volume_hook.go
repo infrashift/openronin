@@ -6,11 +6,12 @@ package taskrunner
 import (
 	"context"
 	"fmt"
+	"log/slog"
 
-	log "github.com/hashicorp/go-hclog"
 	multierror "github.com/hashicorp/go-multierror"
 	"github.com/infrashift/openronin/client/allocrunner/interfaces"
 	"github.com/infrashift/openronin/client/taskenv"
+	"github.com/infrashift/openronin/helper/logging"
 	"github.com/infrashift/openronin/nomad/structs"
 	"github.com/infrashift/openronin/plugins/drivers"
 )
@@ -18,16 +19,16 @@ import (
 type volumeHook struct {
 	alloc   *structs.Allocation
 	runner  *TaskRunner
-	logger  log.Logger
+	logger  *slog.Logger
 	taskEnv *taskenv.TaskEnv
 }
 
-func newVolumeHook(runner *TaskRunner, logger log.Logger) *volumeHook {
+func newVolumeHook(runner *TaskRunner, logger *slog.Logger) *volumeHook {
 	h := &volumeHook{
 		alloc:  runner.Alloc(),
 		runner: runner,
 	}
-	h.logger = logger.Named(h.Name())
+	h.logger = logging.Named(logger, h.Name())
 	return h
 }
 

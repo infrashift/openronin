@@ -4,30 +4,64 @@ package logging
 
 import (
 	"bytes"
+	"io"
+	"log"
 	"log/slog"
 	"strings"
-
-	"github.com/hashicorp/go-hclog"
 )
 
-// stdWriter writes each write as one message to an hcLogger. Libraries
-// that use the log package write to it.
+// stdWriter writes each write as one message to a handler. Libraries that
+// use the log package write to it.
 type stdWriter struct {
-	logger *hcLogger
-	opts   hclog.StandardLoggerOptions
+	handler slog.Handler
+
+	// level is the level of each message when infer is false.
+	level slog.Level
+
+	// infer tells the writer to read the level from a mark such as
+	// "[WARN]" at the start of each write.
+	infer bool
+
+	// skipTimestamp tells the writer to remove the text before the mark.
+	skipTimestamp bool
+}
+
+// StdOptions tell how a standard writer finds the level of a message.
+type StdOptions struct {
+	// InferLevels reads the level from a mark such as "[WARN]" at the start
+	// of each write. A write with no mark has the info level.
+	InferLevels bool
+
+	// WithTimestamp removes the text before the mark, for example the
+	// timestamp that the log package writes.
+	WithTimestamp bool
+}
+
+// StandardWriter returns a writer that writes each write as one message to
+// logger.
+func StandardWriter(logger *slog.Logger, opts StdOptions) io.Writer {
+	return &stdWriter{
+		handler:       logger.Handler(),
+		level:         slog.LevelInfo,
+		infer:         opts.InferLevels,
+		skipTimestamp: opts.WithTimestamp,
+	}
+}
+
+// StandardLogger returns a log.Logger that writes each line as one message
+// to logger.
+func StandardLogger(logger *slog.Logger, opts StdOptions) *log.Logger {
+	return log.New(StandardWriter(logger, opts), "", 0)
 }
 
 // Write writes p as one message. It removes the end of line.
 func (w *stdWriter) Write(p []byte) (int, error) {
 	text := string(bytes.TrimRight(p, " \t\n"))
-	level := slog.LevelInfo
-	switch {
-	case w.opts.ForceLevel != hclog.NoLevel:
-		level = FromHCLog(w.opts.ForceLevel)
-	case w.opts.InferLevels:
-		level, text = inferLevel(text, w.opts.InferLevelsWithTimestamp)
+	level := w.level
+	if w.infer {
+		level, text = inferLevel(text, w.skipTimestamp)
 	}
-	w.logger.log(level, text, nil)
+	writeRecord(w.handler, level, text, nil)
 	return len(p), nil
 }
 

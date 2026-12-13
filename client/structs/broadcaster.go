@@ -5,9 +5,10 @@ package structs
 
 import (
 	"errors"
+	"log/slog"
 	"sync"
 
-	"github.com/hashicorp/go-hclog"
+	"github.com/infrashift/openronin/helper/logging"
 	"github.com/infrashift/openronin/nomad/structs"
 )
 
@@ -41,11 +42,11 @@ type AllocBroadcaster struct {
 	// last alloc sent to prime new listeners
 	last *structs.Allocation
 
-	logger hclog.Logger
+	logger *slog.Logger
 }
 
 // NewAllocBroadcaster returns a new AllocBroadcaster.
-func NewAllocBroadcaster(l hclog.Logger) *AllocBroadcaster {
+func NewAllocBroadcaster(l *slog.Logger) *AllocBroadcaster {
 	return &AllocBroadcaster{
 		logger: l,
 	}
@@ -61,7 +62,7 @@ func (b *AllocBroadcaster) Send(v *structs.Allocation) error {
 		return ErrAllocBroadcasterClosed
 	}
 
-	b.logger.Trace("sending updated alloc",
+	logging.Trace(b.logger, "sending updated alloc",
 		"client_status", v.ClientStatus,
 		"desired_status", v.DesiredStatus,
 	)

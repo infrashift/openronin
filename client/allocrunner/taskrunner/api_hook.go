@@ -6,16 +6,17 @@ package taskrunner
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"net"
 	"net/http"
 	"os"
 	"path/filepath"
 	"sync"
 
-	"github.com/hashicorp/go-hclog"
 	"github.com/infrashift/openronin/client/allocdir"
 	"github.com/infrashift/openronin/client/allocrunner/interfaces"
 	"github.com/infrashift/openronin/client/config"
+	"github.com/infrashift/openronin/helper/logging"
 	"github.com/infrashift/openronin/helper/users"
 )
 
@@ -33,7 +34,7 @@ import (
 type apiHook struct {
 	shutdownCtx context.Context
 	srv         config.APIListenerRegistrar
-	logger      hclog.Logger
+	logger      *slog.Logger
 
 	// Lock listener as it is updated from multiple hooks.
 	lock sync.Mutex
@@ -42,12 +43,12 @@ type apiHook struct {
 	ln net.Listener
 }
 
-func newAPIHook(shutdownCtx context.Context, srv config.APIListenerRegistrar, logger hclog.Logger) *apiHook {
+func newAPIHook(shutdownCtx context.Context, srv config.APIListenerRegistrar, logger *slog.Logger) *apiHook {
 	h := &apiHook{
 		shutdownCtx: shutdownCtx,
 		srv:         srv,
 	}
-	h.logger = logger.Named(h.Name())
+	h.logger = logging.Named(logger, h.Name())
 	return h
 }
 
@@ -97,7 +98,7 @@ func (h *apiHook) Stop(ctx context.Context, req *interfaces.TaskStopRequest, res
 	if h.ln != nil {
 		if err := h.ln.Close(); err != nil {
 			if !errors.Is(err, net.ErrClosed) {
-				h.logger.Debug("error closing task listener: %v", err)
+				h.logger.Debug("error closing task listener", "error", err)
 			}
 		}
 		h.ln = nil

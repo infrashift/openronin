@@ -21,7 +21,7 @@ func jsonLogger(level slog.Level) (hclog.Logger, *slog.LevelVar, *bytes.Buffer) 
 	var buf bytes.Buffer
 	lv := &slog.LevelVar{}
 	lv.Set(level)
-	return NewHCLog(NewHandler(&buf, true, lv), lv, "agent"), lv, &buf
+	return HCLog(New(NewHandler(&buf, true, lv), "agent")), lv, &buf
 }
 
 // lines decodes each JSON line in buf.
@@ -78,15 +78,18 @@ func TestHCLog_Levels(t *testing.T) {
 	logger.Debug("hidden")
 	must.Eq(t, 0, buf.Len())
 
-	// SetLevel on a child changes the shared level of all loggers.
+	// SetLevel has no effect. The level of the handler applies.
 	logger.Named("child").SetLevel(hclog.Debug)
-	must.Eq(t, slog.LevelDebug, lv.Level())
+	must.Eq(t, slog.LevelInfo, lv.Level())
+	lv.Set(slog.LevelDebug)
 	must.True(t, logger.IsDebug())
+	must.Eq(t, hclog.Debug, logger.GetLevel())
 	logger.Debug("shown")
 	must.Len(t, 1, lines(t, buf))
 
-	logger.SetLevel(hclog.Off)
+	lv.Set(LevelOff)
 	must.False(t, logger.IsError())
+	must.Eq(t, hclog.Off, logger.GetLevel())
 	logger.Log(hclog.Off, "never")
 	must.Len(t, 1, lines(t, buf))
 }

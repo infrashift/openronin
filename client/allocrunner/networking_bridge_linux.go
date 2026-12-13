@@ -6,9 +6,9 @@ package allocrunner
 import (
 	"context"
 	"fmt"
+	"log/slog"
 
 	"github.com/coreos/go-iptables/iptables"
-	hclog "github.com/hashicorp/go-hclog"
 	"github.com/infrashift/openronin/nomad/structs"
 	"github.com/infrashift/openronin/plugins/drivers"
 )
@@ -40,10 +40,10 @@ type bridgeNetworkConfigurator struct {
 	bridgeName  string
 	hairpinMode bool
 
-	logger hclog.Logger
+	logger *slog.Logger
 }
 
-func newBridgeNetworkConfigurator(log hclog.Logger, bridgeName, ipRange string, hairpinMode bool, cniPath string, ignorePortMappingHostIP bool) (*bridgeNetworkConfigurator, error) {
+func newBridgeNetworkConfigurator(log *slog.Logger, bridgeName, ipRange string, hairpinMode bool, cniPath string, ignorePortMappingHostIP bool) (*bridgeNetworkConfigurator, error) {
 	b := &bridgeNetworkConfigurator{
 		bridgeName:  bridgeName,
 		allocSubnet: ipRange,

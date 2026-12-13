@@ -6,14 +6,15 @@ package taskrunner
 import (
 	"context"
 	"fmt"
+	"log/slog"
 	"sync"
 
-	log "github.com/hashicorp/go-hclog"
 	"github.com/infrashift/openronin/client/allocrunner/interfaces"
 	ti "github.com/infrashift/openronin/client/allocrunner/taskrunner/interfaces"
 	"github.com/infrashift/openronin/client/allocrunner/taskrunner/template"
 	"github.com/infrashift/openronin/client/config"
 	"github.com/infrashift/openronin/client/taskenv"
+	"github.com/infrashift/openronin/helper/logging"
 	"github.com/infrashift/openronin/nomad/structs"
 )
 
@@ -23,7 +24,7 @@ const (
 
 type templateHookConfig struct {
 	// logger is used to log
-	logger log.Logger
+	logger *slog.Logger
 
 	// lifecycle is used to interact with the task's lifecycle
 	lifecycle ti.TaskLifecycle
@@ -51,7 +52,7 @@ type templateHook struct {
 	config *templateHookConfig
 
 	// logger is used to log
-	logger log.Logger
+	logger *slog.Logger
 
 	// templateManager is used to manage any consul-templates this task may have
 	templateManager *template.TaskTemplateManager
@@ -83,7 +84,7 @@ func newTemplateHook(config *templateHookConfig) *templateHook {
 	return &templateHook{
 		config:          config,
 		consulNamespace: config.consulNamespace,
-		logger:          config.logger.Named(templateHookName),
+		logger:          logging.Named(config.logger, templateHookName),
 	}
 }
 

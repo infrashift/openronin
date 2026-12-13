@@ -3,14 +3,15 @@
 
 package fingerprint
 
-import log "github.com/hashicorp/go-hclog"
+import "log/slog"
 
 type BridgeFingerprint struct {
 	StaticFingerprinter
 
-	logger log.Logger
+	logger *slog.Logger
 }
 
-func NewBridgeFingerprint(logger log.Logger) Fingerprint {
+// NewBridgeFingerprint returns the fingerprint of the bridge network mode.
+func NewBridgeFingerprint(logger *slog.Logger) Fingerprint {
 	return &BridgeFingerprint{logger: logger}
 }

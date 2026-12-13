@@ -6,10 +6,11 @@ package drivermanager
 import (
 	"context"
 	"fmt"
+	"log/slog"
 	"sync"
 	"time"
 
-	log "github.com/hashicorp/go-hclog"
+	"github.com/infrashift/openronin/helper/logging"
 	"github.com/infrashift/openronin/helper/pluginutils/loader"
 	"github.com/infrashift/openronin/nomad/structs"
 	"github.com/infrashift/openronin/plugins/base"
@@ -30,7 +31,7 @@ const (
 // instanceManagerConfig configures a driver instance manager
 type instanceManagerConfig struct {
 	// Logger is the logger used by the driver instance manager
-	Logger log.Logger
+	Logger *slog.Logger
 
 	// Ctx is used to shutdown the driver instance manager
 	Ctx context.Context
@@ -54,7 +55,7 @@ type instanceManagerConfig struct {
 // instanceManager is used to manage a single driver plugin
 type instanceManager struct {
 	// logger is the logger used by the driver instance manager
-	logger log.Logger
+	logger *slog.Logger
 
 	// ctx is used to shutdown the driver manager
 	ctx context.Context
@@ -426,7 +427,7 @@ func (i *instanceManager) handleEvent(ev *drivers.TaskEvent) {
 	}
 
 	if handler := i.eventHandlerFactory(ev.AllocID, ev.TaskName); handler != nil {
-		i.logger.Trace("task event received", "event", ev)
+		logging.Trace(i.logger, "task event received", "event", ev)
 		handler(ev)
 		return
 	}

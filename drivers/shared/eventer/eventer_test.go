@@ -21,7 +21,7 @@ func TestEventer(t *testing.T) {
 
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	e := NewEventer(ctx, testlog.HCLogger(t))
+	e := NewEventer(ctx, testlog.Logger(t))
 
 	events := []*drivers.TaskEvent{
 		{
@@ -88,7 +88,7 @@ func TestEventer_iterateConsumers(t *testing.T) {
 	e := &Eventer{
 		events: make(chan *drivers.TaskEvent),
 		ctx:    context.Background(),
-		logger: testlog.HCLogger(t),
+		logger: testlog.Logger(t),
 	}
 
 	ev := &drivers.TaskEvent{

@@ -19,7 +19,7 @@ func TestMemoryFingerprint(t *testing.T) {
 
 	require := require.New(t)
 
-	f := NewMemoryFingerprint(testlog.HCLogger(t))
+	f := NewMemoryFingerprint(testlog.Logger(t))
 	node := &structs.Node{
 		Attributes: make(map[string]string),
 	}
@@ -37,7 +37,7 @@ func TestMemoryFingerprint(t *testing.T) {
 func TestMemoryFingerprint_Override(t *testing.T) {
 	ci.Parallel(t)
 
-	f := NewMemoryFingerprint(testlog.HCLogger(t))
+	f := NewMemoryFingerprint(testlog.Logger(t))
 	node := &structs.Node{
 		Attributes: make(map[string]string),
 	}

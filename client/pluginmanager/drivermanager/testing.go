@@ -8,9 +8,10 @@ package drivermanager
 
 import (
 	"fmt"
+	"log/slog"
 	"testing"
 
-	log "github.com/hashicorp/go-hclog"
+	"github.com/infrashift/openronin/helper/logging"
 	"github.com/infrashift/openronin/helper/pluginutils/catalog"
 	"github.com/infrashift/openronin/helper/pluginutils/loader"
 	"github.com/infrashift/openronin/helper/pluginutils/singleton"
@@ -20,12 +21,12 @@ import (
 )
 
 type testManager struct {
-	logger log.Logger
+	logger *slog.Logger
 	loader loader.PluginCatalog
 }
 
 func TestDriverManager(t *testing.T) Manager {
-	logger := testlog.HCLogger(t).Named("driver_mgr")
+	logger := logging.Named(testlog.Logger(t), "driver_mgr")
 	pluginLoader := catalog.TestPluginLoader(t)
 	return &testManager{
 		logger: logger,

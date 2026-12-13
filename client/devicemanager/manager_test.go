@@ -6,11 +6,11 @@ package devicemanager
 import (
 	"context"
 	"fmt"
+	"log/slog"
 	"strings"
 	"testing"
 	"time"
 
-	log "github.com/hashicorp/go-hclog"
 	"github.com/infrashift/openronin/ci"
 	"github.com/infrashift/openronin/helper/pluginutils/loader"
 	"github.com/infrashift/openronin/helper/pointer"
@@ -121,7 +121,7 @@ func baseTestConfig(t *testing.T) (
 	mc := &loader.MockCatalog{}
 
 	// Create the config
-	logger := testlog.HCLogger(t)
+	logger := testlog.Logger(t)
 	config = &Config{
 		Logger:        logger,
 		PluginConfig:  &base.AgentConfig{},
@@ -135,7 +135,7 @@ func baseTestConfig(t *testing.T) (
 
 func configureCatalogWith(catalog *loader.MockCatalog, plugins map[*base.PluginInfoResponse]loader.PluginInstance) {
 
-	catalog.DispenseF = func(name, _ string, _ *base.AgentConfig, _ log.Logger) (loader.PluginInstance, error) {
+	catalog.DispenseF = func(name, _ string, _ *base.AgentConfig, _ *slog.Logger) (loader.PluginInstance, error) {
 		for info, v := range plugins {
 			if info.Name == name {
 				return v, nil

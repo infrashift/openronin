@@ -5,14 +5,15 @@ package nomad
 
 import (
 	"fmt"
+	"log/slog"
 	"net/http"
 	"time"
 
-	"github.com/hashicorp/go-hclog"
 	"github.com/hashicorp/go-memdb"
 	"github.com/hashicorp/go-metrics"
 
 	"github.com/infrashift/openronin/acl"
+	"github.com/infrashift/openronin/helper/logging"
 	"github.com/infrashift/openronin/nomad/state"
 	"github.com/infrashift/openronin/nomad/state/paginator"
 	"github.com/infrashift/openronin/nomad/structs"
@@ -22,11 +23,11 @@ import (
 type Deployment struct {
 	srv    *Server
 	ctx    *RPCContext
-	logger hclog.Logger
+	logger *slog.Logger
 }
 
 func NewDeploymentEndpoint(srv *Server, ctx *RPCContext) *Deployment {
-	return &Deployment{srv: srv, ctx: ctx, logger: srv.logger.Named("deployment")}
+	return &Deployment{srv: srv, ctx: ctx, logger: logging.Named(srv.logger, "deployment")}
 }
 
 // GetDeployment is used to request information about a specific deployment

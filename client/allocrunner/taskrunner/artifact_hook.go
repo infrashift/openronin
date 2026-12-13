@@ -6,28 +6,29 @@ package taskrunner
 import (
 	"context"
 	"fmt"
+	"log/slog"
 	"sync"
 
-	log "github.com/hashicorp/go-hclog"
 	"github.com/infrashift/openronin/client/allocrunner/interfaces"
 	ti "github.com/infrashift/openronin/client/allocrunner/taskrunner/interfaces"
 	ci "github.com/infrashift/openronin/client/interfaces"
+	"github.com/infrashift/openronin/helper/logging"
 	"github.com/infrashift/openronin/nomad/structs"
 )
 
 // artifactHook downloads artifacts for a task.
 type artifactHook struct {
 	eventEmitter ti.EventEmitter
-	logger       log.Logger
+	logger       *slog.Logger
 	getter       ci.ArtifactGetter
 }
 
-func newArtifactHook(e ti.EventEmitter, getter ci.ArtifactGetter, logger log.Logger) *artifactHook {
+func newArtifactHook(e ti.EventEmitter, getter ci.ArtifactGetter, logger *slog.Logger) *artifactHook {
 	h := &artifactHook{
 		eventEmitter: e,
 		getter:       getter,
 	}
-	h.logger = logger.Named(h.Name())
+	h.logger = logging.Named(logger, h.Name())
 	return h
 }
 
@@ -36,7 +37,7 @@ func (h *artifactHook) doWork(req *interfaces.TaskPrestartRequest, resp *interfa
 	for artifact := range jobs {
 		aid := artifact.Hash()
 		if req.PreviousState[aid] != "" {
-			h.logger.Trace("skipping already downloaded artifact", "artifact", artifact.GetterSource)
+			logging.Trace(h.logger, "skipping already downloaded artifact", "artifact", artifact.GetterSource)
 			responseStateMutex.Lock()
 			resp.State[aid] = req.PreviousState[aid]
 			responseStateMutex.Unlock()

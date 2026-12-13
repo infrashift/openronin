@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"net"
 	"os"
 	"os/signal"
@@ -15,9 +16,9 @@ import (
 	"runtime/debug"
 	"syscall"
 
-	hclog "github.com/hashicorp/go-hclog"
 	"github.com/infrashift/openronin/client/lib/helperproc"
 	"github.com/infrashift/openronin/helper/escapingfs"
+	"github.com/infrashift/openronin/helper/logging"
 	"github.com/infrashift/openronin/helper/sigpipe"
 )
 
@@ -115,11 +116,11 @@ func Run(ctx context.Context, cfg *Config, ready io.Writer) error {
 		return fmt.Errorf("open the log file: %w", err)
 	}
 	defer closeFile(f)
-	logger := hclog.New(&hclog.LoggerOptions{
-		Level:      hclog.LevelFromString(cfg.LogLevel),
-		JSONFormat: true,
-		Output:     f,
-	})
+	level, err := logging.ParseLevel(cfg.LogLevel)
+	if err != nil {
+		level = slog.LevelInfo
+	}
+	logger := slog.New(logging.NewHandler(f, true, level))
 
 	var e Executor
 	if cfg.FSIsolation {

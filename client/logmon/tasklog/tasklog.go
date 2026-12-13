@@ -9,11 +9,11 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"os"
 	"sync"
 	"time"
 
-	hclog "github.com/hashicorp/go-hclog"
 	"github.com/infrashift/openronin/client/lib/fifo"
 	"github.com/infrashift/openronin/client/logmon/logging"
 )
@@ -93,7 +93,7 @@ type Stream struct {
 
 // NewStream makes sure that the FIFO of cfg exists, and starts to copy it into
 // the log files of cfg. When NewStream returns, the FIFO exists.
-func NewStream(cfg StreamConfig, logger hclog.Logger) (*Stream, error) {
+func NewStream(cfg StreamConfig, logger *slog.Logger) (*Stream, error) {
 	if cfg.LogDir == "" || cfg.LogFile == "" || cfg.Fifo == "" {
 		return nil, fmt.Errorf("the stream configuration is not complete: %+v", cfg)
 	}
@@ -152,7 +152,7 @@ func (tl *TaskLogger) Close() {
 
 // NewTaskLogger starts to copy the stdout and stderr FIFOs of cfg into
 // rotated log files.
-func NewTaskLogger(cfg *Config, logger hclog.Logger) (*TaskLogger, error) {
+func NewTaskLogger(cfg *Config, logger *slog.Logger) (*TaskLogger, error) {
 	stdout, err := NewStream(cfg.Stdout(), logger)
 	if err != nil {
 		return nil, err
@@ -171,7 +171,7 @@ type logRotatorWrapper struct {
 	fifoPath          string
 	rotatorWriter     io.WriteCloser
 	hasFinishedCopied chan struct{}
-	logger            hclog.Logger
+	logger            *slog.Logger
 
 	// reader is the read end of the FIFO.
 	reader io.ReadCloser
@@ -185,7 +185,7 @@ type logRotatorWrapper struct {
 // newLogRotatorWrapper makes sure that a FIFO is at path, opens it, and starts
 // to copy from it into rotator. When it returns, the reader is open, so a
 // task can open the FIFO to write at once.
-func newLogRotatorWrapper(path string, logger hclog.Logger, rotator io.WriteCloser) (*logRotatorWrapper, error) {
+func newLogRotatorWrapper(path string, logger *slog.Logger, rotator io.WriteCloser) (*logRotatorWrapper, error) {
 	logger.Debug("opening fifo", "path", path)
 	if err := prepareFIFO(path); err != nil {
 		logger.Error("failed to create FIFO", "path", path, "error", err)
@@ -270,7 +270,7 @@ func (l *logRotatorWrapper) Close() {
 }
 
 // closeLogged closes c and logs an error. A second close is not an error.
-func closeLogged(c io.Closer, logger hclog.Logger) {
+func closeLogged(c io.Closer, logger *slog.Logger) {
 	if err := c.Close(); err != nil && !errors.Is(err, os.ErrClosed) {
 		logger.Warn("failed to close a log file or fifo", "error", err)
 	}

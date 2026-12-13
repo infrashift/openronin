@@ -5,8 +5,7 @@ package config
 
 import (
 	"context"
-
-	log "github.com/hashicorp/go-hclog"
+	"log/slog"
 
 	"github.com/infrashift/openronin/client/allocdir"
 	arinterfaces "github.com/infrashift/openronin/client/allocrunner/interfaces"
@@ -35,7 +34,7 @@ type RPCer interface {
 // AllocRunnerConfig holds the configuration for creating an allocation runner.
 type AllocRunnerConfig struct {
 	// Logger is the logger for the allocation runner.
-	Logger log.Logger
+	Logger *slog.Logger
 
 	// ClientConfig is the clients configuration.
 	ClientConfig *Config

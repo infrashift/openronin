@@ -11,7 +11,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/hashicorp/go-hclog"
 	"github.com/infrashift/openronin/ci"
 	"github.com/infrashift/openronin/helper/logging"
 	"github.com/stretchr/testify/require"
@@ -19,12 +18,12 @@ import (
 
 // testLogger returns a logger at level whose main output goes nowhere, and
 // its log sinks.
-func testLogger(level slog.Level) (hclog.Logger, *logging.Sinks) {
+func testLogger(level slog.Level) (*slog.Logger, *logging.Sinks) {
 	lv := &slog.LevelVar{}
 	lv.Set(level)
 	sinks := logging.NewSinks()
 	handler := slog.NewMultiHandler(logging.NewHandler(io.Discard, false, lv), sinks)
-	return logging.NewHCLog(handler, lv, "agent"), sinks
+	return logging.New(handler, "agent"), sinks
 }
 
 func TestMonitor_Start(t *testing.T) {

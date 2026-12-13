@@ -7,12 +7,13 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"log/slog"
 	"os"
 	"path/filepath"
 
-	"github.com/hashicorp/go-hclog"
 	"github.com/infrashift/openronin/client/allocdir"
 	ifs "github.com/infrashift/openronin/client/allocrunner/interfaces"
+	"github.com/infrashift/openronin/helper/logging"
 	"github.com/infrashift/openronin/nomad/structs"
 	"github.com/infrashift/openronin/nomad/structs/config"
 )
@@ -25,10 +26,10 @@ type connectNativeHookConfig struct {
 	consulShareTLS bool
 	consul         consulTransportConfig
 	alloc          *structs.Allocation
-	logger         hclog.Logger
+	logger         *slog.Logger
 }
 
-func newConnectNativeHookConfig(alloc *structs.Allocation, consul *config.ConsulConfig, logger hclog.Logger) *connectNativeHookConfig {
+func newConnectNativeHookConfig(alloc *structs.Allocation, consul *config.ConsulConfig, logger *slog.Logger) *connectNativeHookConfig {
 	return &connectNativeHookConfig{
 		alloc:          alloc,
 		logger:         logger,
@@ -64,7 +65,7 @@ type connectNativeHook struct {
 	consulConfig consulTransportConfig
 
 	// logger is used to log things
-	logger hclog.Logger
+	logger *slog.Logger
 }
 
 func newConnectNativeHook(c *connectNativeHookConfig) *connectNativeHook {
@@ -72,7 +73,7 @@ func newConnectNativeHook(c *connectNativeHookConfig) *connectNativeHook {
 		alloc:          c.alloc,
 		consulShareTLS: c.consulShareTLS,
 		consulConfig:   c.consul,
-		logger:         c.logger.Named(connectNativeHookName),
+		logger:         logging.Named(c.logger, connectNativeHookName),
 	}
 }
 
@@ -277,10 +278,10 @@ func (h *connectNativeHook) maybeSetSITokenEnv(dir, task string, env map[string]
 		if !os.IsNotExist(err) {
 			return fmt.Errorf("failed to load SI token for native task %s: %w", task, err)
 		}
-		h.logger.Trace("no SI token to load for native task", "task", task)
+		logging.Trace(h.logger, "no SI token to load for native task", "task", task)
 		return nil // token file DNE; acls not enabled
 	}
-	h.logger.Trace("recovered pre-existing SI token for native task", "task", task)
+	logging.Trace(h.logger, "recovered pre-existing SI token for native task", "task", task)
 	env["CONSUL_HTTP_TOKEN"] = string(token)
 	return nil
 }

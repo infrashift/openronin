@@ -6,9 +6,10 @@ package pluginmanager
 import (
 	"context"
 	"fmt"
+	"log/slog"
 	"sync"
 
-	log "github.com/hashicorp/go-hclog"
+	"github.com/infrashift/openronin/helper/logging"
 )
 
 // PluginGroup is a utility struct to manage a collectively orchestrate a
@@ -23,14 +24,14 @@ type PluginGroup struct {
 	// mLock gaurds managers and shutdown
 	mLock sync.Mutex
 
-	logger log.Logger
+	logger *slog.Logger
 }
 
 // New returns an initialized PluginGroup
-func New(logger log.Logger) *PluginGroup {
+func New(logger *slog.Logger) *PluginGroup {
 	return &PluginGroup{
 		managers: []PluginManager{},
-		logger:   logger.Named("plugin"),
+		logger:   logging.Named(logger, "plugin"),
 	}
 }
 

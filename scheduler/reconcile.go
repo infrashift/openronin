@@ -10,14 +10,15 @@ package scheduler
 
 import (
 	"fmt"
+	"log/slog"
 	"sort"
 	"time"
 
-	log "github.com/hashicorp/go-hclog"
 	"github.com/hashicorp/go-metrics"
 
 	"github.com/infrashift/openronin/helper"
 	"github.com/infrashift/openronin/helper/assert"
+	"github.com/infrashift/openronin/helper/logging"
 	"github.com/infrashift/openronin/helper/uuid"
 	"github.com/infrashift/openronin/nomad/structs"
 )
@@ -48,7 +49,7 @@ type allocUpdateType func(existing *structs.Allocation, newJob *structs.Job,
 type allocReconciler struct {
 	// logger is used to log debug information. Logging should be kept at a
 	// minimal here
-	logger log.Logger
+	logger *slog.Logger
 
 	// canInplace is used to check if the allocation can be inplace upgraded
 	allocUpdateFn allocUpdateType
@@ -177,13 +178,13 @@ func (r *reconcileResults) Changes() int {
 
 // NewAllocReconciler creates a new reconciler that should be used to determine
 // the changes required to bring the cluster state inline with the declared jobspec
-func NewAllocReconciler(logger log.Logger, allocUpdateFn allocUpdateType, batch bool,
+func NewAllocReconciler(logger *slog.Logger, allocUpdateFn allocUpdateType, batch bool,
 	jobID string, job *structs.Job, deployment *structs.Deployment,
 	existingAllocs []*structs.Allocation, taintedNodes map[string]*structs.Node, evalID string,
 	evalPriority int,
 ) *allocReconciler {
 	return &allocReconciler{
-		logger:         logger.Named("reconciler"),
+		logger:         logging.Named(logger, "reconciler"),
 		allocUpdateFn:  allocUpdateFn,
 		batch:          batch,
 		jobID:          jobID,

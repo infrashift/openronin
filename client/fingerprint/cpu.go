@@ -5,11 +5,12 @@ package fingerprint
 
 import (
 	"fmt"
+	"log/slog"
 	"strconv"
 
+	"github.com/infrashift/openronin/helper/logging"
 	"github.com/infrashift/openronin/lib/cpuset"
 
-	"github.com/hashicorp/go-hclog"
 	"github.com/infrashift/openronin/client/stats"
 	shelpers "github.com/infrashift/openronin/helper/stats"
 	"github.com/infrashift/openronin/nomad/structs"
@@ -26,16 +27,16 @@ const (
 // CPUFingerprint is used to fingerprint the CPU
 type CPUFingerprint struct {
 	StaticFingerprinter
-	logger hclog.Logger
+	logger *slog.Logger
 
 	// accumulates result in these resource structs
 	nodeResources *structs.NodeResources
 }
 
 // NewCPUFingerprint is used to create a CPU fingerprint
-func NewCPUFingerprint(logger hclog.Logger) Fingerprint {
+func NewCPUFingerprint(logger *slog.Logger) Fingerprint {
 	return &CPUFingerprint{
-		logger:        logger.Named("cpu"),
+		logger:        logging.Named(logger, "cpu"),
 		nodeResources: new(structs.NodeResources),
 	}
 }
@@ -105,7 +106,7 @@ func (f *CPUFingerprint) setCoreCount(response *FingerprintResponse) {
 		f.logger.Debug("detected CPU power core count", "cores", power)
 	case power > 0:
 		response.AddAttribute("cpu.numcores", f.cores(power))
-		f.logger.Debug("detected CPU core count", power)
+		f.logger.Debug("detected CPU core count", "cores", power)
 	}
 	f.nodeResources.Cpu.TotalCpuCores = uint16(power + efficiency)
 }

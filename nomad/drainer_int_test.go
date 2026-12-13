@@ -6,16 +6,17 @@ package nomad
 import (
 	"context"
 	"fmt"
+	"log/slog"
 	"testing"
 	"time"
 
-	log "github.com/hashicorp/go-hclog"
 	memdb "github.com/hashicorp/go-memdb"
 	msgpackrpc "github.com/hashicorp/net-rpc-msgpackrpc"
 	"github.com/shoenig/test/must"
 	"github.com/shoenig/test/wait"
 
 	"github.com/infrashift/openronin/ci"
+	"github.com/infrashift/openronin/helper/logging"
 	"github.com/infrashift/openronin/helper/pointer"
 	"github.com/infrashift/openronin/helper/uuid"
 	"github.com/infrashift/openronin/nomad/drainer"
@@ -30,8 +31,8 @@ import (
 // deployments, and allocations that are DesiredStatus=stop on the server get
 // updates with terminal client status.
 func allocClientStateSimulator(t *testing.T, errCh chan<- error, ctx context.Context,
-	srv *Server, nodeID string, logger log.Logger) {
-
+	srv *Server, nodeID string, logger *slog.Logger,
+) {
 	codec := rpcClient(t, srv)
 	store := srv.State()
 
@@ -67,7 +68,7 @@ func allocClientStateSimulator(t *testing.T, errCh chan<- error, ctx context.Con
 					Timestamp: now,
 				}
 				updates = append(updates, newAlloc)
-				logger.Trace("marking deployment health for alloc", "alloc_id", alloc.ID)
+				logger.Log(ctx, logging.LevelTrace, "marking deployment health for alloc", "alloc_id", alloc.ID)
 
 			case structs.AllocDesiredStatusStop, structs.AllocDesiredStatusEvict:
 				if alloc.ClientStatus == structs.AllocClientStatusComplete {
@@ -76,7 +77,7 @@ func allocClientStateSimulator(t *testing.T, errCh chan<- error, ctx context.Con
 				newAlloc := alloc.Copy()
 				newAlloc.ClientStatus = structs.AllocClientStatusComplete
 				updates = append(updates, newAlloc)
-				logger.Trace("marking alloc complete", "alloc_id", alloc.ID)
+				logger.Log(ctx, logging.LevelTrace, "marking alloc complete", "alloc_id", alloc.ID)
 			}
 
 		}
@@ -859,7 +860,6 @@ func TestDrainer_Batch_TransitionToForce(t *testing.T) {
 			// Wait for the node drain to be marked complete with the events we expect
 			waitForNodeDrainComplete(t, store, n1.ID, errCh, 4,
 				drainer.NodeDrainEventDetailDeadlined)
-
 		})
 	}
 }
@@ -867,7 +867,8 @@ func TestDrainer_Batch_TransitionToForce(t *testing.T) {
 // waitForNodeDrainComplete is a test helper that verifies the node drain has
 // been removed and that the expected Node events have been written
 func waitForNodeDrainComplete(t *testing.T, store *state.StateStore, nodeID string,
-	errCh chan error, expectEvents int, expectDetail string) {
+	errCh chan error, expectEvents int, expectDetail string,
+) {
 	t.Helper()
 
 	var node *structs.Node

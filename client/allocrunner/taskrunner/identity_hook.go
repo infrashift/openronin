@@ -6,12 +6,12 @@ package taskrunner
 import (
 	"context"
 	"fmt"
+	"log/slog"
 	"path/filepath"
 	"sync"
 
-	log "github.com/hashicorp/go-hclog"
-
 	"github.com/infrashift/openronin/client/allocrunner/interfaces"
+	"github.com/infrashift/openronin/helper/logging"
 	"github.com/infrashift/openronin/helper/users"
 )
 
@@ -26,7 +26,7 @@ const (
 
 type identityHook struct {
 	tr       *TaskRunner
-	logger   log.Logger
+	logger   *slog.Logger
 	taskName string
 	lock     sync.Mutex
 
@@ -34,12 +34,12 @@ type identityHook struct {
 	tokenPath string
 }
 
-func newIdentityHook(tr *TaskRunner, logger log.Logger) *identityHook {
+func newIdentityHook(tr *TaskRunner, logger *slog.Logger) *identityHook {
 	h := &identityHook{
 		tr:       tr,
 		taskName: tr.taskName,
 	}
-	h.logger = logger.Named(h.Name())
+	h.logger = logging.Named(logger, h.Name())
 	return h
 }
 

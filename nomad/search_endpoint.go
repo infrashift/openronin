@@ -5,15 +5,16 @@ package nomad
 
 import (
 	"fmt"
+	"log/slog"
 	"sort"
 	"strings"
 	"time"
 
-	"github.com/hashicorp/go-hclog"
 	"github.com/hashicorp/go-memdb"
 	"github.com/hashicorp/go-metrics"
 
 	"github.com/infrashift/openronin/acl"
+	"github.com/infrashift/openronin/helper/logging"
 	"github.com/infrashift/openronin/nomad/state"
 	"github.com/infrashift/openronin/nomad/structs"
 )
@@ -45,11 +46,11 @@ func allContexts() []structs.Context {
 type Search struct {
 	srv    *Server
 	ctx    *RPCContext
-	logger hclog.Logger
+	logger *slog.Logger
 }
 
 func NewSearchEndpoint(srv *Server, ctx *RPCContext) *Search {
-	return &Search{srv: srv, ctx: ctx, logger: srv.logger.Named("search")}
+	return &Search{srv: srv, ctx: ctx, logger: logging.Named(srv.logger, "search")}
 }
 
 // getPrefixMatches extracts matches for an iterator, and returns a list of ids for

@@ -5,14 +5,15 @@ package nomad
 
 import (
 	"fmt"
+	"log/slog"
 	"net/http"
 	"time"
 
-	"github.com/hashicorp/go-hclog"
 	"github.com/hashicorp/go-memdb"
 	"github.com/hashicorp/go-metrics"
 
 	"github.com/infrashift/openronin/acl"
+	"github.com/infrashift/openronin/helper/logging"
 	"github.com/infrashift/openronin/helper/pointer"
 	"github.com/infrashift/openronin/helper/uuid"
 	"github.com/infrashift/openronin/nomad/state"
@@ -24,11 +25,11 @@ import (
 type Alloc struct {
 	srv    *Server
 	ctx    *RPCContext
-	logger hclog.Logger
+	logger *slog.Logger
 }
 
 func NewAllocEndpoint(srv *Server, ctx *RPCContext) *Alloc {
-	return &Alloc{srv: srv, ctx: ctx, logger: srv.logger.Named("alloc")}
+	return &Alloc{srv: srv, ctx: ctx, logger: logging.Named(srv.logger, "alloc")}
 }
 
 // List is used to list the allocations in the system

@@ -6,9 +6,10 @@ package loader
 import (
 	"context"
 	"fmt"
+	"log/slog"
 
-	log "github.com/hashicorp/go-hclog"
 	version "github.com/hashicorp/go-version"
+	"github.com/infrashift/openronin/helper/logging"
 	"github.com/infrashift/openronin/nomad/structs/config"
 	"github.com/infrashift/openronin/plugins/base"
 	"github.com/infrashift/openronin/plugins/shared/hclspec"
@@ -18,13 +19,13 @@ import (
 // stops when the context ends.
 //
 // semscope: allow(NASA-P10-09) Each in-tree plugin gives the catalog one factory function. Nomad 1.6.1 has the same type in plugins/serve.go.
-type PluginCtxFactory func(ctx context.Context, log log.Logger) interface{}
+type PluginCtxFactory func(ctx context.Context, log *slog.Logger) interface{}
 
 // PluginCatalog is used to retrieve plugins, either external or internal
 type PluginCatalog interface {
 	// Dispense returns the plugin given its name and type. This will also
 	// configure the plugin
-	Dispense(name, pluginType string, config *base.AgentConfig, logger log.Logger) (PluginInstance, error)
+	Dispense(name, pluginType string, config *base.AgentConfig, logger *slog.Logger) (PluginInstance, error)
 
 	// Reattach is used to reattach to a previously launched external plugin.
 
@@ -62,7 +63,7 @@ func PluginInfoID(resp *base.PluginInfoResponse) PluginID {
 // PluginLoaderConfig configures a plugin loader.
 type PluginLoaderConfig struct {
 	// Logger is the logger used by the plugin loader
-	Logger log.Logger
+	Logger *slog.Logger
 
 	// Configs is an optional set of configs for plugins
 	Configs []*config.PluginConfig
@@ -77,7 +78,7 @@ type PluginLoaderConfig struct {
 // PluginLoader creates the in-tree plugins from their factories.
 type PluginLoader struct {
 	// logger is the plugin loaders logger
-	logger log.Logger
+	logger *slog.Logger
 
 	// supportedVersions is a mapping of plugin type to the supported versions
 	supportedVersions map[string][]*version.Version
@@ -117,7 +118,7 @@ func NewPluginLoader(config *PluginLoaderConfig) (*PluginLoader, error) {
 		supportedVersions[pType] = converted
 	}
 
-	logger := config.Logger.Named("plugin_loader")
+	logger := logging.Named(config.Logger, "plugin_loader")
 	l := &PluginLoader{
 		logger:            logger,
 		supportedVersions: supportedVersions,
@@ -133,7 +134,7 @@ func NewPluginLoader(config *PluginLoaderConfig) (*PluginLoader, error) {
 
 // Dispense returns a plugin instance, loading it either internally or by
 // launching an external plugin.
-func (l *PluginLoader) Dispense(name, pluginType string, config *base.AgentConfig, logger log.Logger) (PluginInstance, error) {
+func (l *PluginLoader) Dispense(name, pluginType string, agentConfig *base.AgentConfig, logger *slog.Logger) (PluginInstance, error) {
 	id := PluginID{
 		Name:       name,
 		PluginType: pluginType,
@@ -164,7 +165,7 @@ func (l *PluginLoader) Dispense(name, pluginType string, config *base.AgentConfi
 
 	c := &base.Config{
 		PluginConfig: pinfo.msgpackConfig,
-		AgentConfig:  config,
+		AgentConfig:  agentConfig,
 		ApiVersion:   pinfo.apiVersion,
 	}
 

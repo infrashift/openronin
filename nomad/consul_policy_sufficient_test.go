@@ -17,7 +17,7 @@ func TestConsulACLsAPI_hasSufficientPolicy_oss(t *testing.T) {
 	ci.Parallel(t)
 
 	try := func(t *testing.T, namespace, task string, token *api.ACLToken, exp bool) {
-		logger := testlog.HCLogger(t)
+		logger := testlog.Logger(t)
 		cAPI := &consulACLsAPI{
 			aclClient: consul.NewMockACLsAPI(logger),
 			logger:    logger,

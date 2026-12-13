@@ -59,7 +59,7 @@ func TestEnvoyBootstrapHook_maybeLoadSIToken(t *testing.T) {
 	}
 
 	t.Run("file does not exist", func(t *testing.T) {
-		h := newEnvoyBootstrapHook(&envoyBootstrapHookConfig{logger: testlog.HCLogger(t)})
+		h := newEnvoyBootstrapHook(&envoyBootstrapHookConfig{logger: testlog.Logger(t)})
 		cfg, err := h.maybeLoadSIToken("task1", "/does/not/exist")
 		require.NoError(t, err) // absence of token is not an error
 		require.Equal(t, "", cfg)
@@ -69,7 +69,7 @@ func TestEnvoyBootstrapHook_maybeLoadSIToken(t *testing.T) {
 		token := uuid.Generate()
 		f := writeTmp(t, token, 0440)
 
-		h := newEnvoyBootstrapHook(&envoyBootstrapHookConfig{logger: testlog.HCLogger(t)})
+		h := newEnvoyBootstrapHook(&envoyBootstrapHookConfig{logger: testlog.Logger(t)})
 		cfg, err := h.maybeLoadSIToken("task1", f)
 		require.NoError(t, err)
 		require.Equal(t, token, cfg)
@@ -79,7 +79,7 @@ func TestEnvoyBootstrapHook_maybeLoadSIToken(t *testing.T) {
 		token := uuid.Generate()
 		f := writeTmp(t, token, 0200)
 
-		h := newEnvoyBootstrapHook(&envoyBootstrapHookConfig{logger: testlog.HCLogger(t)})
+		h := newEnvoyBootstrapHook(&envoyBootstrapHookConfig{logger: testlog.Logger(t)})
 		cfg, err := h.maybeLoadSIToken("task1", f)
 		require.Error(t, err)
 		require.False(t, os.IsNotExist(err))
@@ -323,7 +323,7 @@ func TestEnvoyBootstrapHook_with_SI_token(t *testing.T) {
 	}
 	tg.Tasks = append(tg.Tasks, sidecarTask)
 
-	logger := testlog.HCLogger(t)
+	logger := testlog.Logger(t)
 
 	allocDir, cleanup := allocdir.TestAllocDir(t, logger, "EnvoyBootstrap", alloc.ID)
 	defer cleanup()
@@ -424,7 +424,7 @@ func TestTaskRunner_EnvoyBootstrapHook_sidecar_ok(t *testing.T) {
 	}
 	tg.Tasks = append(tg.Tasks, sidecarTask)
 
-	logger := testlog.HCLogger(t)
+	logger := testlog.Logger(t)
 
 	allocDir, cleanup := allocdir.TestAllocDir(t, logger, "EnvoyBootstrap", alloc.ID)
 	defer cleanup()
@@ -484,7 +484,7 @@ func TestTaskRunner_EnvoyBootstrapHook_sidecar_ok(t *testing.T) {
 
 func TestTaskRunner_EnvoyBootstrapHook_gateway_ok(t *testing.T) {
 	ci.Parallel(t)
-	logger := testlog.HCLogger(t)
+	logger := testlog.Logger(t)
 
 	testConsul := getTestConsul(t)
 	defer testConsul.Stop()
@@ -567,7 +567,7 @@ func TestTaskRunner_EnvoyBootstrapHook_gateway_ok(t *testing.T) {
 // is a noop for non-Connect proxy sidecar / gateway tasks.
 func TestTaskRunner_EnvoyBootstrapHook_Noop(t *testing.T) {
 	ci.Parallel(t)
-	logger := testlog.HCLogger(t)
+	logger := testlog.Logger(t)
 
 	alloc := mock.Alloc()
 	task := alloc.Job.LookupTaskGroup(alloc.TaskGroup).Tasks[0]
@@ -639,7 +639,7 @@ func TestTaskRunner_EnvoyBootstrapHook_RecoverableError(t *testing.T) {
 	}
 	tg.Tasks = append(tg.Tasks, sidecarTask)
 
-	logger := testlog.HCLogger(t)
+	logger := testlog.Logger(t)
 
 	allocDir, cleanup := allocdir.TestAllocDir(t, logger, "EnvoyBootstrap", alloc.ID)
 	defer cleanup()
@@ -682,7 +682,7 @@ func TestTaskRunner_EnvoyBootstrapHook_RecoverableError(t *testing.T) {
 
 func TestTaskRunner_EnvoyBootstrapHook_retryTimeout(t *testing.T) {
 	ci.Parallel(t)
-	logger := testlog.HCLogger(t)
+	logger := testlog.Logger(t)
 
 	testConsul := getTestConsul(t)
 	defer testConsul.Stop()
@@ -814,14 +814,14 @@ func TestTaskRunner_EnvoyBootstrapHook_grpcAddress(t *testing.T) {
 		mock.ConnectIngressGatewayAlloc("bridge"),
 		new(config.ConsulConfig),
 		consulNamespace,
-		testlog.HCLogger(t),
+		testlog.Logger(t),
 	))
 
 	hostH := newEnvoyBootstrapHook(newEnvoyBootstrapHookConfig(
 		mock.ConnectIngressGatewayAlloc("host"),
 		new(config.ConsulConfig),
 		consulNamespace,
-		testlog.HCLogger(t),
+		testlog.Logger(t),
 	))
 
 	t.Run("environment", func(t *testing.T) {
