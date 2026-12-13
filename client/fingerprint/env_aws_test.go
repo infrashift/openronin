@@ -288,6 +288,52 @@ func TestCPUFingerprint_AWS_InstanceNotFound(t *testing.T) {
 	require.Nil(t, response.NodeResources)
 }
 
+// TestEnvAWSFingerprint_IMDSv2 checks the fingerprint on a metadata service
+// that refuses each request without a session token.
+func TestEnvAWSFingerprint_IMDSv2(t *testing.T) {
+	ci.Parallel(t)
+
+	const token = "imds-token"
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodPut && r.RequestURI == "/latest/api/token" {
+			ttl := r.Header.Get("X-aws-ec2-metadata-token-ttl-seconds")
+			if ttl == "" {
+				w.WriteHeader(http.StatusBadRequest)
+				return
+			}
+			w.Header().Set("X-aws-ec2-metadata-token-ttl-seconds", ttl)
+			writeBody(t, w, token)
+			return
+		}
+		if r.Header.Get("X-aws-ec2-metadata-token") != token {
+			w.WriteHeader(http.StatusUnauthorized)
+			return
+		}
+		for _, e := range awsStubs {
+			if r.RequestURI == e.Uri {
+				w.Header().Set("Content-Type", e.ContentType)
+				writeBody(t, w, e.Body+"\n")
+				return
+			}
+		}
+		w.WriteHeader(http.StatusNotFound)
+	}))
+	defer ts.Close()
+
+	f, ok := NewEnvAWSFingerprint(testlog.HCLogger(t)).(*EnvAWSFingerprint)
+	require.True(t, ok)
+	f.endpoint = ts.URL + "/latest"
+
+	request := &FingerprintRequest{Config: &config.Config{}, Node: &structs.Node{Attributes: map[string]string{}}}
+	var response FingerprintResponse
+	require.NoError(t, f.Fingerprint(request, &response))
+	require.True(t, response.Detected)
+	require.Equal(t, "ami-1234", response.Attributes["platform.aws.ami-id"])
+	require.Equal(t, "us-west-2a", response.Attributes["platform.aws.placement.availability-zone"])
+	require.Equal(t, "t3a.2xlarge", response.Attributes["platform.aws.instance-type"])
+	assertNodeLinksContains(t, response.Links, "aws.ec2")
+}
+
 /// Utility functions for tests
 
 func startFakeEC2Metadata(t *testing.T, endpoints []endpoint) (endpoint string, cleanup func()) {

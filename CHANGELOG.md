@@ -101,6 +101,9 @@ change it.
 - The OIDC and JWT auth methods use `hashicorp/cap` v0.16.0 and
   `coreos/go-oidc` v3.11.0 (Phase 4). The old `square/go-jose.v2` module is
   gone.
+- The EC2 fingerprint reads the instance metadata with its own HTTP client
+  (IMDSv2, then IMDSv1). The agent does not include AWS SDK for Go v1, which
+  AWS does not support now (ADR-0031).
 - `retry_join` uses go-discover v1.5.0 with the `aws`, `azure`, `gce`, `mdns`
   and `srv` providers (ADR-0030). The agent checks each `provider=` entry at
   start, and stops with an error when the entry does not parse or names a

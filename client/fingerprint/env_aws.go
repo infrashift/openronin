@@ -5,20 +5,13 @@ package fingerprint
 
 import (
 	"fmt"
-	"net/http"
-	"net/url"
 	"os"
 	"regexp"
 	"strings"
 	"time"
 
-	"github.com/aws/aws-sdk-go/aws"
-	"github.com/aws/aws-sdk-go/aws/awserr"
-	"github.com/aws/aws-sdk-go/aws/ec2metadata"
-	"github.com/aws/aws-sdk-go/aws/session"
 	log "github.com/hashicorp/go-hclog"
 
-	cleanhttp "github.com/hashicorp/go-cleanhttp"
 	"github.com/infrashift/openronin/helper/stats"
 	"github.com/infrashift/openronin/nomad/structs"
 )
@@ -54,7 +47,7 @@ var ec2NetSpeedTable = map[*regexp.Regexp]int{
 type EnvAWSFingerprint struct {
 	StaticFingerprinter
 
-	// endpoint for EC2 metadata as expected by AWS SDK
+	// endpoint is the URL of the EC2 metadata service, up to "/latest"
 	endpoint string
 
 	logger log.Logger
@@ -79,11 +72,7 @@ func (f *EnvAWSFingerprint) Fingerprint(request *FingerprintRequest, response *F
 		timeout = 1 * time.Millisecond
 	}
 
-	ec2meta, err := ec2MetaClient(f.endpoint, timeout)
-	if err != nil {
-		return fmt.Errorf("failed to setup ec2Metadata client: %v", err)
-	}
-
+	ec2meta := newEC2Metadata(f.endpoint, timeout)
 	if !isAWS(ec2meta) {
 		return nil
 	}
@@ -108,21 +97,9 @@ func (f *EnvAWSFingerprint) Fingerprint(request *FingerprintRequest, response *F
 	for k, unique := range keys {
 		resp, err := ec2meta.GetMetadata(k)
 		v := strings.TrimSpace(resp)
-		if v == "" {
-			f.logger.Debug("read an empty value", "attribute", k)
+		if err != nil || v == "" {
+			f.logger.Debug("could not read attribute value", "attribute", k, "error", err)
 			continue
-		} else if awsErr, ok := err.(awserr.RequestFailure); ok {
-			f.logger.Debug("could not read attribute value", "attribute", k, "error", awsErr)
-			continue
-		} else if awsErr, ok := err.(awserr.Error); ok {
-			// if it's a URL error, assume we're not in an AWS environment
-			// TODO: better way to detect AWS? Check xen virtualization?
-			if _, ok := awsErr.OrigErr().(*url.Error); ok {
-				return nil
-			}
-
-			// not sure what other errors it would return
-			return err
 		}
 
 		// assume we want blank entries
@@ -157,19 +134,8 @@ func (f *EnvAWSFingerprint) Fingerprint(request *FingerprintRequest, response *F
 		k := "network/interfaces/macs/" + val + "/ipv6s"
 		addrsStr, err := ec2meta.GetMetadata(k)
 		addrsStr = strings.TrimSpace(addrsStr)
-		if addrsStr == "" {
-			f.logger.Debug("read an empty value", "attribute", k)
-		} else if awsErr, ok := err.(awserr.RequestFailure); ok {
-			f.logger.Debug("could not read attribute value", "attribute", k, "error", awsErr)
-		} else if awsErr, ok := err.(awserr.Error); ok {
-			// if it's a URL error, assume we're not in an AWS environment
-			// TODO: better way to detect AWS? Check xen virtualization?
-			if _, ok := awsErr.OrigErr().(*url.Error); ok {
-				return nil
-			}
-
-			// not sure what other errors it would return
-			return err
+		if err != nil || addrsStr == "" {
+			f.logger.Debug("could not read attribute value", "attribute", k, "error", err)
 		} else {
 			addrs := strings.SplitN(addrsStr, "\n", 2)
 			response.AddAttribute("unique.platform.aws.public-ipv6", addrs[0])
@@ -208,7 +174,7 @@ func (f *EnvAWSFingerprint) Fingerprint(request *FingerprintRequest, response *F
 	return nil
 }
 
-func (f *EnvAWSFingerprint) instanceType(ec2meta *ec2metadata.EC2Metadata) (string, error) {
+func (f *EnvAWSFingerprint) instanceType(ec2meta *ec2Metadata) (string, error) {
 	response, err := ec2meta.GetMetadata("instance-type")
 	if err != nil {
 		return "", err
@@ -216,7 +182,7 @@ func (f *EnvAWSFingerprint) instanceType(ec2meta *ec2metadata.EC2Metadata) (stri
 	return strings.TrimSpace(response), nil
 }
 
-func (f *EnvAWSFingerprint) lookupCPU(ec2meta *ec2metadata.EC2Metadata) *CPU {
+func (f *EnvAWSFingerprint) lookupCPU(ec2meta *ec2Metadata) *CPU {
 	instanceType, err := f.instanceType(ec2meta)
 	if err != nil {
 		f.logger.Warn("failed to read EC2 metadata instance-type", "error", err)
@@ -225,7 +191,7 @@ func (f *EnvAWSFingerprint) lookupCPU(ec2meta *ec2metadata.EC2Metadata) *CPU {
 	return LookupEC2CPU(instanceType)
 }
 
-func (f *EnvAWSFingerprint) throughput(request *FingerprintRequest, ec2meta *ec2metadata.EC2Metadata, ip string) int {
+func (f *EnvAWSFingerprint) throughput(request *FingerprintRequest, ec2meta *ec2Metadata, ip string) int {
 	throughput := request.Config.NetworkSpeed
 	if throughput != 0 {
 		return throughput
@@ -248,7 +214,7 @@ func (f *EnvAWSFingerprint) throughput(request *FingerprintRequest, ec2meta *ec2
 }
 
 // EnvAWSFingerprint uses lookup table to approximate network speeds
-func (f *EnvAWSFingerprint) linkSpeed(ec2meta *ec2metadata.EC2Metadata) int {
+func (f *EnvAWSFingerprint) linkSpeed(ec2meta *ec2Metadata) int {
 	instanceType, err := f.instanceType(ec2meta)
 	if err != nil {
 		f.logger.Error("error reading instance-type", "error", err)
@@ -266,25 +232,8 @@ func (f *EnvAWSFingerprint) linkSpeed(ec2meta *ec2metadata.EC2Metadata) int {
 	return netSpeed
 }
 
-func ec2MetaClient(endpoint string, timeout time.Duration) (*ec2metadata.EC2Metadata, error) {
-	client := &http.Client{
-		Timeout:   timeout,
-		Transport: cleanhttp.DefaultTransport(),
-	}
-
-	c := aws.NewConfig().WithHTTPClient(client).WithMaxRetries(0)
-	if endpoint != "" {
-		c = c.WithEndpoint(endpoint)
-	}
-
-	sess, err := session.NewSession(c)
-	if err != nil {
-		return nil, err
-	}
-	return ec2metadata.New(sess, c), nil
-}
-
-func isAWS(ec2meta *ec2metadata.EC2Metadata) bool {
+// isAWS reports whether the metadata service gives an AMI ID.
+func isAWS(ec2meta *ec2Metadata) bool {
 	v, err := ec2meta.GetMetadata("ami-id")
 	v = strings.TrimSpace(v)
 	return err == nil && v != ""
