@@ -180,9 +180,9 @@ func nvidiaAndIntelDefaultPlugins(catalog *loader.MockCatalog) {
 	pluginInfoNvidia := pluginInfoResponse("nvidia")
 	deviceNvidia := &device.MockDevicePlugin{
 		MockPlugin: &base.MockPlugin{
-			PluginInfoF:   base.StaticInfo(pluginInfoNvidia),
-			ConfigSchemaF: base.TestConfigSchema(),
-			SetConfigF:    base.NoopSetConfig(),
+			PluginInfoF: base.StaticInfo(pluginInfoNvidia),
+			NewConfigF:  base.TestNewConfig(),
+			SetConfigF:  base.NoopSetConfig(),
 		},
 		FingerprintF: device.StaticFingerprinter([]*device.DeviceGroup{nvidiaDeviceGroup}),
 		ReserveF:     deviceReserveFn,
@@ -193,9 +193,9 @@ func nvidiaAndIntelDefaultPlugins(catalog *loader.MockCatalog) {
 	pluginInfoIntel := pluginInfoResponse("intel")
 	deviceIntel := &device.MockDevicePlugin{
 		MockPlugin: &base.MockPlugin{
-			PluginInfoF:   base.StaticInfo(pluginInfoIntel),
-			ConfigSchemaF: base.TestConfigSchema(),
-			SetConfigF:    base.NoopSetConfig(),
+			PluginInfoF: base.StaticInfo(pluginInfoIntel),
+			NewConfigF:  base.TestNewConfig(),
+			SetConfigF:  base.NoopSetConfig(),
 		},
 		FingerprintF: device.StaticFingerprinter([]*device.DeviceGroup{intelDeviceGroup}),
 		ReserveF:     deviceReserveFn,

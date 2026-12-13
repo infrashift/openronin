@@ -11,79 +11,36 @@ import (
 	"github.com/infrashift/openronin/nomad/structs"
 )
 
-func HCL() string {
-	return `job "my-job" {
-	datacenters = ["dc1"]
-	type = "service"
-	constraint {
-		attribute = "${attr.kernel.name}"
-		value = "linux"
-	}
+// JobSource returns the CUE text of a job file. A job submission stores it
+// as opaque text.
+func JobSource() string {
+	return `import "time"
 
-	group "web" {
-		count = 10
-		restart {
-			attempts = 3
-			interval = "10m"
-			delay = "1m"
-			mode = "delay"
+Job: {
+	ID:          "my-job"
+	Datacenters: ["dc1"]
+	Type:        "service"
+	Constraints: [{LTarget: "${attr.kernel.name}", RTarget: "linux", Operand: "="}]
+	TaskGroups: [{
+		Name:  "web"
+		Count: 10
+		RestartPolicy: {
+			Attempts: 3
+			Interval: 10 * time.Minute
+			Delay:    1 * time.Minute
+			Mode:     "delay"
 		}
-		task "web" {
-			driver = "exec"
-			config {
-				command = "/bin/date"
+		Tasks: [{
+			Name:   "web"
+			Driver: "exec"
+			Config: command: "/bin/date"
+			Resources: {
+				CPU:      500
+				MemoryMB: 256
 			}
-			resources {
-				cpu = 500
-				memory = 256
-			}
-		}
-	}
+		}]
+	}]
 }
-`
-}
-
-// HCLVar returns a the HCL of job that requires a HCL variables S, N,
-// and B to be set. Also returns the content of a vars-file to satisfy
-// those variables.
-func HCLVar() (string, string) {
-	return `
-variable "S" {
-  type = string
-}
-
-variable "N" {
-  type = number
-}
-
-variable "B" {
-  type = bool
-}
-
-job "var-job" {
-	type = "batch"
-	constraint {
-		attribute = "${attr.kernel.name}"
-		value = "linux"
-	}
-	group "group" {
-		task "task" {
-			driver = "raw_exec"
-			config {
-				command = "echo"
-                args = ["S is ${var.S}, N is ${var.N}, B is ${var.B}"]
-			}
-			resources {
-				cpu = 10
-				memory = 32
-			}
-		}
-	}
-}
-`, `
-S = "stringy"
-N = 42
-B = true
 `
 }
 

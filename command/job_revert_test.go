@@ -92,58 +92,58 @@ func TestJobRevertCommand_ACL(t *testing.T) {
 		},
 		{
 			name: "missing submit-job",
-			aclPolicy: `
-namespace "default" {
-	capabilities = ["read-job"]
-}
-`,
+			aclPolicy: `{
+	"namespace": {
+		"default": {"capabilities": ["read-job"]}
+	}
+}`,
 			expectedErr: api.PermissionDeniedErrorContent,
 		},
 		{
 			name: "submit-job allowed but can't monitor eval without read-job",
-			aclPolicy: `
-namespace "default" {
-	capabilities = ["submit-job"]
-}
-`,
+			aclPolicy: `{
+	"namespace": {
+		"default": {"capabilities": ["submit-job"]}
+	}
+}`,
 			expectedErr: "No evaluation with id",
 		},
 		{
 			name: "submit-job allowed and can monitor eval with read-job",
-			aclPolicy: `
-namespace "default" {
-	capabilities = ["read-job", "submit-job"]
-}
-`,
+			aclPolicy: `{
+	"namespace": {
+		"default": {"capabilities": ["read-job","submit-job"]}
+	}
+}`,
 		},
 		{
 			name:      "job prefix requires list-job",
 			jobPrefix: true,
-			aclPolicy: `
-namespace "default" {
-	capabilities = ["submit-job"]
-}
-`,
+			aclPolicy: `{
+	"namespace": {
+		"default": {"capabilities": ["submit-job"]}
+	}
+}`,
 			expectedErr: "not found",
 		},
 		{
 			name:      "job prefix works with list-job but can't monitor eval without read-job",
 			jobPrefix: true,
-			aclPolicy: `
-namespace "default" {
-	capabilities = ["submit-job", "list-jobs"]
-}
-`,
+			aclPolicy: `{
+	"namespace": {
+		"default": {"capabilities": ["submit-job","list-jobs"]}
+	}
+}`,
 			expectedErr: "No evaluation with id",
 		},
 		{
 			name:      "job prefix works with list-job and can monitor eval with read-job",
 			jobPrefix: true,
-			aclPolicy: `
-namespace "default" {
-	capabilities = ["read-job", "submit-job", "list-jobs"]
-}
-`,
+			aclPolicy: `{
+	"namespace": {
+		"default": {"capabilities": ["read-job","submit-job","list-jobs"]}
+	}
+}`,
 		},
 	}
 

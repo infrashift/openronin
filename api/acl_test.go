@@ -28,10 +28,11 @@ func TestACLPolicies_ListUpsert(t *testing.T) {
 	policy := &ACLPolicy{
 		Name:        "test",
 		Description: "test",
-		Rules: `namespace "default" {
-			policy = "read"
-		}
-		`,
+		Rules: `{
+	"namespace": {
+		"default": {"policy": "read"}
+	}
+}`,
 	}
 	wm, err := ap.Upsert(policy, nil)
 	must.NoError(t, err)
@@ -56,10 +57,11 @@ func TestACLPolicies_Delete(t *testing.T) {
 	policy := &ACLPolicy{
 		Name:        "test",
 		Description: "test",
-		Rules: `namespace "default" {
-			policy = "read"
-		}
-		`,
+		Rules: `{
+	"namespace": {
+		"default": {"policy": "read"}
+	}
+}`,
 	}
 	wm, err := ap.Upsert(policy, nil)
 	must.NoError(t, err)
@@ -89,10 +91,11 @@ func TestACLPolicies_Info(t *testing.T) {
 	policy := &ACLPolicy{
 		Name:        "test",
 		Description: "test",
-		Rules: `namespace "default" {
-			policy = "read"
-		}
-		`,
+		Rules: `{
+	"namespace": {
+		"default": {"policy": "read"}
+	}
+}`,
 	}
 	wm, err := ap.Upsert(policy, nil)
 	must.NoError(t, err)
@@ -181,8 +184,12 @@ func TestACLTokens_CreateUpdate(t *testing.T) {
 	// Try adding a role link to our token, which should be possible. For this
 	// we need to create a policy and link to this from a role.
 	aclPolicy := ACLPolicy{
-		Name:  "acl-role-api-test",
-		Rules: `namespace "default" { policy = "read" }`,
+		Name: "acl-role-api-test",
+		Rules: `{
+	"namespace": {
+		"default": {"policy": "read"}
+	}
+}`,
 	}
 	writeMeta, err := c.ACLPolicies().Upsert(&aclPolicy, nil)
 	must.NoError(t, err)
@@ -279,8 +286,12 @@ func TestACLTokens_Info(t *testing.T) {
 				// Create an ACL policy that can be referenced within the ACL
 				// role.
 				aclPolicy := ACLPolicy{
-					Name:  "acl-role-api-test",
-					Rules: `namespace "default" { policy = "read" }`,
+					Name: "acl-role-api-test",
+					Rules: `{
+	"namespace": {
+		"default": {"policy": "read"}
+	}
+}`,
 				}
 				writeMeta, err := testClient.ACLPolicies().Upsert(&aclPolicy, nil)
 				must.NoError(t, err)
@@ -328,8 +339,12 @@ func TestACLTokens_Info(t *testing.T) {
 				// Create an ACL policy that can be referenced within the ACL
 				// role.
 				aclPolicy1 := ACLPolicy{
-					Name:  "acl-role-api-test-1",
-					Rules: `namespace "default" { policy = "read" }`,
+					Name: "acl-role-api-test-1",
+					Rules: `{
+	"namespace": {
+		"default": {"policy": "read"}
+	}
+}`,
 				}
 				writeMeta, err := testClient.ACLPolicies().Upsert(&aclPolicy1, nil)
 				must.NoError(t, err)
@@ -338,8 +353,12 @@ func TestACLTokens_Info(t *testing.T) {
 				// Create another that can be referenced within the ACL token
 				// directly.
 				aclPolicy2 := ACLPolicy{
-					Name:  "acl-role-api-test-2",
-					Rules: `namespace "fawlty" { policy = "read" }`,
+					Name: "acl-role-api-test-2",
+					Rules: `{
+	"namespace": {
+		"fawlty": {"policy": "read"}
+	}
+}`,
 				}
 				writeMeta, err = testClient.ACLPolicies().Upsert(&aclPolicy2, nil)
 				must.NoError(t, err)
@@ -492,10 +511,11 @@ func TestACLRoles(t *testing.T) {
 	// Create an ACL policy that can be referenced within the ACL role.
 	aclPolicy := ACLPolicy{
 		Name: "acl-role-api-test",
-		Rules: `namespace "default" {
-			policy = "read"
-		}
-		`,
+		Rules: `{
+	"namespace": {
+		"default": {"policy": "read"}
+	}
+}`,
 	}
 	writeMeta, err := testClient.ACLPolicies().Upsert(&aclPolicy, nil)
 	must.NoError(t, err)

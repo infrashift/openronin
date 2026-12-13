@@ -20,7 +20,6 @@ import (
 	"github.com/infrashift/openronin/helper/pluginutils/loader"
 	"github.com/infrashift/openronin/plugins/base"
 	"github.com/infrashift/openronin/plugins/drivers"
-	"github.com/infrashift/openronin/plugins/shared/hclspec"
 	pstructs "github.com/infrashift/openronin/plugins/shared/structs"
 )
 
@@ -76,25 +75,6 @@ var (
 		Name:              pluginName,
 	}
 
-	// configSpec is the hcl specification returned by the ConfigSchema RPC
-	configSpec = hclspec.NewObject(map[string]*hclspec.Spec{
-		"enabled": hclspec.NewDefault(
-			hclspec.NewAttr("enabled", "bool", false),
-			hclspec.NewLiteral("false"),
-		),
-		"no_cgroups": hclspec.NewDefault(
-			hclspec.NewAttr("no_cgroups", "bool", false),
-			hclspec.NewLiteral("false"),
-		),
-	})
-
-	// taskConfigSpec is the hcl specification for the driver config section of
-	// a task within a job. It is returned in the TaskConfigSchema RPC
-	taskConfigSpec = hclspec.NewObject(map[string]*hclspec.Spec{
-		"command": hclspec.NewAttr("command", "string", true),
-		"args":    hclspec.NewAttr("args", "list(string)", false),
-	})
-
 	// capabilities is returned by the Capabilities RPC and indicates what
 	// optional features this driver supports
 	capabilities = &drivers.Capabilities{
@@ -146,7 +126,7 @@ type Config struct {
 
 // TaskConfig is the driver configuration of a task within a job
 type TaskConfig struct {
-	Command string   `codec:"command"`
+	Command string   `codec:"command" ronin:"required"`
 	Args    []string `codec:"args"`
 }
 
@@ -176,8 +156,9 @@ func (d *Driver) PluginInfo() (*base.PluginInfoResponse, error) {
 	return pluginInfo, nil
 }
 
-func (d *Driver) ConfigSchema() (*hclspec.Spec, error) {
-	return configSpec, nil
+// NewConfig returns the driver configuration with its defaults.
+func (d *Driver) NewConfig() any {
+	return &Config{}
 }
 
 func (d *Driver) SetConfig(cfg *base.Config) error {
@@ -195,8 +176,9 @@ func (d *Driver) SetConfig(cfg *base.Config) error {
 	return nil
 }
 
-func (d *Driver) TaskConfigSchema() (*hclspec.Spec, error) {
-	return taskConfigSpec, nil
+// NewTaskConfig returns the task configuration with its defaults.
+func (d *Driver) NewTaskConfig() any {
+	return &TaskConfig{}
 }
 
 func (d *Driver) Capabilities() (*drivers.Capabilities, error) {

@@ -126,47 +126,47 @@ func TestJobScalingEventsCommand_ACL(t *testing.T) {
 		},
 		{
 			name: "missing read-job or read-job-scaling",
-			aclPolicy: `
-namespace "default" {
-	capabilities = ["submit-job"]
-}
-`,
+			aclPolicy: `{
+	"namespace": {
+		"default": {"capabilities": ["submit-job"]}
+	}
+}`,
 			expectedErr: api.PermissionDeniedErrorContent,
 		},
 		{
 			name: "read-job-scaling allowed",
-			aclPolicy: `
-namespace "default" {
-	capabilities = ["read-job-scaling"]
-}
-`,
+			aclPolicy: `{
+	"namespace": {
+		"default": {"capabilities": ["read-job-scaling"]}
+	}
+}`,
 		},
 		{
 			name: "read-job allowed",
-			aclPolicy: `
-namespace "default" {
-	capabilities = ["read-job"]
-}
-`,
+			aclPolicy: `{
+	"namespace": {
+		"default": {"capabilities": ["read-job"]}
+	}
+}`,
 		},
 		{
 			name:      "job prefix requires list-job",
 			jobPrefix: true,
-			aclPolicy: `
-namespace "default" {
-	capabilities = ["read-job-scaling"]
-}
-`,
+			aclPolicy: `{
+	"namespace": {
+		"default": {"capabilities": ["read-job-scaling"]}
+	}
+}`,
 			expectedErr: "job not found",
 		},
 		{
 			name:      "job prefix works with list-job",
 			jobPrefix: true,
-			aclPolicy: `
-namespace "default" {
-	capabilities = ["read-job-scaling","list-jobs"]
-}
-`,
+			aclPolicy: `{
+	"namespace": {
+		"default": {"capabilities": ["read-job-scaling","list-jobs"]}
+	}
+}`,
 		},
 	}
 

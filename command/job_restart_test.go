@@ -992,47 +992,47 @@ func TestJobRestartCommand_ACL(t *testing.T) {
 		},
 		{
 			name: "alloc-lifecycle not enough",
-			aclPolicy: `
-namespace "default" {
-	capabilities = ["alloc-lifecycle"]
-}
-`,
+			aclPolicy: `{
+	"namespace": {
+		"default": {"capabilities": ["alloc-lifecycle"]}
+	}
+}`,
 			expectedErr: api.PermissionDeniedErrorContent,
 		},
 		{
 			name: "read-job not enough",
-			aclPolicy: `
-namespace "default" {
-	capabilities = ["read-job"]
-}
-`,
+			aclPolicy: `{
+	"namespace": {
+		"default": {"capabilities": ["read-job"]}
+	}
+}`,
 			expectedErr: api.PermissionDeniedErrorContent,
 		},
 		{
 			name: "alloc-lifecycle and read-job allowed",
-			aclPolicy: `
-namespace "default" {
-	capabilities = ["alloc-lifecycle", "read-job"]
-}
-`,
+			aclPolicy: `{
+	"namespace": {
+		"default": {"capabilities": ["alloc-lifecycle","read-job"]}
+	}
+}`,
 		},
 		{
 			name: "job prefix requires list-jobs",
-			aclPolicy: `
-namespace "default" {
-	capabilities = ["alloc-lifecycle", "read-job"]
-}
-`,
+			aclPolicy: `{
+	"namespace": {
+		"default": {"capabilities": ["alloc-lifecycle","read-job"]}
+	}
+}`,
 			jobPrefix:   true,
 			expectedErr: "job not found",
 		},
 		{
 			name: "job prefix works with list-jobs",
-			aclPolicy: `
-namespace "default" {
-	capabilities = ["list-jobs", "alloc-lifecycle", "read-job"]
-}
-`,
+			aclPolicy: `{
+	"namespace": {
+		"default": {"capabilities": ["list-jobs","alloc-lifecycle","read-job"]}
+	}
+}`,
 			jobPrefix: true,
 		},
 	}

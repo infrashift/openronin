@@ -10,11 +10,9 @@ import (
 
 	multierror "github.com/hashicorp/go-multierror"
 	version "github.com/hashicorp/go-version"
-	"github.com/infrashift/openronin/helper/pluginutils/hclspecutils"
-	"github.com/infrashift/openronin/helper/pluginutils/hclutils"
+	"github.com/infrashift/openronin/helper/pluginutils/confdecode"
 	"github.com/infrashift/openronin/nomad/structs/config"
 	"github.com/infrashift/openronin/plugins/base"
-	"github.com/zclconf/go-cty/cty/msgpack"
 )
 
 // validateConfig returns whether or not the configuration is valid
@@ -129,13 +127,8 @@ func (l *PluginLoader) initInternal(plugins map[PluginID]*InternalPluginConfig, 
 		}
 		info.apiVersion = av
 
-		// Get the config schema
-		schema, err := base.ConfigSchema()
-		if err != nil {
-			_ = multierror.Append(&mErr, fmt.Errorf("failed to retrieve config schema for internal plugin %s: %v", k, err))
-			continue
-		}
-		info.configSchema = schema
+		// Keep the configuration struct with its defaults
+		info.configStruct = base.NewConfig()
 
 		// Store the fingerprinted config
 		fingerprinted[k] = info
@@ -216,14 +209,13 @@ func (l *PluginLoader) validatePluginConfigs() error {
 	return mErr.ErrorOrNil()
 }
 
-// validatePluginConfig is used to validate the plugin's configuration. If the
-// plugin has a config, it is parsed with the plugins config schema and
-// SetConfig is called to ensure the config is valid.
+// validatePluginConfig checks the configuration of the plugin. The config
+// decodes into the configuration struct of the plugin (ADR-0033). Then
+// SetConfig of the plugin must accept it.
 func (l *PluginLoader) validatePluginConfig(id PluginID, info *pluginInfo) error {
-	var mErr multierror.Error
-
 	// Check if a config is allowed
-	if info.configSchema == nil {
+	cfg := info.configStruct
+	if cfg == nil {
 		if info.config != nil {
 			return fmt.Errorf("configuration not allowed but config passed")
 		}
@@ -232,40 +224,24 @@ func (l *PluginLoader) validatePluginConfig(id PluginID, info *pluginInfo) error
 		return nil
 	}
 
-	// Convert the schema to hcl
-	spec, diag := hclspecutils.Convert(info.configSchema)
-	if diag.HasErrors() {
-		_ = multierror.Append(&mErr, diag.Errs()...)
-		return multierror.Prefix(&mErr, "failed converting config schema:")
-	}
-
-	// If there is no config, initialize it to an empty map so we can still
-	// handle defaults
-	if info.config == nil {
-		info.config = map[string]interface{}{}
-	}
-
-	// Parse the config using the spec
-	val, diag, diagErrs := hclutils.ParseHclInterface(info.config, spec, nil)
-	if diag.HasErrors() {
-		_ = multierror.Append(&mErr, diagErrs...)
-		return multierror.Prefix(&mErr, "failed to parse config: ")
-
+	// Decode the config into the struct, which holds the defaults
+	if err := confdecode.Decode(info.config, cfg); err != nil {
+		return fmt.Errorf("failed to parse config: %w", err)
 	}
 
 	// Marshal the value
-	cdata, err := msgpack.Marshal(val, val.Type())
-	if err != nil {
-		return fmt.Errorf("failed to msgpack encode config: %v", err)
+	var cdata []byte
+	if err := base.MsgPackEncode(&cdata, cfg); err != nil {
+		return fmt.Errorf("failed to msgpack encode config: %w", err)
 	}
 
-	// Store the marshalled config
+	// Store the marshalled config. Dispense gives it to SetConfig.
 	info.msgpackConfig = cdata
 
-	// Dispense the plugin and set its config and ensure it is error free
+	// Dispense the plugin, so that its SetConfig can verify the config
 	instance, err := l.Dispense(id.Name, id.PluginType, nil, l.logger)
 	if err != nil {
-		return fmt.Errorf("failed to dispense plugin: %v", err)
+		return fmt.Errorf("failed to dispense plugin: %w", err)
 	}
 	defer instance.Kill()
 

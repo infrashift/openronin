@@ -4,6 +4,9 @@
 package loader
 
 import (
+	"context"
+	"errors"
+	"log/slog"
 	"sort"
 	"strings"
 	"testing"
@@ -345,7 +348,7 @@ func TestPluginLoader_Internal_Config_Bad(t *testing.T) {
 
 	_, err := NewPluginLoader(lconfig)
 	require.Error(err)
-	require.Contains(err.Error(), "No argument or block type is named \"non-existent\"")
+	require.Contains(err.Error(), "non-existent: unknown key")
 }
 
 func TestPluginLoader_Dispense_Internal(t *testing.T) {
@@ -403,7 +406,7 @@ func TestPluginLoader_Dispense_Internal(t *testing.T) {
 	require.Equal(device.ApiVersion010, mock.negotiatedApiVersion)
 }
 
-func TestPluginLoader_Dispense_NoConfigSchema_Internal(t *testing.T) {
+func TestPluginLoader_Dispense_NoConfig_Internal(t *testing.T) {
 	ci.Parallel(t)
 	require := require.New(t)
 
@@ -522,4 +525,62 @@ func TestPluginLoader_UnknownPluginConfig(t *testing.T) {
 	lconfig.Configs = lconfig.Configs[:1]
 	_, err = NewPluginLoader(lconfig)
 	require.NoError(t, err)
+}
+
+// TestPluginLoader_Internal_ConfigDefaults checks that SetConfig gets the
+// defaults of NewConfig, also when the agent gives no config (ADR-0033). The
+// exec driver refuses an empty default_pid_mode, so the loader must decode the
+// config before it dispenses the plugin.
+func TestPluginLoader_Internal_ConfigDefaults(t *testing.T) {
+	ci.Parallel(t)
+
+	// newFactory returns a factory and a pointer to the last configuration
+	// that SetConfig got.
+	newFactory := func() (func(context.Context, *slog.Logger) interface{}, *base.TestConfig) {
+		var got base.TestConfig
+		return func(context.Context, *slog.Logger) interface{} {
+			return &device.MockDevicePlugin{MockPlugin: &base.MockPlugin{
+				PluginInfoF: base.StaticInfo(&base.PluginInfoResponse{
+					Type:              base.PluginTypeDevice,
+					PluginApiVersions: []string{device.ApiVersion010},
+					PluginVersion:     "v0.0.1",
+					Name:              "mock-device",
+				}),
+				NewConfigF: func() any { return &base.TestConfig{Foo: "default", Bar: 1} },
+				SetConfigF: func(c *base.Config) error {
+					var cfg base.TestConfig
+					if err := base.MsgPackDecode(c.PluginConfig, &cfg); err != nil {
+						return err
+					}
+					if cfg.Foo == "" {
+						return errors.New("foo has no value")
+					}
+					got = cfg
+					return nil
+				},
+			}}
+		}, &got
+	}
+
+	for name, tc := range map[string]struct {
+		config map[string]interface{}
+		want   base.TestConfig
+	}{
+		"no config":     {config: nil, want: base.TestConfig{Foo: "default", Bar: 1}},
+		"one key given": {config: map[string]interface{}{"bar": "2"}, want: base.TestConfig{Foo: "default", Bar: 2}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			factory, got := newFactory()
+			pid := PluginID{Name: "mock-device", PluginType: base.PluginTypeDevice}
+			_, err := NewPluginLoader(&PluginLoaderConfig{
+				Logger:            testlog.Logger(t),
+				SupportedVersions: supportedApiVersions,
+				InternalPlugins: map[PluginID]*InternalPluginConfig{
+					pid: {Factory: factory, Config: tc.config},
+				},
+			})
+			require.NoError(t, err)
+			require.Equal(t, tc.want, *got)
+		})
+	}
 }

@@ -1297,7 +1297,7 @@ func TestNodePoolEndpoint_ListJobs_ACLs(t *testing.T) {
 	// Policy that allows access to any pool but one namespace
 	index++
 	devToken := mock.CreatePolicyAndToken(t, store, index, "dev-node-pools",
-		fmt.Sprintf("%s\n%s\n%s\n",
+		mock.JoinPolicies(
 			mock.NodePoolPolicy("dev-*", "read", nil),
 			mock.NodePoolPolicy("default", "read", nil),
 			mock.NamespacePolicy("engineering", "read", nil)),
@@ -1473,7 +1473,7 @@ func TestNodePoolEndpoint_ListJobs_PaginationFiltering(t *testing.T) {
 	// Policy that allows access to 2 pools and any namespace
 	index++
 	devToken := mock.CreatePolicyAndToken(t, store, index, "dev-node-pools",
-		fmt.Sprintf("%s\n%s\n%s\n",
+		mock.JoinPolicies(
 			mock.NodePoolPolicy("dev-*", "read", nil),
 			mock.NodePoolPolicy("default", "read", nil),
 			mock.NamespacePolicy("*", "read", nil)),
@@ -1835,7 +1835,7 @@ func TestNodePoolEndpoint_ListNodes_ACL(t *testing.T) {
 
 	// Create test ACL tokens.
 	validToken := mock.CreatePolicyAndToken(t, s.fsm.State(), 1002, "valid",
-		fmt.Sprintf("%s\n%s", mock.NodePoolPolicy("dev-*", "read", nil), mock.NodePolicy("read")),
+		mock.JoinPolicies(mock.NodePoolPolicy("dev-*", "read", nil), mock.NodePolicy("read")),
 	)
 	poolOnlyToken := mock.CreatePolicyAndToken(t, s.fsm.State(), 1004, "pool-only",
 		mock.NodePoolPolicy("dev-*", "read", nil),

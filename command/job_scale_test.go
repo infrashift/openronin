@@ -152,84 +152,84 @@ func TestJobScaleCommand_ACL(t *testing.T) {
 		},
 		{
 			name: "missing scale-job or job-submit",
-			aclPolicy: `
-namespace "default" {
-	capabilities = ["read-job-scaling"]
-}
-`,
+			aclPolicy: `{
+	"namespace": {
+		"default": {"capabilities": ["read-job-scaling"]}
+	}
+}`,
 			expectedErr: api.PermissionDeniedErrorContent,
 		},
 		{
 			name: "missing read-job-scaling",
-			aclPolicy: `
-namespace "default" {
-	capabilities = ["scale-job"]
-}
-`,
+			aclPolicy: `{
+	"namespace": {
+		"default": {"capabilities": ["scale-job"]}
+	}
+}`,
 			expectedErr: api.PermissionDeniedErrorContent,
 		},
 		{
 			name: "read-job-scaling and scale-job allowed but can't monitor eval without read-job",
-			aclPolicy: `
-namespace "default" {
-	capabilities = ["read-job-scaling", "scale-job"]
-}
-`,
+			aclPolicy: `{
+	"namespace": {
+		"default": {"capabilities": ["read-job-scaling","scale-job"]}
+	}
+}`,
 			expectedErr: "No evaluation with id",
 		},
 		{
 			name: "read-job-scaling and submit-job allowed but can't monitor eval without read-job",
-			aclPolicy: `
-namespace "default" {
-	capabilities = ["read-job-scaling", "submit-job"]
-}
-`,
+			aclPolicy: `{
+	"namespace": {
+		"default": {"capabilities": ["read-job-scaling","submit-job"]}
+	}
+}`,
 			expectedErr: "No evaluation with id",
 		},
 		{
 			name: "read-job-scaling and scale-job allowed and can monitor eval with read-job",
-			aclPolicy: `
-namespace "default" {
-	capabilities = ["read-job", "read-job-scaling", "scale-job"]
-}
-`,
+			aclPolicy: `{
+	"namespace": {
+		"default": {"capabilities": ["read-job","read-job-scaling","scale-job"]}
+	}
+}`,
 		},
 		{
 			name: "read-job-scaling and submit-job allowed and can monitor eval with read-job",
-			aclPolicy: `
-namespace "default" {
-	capabilities = ["read-job", "read-job-scaling", "submit-job"]
-}
-`,
+			aclPolicy: `{
+	"namespace": {
+		"default": {"capabilities": ["read-job","read-job-scaling","submit-job"]}
+	}
+}`,
 		},
 		{
 			name:      "job prefix requires list-job",
 			jobPrefix: true,
-			aclPolicy: `
-namespace "default" {
-	capabilities = ["read-job-scaling", "scale-job"]
-}
-`,
+			aclPolicy: `{
+	"namespace": {
+		"default": {"capabilities": ["read-job-scaling","scale-job"]}
+	}
+}`,
 			expectedErr: "job not found",
 		},
 		{
 			name:      "job prefix works with list-job but can't monitor eval without read-job",
 			jobPrefix: true,
-			aclPolicy: `
-namespace "default" {
-	capabilities = ["read-job-scaling", "scale-job", "list-jobs"]
-}
-`,
+			aclPolicy: `{
+	"namespace": {
+		"default": {"capabilities": ["read-job-scaling","scale-job","list-jobs"]}
+	}
+}`,
 			expectedErr: "No evaluation with id",
 		},
 		{
 			name:      "job prefix works with list-job and can monitor eval with read-job",
 			jobPrefix: true,
-			aclPolicy: `
-namespace "default" {
-	capabilities = ["read-job", "read-job-scaling", "scale-job", "list-jobs"]
-}
-`,
+			aclPolicy: `{
+	"namespace": {
+		"default": {"capabilities": ["read-job","read-job-scaling","scale-job","list-jobs"]}
+	}
+}`,
 		},
 	}
 

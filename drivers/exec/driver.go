@@ -24,7 +24,6 @@ import (
 	"github.com/infrashift/openronin/plugins/base"
 	"github.com/infrashift/openronin/plugins/drivers"
 	"github.com/infrashift/openronin/plugins/drivers/utils"
-	"github.com/infrashift/openronin/plugins/shared/hclspec"
 	pstructs "github.com/infrashift/openronin/plugins/shared/structs"
 )
 
@@ -63,37 +62,6 @@ var (
 		PluginVersion:     "0.1.0",
 		Name:              pluginName,
 	}
-
-	// configSpec is the hcl specification returned by the ConfigSchema RPC
-	configSpec = hclspec.NewObject(map[string]*hclspec.Spec{
-		"no_pivot_root": hclspec.NewDefault(
-			hclspec.NewAttr("no_pivot_root", "bool", false),
-			hclspec.NewLiteral("false"),
-		),
-		"default_pid_mode": hclspec.NewDefault(
-			hclspec.NewAttr("default_pid_mode", "string", false),
-			hclspec.NewLiteral(`"private"`),
-		),
-		"default_ipc_mode": hclspec.NewDefault(
-			hclspec.NewAttr("default_ipc_mode", "string", false),
-			hclspec.NewLiteral(`"private"`),
-		),
-		"allow_caps": hclspec.NewDefault(
-			hclspec.NewAttr("allow_caps", "list(string)", false),
-			hclspec.NewLiteral(capabilities.HCLSpecLiteral),
-		),
-	})
-
-	// taskConfigSpec is the hcl specification for the driver config section of
-	// a task within a job. It is returned in the TaskConfigSchema RPC
-	taskConfigSpec = hclspec.NewObject(map[string]*hclspec.Spec{
-		"command":  hclspec.NewAttr("command", "string", true),
-		"args":     hclspec.NewAttr("args", "list(string)", false),
-		"pid_mode": hclspec.NewAttr("pid_mode", "string", false),
-		"ipc_mode": hclspec.NewAttr("ipc_mode", "string", false),
-		"cap_add":  hclspec.NewAttr("cap_add", "list(string)", false),
-		"cap_drop": hclspec.NewAttr("cap_drop", "list(string)", false),
-	})
 
 	// driverCapabilities represents the RPC response for what features are
 	// implemented by the exec task driver
@@ -181,7 +149,7 @@ func (c *Config) validate() error {
 // TaskConfig is the driver configuration of a task within a job
 type TaskConfig struct {
 	// Command is the thing to exec.
-	Command string `codec:"command"`
+	Command string `codec:"command" ronin:"required"`
 
 	// Args are passed along to Command.
 	Args []string `codec:"args"`
@@ -274,8 +242,13 @@ func (d *Driver) PluginInfo() (*base.PluginInfoResponse, error) {
 	return pluginInfo, nil
 }
 
-func (d *Driver) ConfigSchema() (*hclspec.Spec, error) {
-	return configSpec, nil
+// NewConfig returns the driver configuration with its defaults.
+func (d *Driver) NewConfig() any {
+	return &Config{
+		DefaultModePID: executor.IsolationModePrivate,
+		DefaultModeIPC: executor.IsolationModePrivate,
+		AllowCaps:      capabilities.NomadDefaultNames(),
+	}
 }
 
 func (d *Driver) SetConfig(cfg *base.Config) error {
@@ -297,8 +270,9 @@ func (d *Driver) SetConfig(cfg *base.Config) error {
 	return nil
 }
 
-func (d *Driver) TaskConfigSchema() (*hclspec.Spec, error) {
-	return taskConfigSpec, nil
+// NewTaskConfig returns the task configuration with its defaults.
+func (d *Driver) NewTaskConfig() any {
+	return &TaskConfig{}
 }
 
 // Capabilities is returned by the Capabilities RPC and indicates what

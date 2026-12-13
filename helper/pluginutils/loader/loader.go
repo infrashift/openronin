@@ -12,7 +12,6 @@ import (
 	"github.com/infrashift/openronin/helper/logging"
 	"github.com/infrashift/openronin/nomad/structs/config"
 	"github.com/infrashift/openronin/plugins/base"
-	"github.com/infrashift/openronin/plugins/shared/hclspec"
 )
 
 // PluginCtxFactory returns a new instance of an in-tree plugin. The plugin
@@ -96,7 +95,9 @@ type pluginInfo struct {
 	version    *version.Version
 	apiVersion string
 
-	configSchema  *hclspec.Spec
+	// config is the configuration struct of the plugin with its defaults,
+	// from NewConfig. It is nil when the plugin takes no configuration.
+	configStruct  any
 	config        map[string]interface{}
 	msgpackConfig []byte
 }

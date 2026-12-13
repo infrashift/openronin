@@ -23,21 +23,25 @@ func TestOperatorSnapshotRestore_Works(t *testing.T) {
 
 	snapshotPath := generateSnapshotFile(t, func(srv *agent.TestAgent, client *api.Client, url string) {
 		sampleJob := `
-job "snapshot-test-job" {
-	type = "service"
-	datacenters = [ "dc1" ]
-	group "group1" {
-		count = 1
-		task "task1" {
-			driver = "exec"
-			resources {
-				cpu = 1000
-				memory = 512
+Job: {
+	ID:          "snapshot-test-job"
+	Name:        "snapshot-test-job"
+	Type:        "service"
+	Datacenters: ["dc1"]
+	TaskGroups: [{
+		Name:  "group1"
+		Count: 1
+		Tasks: [{
+			Name:   "task1"
+			Driver: "exec"
+			Resources: {
+				CPU:      1000
+				MemoryMB: 512
 			}
-		}
-	}
-
-}`
+		}]
+	}]
+}
+`
 
 		ui := cli.NewMockUi()
 		cmd := &JobRunCommand{Meta: Meta{Ui: ui}}

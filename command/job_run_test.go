@@ -31,20 +31,25 @@ func TestRunCommand_Output_Json(t *testing.T) {
 	}
 	defer os.Remove(fh.Name())
 	_, err = fh.WriteString(`
-job "job1" {
-	type = "service"
-	datacenters = [ "dc1" ]
-	group "group1" {
-		count = 1
-		task "task1" {
-			driver = "exec"
-			resources {
-				cpu = 1000
-				memory = 512
+Job: {
+	ID:          "job1"
+	Name:        "job1"
+	Type:        "service"
+	Datacenters: ["dc1"]
+	TaskGroups: [{
+		Name:  "group1"
+		Count: 1
+		Tasks: [{
+			Name:   "task1"
+			Driver: "exec"
+			Resources: {
+				CPU:      1000
+				MemoryMB: 512
 			}
-		}
-	}
-}`)
+		}]
+	}]
+}
+`)
 	if err != nil {
 		t.Fatalf("err: %s", err)
 	}
@@ -84,7 +89,7 @@ func TestRunCommand_Fails(t *testing.T) {
 	}
 	ui.ErrorWriter.Reset()
 
-	// Fails on invalid HCL
+	// Fails on a file that is not CUE
 	fh1, err := os.CreateTemp("", "nomad")
 	if err != nil {
 		t.Fatalf("err: %s", err)
@@ -107,7 +112,11 @@ func TestRunCommand_Fails(t *testing.T) {
 		t.Fatalf("err: %s", err)
 	}
 	defer os.Remove(fh2.Name())
-	if _, err := fh2.WriteString(`job "job1" {}`); err != nil {
+	if _, err = fh2.WriteString(`Job: {
+	ID:   "job1"
+	Name: "job1"
+}
+`); err != nil {
 		t.Fatalf("err: %s", err)
 	}
 	if code := cmd.Run([]string{fh2.Name()}); code != 1 {
@@ -125,20 +134,25 @@ func TestRunCommand_Fails(t *testing.T) {
 	}
 	defer os.Remove(fh3.Name())
 	_, err = fh3.WriteString(`
-job "job1" {
-	type = "service"
-	datacenters = [ "dc1" ]
-	group "group1" {
-		count = 1
-		task "task1" {
-			driver = "exec"
-			resources {
-				cpu = 1000
-				memory = 512
+Job: {
+	ID:          "job1"
+	Name:        "job1"
+	Type:        "service"
+	Datacenters: ["dc1"]
+	TaskGroups: [{
+		Name:  "group1"
+		Count: 1
+		Tasks: [{
+			Name:   "task1"
+			Driver: "exec"
+			Resources: {
+				CPU:      1000
+				MemoryMB: 512
 			}
-		}
-	}
-}`)
+		}]
+	}]
+}
+`)
 	if err != nil {
 		t.Fatalf("err: %s", err)
 	}
@@ -175,20 +189,25 @@ func TestRunCommand_From_STDIN(t *testing.T) {
 
 	go func() {
 		stdinW.WriteString(`
-job "job1" {
-  type = "service"
-  datacenters = [ "dc1" ]
-  group "group1" {
-		count = 1
-		task "task1" {
-			driver = "exec"
-			resources {
-				cpu = 1000
-				memory = 512
+Job: {
+	ID:          "job1"
+	Name:        "job1"
+	Type:        "service"
+	Datacenters: ["dc1"]
+	TaskGroups: [{
+		Name:  "group1"
+		Count: 1
+		Tasks: [{
+			Name:   "task1"
+			Driver: "exec"
+			Resources: {
+				CPU:      1000
+				MemoryMB: 512
 			}
-		}
-	}
-}`)
+		}]
+	}]
+}
+`)
 		stdinW.Close()
 	}()
 
@@ -220,8 +239,8 @@ func TestRunCommand_From_URL(t *testing.T) {
 	}
 }
 
-// TestRunCommand_JSON asserts that `nomad job run -json` accepts JSON jobs
-// with or without a top level Job key.
+// TestRunCommand_JSON asserts that job run accepts the JSON of -output, and
+// the JSON of the job API in a top-level Job field.
 func TestRunCommand_JSON(t *testing.T) {
 	ci.Parallel(t)
 	run := func(args ...string) (stdout string, stderr string, code int) {
@@ -241,8 +260,8 @@ func TestRunCommand_JSON(t *testing.T) {
 		agentReady <- addr
 	}()
 
-	// First convert HCL -> JSON with -output
-	stdout, stderr, code := run("-output", "asset/example-short.nomad.hcl")
+	// First convert CUE -> JSON with -output
+	stdout, stderr, code := run("-output", "asset/example-short.cue")
 	require.Zero(t, code, stderr)
 	require.Empty(t, stderr)
 	require.NotEmpty(t, stdout)
@@ -260,7 +279,7 @@ func TestRunCommand_JSON(t *testing.T) {
 	}
 
 	// Submit JSON
-	stdout, stderr, code = run("-detach", "-address", addr, "-json", jsonFile)
+	_, stderr, code = run("-detach", "-address", addr, jsonFile)
 	require.Zero(t, code, stderr)
 	require.Empty(t, stderr)
 
@@ -273,10 +292,11 @@ func TestRunCommand_JSON(t *testing.T) {
 	require.NoError(t, resp.Body.Close())
 	require.NotEmpty(t, buf)
 	t.Logf("/v1/job/example==> %s...", string(buf[:12]))
-	require.NoError(t, os.WriteFile(jsonFile, buf, 0o640))
+	wrapped := append(append([]byte(`{"Job": `), buf...), '}')
+	require.NoError(t, os.WriteFile(jsonFile, wrapped, 0o600))
 
 	// Submit JSON
-	stdout, stderr, code = run("-detach", "-address", addr, "-json", jsonFile)
+	stdout, stderr, code = run("-detach", "-address", addr, jsonFile)
 	require.Zerof(t, code, "stderr: %s\njson: %s\n", stderr, string(buf))
 	require.Empty(t, stderr)
 	require.NotEmpty(t, stdout)

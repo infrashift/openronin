@@ -3,17 +3,16 @@
 
 package base
 
-import (
-	"github.com/infrashift/openronin/plugins/shared/hclspec"
-)
-
 // BasePlugin is the interface that all Nomad plugins must support.
 type BasePlugin interface {
 	// PluginInfo describes the type and version of a plugin.
 	PluginInfo() (*PluginInfoResponse, error)
 
-	// ConfigSchema returns the schema for parsing the plugins configuration.
-	ConfigSchema() (*hclspec.Spec, error)
+	// NewConfig returns a pointer to a new configuration struct of the
+	// plugin, with the defaults set. The struct is the schema of the
+	// configuration (ADR-0033). NewConfig returns nil when the plugin takes
+	// no configuration.
+	NewConfig() any
 
 	// SetConfig is used to set the configuration by passing a MessagePack
 	// encoding of it.

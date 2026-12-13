@@ -37,7 +37,7 @@ func TestValidateCommand_Files(t *testing.T) {
 	t.Run("basic", func(t *testing.T) {
 		ui := cli.NewMockUi()
 		cmd := &JobValidateCommand{Meta: Meta{Ui: ui, flagAddress: "http://" + s.HTTPAddr}}
-		args := []string{"testdata/example-basic.nomad"}
+		args := []string{"testdata/example-basic.cue"}
 		code := cmd.Run(args)
 		require.Equal(t, 0, code)
 	})
@@ -45,7 +45,7 @@ func TestValidateCommand_Files(t *testing.T) {
 	t.Run("vault no token", func(t *testing.T) {
 		ui := cli.NewMockUi()
 		cmd := &JobValidateCommand{Meta: Meta{Ui: ui}}
-		args := []string{"-address", "http://" + s.HTTPAddr, "testdata/example-vault.nomad"}
+		args := []string{"-address", "http://" + s.HTTPAddr, "testdata/example-vault.cue"}
 		code := cmd.Run(args)
 		require.Contains(t, ui.ErrorWriter.String(), "* Vault used in the job but missing Vault token")
 		require.Equal(t, 1, code)
@@ -54,7 +54,7 @@ func TestValidateCommand_Files(t *testing.T) {
 	t.Run("vault bad token via flag", func(t *testing.T) {
 		ui := cli.NewMockUi()
 		cmd := &JobValidateCommand{Meta: Meta{Ui: ui}}
-		args := []string{"-address", "http://" + s.HTTPAddr, "-vault-token=abc123", "testdata/example-vault.nomad"}
+		args := []string{"-address", "http://" + s.HTTPAddr, "-vault-token=abc123", "testdata/example-vault.cue"}
 		code := cmd.Run(args)
 		require.Contains(t, ui.ErrorWriter.String(), "* bad token")
 		require.Equal(t, 1, code)
@@ -64,7 +64,7 @@ func TestValidateCommand_Files(t *testing.T) {
 		t.Setenv("VAULT_TOKEN", "abc123")
 		ui := cli.NewMockUi()
 		cmd := &JobValidateCommand{Meta: Meta{Ui: ui}}
-		args := []string{"-address", "http://" + s.HTTPAddr, "testdata/example-vault.nomad"}
+		args := []string{"-address", "http://" + s.HTTPAddr, "testdata/example-vault.cue"}
 		code := cmd.Run(args)
 		require.Contains(t, ui.ErrorWriter.String(), "* bad token")
 		require.Equal(t, 1, code)
@@ -93,7 +93,7 @@ func TestValidateCommand_Fails(t *testing.T) {
 	}
 	ui.ErrorWriter.Reset()
 
-	// Fails on invalid HCL
+	// Fails on a file that is not CUE
 	fh1, err := os.CreateTemp("", "nomad")
 	if err != nil {
 		t.Fatalf("err: %s", err)
@@ -116,7 +116,11 @@ func TestValidateCommand_Fails(t *testing.T) {
 		t.Fatalf("err: %s", err)
 	}
 	defer os.Remove(fh2.Name())
-	if _, err := fh2.WriteString(`job "job1" {}`); err != nil {
+	if _, err = fh2.WriteString(`Job: {
+	ID:   "job1"
+	Name: "job1"
+}
+`); err != nil {
 		t.Fatalf("err: %s", err)
 	}
 	if code := cmd.Run([]string{fh2.Name()}); code != 1 {
@@ -147,23 +151,26 @@ func TestValidateCommand_From_STDIN(t *testing.T) {
 
 	go func() {
 		stdinW.WriteString(`
-job "job1" {
-  type = "service"
-  datacenters = [ "dc1" ]
-  group "group1" {
-                count = 1
-                task "task1" {
-                        driver = "exec"
-						config {
-							command = "/bin/echo"
-						}
-                        resources {
-                                cpu = 1000
-                                memory = 512
-                        }
-                }
-        }
-}`)
+Job: {
+	ID:          "job1"
+	Name:        "job1"
+	Type:        "service"
+	Datacenters: ["dc1"]
+	TaskGroups: [{
+		Name:  "group1"
+		Count: 1
+		Tasks: [{
+			Name:   "task1"
+			Driver: "exec"
+			Config: command: "/bin/echo"
+			Resources: {
+				CPU:      1000
+				MemoryMB: 512
+			}
+		}]
+	}]
+}
+`)
 		stdinW.Close()
 	}()
 
@@ -201,12 +208,12 @@ func TestValidateCommand_JSON(t *testing.T) {
 		Meta: Meta{Ui: ui},
 	}
 
-	code := cmd.Run([]string{"-address", addr, "-json", "testdata/example-short.json"})
+	code := cmd.Run([]string{"-address", addr, "testdata/example-short.json"})
 
 	require.Zerof(t, code, "stdout: %s\nstdout: %s\n",
 		ui.OutputWriter.String(), ui.ErrorWriter.String())
 
-	code = cmd.Run([]string{"-address", addr, "-json", "testdata/example-short-bad.json"})
+	code = cmd.Run([]string{"-address", addr, "testdata/example-short-bad.json"})
 
 	require.Equalf(t, 1, code, "stdout: %s\nstdout: %s\n",
 		ui.OutputWriter.String(), ui.ErrorWriter.String())

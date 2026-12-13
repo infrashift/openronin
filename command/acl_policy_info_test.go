@@ -31,8 +31,10 @@ func TestACLPolicyInfoCommand(t *testing.T) {
 
 	// Create a test ACLPolicy
 	policy := &structs.ACLPolicy{
-		Name:  "testPolicy",
-		Rules: "node { policy = \"read\" }",
+		Name: "testPolicy",
+		Rules: `{
+	"node": {"policy": "read"}
+}`,
 	}
 	policy.SetHash()
 	must.NoError(t, state.UpsertACLPolicies(structs.MsgTypeTestSetup, 1000, []*structs.ACLPolicy{policy}))

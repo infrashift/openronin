@@ -17,7 +17,7 @@ func TestSet_NomadDefaults(t *testing.T) {
 
 	result := NomadDefaults()
 	require.Len(t, result.Slice(false), 13)
-	defaults := strings.ToLower(HCLSpecLiteral)
+	defaults := strings.ToLower(strings.Join(NomadDefaultNames(), ","))
 	for _, c := range result.Slice(false) {
 		require.Contains(t, defaults, c)
 	}

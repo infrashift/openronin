@@ -5,11 +5,10 @@ package command
 
 import (
 	"fmt"
-	"io"
-	"os"
 	"strings"
 
 	"github.com/infrashift/openronin/api"
+	"github.com/infrashift/openronin/internal/cueconfig"
 	"github.com/posener/complete"
 )
 
@@ -22,7 +21,8 @@ func (c *ACLPolicyApplyCommand) Help() string {
 Usage: ronin acl policy apply [options] <name> <path>
 
   Apply is used to create or update an ACL policy. The policy is
-  sourced from <path> or from stdin if path is "-".
+  sourced from <path> or from stdin if path is "-". The policy file is CUE
+  or JSON. The command sends the rules to the server as JSON.
 
   This command requires a management ACL token.
 
@@ -96,22 +96,11 @@ func (c *ACLPolicyApplyCommand) Run(args []string) int {
 	// Get the policy name
 	policyName := args[0]
 
-	// Read the file contents
-	file := args[1]
-	var rawPolicy []byte
-	var err error
-	if file == "-" {
-		rawPolicy, err = io.ReadAll(os.Stdin)
-		if err != nil {
-			c.Ui.Error(fmt.Sprintf("Failed to read stdin: %v", err))
-			return 1
-		}
-	} else {
-		rawPolicy, err = os.ReadFile(file)
-		if err != nil {
-			c.Ui.Error(fmt.Sprintf("Failed to read file: %v", err))
-			return 1
-		}
+	// Read the file contents. The file is CUE or JSON (ADR-0034).
+	rules, err := readPolicyFile(args[1])
+	if err != nil {
+		c.Ui.Error(err.Error())
+		return 1
 	}
 
 	f := flags.Lookup("namespace")
@@ -134,7 +123,7 @@ func (c *ACLPolicyApplyCommand) Run(args []string) int {
 	ap := &api.ACLPolicy{
 		Name:        policyName,
 		Description: description,
-		Rules:       string(rawPolicy),
+		Rules:       rules,
 	}
 	if namespace != "" {
 		ap.JobACL = &api.JobACL{
@@ -162,4 +151,18 @@ func (c *ACLPolicyApplyCommand) Run(args []string) int {
 	c.Ui.Output(fmt.Sprintf("Successfully wrote %q ACL policy!",
 		policyName))
 	return 0
+}
+
+// readPolicyFile reads the CUE or JSON policy file at path, or stdin when
+// path is "-". It returns the rules as JSON (ADR-0034).
+func readPolicyFile(path string) (string, error) {
+	name, src, err := readTextFile(path, "policy")
+	if err != nil {
+		return "", err
+	}
+	data, err := cueconfig.JSON(name, []cueconfig.Text{{Name: name, Data: src}}, nil)
+	if err != nil {
+		return "", fmt.Errorf("Failed to parse the policy file: %w", err) //nolint:staticcheck // ST1005: the CLI prints the error as a sentence.
+	}
+	return string(data), nil
 }

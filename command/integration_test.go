@@ -26,9 +26,9 @@ func TestIntegration_Command_NomadInit(t *testing.T) {
 	if err := roninCommand(t, tmpDir, noAgent, "job", "init").Run(); err != nil {
 		t.Fatalf("error running init: %v", err)
 	}
-	err := roninCommand(t, tmpDir, noAgent, "job", "validate", "example.nomad.hcl").Run()
+	err := roninCommand(t, tmpDir, noAgent, "job", "validate", "example.cue").Run()
 	if err != nil {
-		t.Fatalf("error validating example.nomad.hcl: %v", err)
+		t.Fatalf("error validating example.cue: %v", err)
 	}
 }
 
@@ -65,9 +65,9 @@ func TestIntegration_Command_RoundTripJob(t *testing.T) {
 	// The test does not need a healthy job. With -detach, "job run" does not
 	// wait for the deployment, so a job that cannot start does not stop the
 	// test. Exit status 2 tells that the scheduler did not place the job.
-	err := roninCommand(t, tmpDir, url, "job", "run", "-detach", "example.nomad.hcl").Run()
+	err := roninCommand(t, tmpDir, url, "job", "run", "-detach", "example.cue").Run()
 	if err != nil && !strings.Contains(err.Error(), "exit status 2") {
-		t.Fatalf("error running example.nomad.hcl: %v", err)
+		t.Fatalf("error running example.cue: %v", err)
 	}
 
 	out, err := roninCommand(t, tmpDir, url, "job", "inspect", "example").Output()

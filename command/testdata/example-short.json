@@ -42,8 +42,7 @@
                             "MemoryMaxMB": null,
                             "DiskMB": null,
                             "Networks": null,
-                            "Devices": null,
-                            "IOPS": null
+                            "Devices": null
                         },
                         "RestartPolicy": null,
                         "Meta": null,

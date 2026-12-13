@@ -272,7 +272,9 @@ func TestClient_ACL_ResolveToken_Claims(t *testing.T) {
 			{
 				Name:        "nw",
 				Description: "test job can write to nodes",
-				Rules:       `node { policy = "write" }`,
+				Rules: `{
+	"node": {"policy": "write"}
+}`,
 				JobACL: &structs.JobACL{
 					Namespace: job.Namespace,
 					JobID:     job.ID,

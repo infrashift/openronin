@@ -4059,22 +4059,17 @@ const (
 	JobTrackedScalingEvents = 20
 )
 
-// A JobSubmission contains the original job specification, along with the Variables
-// submitted with the job.
+// A JobSubmission holds the text of the job file of a job version, and the
+// tags that the CLI applies to it.
 type JobSubmission struct {
-	// Source contains the original job definition (may be hc1, hcl2, or json)
+	// Source holds the text of the job file.
 	Source string
 
-	// Format indicates whether the original job was hcl2 or json.
+	// Format is the format of Source, for example "cue" (ADR-0032).
 	Format string
 
-	// VariableFlags contain the CLI "-var" flag arguments as submitted with the
-	// job (hcl2 only).
-	VariableFlags map[string]string
-
-	// Variables contains the opaque variable blob that was input from the
-	// webUI (hcl2 only).
-	Variables string
+	// Tags holds the values of the CUE tags that the CLI applies to Source.
+	Tags map[string]string
 
 	// Namespace is managed internally, do not set.
 	//
@@ -4111,8 +4106,7 @@ func (js *JobSubmission) Copy() *JobSubmission {
 	return &JobSubmission{
 		Source:         js.Source,
 		Format:         js.Format,
-		VariableFlags:  maps.Clone(js.VariableFlags),
-		Variables:      js.Variables,
+		Tags:           maps.Clone(js.Tags),
 		Namespace:      js.Namespace,
 		JobID:          js.JobID,
 		Version:        js.Version,

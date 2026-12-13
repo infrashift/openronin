@@ -18,10 +18,7 @@ import (
 	cstructs "github.com/infrashift/openronin/client/structs"
 	"github.com/infrashift/openronin/nomad/structs"
 	"github.com/infrashift/openronin/plugins/base"
-	"github.com/infrashift/openronin/plugins/shared/hclspec"
 	pstructs "github.com/infrashift/openronin/plugins/shared/structs"
-	"github.com/zclconf/go-cty/cty"
-	"github.com/zclconf/go-cty/cty/msgpack"
 )
 
 const (
@@ -49,7 +46,10 @@ const (
 type DriverPlugin interface {
 	base.BasePlugin
 
-	TaskConfigSchema() (*hclspec.Spec, error)
+	// NewTaskConfig returns a pointer to a new task configuration struct of
+	// the driver, with the defaults set. The struct is the schema of the
+	// config of a task (ADR-0033).
+	NewTaskConfig() any
 	Capabilities() (*Capabilities, error)
 	Fingerprint(context.Context) (<-chan *Fingerprint, error)
 
@@ -347,16 +347,6 @@ func (tc *TaskConfig) TaskDir() *allocdir.TaskDir {
 
 func (tc *TaskConfig) DecodeDriverConfig(t interface{}) error {
 	return base.MsgPackDecode(tc.rawDriverConfig, t)
-}
-
-func (tc *TaskConfig) EncodeDriverConfig(val cty.Value) error {
-	data, err := msgpack.Marshal(val, val.Type())
-	if err != nil {
-		return err
-	}
-
-	tc.rawDriverConfig = data
-	return nil
 }
 
 func (tc *TaskConfig) EncodeConcreteDriverConfig(t interface{}) error {

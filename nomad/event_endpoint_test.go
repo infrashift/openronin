@@ -327,8 +327,9 @@ func TestEventStream_ACL(t *testing.T) {
 	policyNsGood := mock.NamespacePolicy("foo", "", []string{acl.NamespaceCapabilityReadJob})
 	tokenNsFoo := mock.CreatePolicyAndToken(t, s.State(), 1006, "valid", policyNsGood)
 
-	policyNsNode := mock.NamespacePolicy("foo", "", []string{acl.NamespaceCapabilityReadJob})
-	policyNsNode += "\n" + mock.NodePolicy("read")
+	policyNsNode := mock.JoinPolicies(
+		mock.NamespacePolicy("foo", "", []string{acl.NamespaceCapabilityReadJob}),
+		mock.NodePolicy("read"))
 	tokenNsNode := mock.CreatePolicyAndToken(t, s.State(), 1007, "validnNsNode", policyNsNode)
 
 	cases := []struct {

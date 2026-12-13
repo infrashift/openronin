@@ -167,6 +167,10 @@ var uninteresting = []string{
 }
 
 func skip(p string) bool {
+	// The local smoke suite runs with zmake smoke (ADR-0037).
+	if strings.HasPrefix(p, "smoke") {
+		return true
+	}
 	for _, prefix := range uninteresting {
 		if strings.HasPrefix(p, prefix) {
 			return true

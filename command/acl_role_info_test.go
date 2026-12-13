@@ -55,10 +55,11 @@ func TestACLRoleInfoCommand_Run(t *testing.T) {
 	// Create an ACL policy that can be referenced within the ACL role.
 	aclPolicy := structs.ACLPolicy{
 		Name: "acl-role-policy-cli-test",
-		Rules: `namespace "default" {
-			policy = "read"
-		}
-		`,
+		Rules: `{
+	"namespace": {
+		"default": {"policy": "read"}
+	}
+}`,
 	}
 	err := srv.Agent.Server().State().UpsertACLPolicies(
 		structs.MsgTypeTestSetup, 10, []*structs.ACLPolicy{&aclPolicy})

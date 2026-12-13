@@ -10,16 +10,16 @@ import (
 // Resources encapsulates the required resources of
 // a given task or task group.
 type Resources struct {
-	CPU         *int               `hcl:"cpu,optional"`
-	Cores       *int               `hcl:"cores,optional"`
-	MemoryMB    *int               `mapstructure:"memory" hcl:"memory,optional"`
-	MemoryMaxMB *int               `mapstructure:"memory_max" hcl:"memory_max,optional"`
-	DiskMB      *int               `mapstructure:"disk" hcl:"disk,optional"`
-	Devices     []*RequestedDevice `hcl:"device,block"`
+	CPU         *int
+	Cores       *int
+	MemoryMB    *int `mapstructure:"memory"`
+	MemoryMaxMB *int `mapstructure:"memory_max"`
+	DiskMB      *int `mapstructure:"disk"`
+	Devices     []*RequestedDevice
 
 	// Networks is not supported in task resources. The agent refuses a job
 	// that sets it. Set the networks in the network block of the group.
-	Networks []*NetworkResource `hcl:"network,block"`
+	Networks []*NetworkResource
 }
 
 // Canonicalize will supply missing values in the cases
@@ -97,33 +97,33 @@ func (r *Resources) Merge(other *Resources) {
 }
 
 type Port struct {
-	Label       string `hcl:",label"`
-	Value       int    `hcl:"static,optional"`
-	To          int    `hcl:"to,optional"`
-	HostNetwork string `hcl:"host_network,optional"`
+	Label       string
+	Value       int
+	To          int
+	HostNetwork string
 }
 
 type DNSConfig struct {
-	Servers  []string `mapstructure:"servers" hcl:"servers,optional"`
-	Searches []string `mapstructure:"searches" hcl:"searches,optional"`
-	Options  []string `mapstructure:"options" hcl:"options,optional"`
+	Servers  []string `mapstructure:"servers"`
+	Searches []string `mapstructure:"searches"`
+	Options  []string `mapstructure:"options"`
 }
 
 // NetworkResource is used to describe required network
 // resources of a given task.
 type NetworkResource struct {
-	Mode          string     `hcl:"mode,optional"`
-	Device        string     `hcl:"device,optional"`
-	CIDR          string     `hcl:"cidr,optional"`
-	IP            string     `hcl:"ip,optional"`
-	DNS           *DNSConfig `hcl:"dns,block"`
-	ReservedPorts []Port     `hcl:"reserved_ports,block"`
-	DynamicPorts  []Port     `hcl:"port,block"`
-	Hostname      string     `hcl:"hostname,optional"`
+	Mode          string
+	Device        string
+	CIDR          string
+	IP            string
+	DNS           *DNSConfig
+	ReservedPorts []Port
+	DynamicPorts  []Port
+	Hostname      string
 
 	// MBits is not supported. The agent refuses a job that sets it. The
 	// field stays so that the agent can find the value and not ignore it.
-	MBits *int `hcl:"mbits,optional"`
+	MBits *int
 }
 
 // Megabits returns the value of MBits, or zero when MBits is not set.
@@ -242,18 +242,18 @@ type RequestedDevice struct {
 	// * "gpu"
 	// * "nvidia/gpu"
 	// * "nvidia/gpu/GTX2080Ti"
-	Name string `hcl:",label"`
+	Name string
 
 	// Count is the number of requested devices
-	Count *uint64 `hcl:"count,optional"`
+	Count *uint64
 
 	// Constraints are a set of constraints to apply when selecting the device
 	// to use.
-	Constraints []*Constraint `hcl:"constraint,block"`
+	Constraints []*Constraint
 
 	// Affinities are a set of affinites to apply when selecting the device
 	// to use.
-	Affinities []*Affinity `hcl:"affinity,block"`
+	Affinities []*Affinity
 }
 
 func (d *RequestedDevice) Canonicalize() {

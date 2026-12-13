@@ -1236,8 +1236,9 @@ func TestAllocEndpoint_List_AllNamespaces_ACL_OSS(t *testing.T) {
 	ns2token := mock.CreatePolicyAndToken(t, state, 1001, "ns2",
 		mock.NamespacePolicy(ns2.Name, "", []string{acl.NamespaceCapabilityReadJob}))
 	bothToken := mock.CreatePolicyAndToken(t, state, 1001, "nsBoth",
-		mock.NamespacePolicy(ns1.Name, "", []string{acl.NamespaceCapabilityReadJob})+
-			mock.NamespacePolicy(ns2.Name, "", []string{acl.NamespaceCapabilityReadJob}))
+		mock.JoinPolicies(
+			mock.NamespacePolicy(ns1.Name, "", []string{acl.NamespaceCapabilityReadJob}),
+			mock.NamespacePolicy(ns2.Name, "", []string{acl.NamespaceCapabilityReadJob})))
 
 	cases := []struct {
 		Label     string

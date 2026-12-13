@@ -73,8 +73,8 @@ type Namespace struct {
 	Name                  string
 	Description           string
 	Quota                 string
-	Capabilities          *NamespaceCapabilities          `hcl:"capabilities,block"`
-	NodePoolConfiguration *NamespaceNodePoolConfiguration `hcl:"node_pool_config,block"`
+	Capabilities          *NamespaceCapabilities
+	NodePoolConfiguration *NamespaceNodePoolConfiguration
 	Meta                  map[string]string
 	CreateIndex           uint64
 	ModifyIndex           uint64
@@ -83,8 +83,8 @@ type Namespace struct {
 // NamespaceCapabilities represents a set of capabilities allowed for this
 // namespace, to be checked at job submission time.
 type NamespaceCapabilities struct {
-	EnabledTaskDrivers  []string `hcl:"enabled_task_drivers"`
-	DisabledTaskDrivers []string `hcl:"disabled_task_drivers"`
+	EnabledTaskDrivers  []string
+	DisabledTaskDrivers []string
 }
 
 // NamespaceNodePoolConfiguration stores configuration about node pools for a

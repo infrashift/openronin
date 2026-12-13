@@ -8,9 +8,11 @@ import (
 	"strings"
 	"testing"
 
+	"cuelang.org/go/cue/format"
 	"github.com/infrashift/openronin/ci"
 	"github.com/infrashift/openronin/command/asset"
 	"github.com/mitchellh/cli"
+	"github.com/shoenig/test/must"
 	"github.com/stretchr/testify/require"
 )
 
@@ -20,7 +22,6 @@ func TestInitCommand_Implements(t *testing.T) {
 }
 
 func TestInitCommand_Run(t *testing.T) {
-	ci.Parallel(t)
 	ui := cli.NewMockUi()
 	cmd := &JobInitCommand{Meta: Meta{Ui: ui}}
 
@@ -33,18 +34,9 @@ func TestInitCommand_Run(t *testing.T) {
 	}
 	ui.ErrorWriter.Reset()
 
-	// Ensure we change the cwd back
-	origDir, err := os.Getwd()
-	if err != nil {
-		t.Fatalf("err: %s", err)
-	}
-	defer os.Chdir(origDir)
-
-	// Create a temp dir and change into it
-	dir := t.TempDir()
-	if err := os.Chdir(dir); err != nil {
-		t.Fatalf("err: %s", err)
-	}
+	// t.Chdir changes the directory back at the end of the test. A test
+	// that changes the directory cannot run in parallel.
+	t.Chdir(t.TempDir())
 
 	// Works if the file doesn't exist
 	if code := cmd.Run([]string{}); code != 0 {
@@ -78,35 +70,39 @@ func TestInitCommand_Run(t *testing.T) {
 	}
 }
 
-func TestInitCommand_defaultJob(t *testing.T) {
+// TestInitCommand_assets asserts that each example job file has the
+// canonical CUE format and decodes into a job.
+func TestInitCommand_assets(t *testing.T) {
 	ci.Parallel(t)
-	// Ensure the job file is always written with spaces instead of tabs. Since
-	// the default job file is embedded in the go file, it's easy for tabs to
-	// slip in.
-	defaultJob := asset.JobExample
-	if strings.Contains(string(defaultJob), "\t") {
-		t.Error("default job contains tab character - please convert to spaces")
+	assets := map[string][]byte{
+		"example":       asset.JobExample,
+		"example-short": asset.JobExampleShort,
+		"connect":       asset.JobConnect,
+		"connect-short": asset.JobConnectShort,
+	}
+	for name, src := range assets {
+		t.Run(name, func(t *testing.T) {
+			out, err := format.Source(src, format.Simplify())
+			must.NoError(t, err)
+			must.Eq(t, string(src), string(out))
+
+			job, err := decodeJob(name+".cue", string(src), nil)
+			must.NoError(t, err)
+			job.Canonicalize()
+			must.Eq(t, "service", *job.Type)
+			must.SliceNotEmpty(t, job.TaskGroups)
+		})
 	}
 }
 
 func TestInitCommand_customFilename(t *testing.T) {
-	ci.Parallel(t)
 	ui := cli.NewMockUi()
 	cmd := &JobInitCommand{Meta: Meta{Ui: ui}}
-	filename := "custom.nomad"
+	filename := "custom.cue"
 
-	// Ensure we change the cwd back
-	origDir, err := os.Getwd()
-	if err != nil {
-		t.Fatalf("err: %s", err)
-	}
-	defer os.Chdir(origDir)
-
-	// Create a temp dir and change into it
-	dir := t.TempDir()
-	if err := os.Chdir(dir); err != nil {
-		t.Fatalf("err: %s", err)
-	}
+	// t.Chdir changes the directory back at the end of the test. A test
+	// that changes the directory cannot run in parallel.
+	t.Chdir(t.TempDir())
 
 	// Works if the file doesn't exist
 	if code := cmd.Run([]string{filename}); code != 0 {

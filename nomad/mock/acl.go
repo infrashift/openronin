@@ -4,21 +4,19 @@
 package mock
 
 import (
-	"bytes"
 	"crypto/rand"
 	"crypto/rsa"
 	"crypto/x509"
+	"encoding/json"
 	"encoding/pem"
 	"fmt"
-	"strconv"
-	"strings"
-	"text/template"
 	"time"
 
 	"github.com/golang-jwt/jwt/v5"
 	testing "github.com/mitchellh/go-testing-interface"
 	"github.com/stretchr/testify/assert"
 
+	invariant "github.com/infrashift/openronin/helper/assert"
 	"github.com/infrashift/openronin/helper/uuid"
 	"github.com/infrashift/openronin/nomad/structs"
 )
@@ -30,93 +28,83 @@ type StateStore interface {
 	UpsertACLTokens(msgType structs.MessageType, index uint64, tokens []*structs.ACLToken) error
 }
 
-// NamespacePolicy is a helper for generating the policy hcl for a given
+// policyKey is the key of the policy level in a rule.
+const policyKey = "policy"
+
+// keyedPolicy returns the JSON rules of one keyed rule (ADR-0034), for
+// example a namespace rule. Either policy or capabilities may be empty but not
+// both.
+func keyedPolicy(key, name, policy string, capabilities []string) string {
+	r := map[string]any{}
+	if policy != "" {
+		r[policyKey] = policy
+	}
+	if len(capabilities) != 0 {
+		r["capabilities"] = capabilities
+	}
+	return mustJSON(map[string]any{key: map[string]any{name: r}})
+}
+
+// mustJSON returns the JSON text of v. v is a value of a helper, so an error
+// is a bug in the helper.
+func mustJSON(v any) string {
+	b, err := json.Marshal(v)
+	invariant.That(err == nil, "mustJSON: a helper value must encode as JSON")
+	return string(b)
+}
+
+// NamespacePolicy is a helper that returns the policy JSON for a given
 // namespace. Either policy or capabilities may be nil but not both.
-func NamespacePolicy(namespace string, policy string, capabilities []string) string {
-	policyHCL := fmt.Sprintf("namespace %q {", namespace)
-	if policy != "" {
-		policyHCL += fmt.Sprintf("\n\tpolicy = %q", policy)
-	}
-	if len(capabilities) != 0 {
-		for i, s := range capabilities {
-			if !strings.HasPrefix(s, "\"") {
-				capabilities[i] = strconv.Quote(s)
-			}
-		}
-
-		policyHCL += fmt.Sprintf("\n\tcapabilities = [%v]", strings.Join(capabilities, ","))
-	}
-	policyHCL += "\n}"
-	return policyHCL
+func NamespacePolicy(namespace, policy string, capabilities []string) string {
+	return keyedPolicy("namespace", namespace, policy, capabilities)
 }
 
-func NodePoolPolicy(pool string, policy string, capabilities []string) string {
-	tmplStr := `
-node_pool "{{.Label}}" {
-  {{- if .Policy}}
-  policy = "{{.Policy}}"
-  {{end -}}
-
-  {{if gt (len .Capabilities) 0}}
-  capabilities = [
-    {{- range .Capabilities}}
-    "{{.}}",
-    {{- end}}
-  ]
-  {{- end}}
-}`
-
-	tmpl, err := template.New(pool).Parse(tmplStr)
-	if err != nil {
-		panic(err)
-	}
-
-	var buf bytes.Buffer
-	err = tmpl.Execute(&buf, struct {
-		Label        string
-		Policy       string
-		Capabilities []string
-	}{pool, policy, capabilities})
-	if err != nil {
-		panic(err)
-	}
-
-	return buf.String()
+// NodePoolPolicy is a helper that returns the policy JSON for a given node
+// pool.
+func NodePoolPolicy(pool, policy string, capabilities []string) string {
+	return keyedPolicy("node_pool", pool, policy, capabilities)
 }
 
-// HostVolumePolicy is a helper for generating the policy hcl for a given
+// HostVolumePolicy is a helper that returns the policy JSON for a given
 // host-volume. Either policy or capabilities may be nil but not both.
-func HostVolumePolicy(vol string, policy string, capabilities []string) string {
-	policyHCL := fmt.Sprintf("host_volume %q {", vol)
-	if policy != "" {
-		policyHCL += fmt.Sprintf("\n\tpolicy = %q", policy)
-	}
-	if len(capabilities) != 0 {
-		for i, s := range capabilities {
-			if !strings.HasPrefix(s, "\"") {
-				capabilities[i] = strconv.Quote(s)
+func HostVolumePolicy(vol, policy string, capabilities []string) string {
+	return keyedPolicy("host_volume", vol, policy, capabilities)
+}
+
+// AgentPolicy is a helper that returns the JSON for a given agent policy.
+func AgentPolicy(policy string) string {
+	return mustJSON(map[string]any{"agent": map[string]any{policyKey: policy}})
+}
+
+// NodePolicy is a helper that returns the JSON for a given node policy.
+func NodePolicy(policy string) string {
+	return mustJSON(map[string]any{"node": map[string]any{policyKey: policy}})
+}
+
+// QuotaPolicy is a helper that returns the JSON for a given quota policy.
+func QuotaPolicy(policy string) string {
+	return mustJSON(map[string]any{"quota": map[string]any{policyKey: policy}})
+}
+
+// JoinPolicies merges the JSON rules of policies into one JSON text. The
+// rules of a keyed rule, such as "namespace", merge by name. The "+" operator
+// joined two HCL texts, but it cannot join two JSON objects.
+func JoinPolicies(policies ...string) string {
+	out := map[string]map[string]json.RawMessage{}
+	for _, p := range policies {
+		var top map[string]map[string]json.RawMessage
+		err := json.Unmarshal([]byte(p), &top)
+		invariant.That(err == nil, "JoinPolicies: each policy must be the JSON of a helper")
+		for key, val := range top {
+			if out[key] == nil {
+				out[key] = map[string]json.RawMessage{}
+			}
+			for k, v := range val {
+				out[key][k] = v
 			}
 		}
-
-		policyHCL += fmt.Sprintf("\n\tcapabilities = [%v]", strings.Join(capabilities, ","))
 	}
-	policyHCL += "\n}"
-	return policyHCL
-}
-
-// AgentPolicy is a helper for generating the hcl for a given agent policy.
-func AgentPolicy(policy string) string {
-	return fmt.Sprintf("agent {\n\tpolicy = %q\n}\n", policy)
-}
-
-// NodePolicy is a helper for generating the hcl for a given node policy.
-func NodePolicy(policy string) string {
-	return fmt.Sprintf("node {\n\tpolicy = %q\n}\n", policy)
-}
-
-// QuotaPolicy is a helper for generating the hcl for a given quota policy.
-func QuotaPolicy(policy string) string {
-	return fmt.Sprintf("quota {\n\tpolicy = %q\n}\n", policy)
+	return mustJSON(out)
 }
 
 // CreatePolicy creates a policy with the given name and rule.
@@ -171,17 +159,11 @@ func ACLPolicy() *structs.ACLPolicy {
 	ap := &structs.ACLPolicy{
 		Name:        fmt.Sprintf("policy-%s", uuid.Generate()),
 		Description: "Super cool policy!",
-		Rules: `
-		namespace "default" {
-			policy = "write"
-		}
-		node {
-			policy = "read"
-		}
-		agent {
-			policy = "read"
-		}
-		`,
+		Rules: `{
+			"namespace": {"default": {"policy": "write"}},
+			"node": {"policy": "read"},
+			"agent": {"policy": "read"}
+		}`,
 		CreateIndex: 10,
 		ModifyIndex: 20,
 	}

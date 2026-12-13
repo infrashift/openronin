@@ -12,9 +12,7 @@ import (
 	"strings"
 
 	"github.com/golang/snappy"
-	"github.com/infrashift/openronin/acl"
 	api "github.com/infrashift/openronin/api"
-	"github.com/infrashift/openronin/jobspec2"
 	"github.com/infrashift/openronin/nomad/structs"
 )
 
@@ -737,64 +735,14 @@ func (s *HTTPServer) jobDispatchRequest(resp http.ResponseWriter, req *http.Requ
 	return out, nil
 }
 
-// JobsParseRequest parses a hcl jobspec and returns a api.Job
-func (s *HTTPServer) JobsParseRequest(resp http.ResponseWriter, req *http.Request) (interface{}, error) {
-	if req.Method != http.MethodPut && req.Method != http.MethodPost {
-		return nil, CodedError(405, ErrInvalidMethod)
-	}
-
-	var namespace string
-	parseNamespace(req, &namespace)
-
-	aclObj, err := s.ResolveToken(req)
-	if err != nil {
-		return nil, err
-	}
-
-	// Check job parse permissions
-	if aclObj != nil {
-		hasParseJob := aclObj.AllowNsOp(namespace, acl.NamespaceCapabilityParseJob)
-		hasSubmitJob := aclObj.AllowNsOp(namespace, acl.NamespaceCapabilitySubmitJob)
-
-		allowed := hasParseJob || hasSubmitJob
-		if !allowed {
-			return nil, structs.ErrPermissionDenied
-		}
-	}
-
-	args := &api.JobsParseRequest{}
-	if err := decodeBody(req, &args); err != nil {
-		return nil, CodedError(400, err.Error())
-	}
-	if args.JobHCL == "" {
-		return nil, CodedError(400, "Job spec is empty")
-	}
-
-	jobStruct, err := jobspec2.ParseWithConfig(&jobspec2.ParseConfig{
-		Path:       "input.hcl",
-		Body:       []byte(args.JobHCL),
-		AllowFS:    false,
-		VarContent: args.Variables,
-	})
-	if err != nil {
-		return nil, CodedError(400, fmt.Sprintf("Failed to parse job: %v", err))
-	}
-
-	if args.Canonicalize {
-		jobStruct.Canonicalize()
-	}
-	return jobStruct, nil
-}
-
 func apiJobSubmissionToStructs(submission *api.JobSubmission) *structs.JobSubmission {
 	if submission == nil {
 		return nil
 	}
 	return &structs.JobSubmission{
-		Source:        submission.Source,
-		Format:        submission.Format,
-		VariableFlags: submission.VariableFlags,
-		Variables:     submission.Variables,
+		Source: submission.Source,
+		Format: submission.Format,
+		Tags:   submission.Tags,
 	}
 }
 

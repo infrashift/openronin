@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/infrashift/openronin/ci"
+	clienttestutil "github.com/infrashift/openronin/client/testutil"
 	"github.com/infrashift/openronin/helper/testtask"
 	"github.com/infrashift/openronin/helper/uuid"
 	basePlug "github.com/infrashift/openronin/plugins/base"
@@ -331,6 +332,8 @@ func TestRawExec_ExecTaskStreaming(t *testing.T) {
 
 func TestRawExec_ExecTaskStreaming_User(t *testing.T) {
 	ci.Parallel(t)
+	// Only root can run a task as another user.
+	clienttestutil.RequireRoot(t)
 
 	d := newEnabledRawExecDriver(t)
 

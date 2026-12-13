@@ -5,28 +5,27 @@ package capabilities
 
 import (
 	"fmt"
-	"regexp"
 
 	"github.com/syndtr/gocapability/capability"
 )
 
-const (
-	// HCLSpecLiteral is an equivalent list to NomadDefaults, expressed as a literal
-	// HCL string for use in HCL config parsing.
-	HCLSpecLiteral = `["AUDIT_WRITE","CHOWN","DAC_OVERRIDE","FOWNER","FSETID","KILL","MKNOD","NET_BIND_SERVICE","SETFCAP","SETGID","SETPCAP","SETUID","SYS_CHROOT"]`
-)
-
-var (
-	extractLiteral = regexp.MustCompile(`([\w]+)`)
-)
+// NomadDefaultNames returns the names of the capabilities in NomadDefaults,
+// in upper case. It returns a new slice, so the caller can keep it as the
+// default "allow_caps" of a driver configuration.
+func NomadDefaultNames() []string {
+	return []string{
+		"AUDIT_WRITE", "CHOWN", "DAC_OVERRIDE", "FOWNER", "FSETID", "KILL", "MKNOD",
+		"NET_BIND_SERVICE", "SETFCAP", "SETGID", "SETPCAP", "SETUID", "SYS_CHROOT",
+	}
+}
 
 // NomadDefaults is the set of Linux capabilities that Nomad enables by
 // default. This list originates from what Docker enabled by default, but then
 // excludes NET_RAW for security reasons.
 //
-// This set is use in the as HCL configuration default, described by HCLSpecLiteral.
+// This set is the default "allow_caps" of a driver, see NomadDefaultNames.
 func NomadDefaults() *Set {
-	return New(extractLiteral.FindAllString(HCLSpecLiteral, -1))
+	return New(NomadDefaultNames())
 }
 
 // DockerDefaults is a list of Linux capabilities enabled by Docker by default

@@ -5,7 +5,7 @@ package command
 
 import (
 	"os"
-	"path"
+	"path/filepath"
 	"testing"
 
 	"github.com/mitchellh/cli"
@@ -20,102 +20,69 @@ func TestNodePoolInitCommand_Implements(t *testing.T) {
 	var _ cli.Command = &NodePoolInitCommand{}
 }
 
+// TestNodePoolInitCommand_Run changes the current directory, so it does not
+// run in parallel.
 func TestNodePoolInitCommand_Run(t *testing.T) {
-	ci.Parallel(t)
 	dir := t.TempDir()
-	origDir, err := os.Getwd()
+	t.Chdir(dir)
+
+	ui := cli.NewMockUi()
+	cmd := &NodePoolInitCommand{Meta: Meta{Ui: ui}}
+
+	// Fails on misuse
+	ec := cmd.Run([]string{"some", "bad", "args"})
+	must.Eq(t, 1, ec)
+	must.StrContains(t, ui.ErrorWriter.String(), commandErrorText(cmd))
+	must.Eq(t, "", ui.OutputWriter.String())
+	reset(ui)
+
+	// The -out flag is gone (ADR-0035).
+	ec = cmd.Run([]string{"-out", "hcl"})
+	must.Eq(t, 1, ec)
+	reset(ui)
+
+	// Works if the file doesn't exist
+	ec = cmd.Run(nil)
+	must.Eq(t, "", ui.ErrorWriter.String())
+	must.Eq(t, "Example node pool specification written to pool.cue\n", ui.OutputWriter.String())
+	must.Zero(t, ec)
+	reset(ui)
+
+	content, err := os.ReadFile(filepath.Join(dir, DefaultNodePoolInitName)) //nolint:gosec // G304: a file in the test directory
 	must.NoError(t, err)
-	err = os.Chdir(dir)
+	must.Eq(t, asset.NodePoolSpec, content)
+
+	// Fails if the file exists
+	ec = cmd.Run(nil)
+	must.StrContains(t, ui.ErrorWriter.String(), "exists")
+	must.Eq(t, "", ui.OutputWriter.String())
+	must.Eq(t, 1, ec)
+	reset(ui)
+
+	// Works with a file name
+	ec = cmd.Run([]string{"myTest.cue"})
+	must.Eq(t, "", ui.ErrorWriter.String())
+	must.Eq(t, "Example node pool specification written to myTest.cue\n", ui.OutputWriter.String())
+	must.Zero(t, ec)
+	reset(ui)
+
+	content, err = os.ReadFile(filepath.Join(dir, "myTest.cue")) //nolint:gosec // G304: a file in the test directory
 	must.NoError(t, err)
-	t.Cleanup(func() { os.Chdir(origDir) })
+	must.Eq(t, asset.NodePoolSpec, content)
+}
 
-	t.Run("hcl", func(t *testing.T) {
-		ci.Parallel(t)
-		dir := dir
-		ui := cli.NewMockUi()
-		cmd := &NodePoolInitCommand{Meta: Meta{Ui: ui}}
+// TestNodePoolInitCommand_ExampleDecodes checks that the example is a valid
+// node pool spec.
+func TestNodePoolInitCommand_ExampleDecodes(t *testing.T) {
+	ci.Parallel(t)
 
-		// Fails on misuse
-		ec := cmd.Run([]string{"some", "bad", "args"})
-		must.Eq(t, 1, ec)
-		must.StrContains(t, ui.ErrorWriter.String(), commandErrorText(cmd))
-		must.Eq(t, "", ui.OutputWriter.String())
-		reset(ui)
-
-		// Works if the file doesn't exist
-		ec = cmd.Run([]string{"-out", "hcl"})
-		must.Eq(t, "", ui.ErrorWriter.String())
-		must.Eq(t, "Example node pool specification written to pool.nomad.hcl\n", ui.OutputWriter.String())
-		must.Zero(t, ec)
-		reset(ui)
-		t.Cleanup(func() { os.Remove(path.Join(dir, "pool.nomad.hcl")) })
-
-		content, err := os.ReadFile(DefaultHclNodePoolInitName)
-		must.NoError(t, err)
-		must.Eq(t, asset.NodePoolSpec, content)
-
-		// Fails if the file exists
-		ec = cmd.Run([]string{"-out", "hcl"})
-		must.StrContains(t, ui.ErrorWriter.String(), "exists")
-		must.Eq(t, "", ui.OutputWriter.String())
-		must.Eq(t, 1, ec)
-		reset(ui)
-
-		// Works if file is passed
-		ec = cmd.Run([]string{"-out", "hcl", "myTest.hcl"})
-		must.Eq(t, "", ui.ErrorWriter.String())
-		must.Eq(t, "Example node pool specification written to myTest.hcl\n", ui.OutputWriter.String())
-		must.Zero(t, ec)
-		reset(ui)
-
-		t.Cleanup(func() { os.Remove(path.Join(dir, "myTest.hcl")) })
-		content, err = os.ReadFile("myTest.hcl")
-		must.NoError(t, err)
-		must.Eq(t, asset.NodePoolSpec, content)
-	})
-
-	t.Run("json", func(t *testing.T) {
-		ci.Parallel(t)
-		dir := dir
-		ui := cli.NewMockUi()
-		cmd := &NodePoolInitCommand{Meta: Meta{Ui: ui}}
-
-		// Fails on misuse
-		code := cmd.Run([]string{"some", "bad", "args"})
-		must.Eq(t, 1, code)
-		must.StrContains(t, ui.ErrorWriter.String(), "This command takes no arguments or one")
-		must.Eq(t, "", ui.OutputWriter.String())
-		reset(ui)
-
-		// Works if the file doesn't exist
-		code = cmd.Run([]string{"-out", "json"})
-		must.StrContains(t, ui.OutputWriter.String(), "Example node pool specification written to pool.nomad.json\n")
-		must.Zero(t, code)
-		reset(ui)
-
-		t.Cleanup(func() { os.Remove(path.Join(dir, "pool.nomad.json")) })
-		content, err := os.ReadFile(DefaultJsonNodePoolInitName)
-		must.NoError(t, err)
-		must.Eq(t, asset.NodePoolSpecJSON, content)
-
-		// Fails if the file exists
-		code = cmd.Run([]string{"-out", "json"})
-		must.StrContains(t, ui.ErrorWriter.String(), "exists")
-		must.Eq(t, "", ui.OutputWriter.String())
-		must.Eq(t, 1, code)
-		reset(ui)
-
-		// Works if file is passed
-		code = cmd.Run([]string{"-out", "json", "myTest.json"})
-		must.StrContains(t, ui.OutputWriter.String(), "Example node pool specification written to myTest.json\n")
-		must.Zero(t, code)
-		reset(ui)
-
-		t.Cleanup(func() { os.Remove(path.Join(dir, "myTest.json")) })
-		content, err = os.ReadFile("myTest.json")
-		must.NoError(t, err)
-		must.Eq(t, asset.NodePoolSpecJSON, content)
-	})
+	var spec nodePoolSpec
+	path := writeSpec(t, "pool.cue", string(asset.NodePoolSpec))
+	must.NoError(t, decodeSpecFile(path, "node pool", &spec))
+	must.NotNil(t, spec.NodePool)
+	must.Eq(t, "example", spec.NodePool.Name)
+	must.Eq(t, map[string]string{"environment": "prod", "owner": "sre"}, spec.NodePool.Meta)
+	must.Nil(t, spec.NodePool.SchedulerConfiguration)
 }
 
 // reset clears the output and the error output of ui.

@@ -17,7 +17,7 @@ import (
 	"github.com/infrashift/openronin/ci"
 	"github.com/infrashift/openronin/client/lib/cgutil"
 	ctestutil "github.com/infrashift/openronin/client/testutil"
-	"github.com/infrashift/openronin/helper/pluginutils/hclutils"
+	"github.com/infrashift/openronin/helper/pluginutils/confdecode"
 	"github.com/infrashift/openronin/helper/testlog"
 	"github.com/infrashift/openronin/helper/testtask"
 	"github.com/infrashift/openronin/helper/uuid"
@@ -241,26 +241,17 @@ func TestRawExecDriver_StartWaitRecoverWaitStop(t *testing.T) {
 	handle, _, err := harness.StartTask(task)
 	require.NoError(err)
 
-	ch, err := harness.WaitTask(context.Background(), task.ID)
-	require.NoError(err)
-
-	var waitDone bool
-	var wg sync.WaitGroup
-	wg.Add(1)
-	go func() {
-		defer wg.Done()
-		result := <-ch
-		require.Error(result.Err)
-		waitDone = true
-	}()
-
 	originalStatus, err := d.InspectTask(task.ID)
 	require.NoError(err)
 
+	// The agent calls an in-tree driver directly (ADR-0003). A restart of
+	// the agent loses the task handle, and no gRPC stream ends a wait.
+	// So the test removes the handle and checks that the driver does not
+	// know the task until RecoverTask.
 	d.tasks.Delete(task.ID)
 
-	wg.Wait()
-	require.True(waitDone)
+	_, err = harness.WaitTask(context.Background(), task.ID)
+	require.ErrorIs(err, drivers.ErrTaskNotFound)
 	_, err = d.InspectTask(task.ID)
 	require.Equal(drivers.ErrTaskNotFound, err)
 
@@ -269,13 +260,18 @@ func TestRawExecDriver_StartWaitRecoverWaitStop(t *testing.T) {
 
 	status, err := d.InspectTask(task.ID)
 	require.NoError(err)
+	// The run goroutine of a handle sets an empty ExitResult when it starts.
+	// The first InspectTask can come before that, so ExitResult is not part
+	// of the comparison.
+	originalStatus.ExitResult, status.ExitResult = nil, nil
 	require.Exactly(originalStatus, status)
 
-	ch, err = harness.WaitTask(context.Background(), task.ID)
+	ch, err := harness.WaitTask(context.Background(), task.ID)
 	require.NoError(err)
 
+	var waitDone bool
+	var wg sync.WaitGroup
 	wg.Add(1)
-	waitDone = false
 	go func() {
 		defer wg.Done()
 		result := <-ch
@@ -534,14 +530,10 @@ func TestRawExecDriver_Exec(t *testing.T) {
 	require.NoError(harness.DestroyTask(task.ID, true))
 }
 
-func TestConfig_ParseAllHCL(t *testing.T) {
+func TestConfig_ParseAll(t *testing.T) {
 	ci.Parallel(t)
 
-	cfgStr := `
-config {
-  command = "/bin/bash"
-  args = ["-c", "echo hello"]
-}`
+	cfgStr := `{"command": "/bin/bash", "args": ["-c", "echo hello"]}`
 
 	expected := &TaskConfig{
 		Command: "/bin/bash",
@@ -549,9 +541,15 @@ config {
 	}
 
 	var tc *TaskConfig
-	hclutils.NewConfigParser(taskConfigSpec).ParseHCL(t, cfgStr, &tc)
-
+	dtestutil.DecodeTaskConfig(t, &Driver{}, cfgStr, &tc)
 	require.EqualValues(t, expected, tc)
+}
+
+func TestConfig_CommandRequired(t *testing.T) {
+	ci.Parallel(t)
+
+	err := confdecode.Decode(map[string]any{"args": []any{"x"}}, (&Driver{}).NewTaskConfig())
+	require.ErrorContains(t, err, "command: a value is required")
 }
 
 func TestRawExecDriver_Disabled(t *testing.T) {

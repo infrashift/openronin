@@ -13,7 +13,6 @@ import (
 
 	"github.com/infrashift/openronin/ci"
 	ctestutil "github.com/infrashift/openronin/client/testutil"
-	"github.com/infrashift/openronin/helper/pluginutils/hclutils"
 	"github.com/infrashift/openronin/helper/testlog"
 	"github.com/infrashift/openronin/helper/uuid"
 	"github.com/infrashift/openronin/nomad/structs"
@@ -271,21 +270,17 @@ func TestQemuDriver_Fingerprint(t *testing.T) {
 	}
 }
 
-func TestConfig_ParseAllHCL(t *testing.T) {
+func TestConfig_ParseAll(t *testing.T) {
 	ci.Parallel(t)
 
-	cfgStr := `
-config {
-  image_path = "/tmp/image_path"
-  drive_interface = "virtio"
-  accelerator = "kvm"
-  args = ["arg1", "arg2"]
-  port_map {
-    http = 80
-    https = 443
-  }
-  graceful_shutdown = true
-}`
+	cfgStr := `{
+		"image_path": "/tmp/image_path",
+		"drive_interface": "virtio",
+		"accelerator": "kvm",
+		"args": ["arg1", "arg2"],
+		"port_map": {"http": 80, "https": 443},
+		"graceful_shutdown": true
+	}`
 
 	expected := &TaskConfig{
 		ImagePath:      "/tmp/image_path",
@@ -300,7 +295,7 @@ config {
 	}
 
 	var tc *TaskConfig
-	hclutils.NewConfigParser(taskConfigSpec).ParseHCL(t, cfgStr, &tc)
+	dtestutil.DecodeTaskConfig(t, &Driver{}, cfgStr, &tc)
 
 	require.EqualValues(t, expected, tc)
 }

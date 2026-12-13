@@ -163,3 +163,32 @@ func TestNodeMeta_Validate(t *testing.T) {
 		})
 	}
 }
+
+// TestValidMetaKeyPart checks the identifier rule of node meta keys
+// (ADR-0036). A test of all Unicode code points found no part that HCL2
+// accepts and this rule refuses.
+func TestValidMetaKeyPart(t *testing.T) {
+	ci.Parallel(t)
+
+	for part, want := range map[string]bool{
+		"":     false,
+		"a":    true,
+		"_":    true,
+		"_a":   true,
+		"a-b":  true,
+		"a_b":  true,
+		"a1":   true,
+		"rack": true,
+		"été":  true,
+		"名前":   true,
+		"Ⅻ":    true,
+		"-a":   false,
+		"1a":   false,
+		"a.b":  false,
+		"a b":  false,
+		"a%":   false,
+		"á":   true,
+	} {
+		must.Eq(t, want, ValidMetaKeyPart(part), must.Sprintf("part %q", part))
+	}
+}

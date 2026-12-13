@@ -144,6 +144,10 @@ HELP_FILE := Makefile
 @test-quick: dev
     GO="$(GO)" GOTESTSUM="$(GOTESTSUM)" GO_TAGS="$(GO_TAGS)" scripts/test.sh quick
 
+## smoke: run the local smoke suite: a dev agent, the CLI, and OIDC and JWT logins with Ory Hydra (needs podman)
+@smoke: dev
+    GO="$(GO)" scripts/smoke.sh
+
 ## test-api: run the unit tests of the api module
 @test-api: dev
     GOTESTSUM="$(GOTESTSUM)" scripts/test-api.sh

@@ -34,20 +34,11 @@ func TestNodePoolApplyCommand_Run(t *testing.T) {
 	ui := cli.NewMockUi()
 	cmd := &NodePoolApplyCommand{Meta: Meta{Ui: ui}}
 
-	// Create node pool with HCL file.
-	hclTestFile := `
-node_pool "dev" {
-  description = "dev node pool"
-}`
-	file, err := os.CreateTemp(t.TempDir(), "node-pool-test-*.hcl")
-	must.NoError(t, err)
-	_, err = file.WriteString(hclTestFile)
-	must.NoError(t, err)
-
-	// Run command.
-	args := []string{"-address", url, file.Name()}
+	// Create node pool with a CUE file.
+	path := writeSpec(t, "pool.cue", `NodePool: {Name: "dev", Description: "dev node pool"}`)
+	args := []string{"-address", url, path}
 	code := cmd.Run(args)
-	must.Eq(t, 0, code)
+	must.Zero(t, code, must.Sprint(ui.ErrorWriter.String()))
 
 	// Verify node pool was created.
 	got, err := srv.Agent.Server().State().NodePoolByName(nil, "dev")
@@ -55,46 +46,25 @@ node_pool "dev" {
 	must.NotNil(t, got)
 
 	// Update node pool.
-	file.Truncate(0)
-	file.Seek(0, 0)
-	hclTestFile = `
-node_pool "dev" {
-  description = "dev node pool"
-
-  meta {
-    test = "true"
-  }
-}`
-	_, err = file.WriteString(hclTestFile)
-	must.NoError(t, err)
-
-	// Run command.
+	must.NoError(t, os.WriteFile(path, []byte(`
+NodePool: {
+	Name:        "dev"
+	Description: "dev node pool"
+	Meta: test: "true"
+}`), 0o600))
 	code = cmd.Run(args)
-	must.Eq(t, 0, code)
+	must.Zero(t, code, must.Sprint(ui.ErrorWriter.String()))
 
 	// Verify node pool was updated.
 	got, err = srv.Agent.Server().State().NodePoolByName(nil, "dev")
 	must.NoError(t, err)
 	must.NotNil(t, got)
-	must.NotNil(t, got.Meta)
 	must.Eq(t, "true", got.Meta["test"])
 
-	// Create node pool with JSON file.
-	jsonTestFile := `
-{
-  "Name": "prod",
-  "Description": "prod node pool"
-}`
-
-	file, err = os.CreateTemp(t.TempDir(), "node-pool-test-*.json")
-	must.NoError(t, err)
-	_, err = file.WriteString(jsonTestFile)
-	must.NoError(t, err)
-
-	// Run command.
-	args = []string{"-address", url, "-json", file.Name()}
-	code = cmd.Run(args)
-	must.Eq(t, 0, code)
+	// Create node pool with a JSON file.
+	path = writeSpec(t, "pool.json", `{"NodePool": {"Name": "prod", "Description": "prod node pool"}}`)
+	code = cmd.Run([]string{"-address", url, path})
+	must.Zero(t, code, must.Sprint(ui.ErrorWriter.String()))
 
 	// Verify node pool was created.
 	got, err = srv.Agent.Server().State().NodePoolByName(nil, "prod")
@@ -126,49 +96,49 @@ func TestNodePoolApplyCommand_Run_fail(t *testing.T) {
 		},
 		{
 			name:           "file doesn't exist",
-			args:           []string{"doesn-exist.hcl"},
+			args:           []string{"doesn-exist.cue"},
 			expectedOutput: "no such file",
 			expectedCode:   1,
 		},
 		{
-			name:           "invalid json",
-			args:           []string{"-json", "invalid.json"},
-			input:          "not json",
-			expectedOutput: "Failed to parse input",
+			name:           "json flag is gone",
+			args:           []string{"-json", "valid.json"},
+			input:          `{"NodePool": {"Name": "dev"}}`,
+			expectedOutput: "flag provided but not defined: -json",
 			expectedCode:   1,
 		},
 		{
-			name:           "invalid hcl",
+			name:           "HCL",
 			args:           []string{"invalid.hcl"},
-			input:          "not HCL",
-			expectedOutput: "Failed to parse input",
+			input:          `node_pool "dev" {}`,
+			expectedOutput: "Failed to parse the node pool file",
 			expectedCode:   1,
 		},
 		{
-			name:           "valid json without json flag",
+			name:           "JSON without NodePool field",
 			args:           []string{"valid.json"},
 			input:          `{"Name": "dev"}`,
-			expectedOutput: "Failed to parse input",
+			expectedOutput: "Name",
 			expectedCode:   1,
 		},
 		{
-			name:           "valid hcl with json flag",
-			args:           []string{"-json", "valid.hcl"},
-			input:          `node_pool "dev" {}`,
-			expectedOutput: "Failed to parse input",
+			name:           "empty",
+			args:           []string{"empty.cue"},
+			input:          `{}`,
+			expectedOutput: "the file must have a NodePool field",
 			expectedCode:   1,
 		},
 		{
-			name:           "invalid node pool hcl",
-			args:           []string{"invalid.hcl"},
-			input:          `not_a_node_pool "dev" {}`,
-			expectedOutput: "Failed to parse input",
+			name:           "unknown field",
+			args:           []string{"unknown.cue"},
+			input:          `NodePool: {Name: "dev", Colour: "red"}`,
+			expectedOutput: "Colour",
 			expectedCode:   1,
 		},
 		{
 			name:           "invalid node pool",
-			args:           []string{"-address", url, "invalid_node_pool.hcl"},
-			input:          `node_pool "invalid name" {}`,
+			args:           []string{"-address", url, "invalid_node_pool.cue"},
+			input:          `NodePool: Name: "invalid name"`,
 			expectedOutput: "Error applying node pool",
 			expectedCode:   1,
 		},

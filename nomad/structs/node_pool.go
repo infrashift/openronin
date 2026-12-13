@@ -188,11 +188,11 @@ type NodePoolSchedulerConfiguration struct {
 
 	// SchedulerAlgorithm is the scheduling algorithm to use for the pool.
 	// If not defined, the global cluster scheduling algorithm is used.
-	SchedulerAlgorithm SchedulerAlgorithm `hcl:"scheduler_algorithm"`
+	SchedulerAlgorithm SchedulerAlgorithm
 
 	// MemoryOversubscriptionEnabled specifies whether memory oversubscription
 	// is enabled. If not defined, the global cluster configuration is used.
-	MemoryOversubscriptionEnabled *bool `hcl:"memory_oversubscription_enabled"`
+	MemoryOversubscriptionEnabled *bool
 }
 
 // Copy returns a deep copy of the node pool scheduler configuration.

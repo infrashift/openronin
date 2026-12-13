@@ -30,7 +30,6 @@ import (
 	nstructs "github.com/infrashift/openronin/nomad/structs"
 	"github.com/infrashift/openronin/plugins/base"
 	"github.com/infrashift/openronin/plugins/drivers"
-	"github.com/infrashift/openronin/plugins/shared/hclspec"
 	pstructs "github.com/infrashift/openronin/plugins/shared/structs"
 	spec "github.com/opencontainers/runtime-spec/specs-go"
 	"github.com/ryanuber/go-glob"
@@ -174,11 +173,10 @@ func (d *Driver) PluginInfo() (*base.PluginInfoResponse, error) {
 	return pluginInfo, nil
 }
 
-// ConfigSchema function allows a plugin to tell Nomad the schema for its configuration.
-// This configuration is given in a plugin block of the client configuration.
-// The schema is defined with the hclspec package.
-func (d *Driver) ConfigSchema() (*hclspec.Spec, error) {
-	return configSpec, nil
+// NewConfig returns the plugin configuration with its defaults. The plugin
+// block of the client configuration changes these values.
+func (d *Driver) NewConfig() any {
+	return newDefaultPluginConfig()
 }
 
 // SetConfig function is called when starting the plugin for the first time.
@@ -231,9 +229,9 @@ func (d *Driver) newPodmanClient(timeout time.Duration) *api.API {
 	return api.NewClient(d.logger, clientConfig)
 }
 
-// TaskConfigSchema returns the schema for the driver configuration of the task.
-func (d *Driver) TaskConfigSchema() (*hclspec.Spec, error) {
-	return taskConfigSpec, nil
+// NewTaskConfig returns the task configuration with its defaults.
+func (d *Driver) NewTaskConfig() any {
+	return newDefaultTaskConfig()
 }
 
 // Capabilities define what features the driver implements.

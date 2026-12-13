@@ -21,12 +21,11 @@ import (
 	"github.com/infrashift/openronin/drivers/shared/eventer"
 	"github.com/infrashift/openronin/drivers/shared/executor"
 	"github.com/infrashift/openronin/helper/logging"
-	"github.com/infrashift/openronin/helper/pluginutils/hclutils"
+	"github.com/infrashift/openronin/helper/pluginutils/confdecode"
 	"github.com/infrashift/openronin/helper/pluginutils/loader"
 	"github.com/infrashift/openronin/nomad/structs"
 	"github.com/infrashift/openronin/plugins/base"
 	"github.com/infrashift/openronin/plugins/drivers"
-	"github.com/infrashift/openronin/plugins/shared/hclspec"
 	pstructs "github.com/infrashift/openronin/plugins/shared/structs"
 )
 
@@ -82,24 +81,6 @@ var (
 		Name:              pluginName,
 	}
 
-	// configSpec is the hcl specification returned by the ConfigSchema RPC
-	configSpec = hclspec.NewObject(map[string]*hclspec.Spec{
-		"image_paths":    hclspec.NewAttr("image_paths", "list(string)", false),
-		"args_allowlist": hclspec.NewAttr("args_allowlist", "list(string)", false),
-	})
-
-	// taskConfigSpec is the hcl specification for the driver config section of
-	// a taskConfig within a job. It is returned in the TaskConfigSchema RPC
-	taskConfigSpec = hclspec.NewObject(map[string]*hclspec.Spec{
-		"image_path":        hclspec.NewAttr("image_path", "string", true),
-		"drive_interface":   hclspec.NewAttr("drive_interface", "string", false),
-		"accelerator":       hclspec.NewAttr("accelerator", "string", false),
-		"graceful_shutdown": hclspec.NewAttr("graceful_shutdown", "bool", false),
-		"guest_agent":       hclspec.NewAttr("guest_agent", "bool", false),
-		"args":              hclspec.NewAttr("args", "list(string)", false),
-		"port_map":          hclspec.NewAttr("port_map", "list(map(number))", false),
-	})
-
 	// capabilities is returned by the Capabilities RPC and indicates what
 	// optional features this driver supports
 	capabilities = &drivers.Capabilities{
@@ -118,13 +99,13 @@ var (
 
 // TaskConfig is the driver configuration of a taskConfig within a job
 type TaskConfig struct {
-	ImagePath        string             `codec:"image_path"`
-	Accelerator      string             `codec:"accelerator"`
-	Args             []string           `codec:"args"`     // extra arguments to qemu executable
-	PortMap          hclutils.MapStrInt `codec:"port_map"` // A map of host port and the port name defined in the image manifest file
-	GracefulShutdown bool               `codec:"graceful_shutdown"`
-	DriveInterface   string             `codec:"drive_interface"` // Use interface for image
-	GuestAgent       bool               `codec:"guest_agent"`
+	ImagePath        string               `codec:"image_path" ronin:"required"`
+	Accelerator      string               `codec:"accelerator"`
+	Args             []string             `codec:"args"`     // extra arguments to qemu executable
+	PortMap          confdecode.MapStrInt `codec:"port_map"` // A map of host port and the port name defined in the image manifest file
+	GracefulShutdown bool                 `codec:"graceful_shutdown"`
+	DriveInterface   string               `codec:"drive_interface"` // Use interface for image
+	GuestAgent       bool                 `codec:"guest_agent"`
 }
 
 // TaskState is the state which is encoded in the handle returned in StartTask.
@@ -187,8 +168,9 @@ func (d *Driver) PluginInfo() (*base.PluginInfoResponse, error) {
 	return pluginInfo, nil
 }
 
-func (d *Driver) ConfigSchema() (*hclspec.Spec, error) {
-	return configSpec, nil
+// NewConfig returns the driver configuration with its defaults.
+func (d *Driver) NewConfig() any {
+	return &Config{}
 }
 
 func (d *Driver) SetConfig(cfg *base.Config) error {
@@ -206,8 +188,9 @@ func (d *Driver) SetConfig(cfg *base.Config) error {
 	return nil
 }
 
-func (d *Driver) TaskConfigSchema() (*hclspec.Spec, error) {
-	return taskConfigSpec, nil
+// NewTaskConfig returns the task configuration with its defaults.
+func (d *Driver) NewTaskConfig() any {
+	return &TaskConfig{}
 }
 
 func (d *Driver) Capabilities() (*drivers.Capabilities, error) {

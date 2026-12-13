@@ -70,10 +70,10 @@ type AllocResourceUsage struct {
 // RestartPolicy defines how the Nomad client restarts
 // tasks in a taskgroup when they fail
 type RestartPolicy struct {
-	Interval *time.Duration `hcl:"interval,optional"`
-	Attempts *int           `hcl:"attempts,optional"`
-	Delay    *time.Duration `hcl:"delay,optional"`
-	Mode     *string        `hcl:"mode,optional"`
+	Interval *time.Duration
+	Attempts *int
+	Delay    *time.Duration
+	Mode     *string
 }
 
 func (r *RestartPolicy) Merge(rp *RestartPolicy) {
@@ -94,24 +94,24 @@ func (r *RestartPolicy) Merge(rp *RestartPolicy) {
 // Reschedule configures how Tasks are rescheduled  when they crash or fail.
 type ReschedulePolicy struct {
 	// Attempts limits the number of rescheduling attempts that can occur in an interval.
-	Attempts *int `mapstructure:"attempts" hcl:"attempts,optional"`
+	Attempts *int `mapstructure:"attempts"`
 
 	// Interval is a duration in which we can limit the number of reschedule attempts.
-	Interval *time.Duration `mapstructure:"interval" hcl:"interval,optional"`
+	Interval *time.Duration `mapstructure:"interval"`
 
 	// Delay is a minimum duration to wait between reschedule attempts.
 	// The delay function determines how much subsequent reschedule attempts are delayed by.
-	Delay *time.Duration `mapstructure:"delay" hcl:"delay,optional"`
+	Delay *time.Duration `mapstructure:"delay"`
 
 	// DelayFunction determines how the delay progressively changes on subsequent reschedule
 	// attempts. Valid values are "exponential", "constant", and "fibonacci".
-	DelayFunction *string `mapstructure:"delay_function" hcl:"delay_function,optional"`
+	DelayFunction *string `mapstructure:"delay_function"`
 
 	// MaxDelay is an upper bound on the delay.
-	MaxDelay *time.Duration `mapstructure:"max_delay" hcl:"max_delay,optional"`
+	MaxDelay *time.Duration `mapstructure:"max_delay"`
 
 	// Unlimited allows rescheduling attempts until they succeed
-	Unlimited *bool `mapstructure:"unlimited" hcl:"unlimited,optional"`
+	Unlimited *bool `mapstructure:"unlimited"`
 }
 
 func (r *ReschedulePolicy) Merge(rp *ReschedulePolicy) {
@@ -162,10 +162,10 @@ func (r *ReschedulePolicy) Canonicalize(jobType string) {
 
 // Affinity is used to serialize task group affinities
 type Affinity struct {
-	LTarget string `hcl:"attribute,optional"` // Left-hand target
-	RTarget string `hcl:"value,optional"`     // Right-hand target
-	Operand string `hcl:"operator,optional"`  // Constraint operand (<=, <, =, !=, >, >=), set_contains_all, set_contains_any
-	Weight  *int8  `hcl:"weight,optional"`    // Weight applied to nodes that match the affinity. Can be negative
+	LTarget string // Left-hand target
+	RTarget string // Right-hand target
+	Operand string // Constraint operand (<=, <, =, !=, >, >=), set_contains_all, set_contains_any
+	Weight  *int8  // Weight applied to nodes that match the affinity. Can be negative
 }
 
 func NewAffinity(lTarget string, operand string, rTarget string, weight int8) *Affinity {
@@ -258,15 +258,15 @@ func (p *ReschedulePolicy) String() string {
 
 // Spread is used to serialize task group allocation spread preferences
 type Spread struct {
-	Attribute    string          `hcl:"attribute,optional"`
-	Weight       *int8           `hcl:"weight,optional"`
-	SpreadTarget []*SpreadTarget `hcl:"target,block"`
+	Attribute    string
+	Weight       *int8
+	SpreadTarget []*SpreadTarget
 }
 
 // SpreadTarget is used to serialize target allocation spread percentages
 type SpreadTarget struct {
-	Value   string `hcl:",label"`
-	Percent uint8  `hcl:"percent,optional"`
+	Value   string
+	Percent uint8
 }
 
 func NewSpreadTarget(value string, percent uint8) *SpreadTarget {
@@ -292,9 +292,9 @@ func (s *Spread) Canonicalize() {
 
 // EphemeralDisk is an ephemeral disk object
 type EphemeralDisk struct {
-	Sticky  *bool `hcl:"sticky,optional"`
-	Migrate *bool `hcl:"migrate,optional"`
-	SizeMB  *int  `mapstructure:"size" hcl:"size,optional"`
+	Sticky  *bool
+	Migrate *bool
+	SizeMB  *int `mapstructure:"size"`
 }
 
 func DefaultEphemeralDisk() *EphemeralDisk {
@@ -320,10 +320,10 @@ func (e *EphemeralDisk) Canonicalize() {
 // MigrateStrategy describes how allocations for a task group should be
 // migrated between nodes (eg when draining).
 type MigrateStrategy struct {
-	MaxParallel     *int           `mapstructure:"max_parallel" hcl:"max_parallel,optional"`
-	HealthCheck     *string        `mapstructure:"health_check" hcl:"health_check,optional"`
-	MinHealthyTime  *time.Duration `mapstructure:"min_healthy_time" hcl:"min_healthy_time,optional"`
-	HealthyDeadline *time.Duration `mapstructure:"healthy_deadline" hcl:"healthy_deadline,optional"`
+	MaxParallel     *int           `mapstructure:"max_parallel"`
+	HealthCheck     *string        `mapstructure:"health_check"`
+	MinHealthyTime  *time.Duration `mapstructure:"min_healthy_time"`
+	HealthyDeadline *time.Duration `mapstructure:"healthy_deadline"`
 }
 
 func DefaultMigrateStrategy() *MigrateStrategy {
@@ -384,12 +384,11 @@ const VolumeTypeHost = "host"
 
 // VolumeRequest is a representation of a storage volume that a TaskGroup wishes to use.
 type VolumeRequest struct {
-	Name         string   `hcl:"name,label"`
-	Type         string   `hcl:"type,optional"`
-	Source       string   `hcl:"source,optional"`
-	ReadOnly     bool     `hcl:"read_only,optional"`
-	PerAlloc     bool     `hcl:"per_alloc,optional"`
-	ExtraKeysHCL []string `hcl1:",unusedKeys,optional" json:"-"`
+	Name     string
+	Type     string
+	Source   string
+	ReadOnly bool
+	PerAlloc bool
 }
 
 const (
@@ -401,10 +400,10 @@ const (
 // VolumeMount represents the relationship between a destination path in a task
 // and the task group volume that should be mounted there.
 type VolumeMount struct {
-	Volume          *string `hcl:"volume,optional"`
-	Destination     *string `hcl:"destination,optional"`
-	ReadOnly        *bool   `mapstructure:"read_only" hcl:"read_only,optional"`
-	PropagationMode *string `mapstructure:"propagation_mode" hcl:"propagation_mode,optional"`
+	Volume          *string
+	Destination     *string
+	ReadOnly        *bool   `mapstructure:"read_only"`
+	PropagationMode *string `mapstructure:"propagation_mode"`
 }
 
 func (vm *VolumeMount) Canonicalize() {
@@ -418,26 +417,26 @@ func (vm *VolumeMount) Canonicalize() {
 
 // TaskGroup is the unit of scheduling.
 type TaskGroup struct {
-	Name                      *string                   `hcl:"name,label"`
-	Count                     *int                      `hcl:"count,optional"`
-	Constraints               []*Constraint             `hcl:"constraint,block"`
-	Affinities                []*Affinity               `hcl:"affinity,block"`
-	Tasks                     []*Task                   `hcl:"task,block"`
-	Spreads                   []*Spread                 `hcl:"spread,block"`
-	Volumes                   map[string]*VolumeRequest `hcl:"volume,block"`
-	RestartPolicy             *RestartPolicy            `hcl:"restart,block"`
-	ReschedulePolicy          *ReschedulePolicy         `hcl:"reschedule,block"`
-	EphemeralDisk             *EphemeralDisk            `hcl:"ephemeral_disk,block"`
-	Update                    *UpdateStrategy           `hcl:"update,block"`
-	Migrate                   *MigrateStrategy          `hcl:"migrate,block"`
-	Networks                  []*NetworkResource        `hcl:"network,block"`
-	Meta                      map[string]string         `hcl:"meta,block"`
-	Services                  []*Service                `hcl:"service,block"`
-	ShutdownDelay             *time.Duration            `mapstructure:"shutdown_delay" hcl:"shutdown_delay,optional"`
-	StopAfterClientDisconnect *time.Duration            `mapstructure:"stop_after_client_disconnect" hcl:"stop_after_client_disconnect,optional"`
-	MaxClientDisconnect       *time.Duration            `mapstructure:"max_client_disconnect" hcl:"max_client_disconnect,optional"`
-	Scaling                   *ScalingPolicy            `hcl:"scaling,block"`
-	Consul                    *Consul                   `hcl:"consul,block"`
+	Name                      *string
+	Count                     *int
+	Constraints               []*Constraint
+	Affinities                []*Affinity
+	Tasks                     []*Task
+	Spreads                   []*Spread
+	Volumes                   map[string]*VolumeRequest
+	RestartPolicy             *RestartPolicy
+	ReschedulePolicy          *ReschedulePolicy
+	EphemeralDisk             *EphemeralDisk
+	Update                    *UpdateStrategy
+	Migrate                   *MigrateStrategy
+	Networks                  []*NetworkResource
+	Meta                      map[string]string
+	Services                  []*Service
+	ShutdownDelay             *time.Duration `mapstructure:"shutdown_delay"`
+	StopAfterClientDisconnect *time.Duration `mapstructure:"stop_after_client_disconnect"`
+	MaxClientDisconnect       *time.Duration `mapstructure:"max_client_disconnect"`
+	Scaling                   *ScalingPolicy
+	Consul                    *Consul
 }
 
 // NewTaskGroup creates a new TaskGroup.
@@ -619,10 +618,10 @@ func (g *TaskGroup) AddSpread(s *Spread) *TaskGroup {
 
 // LogConfig provides configuration for log rotation
 type LogConfig struct {
-	MaxFiles      *int `mapstructure:"max_files" hcl:"max_files,optional"`
-	MaxFileSizeMB *int `mapstructure:"max_file_size" hcl:"max_file_size,optional"`
+	MaxFiles      *int `mapstructure:"max_files"`
+	MaxFileSizeMB *int `mapstructure:"max_file_size"`
 
-	Disabled *bool `mapstructure:"disabled" hcl:"disabled,optional"`
+	Disabled *bool `mapstructure:"disabled"`
 }
 
 func DefaultLogConfig() *LogConfig {
@@ -647,7 +646,7 @@ func (l *LogConfig) Canonicalize() {
 
 // DispatchPayloadConfig configures how a task gets its input from a job dispatch
 type DispatchPayloadConfig struct {
-	File string `hcl:"file,optional"`
+	File string
 }
 
 const (
@@ -657,8 +656,8 @@ const (
 )
 
 type TaskLifecycle struct {
-	Hook    string `mapstructure:"hook" hcl:"hook,optional"`
-	Sidecar bool   `mapstructure:"sidecar" hcl:"sidecar,optional"`
+	Hook    string `mapstructure:"hook"`
+	Sidecar bool   `mapstructure:"sidecar"`
 }
 
 // Determine if lifecycle has user-input values
@@ -668,31 +667,31 @@ func (l *TaskLifecycle) Empty() bool {
 
 // Task is a single process in a task group.
 type Task struct {
-	Name            string                 `hcl:"name,label"`
-	Driver          string                 `hcl:"driver,optional"`
-	User            string                 `hcl:"user,optional"`
-	Lifecycle       *TaskLifecycle         `hcl:"lifecycle,block"`
-	Config          map[string]interface{} `hcl:"config,block"`
-	Constraints     []*Constraint          `hcl:"constraint,block"`
-	Affinities      []*Affinity            `hcl:"affinity,block"`
-	Env             map[string]string      `hcl:"env,block"`
-	Services        []*Service             `hcl:"service,block"`
-	Resources       *Resources             `hcl:"resources,block"`
-	RestartPolicy   *RestartPolicy         `hcl:"restart,block"`
-	Meta            map[string]string      `hcl:"meta,block"`
-	KillTimeout     *time.Duration         `mapstructure:"kill_timeout" hcl:"kill_timeout,optional"`
-	LogConfig       *LogConfig             `mapstructure:"logs" hcl:"logs,block"`
-	Artifacts       []*TaskArtifact        `hcl:"artifact,block"`
-	Vault           *Vault                 `hcl:"vault,block"`
-	Templates       []*Template            `hcl:"template,block"`
-	DispatchPayload *DispatchPayloadConfig `hcl:"dispatch_payload,block"`
-	VolumeMounts    []*VolumeMount         `hcl:"volume_mount,block"`
-	Leader          bool                   `hcl:"leader,optional"`
-	ShutdownDelay   time.Duration          `mapstructure:"shutdown_delay" hcl:"shutdown_delay,optional"`
-	KillSignal      string                 `mapstructure:"kill_signal" hcl:"kill_signal,optional"`
-	Kind            string                 `hcl:"kind,optional"`
-	ScalingPolicies []*ScalingPolicy       `hcl:"scaling,block"`
-	Identity        *WorkloadIdentity      `hcl:"identity,block"`
+	Name            string
+	Driver          string
+	User            string
+	Lifecycle       *TaskLifecycle
+	Config          map[string]interface{}
+	Constraints     []*Constraint
+	Affinities      []*Affinity
+	Env             map[string]string
+	Services        []*Service
+	Resources       *Resources
+	RestartPolicy   *RestartPolicy
+	Meta            map[string]string
+	KillTimeout     *time.Duration `mapstructure:"kill_timeout"`
+	LogConfig       *LogConfig     `mapstructure:"logs"`
+	Artifacts       []*TaskArtifact
+	Vault           *Vault
+	Templates       []*Template
+	DispatchPayload *DispatchPayloadConfig
+	VolumeMounts    []*VolumeMount
+	Leader          bool
+	ShutdownDelay   time.Duration `mapstructure:"shutdown_delay"`
+	KillSignal      string        `mapstructure:"kill_signal"`
+	Kind            string
+	ScalingPolicies []*ScalingPolicy
+	Identity        *WorkloadIdentity
 }
 
 func (t *Task) Canonicalize(tg *TaskGroup, job *Job) {
@@ -742,11 +741,11 @@ func (t *Task) Canonicalize(tg *TaskGroup, job *Job) {
 
 // TaskArtifact is used to download artifacts before running a task.
 type TaskArtifact struct {
-	GetterSource  *string           `mapstructure:"source" hcl:"source,optional"`
-	GetterOptions map[string]string `mapstructure:"options" hcl:"options,block"`
-	GetterHeaders map[string]string `mapstructure:"headers" hcl:"headers,block"`
-	GetterMode    *string           `mapstructure:"mode" hcl:"mode,optional"`
-	RelativeDest  *string           `mapstructure:"destination" hcl:"destination,optional"`
+	GetterSource  *string           `mapstructure:"source"`
+	GetterOptions map[string]string `mapstructure:"options"`
+	GetterHeaders map[string]string `mapstructure:"headers"`
+	GetterMode    *string           `mapstructure:"mode"`
+	RelativeDest  *string           `mapstructure:"destination"`
 }
 
 func (a *TaskArtifact) Canonicalize() {
@@ -781,8 +780,8 @@ func (a *TaskArtifact) Canonicalize() {
 // WaitConfig is the Min/Max duration to wait for the Consul cluster to reach a
 // consistent state before attempting to render Templates.
 type WaitConfig struct {
-	Min *time.Duration `mapstructure:"min" hcl:"min"`
-	Max *time.Duration `mapstructure:"max" hcl:"max"`
+	Min *time.Duration `mapstructure:"min"`
+	Max *time.Duration `mapstructure:"max"`
 }
 
 func (wc *WaitConfig) Copy() *WaitConfig {
@@ -797,10 +796,10 @@ func (wc *WaitConfig) Copy() *WaitConfig {
 }
 
 type ChangeScript struct {
-	Command     *string        `mapstructure:"command" hcl:"command"`
-	Args        []string       `mapstructure:"args" hcl:"args,optional"`
-	Timeout     *time.Duration `mapstructure:"timeout" hcl:"timeout,optional"`
-	FailOnError *bool          `mapstructure:"fail_on_error" hcl:"fail_on_error"`
+	Command     *string        `mapstructure:"command"`
+	Args        []string       `mapstructure:"args"`
+	Timeout     *time.Duration `mapstructure:"timeout"`
+	FailOnError *bool          `mapstructure:"fail_on_error"`
 }
 
 func (ch *ChangeScript) Canonicalize() {
@@ -819,21 +818,21 @@ func (ch *ChangeScript) Canonicalize() {
 }
 
 type Template struct {
-	SourcePath    *string        `mapstructure:"source" hcl:"source,optional"`
-	DestPath      *string        `mapstructure:"destination" hcl:"destination,optional"`
-	EmbeddedTmpl  *string        `mapstructure:"data" hcl:"data,optional"`
-	ChangeMode    *string        `mapstructure:"change_mode" hcl:"change_mode,optional"`
-	ChangeScript  *ChangeScript  `mapstructure:"change_script" hcl:"change_script,block"`
-	ChangeSignal  *string        `mapstructure:"change_signal" hcl:"change_signal,optional"`
-	Splay         *time.Duration `mapstructure:"splay" hcl:"splay,optional"`
-	Perms         *string        `mapstructure:"perms" hcl:"perms,optional"`
-	Uid           *int           `mapstructure:"uid" hcl:"uid,optional"`
-	Gid           *int           `mapstructure:"gid" hcl:"gid,optional"`
-	LeftDelim     *string        `mapstructure:"left_delimiter" hcl:"left_delimiter,optional"`
-	RightDelim    *string        `mapstructure:"right_delimiter" hcl:"right_delimiter,optional"`
-	Envvars       *bool          `mapstructure:"env" hcl:"env,optional"`
-	Wait          *WaitConfig    `mapstructure:"wait" hcl:"wait,block"`
-	ErrMissingKey *bool          `mapstructure:"error_on_missing_key" hcl:"error_on_missing_key,optional"`
+	SourcePath    *string        `mapstructure:"source"`
+	DestPath      *string        `mapstructure:"destination"`
+	EmbeddedTmpl  *string        `mapstructure:"data"`
+	ChangeMode    *string        `mapstructure:"change_mode"`
+	ChangeScript  *ChangeScript  `mapstructure:"change_script"`
+	ChangeSignal  *string        `mapstructure:"change_signal"`
+	Splay         *time.Duration `mapstructure:"splay"`
+	Perms         *string        `mapstructure:"perms"`
+	Uid           *int           `mapstructure:"uid"`
+	Gid           *int           `mapstructure:"gid"`
+	LeftDelim     *string        `mapstructure:"left_delimiter"`
+	RightDelim    *string        `mapstructure:"right_delimiter"`
+	Envvars       *bool          `mapstructure:"env"`
+	Wait          *WaitConfig    `mapstructure:"wait"`
+	ErrMissingKey *bool          `mapstructure:"error_on_missing_key"`
 }
 
 func (tmpl *Template) Canonicalize() {
@@ -883,12 +882,12 @@ func (tmpl *Template) Canonicalize() {
 }
 
 type Vault struct {
-	Policies     []string `hcl:"policies,optional"`
-	Namespace    *string  `mapstructure:"namespace" hcl:"namespace,optional"`
-	Env          *bool    `hcl:"env,optional"`
-	DisableFile  *bool    `mapstructure:"disable_file" hcl:"disable_file,optional"`
-	ChangeMode   *string  `mapstructure:"change_mode" hcl:"change_mode,optional"`
-	ChangeSignal *string  `mapstructure:"change_signal" hcl:"change_signal,optional"`
+	Policies     []string
+	Namespace    *string `mapstructure:"namespace"`
+	Env          *bool
+	DisableFile  *bool   `mapstructure:"disable_file"`
+	ChangeMode   *string `mapstructure:"change_mode"`
+	ChangeSignal *string `mapstructure:"change_signal"`
 }
 
 func (v *Vault) Canonicalize() {
@@ -1046,6 +1045,6 @@ type TaskEvent struct {
 // WorkloadIdentity is the jobspec block which determines if and how a workload
 // identity is exposed to tasks.
 type WorkloadIdentity struct {
-	Env  bool `hcl:"env,optional"`
-	File bool `hcl:"file,optional"`
+	Env  bool
+	File bool
 }

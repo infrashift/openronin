@@ -128,8 +128,12 @@ func TestACLOIDC_CompleteAuth(t *testing.T) {
 	// Upsert an ACL policy and role, so that we can reference this within our
 	// OIDC claims.
 	mockedACLPolicy := api.ACLPolicy{
-		Name:  "api-oidc-login-test",
-		Rules: `namespace "default" { policy = "write"}`,
+		Name: "api-oidc-login-test",
+		Rules: `{
+	"namespace": {
+		"default": {"policy": "write"}
+	}
+}`,
 	}
 	_, err = testClient.ACLPolicies().Upsert(&mockedACLPolicy, nil)
 	must.NoError(t, err)

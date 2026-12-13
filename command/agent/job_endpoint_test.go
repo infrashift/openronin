@@ -14,7 +14,6 @@ import (
 	"time"
 
 	"github.com/golang/snappy"
-	"github.com/infrashift/openronin/acl"
 	api "github.com/infrashift/openronin/api"
 	"github.com/infrashift/openronin/ci"
 	"github.com/infrashift/openronin/helper/pointer"
@@ -379,174 +378,6 @@ func TestHTTP_JobsRegister_Defaulting(t *testing.T) {
 		}
 		if getResp.Job.Priority != 50 {
 			t.Fatalf("job didn't get defaulted")
-		}
-	})
-}
-
-func TestHTTP_JobsParse(t *testing.T) {
-	ci.Parallel(t)
-	httpTest(t, nil, func(s *TestAgent) {
-		buf := encodeReq(api.JobsParseRequest{JobHCL: mock.HCL()})
-		req, err := http.NewRequest("POST", "/v1/jobs/parse", buf)
-		must.NoError(t, err)
-
-		respW := httptest.NewRecorder()
-
-		obj, err := s.Server.JobsParseRequest(respW, req)
-		must.NoError(t, err)
-		must.NotNil(t, obj)
-
-		job := obj.(*api.Job)
-		expected := mock.Job()
-		must.Eq(t, expected.Name, *job.Name)
-		must.Eq(t, expected.Datacenters[0], job.Datacenters[0])
-	})
-}
-
-func TestHTTP_JobsParse_HCLVar(t *testing.T) {
-	ci.Parallel(t)
-	httpTest(t, nil, func(s *TestAgent) {
-		hclJob, hclVar := mock.HCLVar()
-		buf := encodeReq(api.JobsParseRequest{
-			JobHCL:    hclJob,
-			Variables: hclVar,
-		})
-		req, err := http.NewRequest("POST", "/v1/jobs/parse", buf)
-		must.NoError(t, err)
-
-		respW := httptest.NewRecorder()
-
-		obj, err := s.Server.JobsParseRequest(respW, req)
-		must.NoError(t, err)
-		must.NotNil(t, obj)
-
-		job := obj.(*api.Job)
-
-		must.Eq(t, "var-job", *job.Name)
-		must.Eq(t, map[string]any{
-			"command": "echo",
-			"args":    []any{"S is stringy, N is 42, B is true"},
-		}, job.TaskGroups[0].Tasks[0].Config)
-	})
-}
-
-func TestHTTP_JobsParse_ACL(t *testing.T) {
-	ci.Parallel(t)
-
-	httpACLTest(t, nil, func(s *TestAgent) {
-		state := s.Agent.server.State()
-
-		// ACL tokens used in tests.
-		nodeToken := mock.CreatePolicyAndToken(
-			t, state, 1000, "node",
-			mock.NodePolicy(acl.PolicyWrite),
-		)
-		parseJobDevToken := mock.CreatePolicyAndToken(
-			t, state, 1002, "parse-job-dev",
-			mock.NamespacePolicy("dev", "", []string{"parse-job"}),
-		)
-		readNsDevToken := mock.CreatePolicyAndToken(
-			t, state, 1004, "read-dev",
-			mock.NamespacePolicy("dev", "read", nil),
-		)
-		parseJobDefaultToken := mock.CreatePolicyAndToken(
-			t, state, 1006, "parse-job-default",
-			mock.NamespacePolicy("default", "", []string{"parse-job"}),
-		)
-		submitJobDefaultToken := mock.CreatePolicyAndToken(
-			t, state, 1008, "submit-job-default",
-			mock.NamespacePolicy("default", "", []string{"submit-job"}),
-		)
-		readNsDefaultToken := mock.CreatePolicyAndToken(
-			t, state, 1010, "read-default",
-			mock.NamespacePolicy("default", "read", nil),
-		)
-
-		testCases := []struct {
-			name        string
-			token       *structs.ACLToken
-			namespace   string
-			expectError bool
-		}{
-			{
-				name:        "missing ACL token",
-				token:       nil,
-				expectError: true,
-			},
-			{
-				name:        "wrong permissions",
-				token:       nodeToken,
-				expectError: true,
-			},
-			{
-				name:        "wrong namespace",
-				token:       readNsDevToken,
-				expectError: true,
-			},
-			{
-				name:        "wrong namespace capability",
-				token:       parseJobDevToken,
-				expectError: true,
-			},
-			{
-				name:        "default namespace read",
-				token:       readNsDefaultToken,
-				expectError: false,
-			},
-			{
-				name:        "non-default namespace read",
-				token:       readNsDevToken,
-				namespace:   "dev",
-				expectError: false,
-			},
-			{
-				name:        "default namespace parse-job capability",
-				token:       parseJobDefaultToken,
-				expectError: false,
-			},
-			{
-				name:        "default namespace submit-job capability",
-				token:       submitJobDefaultToken,
-				expectError: false,
-			},
-			{
-				name:        "non-default namespace capability",
-				token:       parseJobDevToken,
-				namespace:   "dev",
-				expectError: false,
-			},
-		}
-
-		for _, tc := range testCases {
-			t.Run(tc.name, func(t *testing.T) {
-				buf := encodeReq(api.JobsParseRequest{JobHCL: mock.HCL()})
-				req, err := http.NewRequest("POST", "/v1/jobs/parse", buf)
-				require.NoError(t, err)
-
-				if tc.namespace != "" {
-					setNamespace(req, tc.namespace)
-				}
-
-				if tc.token != nil {
-					setToken(req, tc.token)
-				}
-
-				respW := httptest.NewRecorder()
-				obj, err := s.Server.JobsParseRequest(respW, req)
-
-				if tc.expectError {
-					require.Error(t, err)
-					require.Equal(t, structs.ErrPermissionDenied.Error(), err.Error())
-				} else {
-					require.NoError(t, err)
-					require.NotNil(t, obj)
-
-					job := obj.(*api.Job)
-					expected := mock.Job()
-					require.Equal(t, expected.Name, *job.Name)
-					require.ElementsMatch(t, expected.Datacenters, job.Datacenters)
-				}
-			})
 		}
 	})
 }
@@ -1635,8 +1466,8 @@ func TestHTTP_JobSubmission(t *testing.T) {
 				Namespace: structs.DefaultNamespace,
 			},
 			Submission: &structs.JobSubmission{
-				Source: mock.HCL(),
-				Format: "hcl2",
+				Source: mock.JobSource(),
+				Format: "cue",
 			},
 		}
 		var resp structs.JobRegisterResponse
@@ -1649,8 +1480,8 @@ func TestHTTP_JobSubmission(t *testing.T) {
 		must.NoError(t, err)
 		submission, err := s.Server.jobSubmissionCRUD(respW, req, job.ID)
 		must.NoError(t, err)
-		must.Eq(t, "hcl2", submission.Format)
-		must.StrContains(t, submission.Source, `job "my-job" {`)
+		must.Eq(t, "cue", submission.Format)
+		must.StrContains(t, submission.Source, `ID:          "my-job"`)
 
 		// make request for job submission @v1 (does not exist)
 		req, err = http.NewRequest(http.MethodGet, "/v1/job/"+job.ID+"/submission?version=1", nil)
@@ -3433,16 +3264,14 @@ func TestConversion_apiJobSubmissionToStructs(t *testing.T) {
 
 	t.Run("not nil", func(t *testing.T) {
 		result := apiJobSubmissionToStructs(&api.JobSubmission{
-			Source:        "source",
-			Format:        "hcl2",
-			VariableFlags: map[string]string{"foo": "bar"},
-			Variables:     "variable",
+			Source: "source",
+			Format: "cue",
+			Tags:   map[string]string{"foo": "bar"},
 		})
 		must.Eq(t, &structs.JobSubmission{
-			Source:        "source",
-			Format:        "hcl2",
-			VariableFlags: map[string]string{"foo": "bar"},
-			Variables:     "variable",
+			Source: "source",
+			Format: "cue",
+			Tags:   map[string]string{"foo": "bar"},
 		}, result)
 	})
 }

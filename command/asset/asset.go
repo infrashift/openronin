@@ -5,20 +5,17 @@ package asset
 
 import _ "embed"
 
-//go:embed example.nomad.hcl
+//go:embed example.cue
 var JobExample []byte
 
-//go:embed example-short.nomad.hcl
+//go:embed example-short.cue
 var JobExampleShort []byte
 
-//go:embed connect.nomad.hcl
+//go:embed connect.cue
 var JobConnect []byte
 
-//go:embed connect-short.nomad.hcl
+//go:embed connect-short.cue
 var JobConnectShort []byte
 
-//go:embed pool.nomad.hcl
+//go:embed pool.cue
 var NodePoolSpec []byte
-
-//go:embed pool.nomad.json
-var NodePoolSpecJSON []byte

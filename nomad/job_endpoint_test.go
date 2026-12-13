@@ -949,13 +949,13 @@ func TestJobEndpoint_Register_ACL(t *testing.T) {
 
 	volumesPolicyReadWrite := mock.HostVolumePolicy("prod-*", "", []string{acl.HostVolumeCapabilityMountReadWrite})
 
-	submitJobWithVolumesReadWriteToken := mock.CreatePolicyAndToken(t, s1.State(), 1002, "test-submit-volumes", submitJobPolicy+
-		volumesPolicyReadWrite)
+	submitJobWithVolumesReadWriteToken := mock.CreatePolicyAndToken(t, s1.State(), 1002, "test-submit-volumes",
+		mock.JoinPolicies(submitJobPolicy, volumesPolicyReadWrite))
 
 	volumesPolicyReadOnly := mock.HostVolumePolicy("prod-*", "", []string{acl.HostVolumeCapabilityMountReadOnly})
 
-	submitJobWithVolumesReadOnlyToken := mock.CreatePolicyAndToken(t, s1.State(), 1003, "test-submit-volumes-readonly", submitJobPolicy+
-		volumesPolicyReadOnly)
+	submitJobWithVolumesReadOnlyToken := mock.CreatePolicyAndToken(t, s1.State(), 1003, "test-submit-volumes-readonly",
+		mock.JoinPolicies(submitJobPolicy, volumesPolicyReadOnly))
 
 	cases := []struct {
 		Name        string
@@ -2282,20 +2282,14 @@ func TestJobEndpoint_Register_ACL_Namespace(t *testing.T) {
 	policy := &structs.ACLPolicy{
 		Name:        fmt.Sprintf("policy-%s", uuid.Generate()),
 		Description: "Super cool policy!",
-		Rules: `
-		namespace "default" {
-			policy = "read"
-		}
-		namespace "test" {
-			policy = "write"
-		}
-		node {
-			policy = "read"
-		}
-		agent {
-			policy = "read"
-		}
-		`,
+		Rules: `{
+	"namespace": {
+		"default": {"policy": "read"},
+		"test": {"policy": "write"}
+	},
+	"node": {"policy": "read"},
+	"agent": {"policy": "read"}
+}`,
 		CreateIndex: 10,
 		ModifyIndex: 20,
 	}
@@ -4395,10 +4389,9 @@ func TestJobEndpoint_GetJobSubmission(t *testing.T) {
 	registerRequest := &structs.JobRegisterRequest{
 		Job: job,
 		Submission: &structs.JobSubmission{
-			Source:        "job \"my-job\" { group \"g1\" {} }",
-			Format:        "hcl2",
-			VariableFlags: map[string]string{"one": "1"},
-			Variables:     "two = 2",
+			Source: "job \"my-job\" { group \"g1\" {} }",
+			Format: "cue",
+			Tags:   map[string]string{"one": "1"},
 		},
 		WriteRequest: structs.WriteRequest{
 			Region:    "global",
@@ -4416,10 +4409,9 @@ func TestJobEndpoint_GetJobSubmission(t *testing.T) {
 	// with a new job source file and variables
 	job.Priority++ // trigger new version
 	registerRequest.Submission = &structs.JobSubmission{
-		Source:        "job \"my-job\" { group \"g2\" {} }",
-		Format:        "hcl2",
-		VariableFlags: map[string]string{"three": "3"},
-		Variables:     "four = 4",
+		Source: "job \"my-job\" { group \"g2\" {} }",
+		Format: "cue",
+		Tags:   map[string]string{"three": "3"},
 	}
 	err = msgpackrpc.CallWithCodec(codec, "Job.Register", registerRequest, &registerResponse)
 	must.NoError(t, err)
@@ -4441,9 +4433,8 @@ func TestJobEndpoint_GetJobSubmission(t *testing.T) {
 
 	sub := submissionResponse.Submission
 	must.StrContains(t, sub.Source, "g1")
-	must.Eq(t, "hcl2", sub.Format)
-	must.Eq(t, map[string]string{"one": "1"}, sub.VariableFlags)
-	must.Eq(t, "two = 2", sub.Variables)
+	must.Eq(t, "cue", sub.Format)
+	must.Eq(t, map[string]string{"one": "1"}, sub.Tags)
 	must.Eq(t, job.Namespace, sub.Namespace)
 	must.Eq(t, indexV0, sub.JobModifyIndex)
 
@@ -4463,9 +4454,8 @@ func TestJobEndpoint_GetJobSubmission(t *testing.T) {
 
 	sub = submissionResponseV1.Submission
 	must.StrContains(t, sub.Source, "g2")
-	must.Eq(t, "hcl2", sub.Format)
-	must.Eq(t, map[string]string{"three": "3"}, sub.VariableFlags)
-	must.Eq(t, "four = 4", sub.Variables)
+	must.Eq(t, "cue", sub.Format)
+	must.Eq(t, map[string]string{"three": "3"}, sub.Tags)
 	must.Eq(t, job.Namespace, sub.Namespace)
 	must.Eq(t, indexV1, sub.JobModifyIndex)
 
@@ -4546,10 +4536,9 @@ func TestJobEndpoint_GetJobSubmission_ACL(t *testing.T) {
 	registerRequest := &structs.JobRegisterRequest{
 		Job: job,
 		Submission: &structs.JobSubmission{
-			Source:        "job \"my-job\" { group \"g1\" {} }",
-			Format:        "hcl2",
-			VariableFlags: map[string]string{"one": "1"},
-			Variables:     "two = 2",
+			Source: "job \"my-job\" { group \"g1\" {} }",
+			Format: "cue",
+			Tags:   map[string]string{"one": "1"},
 		},
 		WriteRequest: structs.WriteRequest{
 			Region:    "global",

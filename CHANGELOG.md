@@ -40,6 +40,9 @@ change it.
 
 ### Added
 
+- The `smoke` task (`zmake smoke`) runs the local smoke suite (ADR-0037). It
+  tests a dev agent with the CLI, and OIDC and JWT logins with an Ory Hydra
+  container. It needs podman.
 - The `release` task (`zmake release`) builds the release archives
   `ronin_<version>_linux_amd64.tar.gz` and `ronin_<version>_linux_arm64.tar.gz`
   and a `SHA256SUMS` file (ADR-0025). Each archive holds `ronin`, `ronin-logmon`,
@@ -62,6 +65,35 @@ change it.
 
 ### Changed
 
+- The bind name of an ACL binding rule takes only `${name}` values, for
+  example `${value.user}-role` (ADR-0036). `$${` gives the text `${`. A HIL
+  expression or function is an error.
+- Namespace and node pool spec files are CUE or JSON (ADR-0035). A file has
+  a top-level `Namespace` or `NodePool` field with the names of the API JSON.
+  `ronin node pool init` writes `pool.cue`.
+- ACL policy rules are JSON (ADR-0034). The server refuses HCL rules, an
+  unknown key, and a key that occurs two times. `ronin acl policy apply` reads
+  a CUE or JSON file and sends JSON. `namespace`, `node_pool` and
+  `host_volume` are objects keyed by name, for example
+  `{"namespace": {"default": {"policy": "read"}}}`.
+- A driver decodes its plugin block and the `config` of a task into its Go
+  struct (ADR-0033). An unknown key, or a required key without a value, is an
+  error that names the key. A string can give a number or a bool, so
+  `"${RONIN_META_port}"` can set a number.
+- A `${...}` in a task `config` takes the same names as the other task
+  fields, for example `${attr.kernel.name}` and `${meta.rack}`. A name that is
+  not known stays as text.
+- Job files are CUE or JSON (ADR-0032). A file has a top-level `Job` field
+  with the names of the API JSON, for example `TaskGroups` and `MemoryMB`. A
+  duration is a number of nanoseconds; a file can import the CUE `time`
+  package and write `10 * time.Second`. An unknown field, or a name with a
+  different case, is an error.
+- `job run`, `job plan` and `job validate` take `-t key=value`. A tag sets a
+  field of the job file that has the attribute `@tag(key)`. A tag that the
+  file does not declare is an error.
+- A job submission stores the tags in `Tags` and the format `cue`. The
+  `VariableFlags` and `Variables` fields are gone.
+- `job init` writes `example.cue`. `ronin fmt` formats `.cue` files.
 - The agent writes its logs with `log/slog` (ADR-0027). The text format is
   `time=... level=INFO msg="..." logger=agent.client key=value`. The JSON keys
   are `time`, `level`, `msg` and `logger`, in place of `@timestamp`, `@level`,
@@ -205,6 +237,20 @@ change it.
 
 ### Removed
 
+- The `hcl` struct tags of the `api` Go module, and the field
+  `api.VolumeRequest.ExtraKeysHCL` (ADR-0036).
+- HCL namespace and node pool specs, the `-json` flag of `ronin namespace
+  apply` and `ronin node pool apply`, and the `-out` flag of `ronin node pool
+  init` (ADR-0035).
+- HCL ACL policy rules, and the list form of HCL1 JSON rules (ADR-0034).
+- HCL functions (for example `upper` and `jsonencode`), the `${env["..."]}`
+  form and `%{ }` directives in a task `config` (ADR-0033). A CUE job file can
+  compute these values.
+- HCL job files, `-var`, `-var-file`, `-json` and `-hcl2-strict` of `job run`,
+  `job plan` and `job validate` (ADR-0032).
+- The `/v1/jobs/parse` endpoint, the `ParseHCL` and `ParseHCLOpts` API
+  functions and the `parse-job` ACL capability.
+- `ronin fmt` for HCL files.
 - The `aliyun`, `digitalocean`, `linode`, `os`, `packet`, `scaleway`,
   `softlayer`, `tencentcloud`, `triton` and `vsphere` providers of
   `retry_join` (ADR-0030). Use the `srv` provider or a list of addresses.
@@ -345,6 +391,7 @@ change it.
 
 ### Fixed
 
+- `ronin namespace apply -` panicked. It now reads the spec from stdin.
 - Syslog now gets the error messages of the agent at the error priority.
   Before, they had the notice priority.
 - A `git::` artifact now downloads in the sandbox. The download sets
@@ -429,6 +476,9 @@ change it.
 
 ### Security
 
+- Podman driver: an image pull verifies the TLS certificate of the registry
+  also when the task has no `auth` block. Before, such a task pulled with
+  `tlsVerify=false`.
 - Fix CVE-2025-8959: an artifact subdirectory (`//sub`) that is a link to a
   directory out of the download stops the download. OpenRonin copies the
   subdirectory itself, because go-getter v2 does not have the fix.

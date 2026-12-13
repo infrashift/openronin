@@ -6086,14 +6086,18 @@ func TestACLPolicySetHash(t *testing.T) {
 	ap := &ACLPolicy{
 		Name:        "foo",
 		Description: "great policy",
-		Rules:       "node { policy = \"read\" }",
+		Rules: `{
+	"node": {"policy": "read"}
+}`,
 	}
 	out1 := ap.SetHash()
 	assert.NotNil(t, out1)
 	assert.NotNil(t, ap.Hash)
 	assert.Equal(t, out1, ap.Hash)
 
-	ap.Rules = "node { policy = \"write\" }"
+	ap.Rules = `{
+	"node": {"policy": "write"}
+}`
 	out2 := ap.SetHash()
 	assert.NotNil(t, out2)
 	assert.NotNil(t, ap.Hash)
