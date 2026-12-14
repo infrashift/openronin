@@ -77,8 +77,8 @@ const (
 	AllocUpdateRequestType                       MessageType = 8
 	AllocClientUpdateRequestType                 MessageType = 9
 	ReconcileJobSummariesRequestType             MessageType = 10
-	VaultAccessorRegisterRequestType             MessageType = 11
-	VaultAccessorDeregisterRequestType           MessageType = 12
+	VaultAccessorRegisterRequestType             MessageType = 11 // Reserved: the Vault token flow is gone (ADR-0039).
+	VaultAccessorDeregisterRequestType           MessageType = 12 // Reserved: the Vault token flow is gone (ADR-0039).
 	ApplyPlanResultsRequestType                  MessageType = 13
 	DeploymentStatusUpdateRequestType            MessageType = 14
 	DeploymentPromoteRequestType                 MessageType = 15
@@ -934,12 +934,6 @@ type JobRevertRequest struct {
 	// token and is not stored after the Job revert.
 	ConsulToken string
 
-	// VaultToken is the Vault token that proves the submitter of the job revert
-	// has access to any Vault policies specified in the targeted job version. This
-	// field is only used to transfer the token and is not stored after the Job
-	// revert.
-	VaultToken string
-
 	WriteRequest
 }
 
@@ -1212,46 +1206,6 @@ type ServerMember struct {
 type ClusterMetadata struct {
 	ClusterID  string
 	CreateTime int64
-}
-
-// DeriveVaultTokenRequest is used to request wrapped Vault tokens for the
-// following tasks in the given allocation
-type DeriveVaultTokenRequest struct {
-	NodeID   string
-	SecretID string
-	AllocID  string
-	Tasks    []string
-	QueryOptions
-}
-
-// VaultAccessorsRequest is used to operate on a set of Vault accessors
-type VaultAccessorsRequest struct {
-	Accessors []*VaultAccessor
-}
-
-// VaultAccessor is a reference to a created Vault token on behalf of
-// an allocation's task.
-type VaultAccessor struct {
-	AllocID     string
-	Task        string
-	NodeID      string
-	Accessor    string
-	CreationTTL int
-
-	// Raft Indexes
-	CreateIndex uint64
-}
-
-// DeriveVaultTokenResponse returns the wrapped tokens for each requested task
-type DeriveVaultTokenResponse struct {
-	// Tasks is a mapping between the task name and the wrapped token
-	Tasks map[string]string
-
-	// Error stores any error that occurred. Errors are stored here so we can
-	// communicate whether it is retryable
-	Error *RecoverableError
-
-	QueryMeta
 }
 
 // GenericRequest is used to request where no
@@ -4223,11 +4177,6 @@ type Job struct {
 	// ConsulNamespace is the Consul namespace
 	ConsulNamespace string
 
-	// VaultToken is the Vault token that proves the submitter of the job has
-	// access to the specified Vault policies. This field is only used to
-	// transfer the token and is not stored after Job submission.
-	VaultToken string
-
 	// VaultNamespace is the Vault namespace
 	VaultNamespace string
 
@@ -7081,6 +7030,10 @@ type Task struct {
 	// Identity controls if and how the workload identity is exposed to
 	// tasks similar to the Vault block.
 	Identity *WorkloadIdentity
+
+	// Identities are the named identities of the task. Each has its own
+	// audience and TTL (ADR-0038).
+	Identities []*WorkloadIdentity
 }
 
 // UsesConnect is for conveniently detecting if the Task is able to make use
@@ -7141,6 +7094,7 @@ func (t *Task) Copy() *Task {
 	nt.DispatchPayload = nt.DispatchPayload.Copy()
 	nt.Lifecycle = nt.Lifecycle.Copy()
 	nt.Identity = nt.Identity.Copy()
+	nt.Identities = copyIdentities(nt.Identities)
 
 	if t.Artifacts != nil {
 		artifacts := make([]*TaskArtifact, 0, len(t.Artifacts))
@@ -7207,6 +7161,10 @@ func (t *Task) Canonicalize(job *Job, tg *TaskGroup) {
 
 	for _, template := range t.Templates {
 		template.Canonicalize()
+	}
+
+	for _, wi := range t.Identities {
+		wi.Canonicalize()
 	}
 }
 
@@ -7311,6 +7269,11 @@ func (t *Task) Validate(jobType string, tg *TaskGroup) error {
 			outer := fmt.Errorf("Artifact %d validation failed: %v", idx+1, err)
 			mErr.Errors = append(mErr.Errors, outer)
 		}
+	}
+
+	// Check the identities (ADR-0038).
+	if err := t.validateIdentities(); err != nil {
+		mErr.Errors = append(mErr.Errors, err)
 	}
 
 	// Validate Vault.
@@ -9293,8 +9256,15 @@ const (
 
 // Vault stores the set of permissions a task needs access to from Vault.
 type Vault struct {
-	// Policies is the set of policies that the task needs access to
+	// Policies was the set of policies of the token flow. The job admission
+	// refuses a vault block with policies: the role sets the policies
+	// (ADR-0039).
 	Policies []string
+
+	// Role is the role of the jwt auth method for the JWT login of the
+	// task (ADR-0038). When it is empty, Vault uses the default role of
+	// the auth method.
+	Role string
 
 	// Namespace is the vault namespace that should be used.
 	Namespace string
@@ -9333,6 +9303,8 @@ func (v *Vault) Equal(o *Vault) bool {
 		return false
 	case v.ChangeSignal != o.ChangeSignal:
 		return false
+	case v.Role != o.Role:
+		return false
 	}
 	return true
 }
@@ -9364,11 +9336,9 @@ func (v *Vault) Validate() error {
 		return nil
 	}
 
+	// The job admission checks that a task without the JWT login has
+	// policies (ADR-0038). With the JWT login, the role gives the policies.
 	var mErr multierror.Error
-	if len(v.Policies) == 0 {
-		_ = multierror.Append(&mErr, fmt.Errorf("Policy list cannot be empty"))
-	}
-
 	for _, p := range v.Policies {
 		if p == "root" {
 			_ = multierror.Append(&mErr, fmt.Errorf("Can not specify \"root\" policy"))

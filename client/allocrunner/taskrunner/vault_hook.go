@@ -57,6 +57,10 @@ type vaultHookConfig struct {
 	logger     *slog.Logger
 	alloc      *structs.Allocation
 	task       string
+
+	// identities signs the identity vault_default for the JWT login. It is
+	// nil when the task logs in with the token flow (ADR-0038).
+	identities identitySource
 }
 
 type vaultHook struct {
@@ -101,6 +105,9 @@ type vaultHook struct {
 
 	// future is used to wait on retrieving a Vault token
 	future *tokenFuture
+
+	// identities signs the identity vault_default for the JWT login.
+	identities identitySource
 }
 
 func newVaultHook(config *vaultHookConfig) *vaultHook {
@@ -117,6 +124,7 @@ func newVaultHook(config *vaultHookConfig) *vaultHook {
 		ctx:          ctx,
 		cancel:       cancel,
 		future:       newTokenFuture(),
+		identities:   config.identities,
 	}
 	h.logger = logging.Named(config.logger, h.Name())
 	return h
@@ -312,10 +320,10 @@ OUTER:
 // returns the Vault token and whether the manager should exit.
 func (h *vaultHook) deriveVaultToken() (token string, exit bool) {
 	attempts := 0
-	for {
-		tokens, err := h.client.DeriveToken(h.alloc, []string{h.taskName})
+	for h.ctx.Err() == nil {
+		derived, err := h.deriveOnce()
 		if err == nil {
-			return tokens[h.taskName], false
+			return derived, false
 		}
 
 		// Check if this is a server side error
@@ -354,6 +362,7 @@ func (h *vaultHook) deriveVaultToken() (token string, exit bool) {
 		case <-time.After(backoff):
 		}
 	}
+	return "", true
 }
 
 // writeToken writes the given token to disk

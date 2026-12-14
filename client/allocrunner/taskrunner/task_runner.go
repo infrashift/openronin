@@ -248,6 +248,10 @@ type TaskRunner struct {
 
 	// getter is an interface for retrieving artifacts.
 	getter cinterfaces.ArtifactGetter
+
+	// rpcClient sends RPCs to the servers, for example to sign the named
+	// identities of the task (ADR-0038).
+	rpcClient config.RPCer
 }
 
 type Config struct {
@@ -310,6 +314,9 @@ type Config struct {
 
 	// Getter is an interface for retrieving artifacts.
 	Getter cinterfaces.ArtifactGetter
+
+	// RPCClient sends RPCs to the servers. It can be nil in tests.
+	RPCClient config.RPCer
 }
 
 func NewTaskRunner(config *Config) (*TaskRunner, error) {
@@ -368,6 +375,7 @@ func NewTaskRunner(config *Config) (*TaskRunner, error) {
 		shutdownDelayCancelFn:  config.ShutdownDelayCancelFn,
 		serviceRegHandler:      config.ServiceRegHandler,
 		getter:                 config.Getter,
+		rpcClient:              config.RPCClient,
 	}
 
 	// Create the logger based on the allocation ID

@@ -33,9 +33,7 @@ import (
 
 // TestServerConfig is the main server configuration struct.
 // The agent reads it as a JSON file. A zero value has omitempty, so that it
-// does not replace a default, for example the client of -dev. Vault
-// AllowUnauthenticated has no omitempty: its default is true, and the tests
-// set false to make Vault tokens necessary.
+// does not replace a default, for example the client of -dev.
 type TestServerConfig struct {
 	NodeName       string        `json:"NodeName,omitempty"`
 	DataDir        string        `json:"DataDir,omitempty"`
@@ -87,10 +85,8 @@ type ClientConfig struct {
 
 // VaultConfig is used to configure Vault
 type VaultConfig struct {
-	Enabled              bool   `json:"Enabled,omitempty"`
-	Address              string `json:"Addr,omitempty"`
-	AllowUnauthenticated bool   `json:"AllowUnauthenticated"`
-	Token                string `json:"Token,omitempty"`
+	Enabled bool   `json:"Enabled,omitempty"`
+	Address string `json:"Addr,omitempty"`
 }
 
 // ACLConfig is used to configure ACLs
@@ -122,8 +118,7 @@ func defaultServerConfig() *TestServerConfig {
 			Enabled: false,
 		},
 		Vault: &VaultConfig{
-			Enabled:              false,
-			AllowUnauthenticated: true,
+			Enabled: false,
 		},
 		ACL: &ACLConfig{
 			Enabled: false,

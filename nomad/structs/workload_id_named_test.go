@@ -1,0 +1,130 @@
+// SPDX-License-Identifier: MPL-2.0
+
+package structs
+
+import (
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/shoenig/test/must"
+
+	"github.com/infrashift/openronin/ci"
+)
+
+// TestTask_ValidateIdentities checks the rules of the default identity and
+// the named identities of a task (ADR-0038).
+func TestTask_ValidateIdentities(t *testing.T) {
+	ci.Parallel(t)
+
+	named := func(name string) *WorkloadIdentity {
+		return &WorkloadIdentity{Name: name, Audience: []string{"openbao"}, TTL: time.Hour}
+	}
+	cases := []struct {
+		name string
+		task *Task
+		err  string
+	}{
+		{name: "none", task: &Task{}},
+		{name: "default and named", task: &Task{
+			Identity:   &WorkloadIdentity{Env: true},
+			Identities: []*WorkloadIdentity{named("vault_default"), named("consul")},
+		}},
+		{name: "default with audience", task: &Task{
+			Identity: &WorkloadIdentity{Audience: []string{"x"}},
+		}, err: "use Identities"},
+		{name: "bad name", task: &Task{
+			Identities: []*WorkloadIdentity{named("a-b")},
+		}, err: "letters, digits or underscores"},
+		{name: "long name", task: &Task{
+			Identities: []*WorkloadIdentity{named(strings.Repeat("a", 65))},
+		}, err: "letters, digits or underscores"},
+		{name: "reserved name", task: &Task{
+			Identities: []*WorkloadIdentity{named(WorkloadIdentityDefaultName)},
+		}, err: "reserved"},
+		{name: "same name", task: &Task{
+			Identities: []*WorkloadIdentity{named("a"), named("a")},
+		}, err: "not unique"},
+		{name: "no audience", task: &Task{
+			Identities: []*WorkloadIdentity{{Name: "a", TTL: time.Hour}},
+		}, err: "1 to 16 audiences"},
+		{name: "empty audience", task: &Task{
+			Identities: []*WorkloadIdentity{{Name: "a", Audience: []string{""}, TTL: time.Hour}},
+		}, err: "empty audience"},
+		{name: "short TTL", task: &Task{
+			Identities: []*WorkloadIdentity{{Name: "a", Audience: []string{"x"}, TTL: time.Second}},
+		}, err: "TTL from"},
+		{name: "long TTL", task: &Task{
+			Identities: []*WorkloadIdentity{{Name: "a", Audience: []string{"x"}, TTL: 48 * time.Hour}},
+		}, err: "TTL from"},
+		{name: "nil identity", task: &Task{
+			Identities: []*WorkloadIdentity{nil},
+		}, err: "empty"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			err := tc.task.validateIdentities()
+			if tc.err == "" {
+				must.NoError(t, err)
+				return
+			}
+			must.ErrorContains(t, err, tc.err)
+		})
+	}
+
+	many := &Task{}
+	for i := 0; i <= MaxTaskIdentities; i++ {
+		many.Identities = append(many.Identities, named("n"+strings.Repeat("x", i)))
+	}
+	must.ErrorContains(t, many.validateIdentities(), "at most 16 identities")
+}
+
+// TestWorkloadIdentity_CanonicalizeCopy checks the default TTL and the copy
+// of a named identity.
+func TestWorkloadIdentity_CanonicalizeCopy(t *testing.T) {
+	ci.Parallel(t)
+
+	wi := &WorkloadIdentity{Name: "a", Audience: []string{"x"}}
+	wi.Canonicalize()
+	must.Eq(t, WorkloadIdentityDefaultTTL, wi.TTL)
+
+	def := &WorkloadIdentity{File: true}
+	def.Canonicalize()
+	must.Zero(t, def.TTL)
+
+	task := &Task{Name: "web", Identities: []*WorkloadIdentity{wi}}
+	cp := task.Copy()
+	must.True(t, cp.Identities[0].Equal(wi))
+	cp.Identities[0].Audience[0] = "y"
+	must.Eq(t, "x", wi.Audience[0])
+	must.False(t, cp.Identities[0].Equal(wi))
+	must.Eq(t, wi, task.IdentityByName("a"))
+	must.Nil(t, task.IdentityByName("b"))
+}
+
+// TestTaskDiff_Identities checks the diff of the named identities of a task.
+func TestTaskDiff_Identities(t *testing.T) {
+	ci.Parallel(t)
+
+	oldTask := &Task{Name: "web", Identities: []*WorkloadIdentity{
+		{Name: "a", Audience: []string{"x"}, TTL: time.Hour},
+		{Name: "b", Audience: []string{"x"}, TTL: time.Hour},
+	}}
+	newTask := &Task{Name: "web", Identities: []*WorkloadIdentity{
+		{Name: "b", Audience: []string{"y"}, TTL: time.Hour},
+		{Name: "c", Audience: []string{"x"}, TTL: time.Hour},
+	}}
+	diff, err := oldTask.Diff(newTask, false)
+	must.NoError(t, err)
+	must.Eq(t, DiffTypeEdited, diff.Type)
+	types := make([]DiffType, 0, len(diff.Objects))
+	for _, obj := range diff.Objects {
+		must.Eq(t, "Identities", obj.Name)
+		types = append(types, obj.Type)
+	}
+	must.Eq(t, []DiffType{DiffTypeDeleted, DiffTypeEdited, DiffTypeAdded}, types)
+
+	same, err := oldTask.Diff(oldTask.Copy(), false)
+	must.NoError(t, err)
+	must.Eq(t, DiffTypeNone, same.Type)
+}

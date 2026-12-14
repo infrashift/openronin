@@ -14,7 +14,6 @@ import (
 	msgpackrpc "github.com/hashicorp/net-rpc-msgpackrpc"
 	"github.com/infrashift/openronin/ci"
 	"github.com/infrashift/openronin/helper/testlog"
-	"github.com/infrashift/openronin/helper/uuid"
 	"github.com/infrashift/openronin/nomad/mock"
 	"github.com/infrashift/openronin/nomad/structs"
 	"github.com/infrashift/openronin/nomad/structs/config"
@@ -200,37 +199,6 @@ func TestServer_Regions(t *testing.T) {
 	}, func(err error) {
 		t.Fatalf("err: %v", err)
 	})
-}
-
-func TestServer_Reload_Vault(t *testing.T) {
-	ci.Parallel(t)
-
-	s1, cleanupS1 := TestServer(t, func(c *Config) {
-		c.Region = "global"
-	})
-	defer cleanupS1()
-
-	if s1.vault.Running() {
-		t.Fatalf("Vault client should not be running")
-	}
-
-	tr := true
-	config := DefaultConfig()
-	config.VaultConfig.Enabled = &tr
-	config.VaultConfig.Token = uuid.Generate()
-	config.VaultConfig.Namespace = "nondefault"
-
-	if err := s1.Reload(config); err != nil {
-		t.Fatalf("Reload failed: %v", err)
-	}
-
-	if !s1.vault.Running() {
-		t.Fatalf("Vault client should be running")
-	}
-
-	if s1.vault.GetConfig().Namespace != "nondefault" {
-		t.Fatalf("Vault client did not get new namespace")
-	}
 }
 
 func connectionReset(msg string) bool {

@@ -1,27 +1,41 @@
-This package provides Vault configuration files that can be used to quickly
-configure a Vault server when testing Nomad and Vault integrations.
+This directory tells how to configure a Vault or OpenBao dev server for a
+test of the JWT login of OpenRonin tasks (ADR-0038, ADR-0039). The servers
+do not need a Vault token.
 
-To configure a Vault server run the following:
-
-In one shell run the Vault server:
-
-```shell
-vault server -dev
-```
-
-In another run the following to configure the Vault server and create a token
-for the Nomad servers (must be in nomad/dev/vault):
+In one shell, start the dev server:
 
 ```shell
-export VAULT_ADDR='http://127.0.0.1:8200'
-vault policy write nomad-server nomad-server-policy.hcl
-vault write /auth/token/roles/nomad-cluster @nomad-cluster-role.json
-vault token create -policy nomad-server -period 72h -orphan
+bao server -dev
 ```
 
-You can then run Nomad using the generated token. An example would be:
+In another shell, start an agent in dev mode with Vault on:
 
+```shell
+ronin agent -dev -config vault.cue
 ```
-nomad agent -dev -vault-enabled -vault-address=http://127.0.0.1:8200 \
-    -vault-create-from-role=nomad-cluster -vault-token=<token>
+
+```cue
+Vault: {
+	Enabled: true
+	Addr:    "http://127.0.0.1:8200"
+}
 ```
+
+Then configure the `jwt` auth method and a role:
+
+```shell
+export BAO_ADDR='http://127.0.0.1:8200'
+bao auth enable -path=jwt-ronin jwt
+bao write auth/jwt-ronin/config \
+    jwks_url=http://127.0.0.1:4646/.well-known/jwks.json \
+    jwt_supported_algs=EdDSA
+bao policy write web - <<POLICY
+path "secret/data/web/*" { capabilities = ["read"] }
+POLICY
+bao write auth/jwt-ronin/role/web role_type=jwt \
+    bound_audiences=openbao user_claim=nomad_job_id \
+    token_policies=web token_ttl=1h
+```
+
+A task with `Vault: {Role: "web"}` then gets a token with the policy `web`.
+The `vault` CLI accepts the same commands.

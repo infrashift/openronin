@@ -13,6 +13,7 @@ import (
 	"github.com/infrashift/openronin/client/allocrunner/interfaces"
 	"github.com/infrashift/openronin/helper/logging"
 	"github.com/infrashift/openronin/helper/users"
+	"github.com/infrashift/openronin/nomad/structs"
 )
 
 // identityHook sets the task runner's Nomad workload identity token
@@ -32,12 +33,29 @@ type identityHook struct {
 
 	// tokenPath is the path in which to read and write the token
 	tokenPath string
+
+	// signer gets the tokens of the named identities (ADR-0038).
+	signer *identitySigner
+
+	// tokenDir is the directory of the token files: the secrets directory
+	// of the task.
+	tokenDir string
+
+	// namedLock guards named and renewCancel.
+	namedLock sync.Mutex
+
+	// named holds the current token of each named identity.
+	named map[string]*structs.SignedWorkloadIdentity
+
+	// renewCancel stops the renewal of the named identities.
+	renewCancel context.CancelFunc
 }
 
 func newIdentityHook(tr *TaskRunner, logger *slog.Logger) *identityHook {
 	h := &identityHook{
 		tr:       tr,
 		taskName: tr.taskName,
+		signer:   newIdentitySigner(tr.rpcClient, tr.clientConfig, tr.allocID, tr.taskName),
 	}
 	h.logger = logging.Named(logger, h.Name())
 	return h
@@ -51,8 +69,24 @@ func (h *identityHook) Prestart(ctx context.Context, req *interfaces.TaskPrestar
 	h.lock.Lock()
 	defer h.lock.Unlock()
 	h.tokenPath = filepath.Join(req.TaskDir.SecretsDir, wiTokenFile)
+	h.tokenDir = filepath.Dir(h.tokenPath)
 
-	return h.setToken()
+	if err := h.setToken(); err != nil {
+		return err
+	}
+	return h.startNamed(ctx)
+}
+
+// Stop stops the renewal of the named identities when the task runner
+// stops.
+func (h *identityHook) Stop(context.Context, *interfaces.TaskStopRequest, *interfaces.TaskStopResponse) error {
+	h.stopNamed()
+	return nil
+}
+
+// Shutdown stops the renewal of the named identities when the client stops.
+func (h *identityHook) Shutdown() {
+	h.stopNamed()
 }
 
 func (h *identityHook) Update(_ context.Context, req *interfaces.TaskUpdateRequest, _ *interfaces.TaskUpdateResponse) error {

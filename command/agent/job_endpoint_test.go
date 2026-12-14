@@ -2436,7 +2436,6 @@ func TestJobs_ApiJobToStructsJob(t *testing.T) {
 			},
 		},
 		ConsulToken:       pointer.Of("abc123"),
-		VaultToken:        pointer.Of("def456"),
 		VaultNamespace:    pointer.Of("ghi789"),
 		Status:            pointer.Of("status"),
 		StatusDescription: pointer.Of("status_desc"),
@@ -2824,7 +2823,6 @@ func TestJobs_ApiJobToStructsJob(t *testing.T) {
 		},
 
 		ConsulToken: "abc123",
-		VaultToken:  "def456",
 	}
 
 	structsJob := ApiJobToStructJob(apiJob)
@@ -3639,4 +3637,19 @@ func TestConversion_apiRBDToStructs(t *testing.T) {
 	job.Canonicalize()
 	out := ApiJobToStructJob(job)
 	must.Eq(t, &structs.RBDVolume{Pool: "rbd", Image: "x", MakeFS: true}, out.TaskGroups[0].Volumes["data"].RBD)
+}
+
+// TestJobs_ApiWorkloadIdentityToStructs checks the conversion of an identity
+// block of a task (ADR-0038).
+func TestJobs_ApiWorkloadIdentityToStructs(t *testing.T) {
+	ci.Parallel(t)
+
+	must.Nil(t, apiWorkloadIdentityToStructs(nil))
+	in := &api.WorkloadIdentity{Name: "bao", Audience: []string{"openbao"}, Env: true, File: true, TTL: time.Hour}
+	out := apiWorkloadIdentityToStructs(in)
+	must.Eq(t, &structs.WorkloadIdentity{
+		Name: "bao", Audience: []string{"openbao"}, Env: true, File: true, TTL: time.Hour,
+	}, out)
+	in.Audience[0] = "changed"
+	must.Eq(t, "openbao", out.Audience[0])
 }

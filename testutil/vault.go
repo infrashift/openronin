@@ -78,7 +78,6 @@ func NewTestVaultFromPath(t testing.T, binary string) *TestVault {
 		Client:    client,
 		Config: &config.VaultConfig{
 			Enabled: &enable,
-			Token:   token,
 			Addr:    http,
 		},
 	}
@@ -154,7 +153,6 @@ func NewTestVaultDelayed(t testing.T) *TestVault {
 		Client:    client,
 		Config: &config.VaultConfig{
 			Enabled: &enable,
-			Token:   token,
 			Addr:    http,
 		},
 	}

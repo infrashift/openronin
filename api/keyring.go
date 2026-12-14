@@ -84,3 +84,31 @@ func (k *Keyring) Rotate(opts *KeyringRotateOptions, w *WriteOptions) (*RootKeyM
 type KeyringRotateOptions struct {
 	Algorithm EncryptionAlgorithm
 }
+
+// JSONWebKeySet is a set of public keys (RFC 7517). An agent serves the
+// public keys of its keyring as a key set at /.well-known/jwks.json.
+type JSONWebKeySet struct {
+	Keys []JSONWebKey `json:"keys"`
+}
+
+// JSONWebKey is one public key of a key set. An Ed25519 key has the key type
+// "OKP", the curve "Ed25519" and the public key in X (RFC 8037).
+type JSONWebKey struct {
+	KeyType   string `json:"kty"`
+	Curve     string `json:"crv,omitempty"`
+	X         string `json:"x,omitempty"`
+	KeyID     string `json:"kid"`
+	Algorithm string `json:"alg"`
+	Use       string `json:"use"`
+}
+
+// PublicKeys returns the public keys that check the signature of a workload
+// identity.
+func (k *Keyring) PublicKeys(q *QueryOptions) (*JSONWebKeySet, *QueryMeta, error) {
+	var resp JSONWebKeySet
+	qm, err := k.client.query("/.well-known/jwks.json", &resp, q)
+	if err != nil {
+		return nil, nil, err
+	}
+	return &resp, qm, nil
+}

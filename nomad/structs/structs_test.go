@@ -5704,8 +5704,9 @@ func TestVault_Validate(t *testing.T) {
 		ChangeMode: VaultChangeModeNoop,
 	}
 
-	if err := v.Validate(); err == nil || !strings.Contains(err.Error(), "Policy list") {
-		t.Fatalf("Expected policy list empty error")
+	// The job admission checks the policies of the token flow (ADR-0038).
+	if err := v.Validate(); err != nil {
+		t.Fatalf("Expected no error without policies: %v", err)
 	}
 
 	v.Policies = []string{"foo", "root"}

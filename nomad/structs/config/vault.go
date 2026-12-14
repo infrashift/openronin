@@ -6,7 +6,6 @@ package config
 import (
 	"time"
 
-	"github.com/infrashift/openronin/helper/pointer"
 	vault "github.com/openbao/openbao/api/v2"
 )
 
@@ -17,46 +16,15 @@ const (
 )
 
 // VaultConfig contains the configuration information necessary to
-// communicate with Vault in order to:
-//
-// - Renew Vault tokens/leases.
-//
-// - Pass a token for the Nomad Server to derive sub-tokens.
-//
-// - Create child tokens with policy subsets of the Server's token.
+// communicate with Vault. A task logs in to Vault with the JWT of its
+// workload identity, and the client renews the token (ADR-0039).
 type VaultConfig struct {
 	// Enabled enables or disables Vault support.
 	Enabled *bool
 
-	// Token is the Vault token given to Nomad such that it can
-	// derive child tokens. Nomad will renew this token at half its lease
-	// lifetime.
-	Token string
-
-	// TokenFile is the path of a file that holds the token. The agent reads
-	// it at start and at each reload, and sets Token (ADR-0021).
-	TokenFile string
-
-	// Role sets the role in which to create tokens from. The Token given to
-	// Nomad does not have to be created from this role but must have "update"
-	// capability on "auth/token/create/<create_from_role>". If this value is
-	// unset and the token is created from a role, the value is defaulted to the
-	// role the token is from.
-	Role string
-
 	// Namespace sets the Vault namespace used for all calls against the
 	// Vault API. If this is unset, then Nomad does not use Vault namespaces.
 	Namespace string `mapstructure:"namespace"`
-
-	// AllowUnauthenticated allows users to submit jobs requiring Vault tokens
-	// without providing a Vault token proving they have access to these
-	// policies.
-	AllowUnauthenticated *bool
-
-	// TaskTokenTTL is the TTL of the tokens created by Nomad Servers and used
-	// by the client.  There should be a minimum time value such that the client
-	// does not have to renew with Vault at a very high frequency
-	TaskTokenTTL string
 
 	// Addr is the address of the local Vault agent. This should be a complete
 	// URL such as "http://vault.example.com"
@@ -85,27 +53,31 @@ type VaultConfig struct {
 
 	// TLSServerName, if set, is used to set the SNI host when connecting via TLS.
 	TLSServerName string
+
+	// DefaultIdentity is the audience and the TTL of the identity
+	// "vault_default" that the servers give to each task with a vault
+	// block (ADR-0038). Without it, the audience is "openbao" and the TTL
+	// is 1 hour (ADR-0039).
+	DefaultIdentity *VaultIdentityConfig
+
+	// JWTAuthPath is the mount path of the jwt auth method in Vault. A
+	// client logs in at auth/<JWTAuthPath>/login. The default is
+	// "jwt-ronin".
+	JWTAuthPath string
 }
 
 // DefaultVaultConfig returns the canonical defaults for the Nomad
 // `vault` configuration.
 func DefaultVaultConfig() *VaultConfig {
 	return &VaultConfig{
-		Addr:                 "https://vault.service.consul:8200",
-		ConnectionRetryIntv:  DefaultVaultConnectRetryIntv,
-		AllowUnauthenticated: pointer.Of(true),
+		Addr:                "https://vault.service.consul:8200",
+		ConnectionRetryIntv: DefaultVaultConnectRetryIntv,
 	}
 }
 
 // IsEnabled returns whether the config enables Vault integration
 func (c *VaultConfig) IsEnabled() bool {
 	return c.Enabled != nil && *c.Enabled
-}
-
-// AllowsUnauthenticated returns whether the config allows unauthenticated
-// access to Vault
-func (c *VaultConfig) AllowsUnauthenticated() bool {
-	return c.AllowUnauthenticated != nil && *c.AllowUnauthenticated
 }
 
 // ApiConfig returns a Vault configuration for the OpenBao client module.
@@ -147,6 +119,7 @@ func (c *VaultConfig) Copy() *VaultConfig {
 
 	nc := new(VaultConfig)
 	*nc = *c
+	nc.DefaultIdentity = c.DefaultIdentity.Copy()
 	return nc
 }
 
@@ -168,25 +141,7 @@ func (c *VaultConfig) Equal(b *VaultConfig) bool {
 		return false
 	}
 
-	if c.Token != b.Token {
-		return false
-	}
-	if c.Role != b.Role {
-		return false
-	}
 	if c.Namespace != b.Namespace {
-		return false
-	}
-
-	if c.AllowUnauthenticated == nil || b.AllowUnauthenticated == nil {
-		if c.AllowUnauthenticated != b.AllowUnauthenticated {
-			return false
-		}
-	} else if *c.AllowUnauthenticated != *b.AllowUnauthenticated {
-		return false
-	}
-
-	if c.TaskTokenTTL != b.TaskTokenTTL {
 		return false
 	}
 	if c.Addr != b.Addr {
@@ -220,5 +175,5 @@ func (c *VaultConfig) Equal(b *VaultConfig) bool {
 		return false
 	}
 
-	return true
+	return vaultJWTEqual(c, b)
 }

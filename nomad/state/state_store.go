@@ -2078,20 +2078,27 @@ func (s *StateStore) JobSummaryByPrefix(ws memdb.WatchSet, namespace, id string)
 	return iter, nil
 }
 
-// UpsertPeriodicLaunch is used to register a launch or update it.
+// periodicLaunchTable is the name of the table of the periodic launches.
+const periodicLaunchTable = "periodic_launch"
+
+// UpsertPeriodicLaunch registers a launch or updates it.
 func (s *StateStore) UpsertPeriodicLaunch(index uint64, launch *structs.PeriodicLaunch) error {
 	txn := s.db.WriteTxn(index)
 	defer txn.Abort()
 
 	// Check if the job already exists
-	existing, err := txn.First("periodic_launch", "id", launch.Namespace, launch.ID)
+	existing, err := txn.First(periodicLaunchTable, "id", launch.Namespace, launch.ID)
 	if err != nil {
-		return fmt.Errorf("periodic launch lookup failed: %v", err)
+		return fmt.Errorf("periodic launch lookup failed: %w", err)
 	}
 
 	// Setup the indexes correctly
 	if existing != nil {
-		launch.CreateIndex = existing.(*structs.PeriodicLaunch).CreateIndex
+		prev, ok := existing.(*structs.PeriodicLaunch)
+		if !ok {
+			return fmt.Errorf("periodic launch has type %T", existing)
+		}
+		launch.CreateIndex = prev.CreateIndex
 		launch.ModifyIndex = index
 	} else {
 		launch.CreateIndex = index
@@ -2099,17 +2106,17 @@ func (s *StateStore) UpsertPeriodicLaunch(index uint64, launch *structs.Periodic
 	}
 
 	// Insert the job
-	if err := txn.Insert("periodic_launch", launch); err != nil {
-		return fmt.Errorf("launch insert failed: %v", err)
+	if err := txn.Insert(periodicLaunchTable, launch); err != nil {
+		return fmt.Errorf("launch insert failed: %w", err)
 	}
-	if err := txn.Insert("index", &IndexEntry{"periodic_launch", index}); err != nil {
-		return fmt.Errorf("index update failed: %v", err)
+	if err := txn.Insert("index", &IndexEntry{periodicLaunchTable, index}); err != nil {
+		return fmt.Errorf("index update failed: %w", err)
 	}
 
 	return txn.Commit()
 }
 
-// DeletePeriodicLaunch is used to delete the periodic launch
+// DeletePeriodicLaunch deletes the periodic launch
 func (s *StateStore) DeletePeriodicLaunch(index uint64, namespace, jobID string) error {
 	txn := s.db.WriteTxn(index)
 	defer txn.Abort()
@@ -2121,45 +2128,49 @@ func (s *StateStore) DeletePeriodicLaunch(index uint64, namespace, jobID string)
 	return err
 }
 
-// DeletePeriodicLaunchTxn is used to delete the periodic launch, like DeletePeriodicLaunch
-// but in a transaction.  Useful for when making multiple modifications atomically
+// DeletePeriodicLaunchTxn deletes the periodic launch, like
+// DeletePeriodicLaunch, in the given txn. Use it to make more changes in one
+// atomic step.
 func (s *StateStore) DeletePeriodicLaunchTxn(index uint64, namespace, jobID string, txn Txn) error {
 	// Lookup the launch
-	existing, err := txn.First("periodic_launch", "id", namespace, jobID)
+	existing, err := txn.First(periodicLaunchTable, "id", namespace, jobID)
 	if err != nil {
-		return fmt.Errorf("launch lookup failed: %v", err)
+		return fmt.Errorf("launch lookup failed: %w", err)
 	}
 	if existing == nil {
 		return fmt.Errorf("launch not found")
 	}
 
 	// Delete the launch
-	if err := txn.Delete("periodic_launch", existing); err != nil {
-		return fmt.Errorf("launch delete failed: %v", err)
+	if err := txn.Delete(periodicLaunchTable, existing); err != nil {
+		return fmt.Errorf("launch delete failed: %w", err)
 	}
-	if err := txn.Insert("index", &IndexEntry{"periodic_launch", index}); err != nil {
-		return fmt.Errorf("index update failed: %v", err)
+	if err := txn.Insert("index", &IndexEntry{periodicLaunchTable, index}); err != nil {
+		return fmt.Errorf("index update failed: %w", err)
 	}
 
 	return nil
 }
 
-// PeriodicLaunchByID is used to lookup a periodic launch by the periodic job
-// ID.
+// PeriodicLaunchByID finds a periodic launch by the periodic job ID.
 func (s *StateStore) PeriodicLaunchByID(ws memdb.WatchSet, namespace, id string) (*structs.PeriodicLaunch, error) {
 	txn := s.db.ReadTxn()
 
-	watchCh, existing, err := txn.FirstWatch("periodic_launch", "id", namespace, id)
+	watchCh, existing, err := txn.FirstWatch(periodicLaunchTable, "id", namespace, id)
 	if err != nil {
-		return nil, fmt.Errorf("periodic launch lookup failed: %v", err)
+		return nil, fmt.Errorf("periodic launch lookup failed: %w", err)
 	}
 
 	ws.Add(watchCh)
 
-	if existing != nil {
-		return existing.(*structs.PeriodicLaunch), nil
+	if existing == nil {
+		return nil, nil
 	}
-	return nil, nil
+	launch, ok := existing.(*structs.PeriodicLaunch)
+	if !ok {
+		return nil, fmt.Errorf("periodic launch has type %T", existing)
+	}
+	return launch, nil
 }
 
 // PeriodicLaunches returns an iterator over all the periodic launches
@@ -2167,7 +2178,7 @@ func (s *StateStore) PeriodicLaunches(ws memdb.WatchSet) (memdb.ResultIterator, 
 	txn := s.db.ReadTxn()
 
 	// Walk the entire table
-	iter, err := txn.Get("periodic_launch", "id")
+	iter, err := txn.Get(periodicLaunchTable, "id")
 	if err != nil {
 		return nil, err
 	}
@@ -3386,126 +3397,6 @@ func (s *StateStore) allocsByNamespaceImpl(ws memdb.WatchSet, txn *txn, namespac
 	ws.Add(iter.WatchCh())
 
 	return iter, nil
-}
-
-// UpsertVaultAccessor is used to register a set of Vault Accessors.
-func (s *StateStore) UpsertVaultAccessor(index uint64, accessors []*structs.VaultAccessor) error {
-	txn := s.db.WriteTxn(index)
-	defer txn.Abort()
-
-	for _, accessor := range accessors {
-		// Set the create index
-		accessor.CreateIndex = index
-
-		// Insert the accessor
-		if err := txn.Insert("vault_accessors", accessor); err != nil {
-			return fmt.Errorf("accessor insert failed: %v", err)
-		}
-	}
-
-	if err := txn.Insert("index", &IndexEntry{"vault_accessors", index}); err != nil {
-		return fmt.Errorf("index update failed: %v", err)
-	}
-
-	return txn.Commit()
-}
-
-// DeleteVaultAccessors is used to delete a set of Vault Accessors
-func (s *StateStore) DeleteVaultAccessors(index uint64, accessors []*structs.VaultAccessor) error {
-	txn := s.db.WriteTxn(index)
-	defer txn.Abort()
-
-	// Lookup the accessor
-	for _, accessor := range accessors {
-		// Delete the accessor
-		if err := txn.Delete("vault_accessors", accessor); err != nil {
-			return fmt.Errorf("accessor delete failed: %v", err)
-		}
-	}
-
-	if err := txn.Insert("index", &IndexEntry{"vault_accessors", index}); err != nil {
-		return fmt.Errorf("index update failed: %v", err)
-	}
-
-	return txn.Commit()
-}
-
-// VaultAccessor returns the given Vault accessor
-func (s *StateStore) VaultAccessor(ws memdb.WatchSet, accessor string) (*structs.VaultAccessor, error) {
-	txn := s.db.ReadTxn()
-
-	watchCh, existing, err := txn.FirstWatch("vault_accessors", "id", accessor)
-	if err != nil {
-		return nil, fmt.Errorf("accessor lookup failed: %v", err)
-	}
-
-	ws.Add(watchCh)
-
-	if existing != nil {
-		return existing.(*structs.VaultAccessor), nil
-	}
-
-	return nil, nil
-}
-
-// VaultAccessors returns an iterator of Vault accessors.
-func (s *StateStore) VaultAccessors(ws memdb.WatchSet) (memdb.ResultIterator, error) {
-	txn := s.db.ReadTxn()
-
-	iter, err := txn.Get("vault_accessors", "id")
-	if err != nil {
-		return nil, err
-	}
-
-	ws.Add(iter.WatchCh())
-
-	return iter, nil
-}
-
-// VaultAccessorsByAlloc returns all the Vault accessors by alloc id
-func (s *StateStore) VaultAccessorsByAlloc(ws memdb.WatchSet, allocID string) ([]*structs.VaultAccessor, error) {
-	txn := s.db.ReadTxn()
-
-	// Get an iterator over the accessors
-	iter, err := txn.Get("vault_accessors", "alloc_id", allocID)
-	if err != nil {
-		return nil, err
-	}
-
-	ws.Add(iter.WatchCh())
-
-	var out []*structs.VaultAccessor
-	for {
-		raw := iter.Next()
-		if raw == nil {
-			break
-		}
-		out = append(out, raw.(*structs.VaultAccessor))
-	}
-	return out, nil
-}
-
-// VaultAccessorsByNode returns all the Vault accessors by node id
-func (s *StateStore) VaultAccessorsByNode(ws memdb.WatchSet, nodeID string) ([]*structs.VaultAccessor, error) {
-	txn := s.db.ReadTxn()
-
-	// Get an iterator over the accessors
-	iter, err := txn.Get("vault_accessors", "node_id", nodeID)
-	if err != nil {
-		return nil, err
-	}
-
-	ws.Add(iter.WatchCh())
-
-	var out []*structs.VaultAccessor
-	for {
-		raw := iter.Next()
-		if raw == nil {
-			break
-		}
-		out = append(out, raw.(*structs.VaultAccessor))
-	}
-	return out, nil
 }
 
 func indexEntry(table string, index uint64) *IndexEntry {

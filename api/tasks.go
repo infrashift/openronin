@@ -571,7 +571,6 @@ func (g *TaskGroup) Canonicalize(job *Job) {
 	for _, s := range g.Services {
 		s.Canonicalize(nil, g, job)
 	}
-
 }
 
 // These needs to be in sync with DefaultServiceJobRestartPolicy in
@@ -711,6 +710,7 @@ type Task struct {
 	Kind            string
 	ScalingPolicies []*ScalingPolicy
 	Identity        *WorkloadIdentity
+	Identities      []*WorkloadIdentity `json:",omitempty"`
 }
 
 func (t *Task) Canonicalize(tg *TaskGroup, job *Job) {
@@ -901,7 +901,10 @@ func (tmpl *Template) Canonicalize() {
 }
 
 type Vault struct {
-	Policies     []string
+	Policies []string
+	// Role is the role of the jwt auth method for the JWT login of the
+	// task. When it is empty, Vault uses the default role.
+	Role         *string `json:",omitempty"`
 	Namespace    *string `mapstructure:"namespace"`
 	Env          *bool
 	DisableFile  *bool   `mapstructure:"disable_file"`
@@ -1064,6 +1067,18 @@ type TaskEvent struct {
 // WorkloadIdentity is the jobspec block which determines if and how a workload
 // identity is exposed to tasks.
 type WorkloadIdentity struct {
+	// Name is the name of a named identity. The default identity of a task
+	// has no name.
+	Name string `json:",omitempty"`
+
+	// Audience is the list of values of the "aud" claim of a named
+	// identity.
+	Audience []string `json:",omitempty"`
+
 	Env  bool
 	File bool
+
+	// TTL is the time from the signature of a named identity token to its
+	// expiry.
+	TTL time.Duration `json:",omitempty"`
 }

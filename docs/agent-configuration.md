@@ -84,15 +84,14 @@ For a number or a boolean, give the type: `@tag(port,type=int)`.
 Put each token in a file that only the agent can read, and give the path:
 
 ```cue
-Vault: TokenFile:         "/etc/ronin.d/vault-token"
 Consul: TokenFile:        "/etc/ronin.d/consul-token"
 ACL: ReplicationTokenFile: "/etc/ronin.d/replication-token"
 ```
 
 The agent reads each file at start and at each reload. It removes the white
 space at the start and at the end of the token. A file can also set the
-token itself, for example `Vault: Token: "..."`, but not both the token and
-its file. `-validate` and `/v1/agent/self` show `<redacted>` in place of a
+token itself, for example `Consul: Token: "..."`, but not both the token and
+its file. The agent has no Vault token (ADR-0039). `-validate` and `/v1/agent/self` show `<redacted>` in place of a
 token.
 
 ## Ceph RBD volumes
@@ -122,6 +121,50 @@ Client: Ceph: {
 The agent checks the files at start and at each reload. When the `rbd` tool
 runs and the kernel has the `rbd` module, the node gets the attribute
 `ceph.rbd.version`. A reload can add, change or remove the `Ceph` block.
+
+## Vault and OpenBao login with a workload identity
+
+A task logs in to Vault or OpenBao with the JWT of a workload identity
+(ADR-0038). The servers have no Vault token (ADR-0039).
+
+```cue
+import "time"
+
+Vault: {
+	Enabled: true
+	Addr:    "https://bao.example.com:8200"
+	// Optional. The defaults are the audience "openbao" and 1 hour.
+	DefaultIdentity: {
+		Audience: ["openbao"]
+		TTL:      30 * time.Minute
+	}
+	// The default:
+	// JWTAuthPath: "jwt-ronin"
+}
+```
+
+- Set `Enabled` on the servers. The servers give each task with a `Vault`
+  block the named identity `vault_default`, with the audience and the TTL of
+  `DefaultIdentity`.
+- Set `Enabled`, `Addr` and `JWTAuthPath` on the clients. A client logs in at
+  `auth/<JWTAuthPath>/login` with the role of the `Vault` block of the task.
+- The agent refuses the settings of the token flow of Nomad 1.6.1: `Token`,
+  `TokenFile`, `Role`, `TaskTokenTTL` and `AllowUnauthenticated`.
+
+Configure the `jwt` auth method in Vault or OpenBao:
+
+```
+bao auth enable -path=jwt-ronin jwt
+bao write auth/jwt-ronin/config \
+    jwks_url=https://ronin.example.com:4646/.well-known/jwks.json \
+    jwt_supported_algs=EdDSA
+bao write auth/jwt-ronin/role/web role_type=jwt \
+    bound_audiences=openbao user_claim=nomad_job_id \
+    bound_claims=nomad_namespace=default token_policies=web token_ttl=1h
+```
+
+Vault and OpenBao must reach the key set URL of an agent. See
+`docs/workload-identity.md`.
 
 ## Environment
 

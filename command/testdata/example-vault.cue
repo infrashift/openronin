@@ -9,7 +9,7 @@ Job: {
 			Driver: "docker"
 			Config: image: "alpine:latest"
 			Vault: {
-				Policies:    ["my-policy"]
+				Role:        "my-role"
 				Env:         true
 				DisableFile: false
 				ChangeMode:  "restart"

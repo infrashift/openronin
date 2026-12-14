@@ -13,7 +13,6 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/hashicorp/go-set"
 	"github.com/infrashift/openronin/acl"
 	"golang.org/x/crypto/blake2b"
 )
@@ -331,34 +330,6 @@ func CopySliceNodeScoreMeta(s []*NodeScoreMeta) []*NodeScoreMeta {
 		c[i] = v.Copy()
 	}
 	return c
-}
-
-// VaultPoliciesSet takes the structure returned by VaultPolicies and returns
-// the set of required policies
-func VaultPoliciesSet(policies map[string]map[string]*Vault) []string {
-	s := set.New[string](10)
-	for _, tgp := range policies {
-		for _, tp := range tgp {
-			if tp != nil {
-				s.InsertAll(tp.Policies)
-			}
-		}
-	}
-	return s.List()
-}
-
-// VaultNamespaceSet takes the structure returned by VaultPolicies and
-// returns a set of required namespaces
-func VaultNamespaceSet(policies map[string]map[string]*Vault) []string {
-	s := set.New[string](10)
-	for _, tgp := range policies {
-		for _, tp := range tgp {
-			if tp != nil && tp.Namespace != "" {
-				s.Insert(tp.Namespace)
-			}
-		}
-	}
-	return s.List()
 }
 
 // DenormalizeAllocationJobs is used to attach a job to all allocations that are

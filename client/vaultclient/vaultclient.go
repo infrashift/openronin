@@ -15,15 +15,9 @@ import (
 	metrics "github.com/hashicorp/go-metrics"
 	"github.com/infrashift/openronin/helper/logging"
 	"github.com/infrashift/openronin/helper/useragent"
-	"github.com/infrashift/openronin/nomad/structs"
 	"github.com/infrashift/openronin/nomad/structs/config"
 	vaultapi "github.com/openbao/openbao/api/v2"
 )
-
-// TokenDeriverFunc takes in an allocation and a set of tasks and derives a
-// wrapped token for all the tasks, from the nomad server. All the derived
-// wrapped tokens will be unwrapped using the vault API client.
-type TokenDeriverFunc func(*structs.Allocation, []string, *vaultapi.Client) (map[string]string, error)
 
 // VaultClient is the interface which nomad client uses to interact with vault and
 // periodically renews the tokens and secrets.
@@ -33,11 +27,6 @@ type VaultClient interface {
 
 	// Stop terminates the renewal loop for tokens and secrets
 	Stop()
-
-	// DeriveToken contacts the nomad server and fetches wrapped tokens for
-	// a set of tasks. The wrapped tokens will be unwrapped using vault and
-	// returned.
-	DeriveToken(*structs.Allocation, []string) (map[string]string, error)
 
 	// GetConsulACL fetches the Consul ACL token required for the task
 	GetConsulACL(string, string) (*vaultapi.Secret, error)
@@ -49,17 +38,15 @@ type VaultClient interface {
 	// StopRenewToken removes the token from the min-heap, stopping its
 	// renewal.
 	StopRenewToken(string) error
+
+	// LoginWithJWT logs in to the jwt auth method with the JWT of a
+	// workload identity and returns the Vault token (ADR-0038).
+	LoginWithJWT(namespace, role, jwt string) (string, error)
 }
 
 // Implementation of VaultClient interface to interact with vault and perform
 // token and lease renewals periodically.
 type vaultClient struct {
-	// tokenDeriver is a function pointer passed in by the client to derive
-	// tokens by making RPC calls to the nomad server. The wrapped tokens
-	// returned by the nomad server will be unwrapped by this function
-	// using the vault API client.
-	tokenDeriver TokenDeriverFunc
-
 	// running indicates if the renewal loop is active or not
 	running bool
 
@@ -120,7 +107,7 @@ type vaultClientHeap struct {
 type vaultDataHeapImp []*vaultClientHeapEntry
 
 // NewVaultClient returns a new vault client from the given config.
-func NewVaultClient(vaultConfig *config.VaultConfig, logger *slog.Logger, tokenDeriver TokenDeriverFunc) (*vaultClient, error) {
+func NewVaultClient(vaultConfig *config.VaultConfig, logger *slog.Logger) (*vaultClient, error) {
 	if vaultConfig == nil {
 		return nil, fmt.Errorf("nil vault config")
 	}
@@ -131,10 +118,9 @@ func NewVaultClient(vaultConfig *config.VaultConfig, logger *slog.Logger, tokenD
 		config: vaultConfig,
 		stopCh: make(chan struct{}),
 		// Update channel should be a buffered channel
-		updateCh:     make(chan struct{}, 1),
-		heap:         newVaultClientHeap(),
-		logger:       logger,
-		tokenDeriver: tokenDeriver,
+		updateCh: make(chan struct{}, 1),
+		heap:     newVaultClientHeap(),
+		logger:   logger,
 	}
 
 	if !vaultConfig.IsEnabled() {
@@ -228,33 +214,6 @@ func (c *vaultClient) Stop() {
 func (c *vaultClient) unlockAndUnset() {
 	c.client.SetToken("")
 	c.lock.Unlock()
-}
-
-// DeriveToken takes in an allocation and a set of tasks and for each of the
-// task, it derives a vault token from nomad server and unwraps it using vault.
-// The return value is a map containing all the unwrapped tokens indexed by the
-// task name.
-func (c *vaultClient) DeriveToken(alloc *structs.Allocation, taskNames []string) (map[string]string, error) {
-	if !c.config.IsEnabled() {
-		return nil, fmt.Errorf("vault client not enabled")
-	}
-	if !c.isRunning() {
-		return nil, fmt.Errorf("vault client is not running")
-	}
-
-	c.lock.Lock()
-	defer c.unlockAndUnset()
-
-	// Use the token supplied to interact with vault
-	c.client.SetToken("")
-
-	tokens, err := c.tokenDeriver(alloc, taskNames, c.client)
-	if err != nil {
-		c.logger.Error("error deriving token", "error", err, "alloc_id", alloc.ID, "task_names", taskNames)
-		return nil, err
-	}
-
-	return tokens, nil
 }
 
 // GetConsulACL creates a vault API client and reads from vault a consul ACL

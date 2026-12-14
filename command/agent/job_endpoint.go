@@ -864,7 +864,6 @@ func ApiJobToStructJob(job *api.Job) *structs.Job {
 		Payload:        job.Payload,
 		Meta:           job.Meta,
 		ConsulToken:    *job.ConsulToken,
-		VaultToken:     *job.VaultToken,
 		VaultNamespace: *job.VaultNamespace,
 		Constraints:    ApiConstraintsToStructs(job.Constraints),
 		Affinities:     ApiAffinitiesToStructs(job.Affinities),
@@ -1067,10 +1066,11 @@ func ApiTaskToStructsTask(job *structs.Job, group *structs.TaskGroup,
 	structsTask.Constraints = ApiConstraintsToStructs(apiTask.Constraints)
 	structsTask.Affinities = ApiAffinitiesToStructs(apiTask.Affinities)
 
-	if apiTask.Identity != nil {
-		structsTask.Identity = &structs.WorkloadIdentity{
-			Env:  apiTask.Identity.Env,
-			File: apiTask.Identity.File,
+	structsTask.Identity = apiWorkloadIdentityToStructs(apiTask.Identity)
+	if len(apiTask.Identities) > 0 {
+		structsTask.Identities = make([]*structs.WorkloadIdentity, 0, len(apiTask.Identities))
+		for _, wi := range apiTask.Identities {
+			structsTask.Identities = append(structsTask.Identities, apiWorkloadIdentityToStructs(wi))
 		}
 	}
 
@@ -1135,6 +1135,9 @@ func ApiTaskToStructsTask(job *structs.Job, group *structs.TaskGroup,
 			DisableFile:  *apiTask.Vault.DisableFile,
 			ChangeMode:   *apiTask.Vault.ChangeMode,
 			ChangeSignal: *apiTask.Vault.ChangeSignal,
+		}
+		if apiTask.Vault.Role != nil {
+			structsTask.Vault.Role = *apiTask.Vault.Role
 		}
 	}
 
@@ -1757,5 +1760,21 @@ func apiRBDToStructs(r *api.RBDVolume) *structs.RBDVolume {
 		Mode:   r.Mode,
 		FSType: r.FSType,
 		MakeFS: r.MakeFS,
+	}
+}
+
+// apiWorkloadIdentityToStructs converts an identity block of a task. The
+// server checks that only a named identity has a name, an audience and a TTL
+// (ADR-0038).
+func apiWorkloadIdentityToStructs(wi *api.WorkloadIdentity) *structs.WorkloadIdentity {
+	if wi == nil {
+		return nil
+	}
+	return &structs.WorkloadIdentity{
+		Name:     wi.Name,
+		Audience: slices.Clone(wi.Audience),
+		Env:      wi.Env,
+		File:     wi.File,
+		TTL:      wi.TTL,
 	}
 }
