@@ -1,0 +1,231 @@
+// SPDX-License-Identifier: MPL-2.0
+
+package rbd
+
+import (
+	"context"
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/shoenig/test/must"
+
+	"github.com/infrashift/openronin/ci"
+	"github.com/infrashift/openronin/nomad/structs/config"
+)
+
+// fakeHost is a host with a fake rbd, blkid, mkfs and mount table.
+type fakeHost struct {
+	mapped  map[string]string // image ID to device
+	fsType  map[string]string // device to file system type
+	mounts  map[string]string // target to device
+	calls   []string
+	mapCode int
+}
+
+func newFakeHost() *fakeHost {
+	return &fakeHost{mapped: map[string]string{}, fsType: map[string]string{}, mounts: map[string]string{}}
+}
+
+func (f *fakeHost) Find(name string) (string, error) { return "/usr/sbin/" + name, nil }
+
+func (f *fakeHost) Run(_ context.Context, path string, args ...string) (Result, error) {
+	call := filepath.Base(path) + " " + strings.Join(args, " ")
+	f.calls = append(f.calls, call)
+	switch {
+	case strings.HasPrefix(call, "rbd device list"):
+		entries := make([]string, 0, len(f.mapped))
+		for id, dev := range f.mapped {
+			pool, image, _ := strings.Cut(id, "/")
+			entries = append(entries, fmt.Sprintf(`{"pool":%q,"namespace":"","name":%q,"snap":"-","device":%q}`, pool, image, dev))
+		}
+		return Result{Out: "[" + strings.Join(entries, ",") + "]"}, nil
+	case strings.HasPrefix(call, "rbd device map"):
+		if f.mapCode != 0 {
+			return Result{Out: "rbd: map failed: (16) Device or resource busy", Code: f.mapCode}, nil
+		}
+		dev := fmt.Sprintf("/dev/rbd%d", len(f.mapped))
+		f.mapped[args[len(args)-1]] = dev
+		return Result{Out: dev + "\n"}, nil
+	case strings.HasPrefix(call, "rbd device unmap"):
+		for id, dev := range f.mapped {
+			if dev == args[2] {
+				delete(f.mapped, id)
+			}
+		}
+		return Result{}, nil
+	case strings.HasPrefix(call, "blkid"):
+		if t := f.fsType[args[len(args)-1]]; t != "" {
+			return Result{Out: t + "\n"}, nil
+		}
+		return Result{Code: blkidNoMatch}, nil
+	case strings.HasPrefix(call, "mkfs."):
+		f.fsType[args[0]] = strings.TrimPrefix(filepath.Base(path), "mkfs.")
+		return Result{}, nil
+	}
+	return Result{}, fmt.Errorf("unknown command %q", call)
+}
+
+func (f *fakeHost) Mount(device, target, _ string, _ bool) error {
+	f.mounts[target] = device
+	return nil
+}
+
+func (f *fakeHost) Unmount(target string) error {
+	delete(f.mounts, target)
+	return nil
+}
+
+func (f *fakeHost) Mounted(target string) (bool, error) {
+	_, ok := f.mounts[target]
+	return ok, nil
+}
+
+func (f *fakeHost) DeviceMounted(device string) (bool, error) {
+	for _, d := range f.mounts {
+		if d == device {
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
+func (f *fakeHost) Lock(_ string) (io.Closer, error) { return io.NopCloser(nil), nil }
+
+func testManager(t *testing.T, host *fakeHost) *Manager {
+	return &Manager{
+		conf:    (&config.CephConfig{User: "openronin", KeyringFile: "/etc/ceph/k"}).WithDefaults(),
+		lockDir: t.TempDir(),
+		cmds:    host,
+		mnt:     host,
+	}
+}
+
+func TestManager_PrepareRelease(t *testing.T) {
+	ci.Parallel(t)
+	host := newFakeHost()
+	m := testManager(t, host)
+	v := &Volume{Name: "data", ID: "rbd/pg-data", Target: filepath.Join(t.TempDir(), "data"), FSType: "ext4", MakeFS: true}
+
+	dev, err := m.Prepare(context.Background(), v)
+	must.NoError(t, err)
+	must.Eq(t, "/dev/rbd0", dev)
+	must.Eq(t, "ext4", host.fsType[dev])
+	must.Eq(t, dev, host.mounts[v.Target])
+	must.SliceContains(t, host.calls,
+		"rbd device map --exclusive --id openronin --keyring /etc/ceph/k -c /etc/ceph/ceph.conf rbd/pg-data")
+
+	// A second prepare, for example after an agent restart, does not map or
+	// format the image again.
+	host.calls = nil
+	_, err = m.Prepare(context.Background(), v)
+	must.NoError(t, err)
+	for _, c := range host.calls {
+		must.False(t, strings.HasPrefix(c, "rbd device map") || strings.HasPrefix(c, "mkfs"), must.Sprint(c))
+	}
+
+	must.NoError(t, m.Release(context.Background(), v))
+	must.MapEmpty(t, host.mounts)
+	must.MapEmpty(t, host.mapped)
+	_, statErr := os.Stat(v.Target)
+	must.True(t, os.IsNotExist(statErr))
+
+	// A second release does nothing.
+	must.NoError(t, m.Release(context.Background(), v))
+}
+
+func TestManager_Readers(t *testing.T) {
+	ci.Parallel(t)
+	host := newFakeHost()
+	m := testManager(t, host)
+	host.fsType["/dev/rbd0"] = "xfs"
+	dir := t.TempDir()
+	a := &Volume{Name: "logs", ID: "rbd/logs", Target: filepath.Join(dir, "a"), ReadOnly: true, FSType: "xfs"}
+	b := &Volume{Name: "logs", ID: "rbd/logs", Target: filepath.Join(dir, "b"), ReadOnly: true, FSType: "xfs"}
+
+	_, err := m.Prepare(context.Background(), a)
+	must.NoError(t, err)
+	must.SliceContains(t, host.calls,
+		"rbd device map --read-only --id openronin --keyring /etc/ceph/k -c /etc/ceph/ceph.conf rbd/logs")
+	_, err = m.Prepare(context.Background(), b)
+	must.NoError(t, err)
+	must.MapLen(t, 1, host.mapped)
+
+	// The release of a keeps the mapping, because b uses it.
+	must.NoError(t, m.Release(context.Background(), a))
+	must.MapLen(t, 1, host.mapped)
+	must.NoError(t, m.Release(context.Background(), b))
+	must.MapEmpty(t, host.mapped)
+}
+
+func TestManager_PrepareErrors(t *testing.T) {
+	ci.Parallel(t)
+
+	// An image without a file system needs make_fs.
+	host := newFakeHost()
+	m := testManager(t, host)
+	v := &Volume{Name: "data", ID: "rbd/empty", Target: filepath.Join(t.TempDir(), "data"), FSType: "ext4"}
+	_, err := m.Prepare(context.Background(), v)
+	must.ErrorContains(t, err, "image rbd/empty has no file system")
+
+	// A failed map gives the output of rbd.
+	host = newFakeHost()
+	host.mapCode = 16
+	m = testManager(t, host)
+	_, err = m.Prepare(context.Background(), v)
+	must.ErrorContains(t, err, "exit code 16: rbd: map failed")
+
+	// Block mode only maps the image.
+	host = newFakeHost()
+	m = testManager(t, host)
+	dev, err := m.Prepare(context.Background(), &Volume{Name: "disk", ID: "rbd/vm", Block: true})
+	must.NoError(t, err)
+	must.Eq(t, "/dev/rbd0", dev)
+	must.MapEmpty(t, host.mounts)
+}
+
+func TestFindDevice(t *testing.T) {
+	ci.Parallel(t)
+	out := `[{"id":"0","pool":"rbd","namespace":"","name":"pg","snap":"-","device":"/dev/rbd0"},
+{"id":"1","pool":"rbd","namespace":"","name":"pg","snap":"s1","device":"/dev/rbd1"},
+{"id":"2","pool":"rbd","namespace":"ns","name":"vm","snap":"-","device":"/dev/rbd2"}]`
+	dev, err := findDevice(out, "rbd/pg")
+	must.NoError(t, err)
+	must.Eq(t, "/dev/rbd0", dev)
+	dev, err = findDevice(out, "rbd/vm")
+	must.NoError(t, err)
+	must.Eq(t, "", dev)
+	dev, err = findDevice("", "rbd/pg")
+	must.NoError(t, err)
+	must.Eq(t, "", dev)
+	_, err = findDevice("not json", "rbd/pg")
+	must.Error(t, err)
+	_, err = findDevice("[]", "nopool")
+	must.Error(t, err)
+}
+
+func TestRunCommand(t *testing.T) {
+	ci.Parallel(t)
+	res, err := runCommand(context.Background(), "/bin/sh", "-c", "echo out; echo err >&2; exit 3")
+	must.NoError(t, err)
+	must.Eq(t, 3, res.Code)
+	must.StrContains(t, res.Out, "out")
+	must.StrContains(t, res.Out, "err")
+
+	_, err = runCommand(context.Background(), "/does/not/exist")
+	must.Error(t, err)
+
+	_, err = findTool("does-not-exist-tool")
+	must.Error(t, err)
+	path, err := findTool("sh")
+	must.NoError(t, err)
+	must.StrHasSuffix(t, "/sh", path)
+}
+
+func TestMountPath(t *testing.T) {
+	ci.Parallel(t)
+	must.Eq(t, "/data/client/rbd/a1/data", MountPath("/data/client", "a1", "data"))
+}

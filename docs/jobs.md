@@ -88,8 +88,23 @@ another allocation that uses the image. Readers can share an image. When the old
 allocation stops, the scheduler can place the new one, and its client waits
 until the old client releases the image.
 
-The client support for RBD volumes is not complete. Until it is, a client
-fails each task of a group that has an `rbd` volume.
+Before the tasks start, the client does these steps for each volume:
+
+1. It waits until no other allocation has a claim that conflicts.
+2. It maps the image. A writer gets an exclusive lock on the image.
+3. It makes a file system if `MakeFS` is true and the image has none.
+4. It mounts the file system at `<state_dir>/rbd/<alloc ID>/<volume>`.
+
+Each task mounts this path at the `Destination` of its `VolumeMounts`.
+After the tasks stop, the client unmounts and unmaps the image. Then it
+releases the claim. If the client cannot unmap the image, it keeps the
+claim, and no other allocation can use the image.
+
+Two readers on one client share one mapping of the image. The client unmaps
+the image when the last reader stops.
+
+The client does not support block mode yet. It fails each task of a group
+that has an `rbd` volume in block mode.
 
 ## Tags
 

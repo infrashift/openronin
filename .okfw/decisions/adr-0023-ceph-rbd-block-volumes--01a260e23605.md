@@ -91,3 +91,15 @@ Phase 5c, step 4c (scheduler and plan check):
 - The plan applier checks the claims again in `evaluateNodePlan`, because two schedulers can plan with old snapshots.
 - An in-place update does not conflict with its own claim: `inplaceUpdate` puts the allocation in the stops of the plan during the check.
 - Open item: a row of an allocation that the server deleted in a garbage collection does not stop a new allocation. But the new client waits for the release of the row. An operator command to delete such a row does not exist yet.
+
+Phase 5c, step 5 (client hook, file system mode):
+
+- The package `client/rbd` runs `rbd device map`, `device list`, `device unmap`, `blkid` and `mkfs.<type>`. Each command has an empty environment, a timeout of 2 minutes, and at most 64 KiB of output. The agent finds `blkid` and `mkfs` in fixed system directories, not in `PATH`.
+- A writer maps with `--exclusive`. A reader maps with `--read-only`.
+- Each step is safe to do again after an agent restart. The manager finds a mapped image in `rbd device list` and a mount in the mount table.
+- Two readers on one host share one mapping. A file lock for each image keeps a prepare and a release apart. A release does not unmap a device that a path of the host still mounts.
+- The alloc runner hook `rbd` runs after the hook of the previous allocation. It waits with `Node.GetRBDClaims` until no other claim conflicts. An update that stops the allocation, a shutdown or a destroy stops the wait.
+- After the tasks stop, the hook unmounts and unmaps each volume. It releases only the claims of the volumes that it unmapped.
+- The mount path is `<state_dir>/rbd/<alloc ID>/<volume>`, outside the allocation directory. So the garbage collection of the allocation directory cannot delete the data of a volume that is still mounted.
+- The task volume hook gives this path to the task driver.
+- Block mode fails at the start of the allocation until a later step adds the device to `qemu`.

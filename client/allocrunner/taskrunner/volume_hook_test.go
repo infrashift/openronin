@@ -10,6 +10,7 @@ import (
 	"github.com/infrashift/openronin/client/taskenv"
 	"github.com/infrashift/openronin/nomad/mock"
 	"github.com/infrashift/openronin/nomad/structs"
+	"github.com/infrashift/openronin/plugins/drivers"
 	"github.com/shoenig/test/must"
 	"github.com/stretchr/testify/require"
 )
@@ -151,6 +152,33 @@ func TestVolumeHook_CheckVolumeTypes(t *testing.T) {
 		"h":    {Type: structs.VolumeTypeHost, Source: "h"},
 		"data": {Type: structs.VolumeTypeRBD, RBD: &structs.RBDVolume{Pool: "rbd", Image: "x"}},
 	}
-	err := checkVolumeTypes(partitionVolumesByType(withRBD))
-	must.ErrorContains(t, err, `volume "data" has type "rbd"`)
+	must.NoError(t, checkVolumeTypes(partitionVolumesByType(withRBD)))
+
+	withCSI := map[string]*structs.VolumeRequest{"c": {Type: "csi", Source: "c"}}
+	err := checkVolumeTypes(partitionVolumesByType(withCSI))
+	must.ErrorContains(t, err, `volume "c" has type "csi"`)
+}
+
+func TestVolumeHook_RBDVolumeMounts(t *testing.T) {
+	ci.Parallel(t)
+
+	volumes := map[string]*structs.VolumeRequest{
+		"data": {Type: structs.VolumeTypeRBD, RBD: &structs.RBDVolume{Pool: "rbd", Image: "x", Mode: structs.RBDModeFilesystem}},
+		"logs": {Type: structs.VolumeTypeRBD, ReadOnly: true, RBD: &structs.RBDVolume{Pool: "rbd", Image: "y"}},
+	}
+	taskMounts := []*structs.VolumeMount{
+		{Volume: "data", Destination: "/srv/data"},
+		{Volume: "logs", Destination: "/srv/logs"},
+		{Volume: "host-only", Destination: "/srv/h"},
+	}
+	mounts, err := rbdVolumeMounts(taskMounts, volumes, "/var/lib/openronin/client", "a1")
+	must.NoError(t, err)
+	must.Eq(t, []*drivers.MountConfig{
+		{HostPath: "/var/lib/openronin/client/rbd/a1/data", TaskPath: "/srv/data"},
+		{HostPath: "/var/lib/openronin/client/rbd/a1/logs", TaskPath: "/srv/logs", Readonly: true},
+	}, mounts)
+
+	volumes["data"].RBD.Mode = structs.RBDModeBlock
+	_, err = rbdVolumeMounts(taskMounts, volumes, "/s", "a1")
+	must.ErrorContains(t, err, `rbd volume "data" is not in filesystem mode`)
 }
