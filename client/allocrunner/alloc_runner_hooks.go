@@ -11,6 +11,7 @@ import (
 
 	"github.com/infrashift/openronin/client/allocrunner/interfaces"
 	clientconfig "github.com/infrashift/openronin/client/config"
+	"github.com/infrashift/openronin/client/rbd"
 	"github.com/infrashift/openronin/client/taskenv"
 	"github.com/infrashift/openronin/helper/logging"
 	"github.com/infrashift/openronin/nomad/structs"
@@ -123,6 +124,7 @@ func (ar *allocRunner) initRunnerHooks(config *clientconfig.Config) error {
 		newCgroupHook(ar.Alloc(), ar.cpusetManager),
 		newUpstreamAllocsHook(hookLogger, ar.prevAllocWatcher),
 		newDiskMigrationHook(hookLogger, ar.prevAllocMigrator, ar.allocDir),
+		newRBDHook(hookLogger, alloc, ar.rpcClient, newRBDManager(config), config),
 		newAllocHealthWatcherHook(hookLogger, alloc, newEnvBuilder, hs, ar.Listener(), ar.consulClient),
 		newNetworkHook(hookLogger, ns, alloc, nm, nc, ar, builtTaskEnv),
 		newGroupServiceHook(groupServiceHookConfig{
@@ -372,4 +374,14 @@ func (ar *allocRunner) taskRestartHooks() {
 				"name", name, "end", end, "duration", end.Sub(start))
 		}
 	}
+}
+
+// newRBDManager returns the RBD manager of the client, or nil when the
+// client has no Ceph configuration. A nil *rbd.Manager in the interface is
+// not nil, so the function returns the interface.
+func newRBDManager(conf *clientconfig.Config) rbdManager {
+	if conf.Ceph == nil {
+		return nil
+	}
+	return rbd.NewManager(conf.Ceph, conf.StateDir)
 }

@@ -40,6 +40,30 @@ change it.
 
 ### Added
 
+- A `Client.Ceph` block (`User`, `KeyringFile`, `ConfigFile`, `RBDPath`)
+  lets a client prepare RBD volumes. The agent checks the files at start and
+  at each reload. The keyring file must not be readable by other users. A
+  node that can run the `rbd` tool, with the kernel module loaded, gets the
+  attribute `ceph.rbd.version` (ADR-0023).
+- A job can declare a Ceph RBD volume: `Type: "rbd"` with an `RBD` block
+  (`Pool`, `Image`, `Mode`, `FSType`, `MakeFS`). The server checks the
+  request (ADR-0023).
+- A client prepares the `rbd` volumes of an allocation before its tasks
+  start. It waits for the release of other claims, maps the image, makes a
+  file system if `MakeFS` is true, and mounts it for the tasks. After the
+  tasks stop, it unmounts and unmaps the image and releases its claim
+  (ADR-0023). A `qemu` task gets a volume in block mode as a raw drive.
+- When the servers mark an allocation lost, its RBD claims become lost
+  claims. Before the client of the new allocation maps the image, it
+  breaks the old locks on the image. Then Ceph blocklists the old client
+  (ADR-0023).
+- The servers keep a claim for each allocation on each RBD image (ADR-0023).
+  The scheduler places a group with an `rbd` volume only on a node with the
+  attribute `ceph.rbd.version`. It does not place the group while another
+  allocation that runs writes the image.
+- A client agent applies the `Client.HostVolumes` of its files again on a
+  reload (`SIGHUP`), and sends the new host volumes to the servers
+  (ADR-0023). The allocations that run keep their mounts.
 - The `smoke` task (`zmake smoke`) runs the local smoke suite (ADR-0037). It
   tests a dev agent with the CLI, and OIDC and JWT logins with an Ory Hydra
   container. It needs podman.

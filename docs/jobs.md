@@ -53,6 +53,72 @@ of the task environment, for example `${RONIN_ALLOC_ID}`,
 text. A number or a bool field accepts a string, so `"${RONIN_META_port}"`
 can set a number. `Config` has no HCL functions; compute such values in CUE.
 
+## Ceph RBD volumes
+
+A task group can use a Ceph RBD image as a volume. Give the type `rbd` and
+an `RBD` block:
+
+```cue
+Volumes: data: {
+	Type:     "rbd"
+	PerAlloc: true
+	RBD: {
+		Pool:   "rbd"
+		Image:  "pg-data"
+		FSType: "xfs"
+		MakeFS: true
+	}
+}
+```
+
+- `Mode` is `filesystem` (the default) or `block`. Only a `qemu` task can
+  mount a volume in block mode.
+- `FSType` is `ext4` (the default) or `xfs`. In block mode, leave it out.
+- `MakeFS: true` makes a file system on an empty image.
+- A pool name or an image name has only letters, digits, `.`, `_` and `-`.
+- An image has one writer. A volume that is not `ReadOnly` cannot be in a
+  `system` or `sysbatch` job, and cannot have canaries. When the group
+  count is more than 1, set `PerAlloc`. Then each allocation gets its own
+  image, for example `pg-data[0]` and `pg-data[1]`.
+
+The scheduler places a group with an `rbd` volume only on a node with the
+attribute `ceph.rbd.version` (see `Client.Ceph` in the agent configuration).
+While an allocation runs and writes an image, the scheduler does not place
+another allocation that uses the image. Readers can share an image. When the old
+allocation stops, the scheduler can place the new one, and its client waits
+until the old client releases the image.
+
+Before the tasks start, the client does these steps for each volume:
+
+1. It waits until no other allocation has a claim that conflicts.
+2. It maps the image. A writer gets an exclusive lock on the image.
+3. It makes a file system if `MakeFS` is true and the image has none.
+4. It mounts the file system at `<state_dir>/rbd/<alloc ID>/<volume>`.
+
+Each task mounts this path at the `Destination` of its `VolumeMounts`.
+After the tasks stop, the client unmounts and unmaps the image. Then it
+releases the claim. If the client cannot unmap the image, it keeps the
+claim, and no other allocation can use the image.
+
+When the servers mark an allocation lost, its claims become lost claims. A
+lost claim does not stop a new allocation. Before the new client maps the
+image, it breaks each lock on the image with `rbd lock rm`. With the default
+Ceph setting `rbd_blocklist_on_break_lock`, Ceph then blocklists the old
+client, so the old node cannot write to the image again. The Ceph user of
+the client must have the rights to break locks and to blocklist clients (the
+Ceph `profile rbd` gives them). After the map, the new client deletes the
+lost claims.
+
+Two readers on one client share one mapping of the image. The client unmaps
+the image when the last reader stops.
+
+In block mode, the client maps the image and does not mount it. The path
+`<state_dir>/rbd/<alloc ID>/<volume>` is a link to the device. A `qemu` task
+gets each volume in block mode as one more raw drive, after its
+`image_path`, in the order of its `VolumeMounts`. The `Destination` has no
+effect. The user of the task must be able to open the device. A volume that
+is `ReadOnly` gets `readonly=on`.
+
 ## Tags
 
 A tag gives a value to a field from the command line. Mark the field with

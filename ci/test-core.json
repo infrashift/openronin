@@ -20,6 +20,7 @@
     "client/lib/...",
     "client/logmon/...",
     "client/pluginmanager/...",
+    "client/rbd/...",
     "client/servers/...",
     "client/serviceregistration/...",
     "client/state/...",

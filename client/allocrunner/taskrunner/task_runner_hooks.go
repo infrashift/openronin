@@ -32,6 +32,28 @@ func (h *hookResources) setDevices(d []*drivers.DeviceConfig) {
 	h.Unlock()
 }
 
+// addDevices adds each device of d that the task does not have yet. Two
+// hooks give devices: the device hook and the volume hook.
+func (h *hookResources) addDevices(d []*drivers.DeviceConfig) {
+	h.Lock()
+	defer h.Unlock()
+	for _, dev := range d {
+		if !hasDevice(h.Devices, dev) {
+			h.Devices = append(h.Devices, dev)
+		}
+	}
+}
+
+// hasDevice tells if devices has a device equal to dev.
+func hasDevice(devices []*drivers.DeviceConfig, dev *drivers.DeviceConfig) bool {
+	for _, d := range devices {
+		if *d == *dev {
+			return true
+		}
+	}
+	return false
+}
+
 func (h *hookResources) getDevices() []*drivers.DeviceConfig {
 	h.RLock()
 	defer h.RUnlock()
@@ -292,7 +314,7 @@ func (tr *TaskRunner) prestart() error {
 
 		// Store the resources
 		if len(resp.Devices) != 0 {
-			tr.hookResources.setDevices(resp.Devices)
+			tr.hookResources.addDevices(resp.Devices)
 		}
 		if len(resp.Mounts) != 0 {
 			tr.hookResources.setMounts(resp.Mounts)

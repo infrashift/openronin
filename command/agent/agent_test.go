@@ -1736,3 +1736,27 @@ func TestAgent_ServerConfig_JobDefaultPriority_Bad(t *testing.T) {
 		})
 	}
 }
+
+// TestAgent_ClientConfig_Ceph checks that the client gets the Ceph block with
+// its defaults (ADR-0023).
+func TestAgent_ClientConfig_Ceph(t *testing.T) {
+	ci.Parallel(t)
+
+	conf := DevConfig(nil)
+	must.NoError(t, conf.normalizeAddrs())
+
+	c, err := convertClientConfig(conf)
+	must.NoError(t, err)
+	must.Nil(t, c.Ceph)
+
+	conf.Client.Ceph = &config.CephConfig{User: "ronin", KeyringFile: "/etc/ceph/ceph.client.ronin.keyring"}
+	c, err = convertClientConfig(conf)
+	must.NoError(t, err)
+	must.Eq(t, &config.CephConfig{
+		RBDPath:     config.DefaultCephRBDPath,
+		ConfigFile:  config.DefaultCephConfigFile,
+		User:        "ronin",
+		KeyringFile: "/etc/ceph/ceph.client.ronin.keyring",
+	}, c.Ceph)
+	must.Eq(t, "", conf.Client.Ceph.RBDPath, must.Sprint("the conversion changed the agent configuration"))
+}

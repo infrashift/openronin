@@ -833,6 +833,7 @@ func convertClientConfig(agentConfig *Config) (*clientconfig.Config, error) {
 		return nil, fmt.Errorf("invalid artifact config: %v", err)
 	}
 	conf.Artifact = artifactConfig
+	conf.Ceph = agentConfig.Client.Ceph.WithDefaults()
 
 	drainConfig, err := clientconfig.DrainConfigFromAgent(agentConfig.Client.Drain)
 	if err != nil {

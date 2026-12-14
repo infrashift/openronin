@@ -389,6 +389,25 @@ type VolumeRequest struct {
 	Source   string
 	ReadOnly bool
 	PerAlloc bool
+
+	// RBD names the Ceph RBD image of a volume of type "rbd".
+	RBD *RBDVolume `json:",omitempty"`
+}
+
+// RBDVolume names a Ceph RBD image and tells how a task uses it.
+type RBDVolume struct {
+	// Pool is the Ceph pool of the image.
+	Pool string
+	// Image is the name of the image. With PerAlloc, the client adds the
+	// index of the allocation, for example "data[0]".
+	Image string
+	// Mode is "filesystem" (the default) or "block".
+	Mode string `json:",omitempty"`
+	// FSType is the file system type in file system mode: "ext4" (the
+	// default) or "xfs".
+	FSType string `json:",omitempty"`
+	// MakeFS tells the client to make a file system on an empty image.
+	MakeFS bool `json:",omitempty"`
 }
 
 const (

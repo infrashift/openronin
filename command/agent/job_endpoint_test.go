@@ -3620,3 +3620,23 @@ func TestHTTP_Jobs_TaskNetworkRefused(t *testing.T) {
 		}
 	})
 }
+
+// TestConversion_apiRBDToStructs checks the conversion of the RBD block of a
+// volume request (ADR-0023).
+func TestConversion_apiRBDToStructs(t *testing.T) {
+	ci.Parallel(t)
+
+	must.Nil(t, apiRBDToStructs(nil))
+	in := &api.RBDVolume{Pool: "rbd", Image: "pg-data", Mode: "block", FSType: "", MakeFS: false}
+	must.Eq(t, &structs.RBDVolume{Pool: "rbd", Image: "pg-data", Mode: "block"}, apiRBDToStructs(in))
+
+	job := &api.Job{ID: pointer.Of("db"), TaskGroups: []*api.TaskGroup{{
+		Name: pointer.Of("db"),
+		Volumes: map[string]*api.VolumeRequest{
+			"data": {Name: "data", Type: "rbd", RBD: &api.RBDVolume{Pool: "rbd", Image: "x", MakeFS: true}},
+		},
+	}}}
+	job.Canonicalize()
+	out := ApiJobToStructJob(job)
+	must.Eq(t, &structs.RBDVolume{Pool: "rbd", Image: "x", MakeFS: true}, out.TaskGroups[0].Volumes["data"].RBD)
+}

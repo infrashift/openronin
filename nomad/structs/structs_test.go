@@ -1355,7 +1355,7 @@ func TestTaskGroup_Validate(t *testing.T) {
 				},
 			},
 			expErr: []string{
-				`volume type must be "host"; not "nothost"`,
+				`volume type must be "host" or "rbd"; not "nothost"`,
 			},
 			jobType: JobTypeService,
 		},

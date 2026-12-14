@@ -197,6 +197,16 @@ func TestIsValidConfig(t *testing.T) {
 			err: "Missing Path in Client.HostVolumes",
 		},
 		{
+			name: "CephWithoutUser",
+			conf: `DataDir: "/tmp", Client: {Enabled: true, Ceph: KeyringFile: "/nonexistent/keyring"}`,
+			err:  "Client.Ceph.User is empty",
+		},
+		{
+			name: "CephMissingKeyring",
+			conf: `DataDir: "/tmp", Client: {Enabled: true, Ceph: {User: "ronin", ConfigFile: "/dev/null", KeyringFile: "/nonexistent/keyring"}}`,
+			err:  "Client.Ceph.ConfigFile /dev/null is not a regular file",
+		},
+		{
 			name: "ValidHostVolumeConfig",
 			conf: `DataDir: "/tmp", Client: {Enabled: true, HostVolumes: [
 				{Name: "test", ReadOnly: true, Path: "/random/path1"},

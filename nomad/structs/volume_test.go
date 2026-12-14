@@ -43,7 +43,7 @@ func TestVolumeRequest_Validate(t *testing.T) {
 			// Phase 2 removed CSI (ADR-0022). The server must refuse a CSI
 			// volume request.
 			name:     "CSI volume",
-			expected: []string{`volume type must be "host"; not "csi"`},
+			expected: []string{`volume type must be "host" or "rbd"; not "csi"`},
 			req: &VolumeRequest{
 				Type:   "csi",
 				Source: "data",
@@ -53,7 +53,7 @@ func TestVolumeRequest_Validate(t *testing.T) {
 
 	for _, tc := range testCases {
 		t.Run(tc.name, func(t *testing.T) {
-			err := tc.req.Validate(JobTypeSystem, tc.canariesCount)
+			err := tc.req.Validate(JobTypeSystem, tc.canariesCount, 1)
 			must.Error(t, err)
 			for _, expected := range tc.expected {
 				must.StrContains(t, err.Error(), expected)
@@ -89,6 +89,9 @@ func TestVolumeRequest_Equal(t *testing.T) {
 	}, {
 		Field: "PerAlloc",
 		Apply: func(vr *VolumeRequest) { vr.PerAlloc = false },
+	}, {
+		Field: "RBD",
+		Apply: func(vr *VolumeRequest) { vr.RBD = &RBDVolume{Pool: "rbd", Image: "data"} },
 	}})
 }
 

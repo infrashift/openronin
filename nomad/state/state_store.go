@@ -2990,6 +2990,10 @@ func (s *StateStore) upsertAllocsImpl(index uint64, allocs []*structs.Allocation
 			return fmt.Errorf("alloc insert failed: %v", err)
 		}
 
+		if err := updateRBDClaimsWithAlloc(txn, index, alloc, exist); err != nil {
+			return err
+		}
+
 		if alloc.PreviousAllocation != "" {
 			prevAlloc, err := txn.First("allocs", "id", alloc.PreviousAllocation)
 			if err != nil {

@@ -10,6 +10,7 @@ import (
 
 	multierror "github.com/hashicorp/go-multierror"
 	"github.com/infrashift/openronin/client/allocrunner/interfaces"
+	"github.com/infrashift/openronin/client/rbd"
 	"github.com/infrashift/openronin/client/taskenv"
 	"github.com/infrashift/openronin/helper/logging"
 	"github.com/infrashift/openronin/nomad/structs"
@@ -135,24 +136,72 @@ func (h *volumeHook) prepareHostVolumes(req *interfaces.TaskPrestartRequest, vol
 		return nil, err
 	}
 
-	if len(hostVolumeMounts) > 0 {
-		caps, err := h.runner.DriverCapabilities()
-		if err != nil {
-			return nil, fmt.Errorf("could not validate task driver capabilities: %v", err)
-		}
-		if caps.MountConfigs == drivers.MountConfigSupportNone {
-			return nil, fmt.Errorf(
-				"task driver %q for %q does not support host volumes",
-				h.runner.task.Driver, h.runner.task.Name)
-		}
+	if err := h.checkMountSupport(len(hostVolumeMounts), "host"); err != nil {
+		return nil, err
 	}
 
 	return hostVolumeMounts, nil
 }
 
-// partitionMountsByVolume takes a list of volume mounts and returns them in the
-// form of volume-alias:[]volume-mount because one volume may be mounted multiple
-// times.
+// checkVolumeTypes returns an error if the task group has a volume of a type
+// that this client cannot prepare. Without this check, the task runs without
+// the volume and writes its data to the allocation directory.
+func checkVolumeTypes(volumes map[string]map[string]*structs.VolumeRequest) error {
+	for typ, byName := range volumes {
+		if typ == structs.VolumeTypeHost || typ == structs.VolumeTypeRBD {
+			continue
+		}
+		for name := range byName {
+			return fmt.Errorf("volume %q has type %q, and this client cannot prepare volumes of this type", name, typ)
+		}
+	}
+	return nil
+}
+
+// rbdVolumeMounts returns the mounts and the devices of the RBD volumes of
+// the task. Before the task started, the RBD hook of the allocation mounted
+// each volume at its mount path. For a volume in block mode, the path is a
+// link to the device (ADR-0023).
+func rbdVolumeMounts(taskMounts []*structs.VolumeMount, volumes map[string]*structs.VolumeRequest, stateDir, allocID string) ([]*drivers.MountConfig, []*drivers.DeviceConfig, error) {
+	var mounts []*drivers.MountConfig
+	var devices []*drivers.DeviceConfig
+	for _, m := range taskMounts {
+		req, ok := volumes[m.Volume]
+		if !ok {
+			continue
+		}
+		if req.RBD == nil {
+			return nil, nil, fmt.Errorf("rbd volume %q has no RBD block", m.Volume)
+		}
+		if req.RBD.Mode == structs.RBDModeBlock {
+			devices = append(devices, rbdDevice(m, req, stateDir, allocID))
+			continue
+		}
+		mounts = append(mounts, &drivers.MountConfig{
+			HostPath:        rbd.MountPath(stateDir, allocID, m.Volume),
+			TaskPath:        m.Destination,
+			Readonly:        req.ReadOnly || m.ReadOnly,
+			PropagationMode: m.PropagationMode,
+		})
+	}
+	return mounts, devices, nil
+}
+
+// rbdDevice returns the device of an RBD volume in block mode.
+func rbdDevice(m *structs.VolumeMount, req *structs.VolumeRequest, stateDir, allocID string) *drivers.DeviceConfig {
+	perms := "rw"
+	if req.ReadOnly || m.ReadOnly {
+		perms = "r"
+	}
+	return &drivers.DeviceConfig{
+		HostPath:    rbd.MountPath(stateDir, allocID, m.Volume),
+		TaskPath:    m.Destination,
+		Permissions: perms,
+	}
+}
+
+// partitionMountsByVolume returns the volume mounts by volume alias. A task can
+// mount one volume more than one time.
 func partitionMountsByVolume(xs []*structs.VolumeMount) map[string][]*structs.VolumeMount {
 	result := make(map[string][]*structs.VolumeMount)
 	for _, mount := range xs {
@@ -167,11 +216,23 @@ func (h *volumeHook) Prestart(ctx context.Context, req *interfaces.TaskPrestartR
 	interpolateVolumeMounts(req.Task.VolumeMounts, h.taskEnv)
 
 	volumes := partitionVolumesByType(h.alloc.Job.LookupTaskGroup(h.alloc.TaskGroup).Volumes)
+	if err := checkVolumeTypes(volumes); err != nil {
+		return err
+	}
 
 	hostVolumeMounts, err := h.prepareHostVolumes(req, volumes[structs.VolumeTypeHost])
 	if err != nil {
 		return err
 	}
+	rbdMounts, rbdDevices, err := rbdVolumeMounts(req.Task.VolumeMounts, volumes[structs.VolumeTypeRBD], h.runner.clientConfig.StateDir, h.alloc.ID)
+	if err != nil {
+		return err
+	}
+	h.runner.hookResources.addDevices(rbdDevices)
+	if err := h.checkMountSupport(len(rbdMounts), "rbd"); err != nil {
+		return err
+	}
+	hostVolumeMounts = append(hostVolumeMounts, rbdMounts...)
 
 	// Because this hook is also ran on restores, we only add mounts that do not
 	// already exist. Although this loop is somewhat expensive, there are only
@@ -205,4 +266,22 @@ func ensureMountpointInserted(mounts []*drivers.MountConfig, mount *drivers.Moun
 
 	mounts = append(mounts, mount)
 	return mounts
+}
+
+// checkMountSupport returns an error if the task has mounts of the volume
+// type kind and its driver cannot mount volumes.
+func (h *volumeHook) checkMountSupport(mounts int, kind string) error {
+	if mounts == 0 {
+		return nil
+	}
+	caps, err := h.runner.DriverCapabilities()
+	if err != nil {
+		return fmt.Errorf("could not validate task driver capabilities: %w", err)
+	}
+	if caps.MountConfigs == drivers.MountConfigSupportNone {
+		return fmt.Errorf(
+			"task driver %q for %q does not support %s volumes",
+			h.runner.task.Driver, h.runner.task.Name, kind)
+	}
+	return nil
 }

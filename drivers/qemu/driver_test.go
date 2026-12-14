@@ -85,7 +85,6 @@ func TestQemuDriver_Start_Wait_Stop(t *testing.T) {
 	require.NotNil(err)
 
 	require.NoError(harness.DestroyTask(task.ID, true))
-
 }
 
 // copyFile moves an existing file to the destination
@@ -165,7 +164,6 @@ func TestQemuDriver_User(t *testing.T) {
 	_, _, err := harness.StartTask(task)
 	require.Error(err)
 	require.Contains(err.Error(), "unknown user alice", err.Error())
-
 }
 
 //	Verifies getting resource usage stats
@@ -244,7 +242,6 @@ func TestQemuDriver_Stats(t *testing.T) {
 	case <-time.After(time.Second * 1):
 		require.Fail("timeout receiving from stats")
 	}
-
 }
 
 func TestQemuDriver_Fingerprint(t *testing.T) {
@@ -371,7 +368,6 @@ func TestArgsAllowList(t *testing.T) {
 		require.Error(t, validateArgs(pluginConfigAllowList, args))
 		require.NoError(t, validateArgs([]string{}, args))
 	}
-
 }
 
 // TestPortForwards asserts that the port map gives one hostfwd option for
@@ -402,4 +398,46 @@ func TestPortForwards(t *testing.T) {
 
 	_, err = portForwards(nil, map[string]int{"web": 8080})
 	must.ErrorContains(t, err, "network block of the group")
+}
+
+// findBlockDevice returns a block device of this host, or "".
+func findBlockDevice() string {
+	for _, path := range []string{"/dev/loop0", "/dev/sda", "/dev/vda", "/dev/nvme0n1"} {
+		info, err := os.Stat(path)
+		if err == nil && info.Mode()&os.ModeDevice != 0 && info.Mode()&os.ModeCharDevice == 0 {
+			return path
+		}
+	}
+	return ""
+}
+
+func TestBlockDeviceArgs(t *testing.T) {
+	ci.Parallel(t)
+
+	// A character device gets no drive.
+	args, err := blockDeviceArgs([]*drivers.DeviceConfig{{HostPath: "/dev/null", Permissions: "rw"}}, "virtio")
+	must.NoError(t, err)
+	must.SliceEmpty(t, args)
+
+	// A device that does not exist is an error.
+	_, err = blockDeviceArgs([]*drivers.DeviceConfig{{HostPath: "/does/not/exist"}}, "virtio")
+	must.Error(t, err)
+
+	dev := findBlockDevice()
+	if dev == "" {
+		t.Skip("this host has no block device to test with")
+	}
+	// The RBD hook gives a link to the device, with a comma in its path.
+	link := filepath.Join(t.TempDir(), "a,b")
+	must.NoError(t, os.Symlink(dev, link))
+	args, err = blockDeviceArgs([]*drivers.DeviceConfig{
+		{HostPath: link, Permissions: "rw"},
+		{HostPath: link, Permissions: "r"},
+	}, "virtio")
+	must.NoError(t, err)
+	escaped := filepath.Join(filepath.Dir(link), "a,,b")
+	must.Eq(t, []string{
+		"-drive", "file=" + escaped + ",format=raw,if=virtio",
+		"-drive", "file=" + escaped + ",format=raw,if=virtio,readonly=on",
+	}, args)
 }

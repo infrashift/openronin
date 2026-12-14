@@ -100,6 +100,9 @@ type VolumeRequest struct {
 	Source   string
 	ReadOnly bool
 	PerAlloc bool
+
+	// RBD names the Ceph RBD image of a volume of type "rbd" (ADR-0023).
+	RBD *RBDVolume
 }
 
 func (v *VolumeRequest) Equal(o *VolumeRequest) bool {
@@ -117,24 +120,40 @@ func (v *VolumeRequest) Equal(o *VolumeRequest) bool {
 		return false
 	case v.PerAlloc != o.PerAlloc:
 		return false
+	case !v.RBD.Equal(o.RBD):
+		return false
 	}
 	return true
 }
 
-//nolint:revive // STE does not approve the method name, so the method has no doc comment.
-func (v *VolumeRequest) Validate(jobType string, canaries int) error {
-	// Host volumes are the only type. Phase 2 removed CSI (ADR-0022).
-	if v.Type != VolumeTypeHost {
-		return fmt.Errorf("volume type must be %q; not %q", VolumeTypeHost, v.Type)
+// Canonicalize sets the defaults of the volume request.
+func (v *VolumeRequest) Canonicalize() {
+	if v == nil {
+		return
 	}
+	v.RBD.Canonicalize()
+}
 
+//nolint:revive // STE does not approve the method name, so the method has no doc comment.
+func (v *VolumeRequest) Validate(jobType string, canaries, count int) error {
 	var mErr multierror.Error
 	addErr := func(msg string, args ...interface{}) {
 		mErr.Errors = append(mErr.Errors, fmt.Errorf(msg, args...))
 	}
 
-	if v.Source == "" {
-		addErr("volume has an empty source")
+	// Phase 2 removed CSI (ADR-0022). Phase 5c added RBD (ADR-0023).
+	switch v.Type {
+	case VolumeTypeHost:
+		if v.Source == "" {
+			addErr("volume has an empty source")
+		}
+		if v.RBD != nil {
+			addErr("a host volume cannot have an RBD block")
+		}
+	case VolumeTypeRBD:
+		mErr.Errors = append(mErr.Errors, v.validateRBD(jobType, canaries, count)...)
+	default:
+		return fmt.Errorf("volume type must be %q or %q; not %q", VolumeTypeHost, VolumeTypeRBD, v.Type)
 	}
 	if v.PerAlloc {
 		if jobType == JobTypeSystem || jobType == JobTypeSysBatch {
@@ -153,6 +172,7 @@ func (v *VolumeRequest) Copy() *VolumeRequest {
 	}
 	nv := new(VolumeRequest)
 	*nv = *v
+	nv.RBD = v.RBD.Copy()
 	return nv
 }
 

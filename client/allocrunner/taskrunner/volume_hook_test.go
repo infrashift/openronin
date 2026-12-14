@@ -10,6 +10,8 @@ import (
 	"github.com/infrashift/openronin/client/taskenv"
 	"github.com/infrashift/openronin/nomad/mock"
 	"github.com/infrashift/openronin/nomad/structs"
+	"github.com/infrashift/openronin/plugins/drivers"
+	"github.com/shoenig/test/must"
 	"github.com/stretchr/testify/require"
 )
 
@@ -135,4 +137,67 @@ func TestVolumeHook_Interpolation(t *testing.T) {
 
 	interpolateVolumeMounts(mounts, taskEnv)
 	require.Equal(t, expected, mounts)
+}
+
+// TestVolumeHook_CheckVolumeTypes checks that a task does not start without a
+// volume of a type that the client cannot prepare (ADR-0023).
+func TestVolumeHook_CheckVolumeTypes(t *testing.T) {
+	ci.Parallel(t)
+
+	host := map[string]*structs.VolumeRequest{"h": {Type: structs.VolumeTypeHost, Source: "h"}}
+	must.NoError(t, checkVolumeTypes(nil))
+	must.NoError(t, checkVolumeTypes(partitionVolumesByType(host)))
+
+	withRBD := map[string]*structs.VolumeRequest{
+		"h":    {Type: structs.VolumeTypeHost, Source: "h"},
+		"data": {Type: structs.VolumeTypeRBD, RBD: &structs.RBDVolume{Pool: "rbd", Image: "x"}},
+	}
+	must.NoError(t, checkVolumeTypes(partitionVolumesByType(withRBD)))
+
+	withCSI := map[string]*structs.VolumeRequest{"c": {Type: "csi", Source: "c"}}
+	err := checkVolumeTypes(partitionVolumesByType(withCSI))
+	must.ErrorContains(t, err, `volume "c" has type "csi"`)
+}
+
+func TestVolumeHook_RBDVolumeMounts(t *testing.T) {
+	ci.Parallel(t)
+
+	volumes := map[string]*structs.VolumeRequest{
+		"data": {Type: structs.VolumeTypeRBD, RBD: &structs.RBDVolume{Pool: "rbd", Image: "x", Mode: structs.RBDModeFilesystem}},
+		"logs": {Type: structs.VolumeTypeRBD, ReadOnly: true, RBD: &structs.RBDVolume{Pool: "rbd", Image: "y"}},
+	}
+	taskMounts := []*structs.VolumeMount{
+		{Volume: "data", Destination: "/srv/data"},
+		{Volume: "logs", Destination: "/srv/logs"},
+		{Volume: "host-only", Destination: "/srv/h"},
+	}
+	mounts, devices, err := rbdVolumeMounts(taskMounts, volumes, "/var/lib/openronin/client", "a1")
+	must.NoError(t, err)
+	must.SliceEmpty(t, devices)
+	must.Eq(t, []*drivers.MountConfig{
+		{HostPath: "/var/lib/openronin/client/rbd/a1/data", TaskPath: "/srv/data"},
+		{HostPath: "/var/lib/openronin/client/rbd/a1/logs", TaskPath: "/srv/logs", Readonly: true},
+	}, mounts)
+
+	// A volume in block mode is a device of the task.
+	volumes["data"].RBD.Mode = structs.RBDModeBlock
+	mounts, devices, err = rbdVolumeMounts(taskMounts, volumes, "/s", "a1")
+	must.NoError(t, err)
+	must.SliceLen(t, 1, mounts)
+	must.Eq(t, []*drivers.DeviceConfig{{HostPath: "/s/rbd/a1/data", TaskPath: "/srv/data", Permissions: "rw"}}, devices)
+
+	volumes["data"].RBD = nil
+	_, _, err = rbdVolumeMounts(taskMounts, volumes, "/s", "a1")
+	must.ErrorContains(t, err, `rbd volume "data" has no RBD block`)
+}
+
+func TestHookResources_AddDevices(t *testing.T) {
+	ci.Parallel(t)
+	var h hookResources
+	gpu := &drivers.DeviceConfig{HostPath: "/dev/nvidia0", TaskPath: "/dev/nvidia0", Permissions: "rw"}
+	disk := &drivers.DeviceConfig{HostPath: "/s/rbd/a1/data", TaskPath: "vda", Permissions: "rw"}
+	h.addDevices([]*drivers.DeviceConfig{gpu})
+	h.addDevices([]*drivers.DeviceConfig{disk, gpu})
+	h.addDevices([]*drivers.DeviceConfig{disk})
+	must.Eq(t, []*drivers.DeviceConfig{gpu, disk}, h.getDevices())
 }
