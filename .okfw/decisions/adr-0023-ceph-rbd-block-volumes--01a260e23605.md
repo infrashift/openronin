@@ -40,3 +40,11 @@ Phase 5c adds RBD volumes. The design obeys these rules:
 - Each client that runs RBD volumes needs the `rbd` tool, the `rbd` kernel module and a Ceph keyring.
 - Phase 5c needs the CUE job schema of Phase 5 and the file secrets of Phase 5b.
 - Each new storage protocol, for example NVMe-oF, needs its own in-tree code. OpenRonin does not support cloud disks such as AWS EBS.
+
+## Results
+
+Phase 5c, step 1 (host volume reload):
+
+- `Client.Reload` calls `reloadHostVolumes` (`client/host_volumes.go`). The client replaces the host volumes of its node and calls `updateNode`. The server computes the node class again when the node registers.
+- Each path must exist. If one path does not exist, the client keeps all its current host volumes and the reload returns an error.
+- An allocation that runs keeps its mounts: its task runner keeps the client configuration of its start, and the reload does not stop it. A new allocation goes only to a node that has the volume (`HostVolumeChecker`).

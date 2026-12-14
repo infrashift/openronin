@@ -112,3 +112,10 @@ block of the agent files.
 
 On `SIGHUP`, the agent reads the same paths with the same tags again. A
 reload and a new start give the same configuration.
+
+A client applies the `Client.HostVolumes` of the reloaded files and sends a
+node update to the servers. As a result, you can add a CephFS or NFS mount as a host
+volume while the agent runs. Each path must exist. If a path does not exist,
+the client keeps its current host volumes and logs an error. The allocations
+that run keep their mounts: the change has an effect only on where the
+scheduler puts new allocations.

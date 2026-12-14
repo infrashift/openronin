@@ -40,6 +40,9 @@ change it.
 
 ### Added
 
+- A client agent applies the `Client.HostVolumes` of its files again on a
+  reload (`SIGHUP`), and sends the new host volumes to the servers
+  (ADR-0023). The allocations that run keep their mounts.
 - The `smoke` task (`zmake smoke`) runs the local smoke suite (ADR-0037). It
   tests a dev agent with the CLI, and OIDC and JWT logins with an Ory Hydra
   container. It needs podman.
