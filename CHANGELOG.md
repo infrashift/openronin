@@ -40,6 +40,16 @@ change it.
 
 ### Added
 
+- The `Audit` agent block writes an audit log of each HTTP request
+  (ADR-0041). Each request gives two JSON lines: one when the agent gets it
+  and one with the status code. Each line names the caller with the
+  accessor ID of the ACL token or the claims of the workload identity. The
+  log has no token, no JWT and no body. A sink is a rotated file with the
+  `Mode` setting (default `0600`). Its delivery is `enforced` (a failed write
+  gives status 500) or `best-effort`. Filters remove events by endpoint,
+  stage and method. With `Enabled` and no sink, the agent writes
+  `<DataDir>/audit/audit.log`. The agent checks the block at start and at
+  each reload.
 - A task logs in to Vault or OpenBao with the JWT of a workload identity
   (ADR-0038). Give the role of the `jwt` auth method in `Vault.Role` of the
   job. The optional server setting `Vault.DefaultIdentity` sets the

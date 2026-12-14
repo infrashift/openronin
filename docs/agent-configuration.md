@@ -166,6 +166,65 @@ bao write auth/jwt-ronin/role/web role_type=jwt \
 Vault and OpenBao must reach the key set URL of an agent. See
 `docs/workload-identity.md`.
 
+## Audit log
+
+The `Audit` block writes a JSON line for each stage of each HTTP request
+(ADR-0041):
+
+```cue
+import "time"
+
+Audit: {
+	Enabled: true
+	Sinks: [{
+		Name: "file"
+		Path: "/var/log/ronin/audit.log"
+		// The defaults:
+		// Type:              "file"
+		// Format:            "json"
+		// DeliveryGuarantee: "enforced"
+		// Mode:              "0600"
+		// RotateDuration:    24 * time.Hour
+		RotateBytes:    100 * 1024 * 1024
+		RotateMaxFiles: 30
+	}]
+	Filters: [{
+		Name:      "health"
+		Endpoints: ["/v1/agent/health", "/v1/metrics"]
+		// An empty list matches all values:
+		// Stages:     ["OperationReceived", "OperationComplete"]
+		// Operations: ["GET"]
+	}]
+}
+```
+
+- Each request gives two events with the same request ID. The
+  `OperationReceived` event comes before the handler runs. The
+  `OperationComplete` event has the status code.
+- An event has the method, the path without the query, the namespace, the
+  remote address and the user agent.
+- When ACLs are on, the `auth` part names the caller. For an ACL token, it
+  has the accessor ID, the name, the type, the policies and the roles. For a
+  workload identity, it has the claims. When the token does not resolve,
+  the `auth` part has an error.
+- An event never has a token, a JWT, a request body or a response body.
+- With `enforced`, a failed write gives status 500. When the received event
+  fails, the handler does not run. With `best-effort`, the agent logs the
+  failure and the request continues.
+- A filter removes an event that matches each of its lists. A `*` matches
+  all values. An endpoint with a `*` at the end matches each path with that
+  prefix. The `/debug/pprof` paths of `EnableDebug` do not go to the audit
+  log.
+- With `Enabled` and no sink, the agent writes `<DataDir>/audit/audit.log`
+  with the defaults.
+- `Mode` is an octal file mode. The agent must be able to read and write
+  the file, and other users must not be able to write it.
+
+The agent checks the block at start and at each reload. A reload applies the
+new sinks and filters. A reload without an `Audit` block stops the audit
+log. On `SIGHUP`, the agent also closes the files and opens them again, so a
+log rotation tool can move them.
+
 ## Environment
 
 The agent does not read `VAULT_TOKEN`, `VAULT_NAMESPACE`, or the `CONSUL_*`

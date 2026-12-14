@@ -74,6 +74,7 @@ type Agent struct {
 	logger     *slog.Logger
 	logSinks   *logging.Sinks
 	auditor    event.Auditor
+	auditLog   *auditLog
 	httpLogger *slog.Logger
 	logOutput  io.Writer
 
@@ -142,6 +143,14 @@ func NewAgent(agentConfig *Config, logger *slog.Logger, logSinks *logging.Sinks,
 	// Global logger should match internal logger as much as possible
 	golog.SetFlags(golog.LstdFlags | golog.Lmicroseconds)
 
+	// The audit log (ADR-0041). The HTTP servers keep this auditor, and a
+	// reload changes its sinks.
+	a.auditLog = newAuditLog(logging.Named(a.logger, "audit"))
+	if err := a.auditLog.apply(agentConfig.Audit, agentConfig.DataDir); err != nil {
+		return nil, err
+	}
+	a.auditor = a.auditLog
+
 	if err := a.setupConsul(agentConfig.Consul); err != nil {
 		return nil, fmt.Errorf("Failed to initialize Consul client: %v", err)
 	}
@@ -153,8 +162,6 @@ func NewAgent(agentConfig *Config, logger *slog.Logger, logSinks *logging.Sinks,
 		return nil, err
 	}
 
-	// The audit logging of the roadmap replaces this auditor.
-	a.auditor = &noOpAuditor{}
 	if a.client == nil && a.server == nil {
 		return nil, fmt.Errorf("must have at least client or server mode enabled")
 	}
@@ -1162,6 +1169,12 @@ func (a *Agent) Shutdown() error {
 		a.logger.Error("shutting down Consul client failed", "error", err)
 	}
 
+	if a.auditLog != nil {
+		if err := a.auditLog.shutdown(); err != nil {
+			a.logger.Error("audit log shutdown failed", "error", err)
+		}
+	}
+
 	a.logger.Info("shutdown complete")
 	a.shutdown = true
 	close(a.shutdownCh)
@@ -1260,11 +1273,9 @@ func (a *Agent) Reload(newConfig *Config) error {
 		current.LogLevel = newConfig.LogLevel
 	}
 
-	// Update eventer config
-	if newConfig.Audit != nil {
-		if err := a.reloadAuditor(newConfig.Audit); err != nil {
-			return err
-		}
+	// Update the audit log. A file without an Audit block turns it off.
+	if err := a.reloadAuditor(newConfig.Audit, current.DataDir); err != nil {
+		return err
 	}
 	// Allow auditor to call reopen regardless of config changes
 	// This is primarily for enterprise audit logging to allow the underlying

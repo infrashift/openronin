@@ -338,8 +338,10 @@ func TestTracker_Succeeded_PostStart_Healthy(t *testing.T) {
 	tracker.checkLookupInterval = checkInterval
 	tracker.Start()
 
+	// The tracker reports from its own goroutine. A wait of 2 ms (two times
+	// MinHealthyTime) failed 1 run in 10, so the test waits 1 second.
 	select {
-	case <-time.After(alloc.Job.TaskGroups[0].Migrate.MinHealthyTime * 2):
+	case <-time.After(time.Second):
 		require.Fail(t, "timed out while waiting for health")
 	case h := <-tracker.HealthyCh():
 		require.True(t, h)

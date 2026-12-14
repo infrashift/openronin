@@ -134,27 +134,6 @@ func copySliceAuditFilter(a []*AuditFilter) []*AuditFilter {
 	return ns
 }
 
-func auditFilterSliceMerge(a, b []*AuditFilter) []*AuditFilter {
-	n := make([]*AuditFilter, len(a))
-	seenKeys := make(map[string]int, len(a))
-
-	for i, config := range a {
-		n[i] = config.Copy()
-		seenKeys[config.Name] = i
-	}
-
-	for _, config := range b {
-		if fIndex, ok := seenKeys[config.Name]; ok {
-			n[fIndex] = config.Copy()
-			continue
-		}
-
-		n = append(n, config.Copy())
-	}
-
-	return n
-}
-
 func copySliceAuditSink(a []*AuditSink) []*AuditSink {
 	l := len(a)
 	if l == 0 {
@@ -167,25 +146,4 @@ func copySliceAuditSink(a []*AuditSink) []*AuditSink {
 	}
 
 	return ns
-}
-
-func auditSinkSliceMerge(a, b []*AuditSink) []*AuditSink {
-	n := make([]*AuditSink, len(a))
-	seenKeys := make(map[string]int, len(a))
-
-	for i, config := range a {
-		n[i] = config.Copy()
-		seenKeys[config.Name] = i
-	}
-
-	for _, config := range b {
-		if fIndex, ok := seenKeys[config.Name]; ok {
-			n[fIndex] = config.Copy()
-			continue
-		}
-
-		n = append(n, config.Copy())
-	}
-
-	return n
 }

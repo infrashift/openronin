@@ -4,6 +4,7 @@
 package agent
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -44,6 +45,10 @@ type logFile struct {
 	// Max rotated files to keep before removing them.
 	MaxFiles int
 
+	// mode is the file mode of the log files. Zero means 0640. The audit
+	// log sets it (ADR-0041).
+	mode os.FileMode
+
 	//acquire is the mutex utilized to ensure we have no concurrency issues
 	acquire sync.Mutex
 }
@@ -65,9 +70,20 @@ func (l *logFile) openNew() error {
 	// Try creating or opening the active log file. Since the active log file
 	// always has the same name, append log entries to prevent overwriting
 	// previous log data.
-	filePointer, err := os.OpenFile(newfilePath, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0640)
+	mode := l.mode
+	if mode == 0 {
+		mode = 0o640
+	}
+	filePointer, err := os.OpenFile(filepath.Clean(newfilePath), os.O_CREATE|os.O_APPEND|os.O_WRONLY, mode) //nolint:gosec // G703: the operator gives the path.
 	if err != nil {
 		return err
+	}
+	// An old file keeps its mode on open. Set the mode that the operator
+	// gave.
+	if l.mode != 0 {
+		if cerr := filePointer.Chmod(l.mode); cerr != nil {
+			return errors.Join(cerr, filePointer.Close())
+		}
 	}
 	stat, err := filePointer.Stat()
 	if err != nil {
@@ -148,4 +164,17 @@ func (l *logFile) Write(b []byte) (int, error) {
 	n, err := l.FileInfo.Write(b)
 	l.BytesWritten += int64(n)
 	return n, err
+}
+
+// close closes the current file. The next Write opens the file again. The
+// audit log uses it at reopen and at reload (ADR-0041).
+func (l *logFile) close() error {
+	l.acquire.Lock()
+	defer l.acquire.Unlock()
+	if l.FileInfo == nil {
+		return nil
+	}
+	err := l.FileInfo.Close()
+	l.FileInfo = nil
+	return err
 }

@@ -195,6 +195,12 @@ func TestIsValidConfig(t *testing.T) {
 			]}`,
 			err: "Missing Path in Client.HostVolumes",
 		},
+		{name: "AuditDefaultSink", conf: `DataDir: "/tmp", Client: Enabled: true, Audit: Enabled: true`},
+		{
+			name: "AuditBadSink",
+			conf: `DataDir: "/tmp", Client: Enabled: true, Audit: {Enabled: true, Sinks: [{Name: "s", Path: "audit.log"}]}`,
+			err:  "audit: sink \"s\": path \"audit.log\" is not absolute",
+		},
 		{
 			name: "CephWithoutUser",
 			conf: `DataDir: "/tmp", Client: {Enabled: true, Ceph: KeyringFile: "/nonexistent/keyring"}`,
