@@ -435,6 +435,13 @@ func (d *Driver) StartTask(cfg *drivers.TaskConfig) (*drivers.TaskHandle, *drive
 		"-nographic",
 	}
 
+	// Add the RBD volumes in block mode (ADR-0023).
+	blockArgs, err := blockDeviceArgs(cfg.Devices, driveInterface)
+	if err != nil {
+		return nil, nil, err
+	}
+	args = append(args, blockArgs...)
+
 	var netdevArgs []string
 	if cfg.DNS != nil {
 		if len(cfg.DNS.Servers) > 0 {
@@ -763,4 +770,29 @@ func portForwards(ports *structs.AllocatedPorts, portMap map[string]int) ([]stri
 		}
 	}
 	return forwards, nil
+}
+
+// blockDeviceArgs returns a raw "-drive" argument for each block device of
+// the task, in the order of devices. The volume hook gives an RBD volume in
+// block mode as a device (ADR-0023). Other devices, for example the
+// character devices of a device plugin, get no drive.
+func blockDeviceArgs(devices []*drivers.DeviceConfig, driveInterface string) ([]string, error) {
+	var args []string
+	for _, dev := range devices {
+		info, err := os.Stat(dev.HostPath)
+		if err != nil {
+			return nil, fmt.Errorf("device %s: %w", dev.HostPath, err)
+		}
+		mode := info.Mode()
+		if mode&os.ModeDevice == 0 || mode&os.ModeCharDevice != 0 {
+			continue
+		}
+		// QEMU reads a comma in a value as two commas.
+		drive := "file=" + strings.ReplaceAll(dev.HostPath, ",", ",,") + ",format=raw,if=" + driveInterface
+		if !strings.Contains(dev.Permissions, "w") {
+			drive += ",readonly=on"
+		}
+		args = append(args, "-drive", drive)
+	}
+	return args, nil
 }

@@ -52,7 +52,7 @@ change it.
   start. It waits for the release of other claims, maps the image, makes a
   file system if `MakeFS` is true, and mounts it for the tasks. After the
   tasks stop, it unmounts and unmaps the image and releases its claim
-  (ADR-0023). Block mode is not supported yet.
+  (ADR-0023). A `qemu` task gets a volume in block mode as a raw drive.
 - The servers keep a claim for each allocation on each RBD image (ADR-0023).
   The scheduler places a group with an `rbd` volume only on a node with the
   attribute `ceph.rbd.version`. It does not place the group while another

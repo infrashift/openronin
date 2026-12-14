@@ -103,8 +103,12 @@ claim, and no other allocation can use the image.
 Two readers on one client share one mapping of the image. The client unmaps
 the image when the last reader stops.
 
-The client does not support block mode yet. It fails each task of a group
-that has an `rbd` volume in block mode.
+In block mode, the client maps the image and does not mount it. The path
+`<state_dir>/rbd/<alloc ID>/<volume>` is a link to the device. A `qemu` task
+gets each volume in block mode as one more raw drive, after its
+`image_path`, in the order of its `VolumeMounts`. The `Destination` has no
+effect. The user of the task must be able to open the device. A volume that
+is `ReadOnly` gets `readonly=on`.
 
 ## Tags
 

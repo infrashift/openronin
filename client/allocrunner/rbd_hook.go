@@ -111,9 +111,6 @@ func (h *rbdHook) Prerun() error {
 		return errors.New("the task group has rbd volumes, and this client has no Ceph configuration")
 	}
 	for _, v := range h.volumes {
-		if v.Block {
-			return fmt.Errorf("rbd volume %s uses block mode, and this client does not support block mode yet", v.Name)
-		}
 		if err := h.waitForClaims(v); err != nil {
 			return err
 		}

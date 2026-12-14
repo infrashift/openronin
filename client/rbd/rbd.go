@@ -118,8 +118,9 @@ func MountPath(stateDir, allocID, volume string) string {
 }
 
 // Prepare maps the image of v, makes a file system if v asks for one and the
-// image has none, and mounts it at v.Target. In block mode, it only maps the
-// image. It returns the path of the device.
+// image has none, and mounts it at v.Target. In block mode, it maps the image
+// and puts a symbolic link to the device at v.Target. It returns the path of
+// the device.
 func (m *Manager) Prepare(ctx context.Context, v *Volume) (string, error) {
 	lock, err := m.lockImage(v.ID)
 	if err != nil {
@@ -141,7 +142,7 @@ func (m *Manager) prepare(ctx context.Context, v *Volume) (string, error) {
 		}
 	}
 	if v.Block {
-		return dev, nil
+		return dev, linkDevice(v, dev)
 	}
 	if err := m.ensureFS(ctx, v, dev); err != nil {
 		return "", err
@@ -162,17 +163,19 @@ func (m *Manager) Release(ctx context.Context, v *Volume) error {
 
 // release does the steps of Release while the manager holds the lock.
 func (m *Manager) release(ctx context.Context, v *Volume) error {
-	if !v.Block {
-		if err := m.unmount(v); err != nil {
-			return err
+	if v.Block {
+		if err := os.Remove(v.Target); err != nil && !errors.Is(err, os.ErrNotExist) {
+			return fmt.Errorf("rbd volume %s: %w", v.Name, err)
 		}
+	} else if err := m.unmount(v); err != nil {
+		return err
 	}
 	dev, err := m.mappedDevice(ctx, v.ID)
 	if err != nil || dev == "" {
 		return err
 	}
 	inUse, err := m.mnt.DeviceMounted(dev)
-	if err != nil || inUse {
+	if err != nil || inUse || m.deviceLinked(dev) {
 		return err
 	}
 	res, err := m.cmds.Run(ctx, m.conf.RBDPath, "device", "unmap", dev)
@@ -183,6 +186,39 @@ func (m *Manager) release(ctx context.Context, v *Volume) error {
 		return fmt.Errorf("rbd device unmap %s: exit code %d: %s", dev, res.Code, strings.TrimSpace(res.Out))
 	}
 	return nil
+}
+
+// linkDevice puts a symbolic link to dev at the target of v. It replaces a
+// link to another device, for example after a restart of the host.
+func linkDevice(v *Volume, dev string) error {
+	if err := os.MkdirAll(filepath.Dir(v.Target), mountDirMode); err != nil {
+		return fmt.Errorf("rbd volume %s: %w", v.Name, err)
+	}
+	if old, err := os.Readlink(v.Target); err == nil && old == dev {
+		return nil
+	}
+	if err := os.Remove(v.Target); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return fmt.Errorf("rbd volume %s: %w", v.Name, err)
+	}
+	if err := os.Symlink(dev, v.Target); err != nil {
+		return fmt.Errorf("rbd volume %s: %w", v.Name, err)
+	}
+	return nil
+}
+
+// deviceLinked tells if a link of another allocation in block mode points to
+// dev. Two readers in block mode share one mapping.
+func (m *Manager) deviceLinked(dev string) bool {
+	links, err := filepath.Glob(filepath.Join(filepath.Dir(m.lockDir), "*", "*"))
+	if err != nil {
+		return false
+	}
+	for _, link := range links {
+		if target, err := os.Readlink(link); err == nil && target == dev {
+			return true
+		}
+	}
+	return false
 }
 
 // unmount unmounts the file system of v and removes its mount path.

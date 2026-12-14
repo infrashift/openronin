@@ -158,18 +158,24 @@ func checkVolumeTypes(volumes map[string]map[string]*structs.VolumeRequest) erro
 	return nil
 }
 
-// rbdVolumeMounts returns the mounts of the RBD volumes of the task. The RBD
-// hook of the allocation mounted each volume at its mount path before the
-// task started (ADR-0023).
-func rbdVolumeMounts(taskMounts []*structs.VolumeMount, volumes map[string]*structs.VolumeRequest, stateDir, allocID string) ([]*drivers.MountConfig, error) {
+// rbdVolumeMounts returns the mounts and the devices of the RBD volumes of
+// the task. Before the task started, the RBD hook of the allocation mounted
+// each volume at its mount path. For a volume in block mode, the path is a
+// link to the device (ADR-0023).
+func rbdVolumeMounts(taskMounts []*structs.VolumeMount, volumes map[string]*structs.VolumeRequest, stateDir, allocID string) ([]*drivers.MountConfig, []*drivers.DeviceConfig, error) {
 	var mounts []*drivers.MountConfig
+	var devices []*drivers.DeviceConfig
 	for _, m := range taskMounts {
 		req, ok := volumes[m.Volume]
 		if !ok {
 			continue
 		}
-		if req.RBD == nil || req.RBD.Mode == structs.RBDModeBlock {
-			return nil, fmt.Errorf("rbd volume %q is not in filesystem mode", m.Volume)
+		if req.RBD == nil {
+			return nil, nil, fmt.Errorf("rbd volume %q has no RBD block", m.Volume)
+		}
+		if req.RBD.Mode == structs.RBDModeBlock {
+			devices = append(devices, rbdDevice(m, req, stateDir, allocID))
+			continue
 		}
 		mounts = append(mounts, &drivers.MountConfig{
 			HostPath:        rbd.MountPath(stateDir, allocID, m.Volume),
@@ -178,7 +184,20 @@ func rbdVolumeMounts(taskMounts []*structs.VolumeMount, volumes map[string]*stru
 			PropagationMode: m.PropagationMode,
 		})
 	}
-	return mounts, nil
+	return mounts, devices, nil
+}
+
+// rbdDevice returns the device of an RBD volume in block mode.
+func rbdDevice(m *structs.VolumeMount, req *structs.VolumeRequest, stateDir, allocID string) *drivers.DeviceConfig {
+	perms := "rw"
+	if req.ReadOnly || m.ReadOnly {
+		perms = "r"
+	}
+	return &drivers.DeviceConfig{
+		HostPath:    rbd.MountPath(stateDir, allocID, m.Volume),
+		TaskPath:    m.Destination,
+		Permissions: perms,
+	}
 }
 
 // partitionMountsByVolume returns the volume mounts by volume alias. A task can
@@ -205,10 +224,11 @@ func (h *volumeHook) Prestart(ctx context.Context, req *interfaces.TaskPrestartR
 	if err != nil {
 		return err
 	}
-	rbdMounts, err := rbdVolumeMounts(req.Task.VolumeMounts, volumes[structs.VolumeTypeRBD], h.runner.clientConfig.StateDir, h.alloc.ID)
+	rbdMounts, rbdDevices, err := rbdVolumeMounts(req.Task.VolumeMounts, volumes[structs.VolumeTypeRBD], h.runner.clientConfig.StateDir, h.alloc.ID)
 	if err != nil {
 		return err
 	}
+	h.runner.hookResources.addDevices(rbdDevices)
 	if err := h.checkMountSupport(len(rbdMounts), "rbd"); err != nil {
 		return err
 	}

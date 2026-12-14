@@ -171,14 +171,33 @@ func TestVolumeHook_RBDVolumeMounts(t *testing.T) {
 		{Volume: "logs", Destination: "/srv/logs"},
 		{Volume: "host-only", Destination: "/srv/h"},
 	}
-	mounts, err := rbdVolumeMounts(taskMounts, volumes, "/var/lib/openronin/client", "a1")
+	mounts, devices, err := rbdVolumeMounts(taskMounts, volumes, "/var/lib/openronin/client", "a1")
 	must.NoError(t, err)
+	must.SliceEmpty(t, devices)
 	must.Eq(t, []*drivers.MountConfig{
 		{HostPath: "/var/lib/openronin/client/rbd/a1/data", TaskPath: "/srv/data"},
 		{HostPath: "/var/lib/openronin/client/rbd/a1/logs", TaskPath: "/srv/logs", Readonly: true},
 	}, mounts)
 
+	// A volume in block mode is a device of the task.
 	volumes["data"].RBD.Mode = structs.RBDModeBlock
-	_, err = rbdVolumeMounts(taskMounts, volumes, "/s", "a1")
-	must.ErrorContains(t, err, `rbd volume "data" is not in filesystem mode`)
+	mounts, devices, err = rbdVolumeMounts(taskMounts, volumes, "/s", "a1")
+	must.NoError(t, err)
+	must.SliceLen(t, 1, mounts)
+	must.Eq(t, []*drivers.DeviceConfig{{HostPath: "/s/rbd/a1/data", TaskPath: "/srv/data", Permissions: "rw"}}, devices)
+
+	volumes["data"].RBD = nil
+	_, _, err = rbdVolumeMounts(taskMounts, volumes, "/s", "a1")
+	must.ErrorContains(t, err, `rbd volume "data" has no RBD block`)
+}
+
+func TestHookResources_AddDevices(t *testing.T) {
+	ci.Parallel(t)
+	var h hookResources
+	gpu := &drivers.DeviceConfig{HostPath: "/dev/nvidia0", TaskPath: "/dev/nvidia0", Permissions: "rw"}
+	disk := &drivers.DeviceConfig{HostPath: "/s/rbd/a1/data", TaskPath: "vda", Permissions: "rw"}
+	h.addDevices([]*drivers.DeviceConfig{gpu})
+	h.addDevices([]*drivers.DeviceConfig{disk, gpu})
+	h.addDevices([]*drivers.DeviceConfig{disk})
+	must.Eq(t, []*drivers.DeviceConfig{gpu, disk}, h.getDevices())
 }

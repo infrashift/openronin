@@ -98,7 +98,7 @@ func (f *fakeHost) Lock(_ string) (io.Closer, error) { return io.NopCloser(nil),
 func testManager(t *testing.T, host *fakeHost) *Manager {
 	return &Manager{
 		conf:    (&config.CephConfig{User: "openronin", KeyringFile: "/etc/ceph/k"}).WithDefaults(),
-		lockDir: t.TempDir(),
+		lockDir: filepath.Join(t.TempDir(), "rbd", "locks"),
 		cmds:    host,
 		mnt:     host,
 	}
@@ -177,14 +177,39 @@ func TestManager_PrepareErrors(t *testing.T) {
 	m = testManager(t, host)
 	_, err = m.Prepare(context.Background(), v)
 	must.ErrorContains(t, err, "exit code 16: rbd: map failed")
+}
 
-	// Block mode only maps the image.
-	host = newFakeHost()
-	m = testManager(t, host)
-	dev, err := m.Prepare(context.Background(), &Volume{Name: "disk", ID: "rbd/vm", Block: true})
+// TestManager_Block checks block mode: the manager maps the image and puts a
+// link to the device at the target. Two readers share one mapping.
+func TestManager_Block(t *testing.T) {
+	ci.Parallel(t)
+	host := newFakeHost()
+	m := testManager(t, host)
+	stateRBD := filepath.Dir(m.lockDir)
+	a := &Volume{Name: "disk", ID: "rbd/vm", Block: true, ReadOnly: true, Target: filepath.Join(stateRBD, "a1", "disk")}
+	b := &Volume{Name: "disk", ID: "rbd/vm", Block: true, ReadOnly: true, Target: filepath.Join(stateRBD, "a2", "disk")}
+
+	dev, err := m.Prepare(context.Background(), a)
 	must.NoError(t, err)
 	must.Eq(t, "/dev/rbd0", dev)
 	must.MapEmpty(t, host.mounts)
+	link, err := os.Readlink(a.Target)
+	must.NoError(t, err)
+	must.Eq(t, dev, link)
+
+	// A second prepare keeps the link.
+	_, err = m.Prepare(context.Background(), a)
+	must.NoError(t, err)
+	_, err = m.Prepare(context.Background(), b)
+	must.NoError(t, err)
+
+	// The release of a keeps the mapping, because the link of b uses it.
+	must.NoError(t, m.Release(context.Background(), a))
+	_, err = os.Lstat(a.Target)
+	must.True(t, os.IsNotExist(err))
+	must.MapLen(t, 1, host.mapped)
+	must.NoError(t, m.Release(context.Background(), b))
+	must.MapEmpty(t, host.mapped)
 }
 
 func TestFindDevice(t *testing.T) {

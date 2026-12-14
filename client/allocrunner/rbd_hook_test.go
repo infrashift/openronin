@@ -162,13 +162,19 @@ func TestRBDHook_Errors(t *testing.T) {
 	must.ErrorContains(t, h.Prerun(), "no Ceph configuration")
 	must.NoError(t, h.Postrun())
 
-	// Block mode is not supported yet.
-	h = newRBDHook(testlog.Logger(t), rbdHookAlloc(structs.RBDModeBlock), srv, &fakeRBDManager{}, rbdHookConfig())
-	must.ErrorContains(t, h.Prerun(), "block mode")
+	// The hook prepares a volume in block mode.
+	srv.claims = func(int) ([]*structs.RBDClaim, uint64) { return nil, 1 }
+	mgr := &fakeRBDManager{}
+	h = newRBDHook(testlog.Logger(t), rbdHookAlloc(structs.RBDModeBlock), srv, mgr, rbdHookConfig())
+	must.True(t, h.volumes[0].Block)
+	must.NoError(t, h.Prerun())
+	must.Eq(t, []string{"rbd/pg-data"}, mgr.prepared)
+	srv.calls = 0
 
 	// A group without RBD volumes does nothing.
 	h = newRBDHook(testlog.Logger(t), mock.Alloc(), srv, nil, rbdHookConfig())
 	must.NoError(t, h.Prerun())
 	must.NoError(t, h.Postrun())
 	must.Eq(t, 0, srv.calls)
+	must.SliceEmpty(t, srv.released)
 }

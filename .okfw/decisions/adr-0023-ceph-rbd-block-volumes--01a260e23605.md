@@ -103,3 +103,10 @@ Phase 5c, step 5 (client hook, file system mode):
 - The mount path is `<state_dir>/rbd/<alloc ID>/<volume>`, outside the allocation directory. So the garbage collection of the allocation directory cannot delete the data of a volume that is still mounted.
 - The task volume hook gives this path to the task driver.
 - Block mode fails at the start of the allocation until a later step adds the device to `qemu`.
+
+Phase 5c, step 5b (block mode for QEMU):
+
+- In block mode, the manager maps the image and puts a symbolic link to the device at the mount path. After a host restart, the device can have a new number, so the manager replaces a link to another device.
+- The task volume hook gives the link as a device of the task. The task runner now adds the devices of each hook. Before, the devices of the last hook replaced the others.
+- The QEMU driver adds each block device of the task as a raw drive (`format=raw`), with the interface of the main image. It does not use character devices.
+- Two readers in block mode share one mapping. A release does not unmap a device while the link of another allocation points to it.
