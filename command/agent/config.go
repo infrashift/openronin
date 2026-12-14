@@ -367,6 +367,10 @@ type ACLConfig struct {
 	// within the authoritative region.
 	ReplicationToken string
 
+	// ReplicationTokenFile is the path of a file that holds the replication
+	// token. The agent reads it at start and at each reload (ADR-0021).
+	ReplicationTokenFile string
+
 	// TokenMinExpirationTTL is used to enforce the lowest acceptable value for
 	// ACL token expiration. This is used by the Nomad servers to validate ACL
 	// tokens with an expiration value set upon creation.

@@ -108,16 +108,6 @@ func (c *Command) readConfig() *Config {
 		return nil
 	}
 
-	// Check to see if we should read the Vault token from the environment
-	if config.Vault.Token == "" {
-		config.Vault.Token = os.Getenv("VAULT_TOKEN")
-	}
-
-	// Check to see if we should read the Vault namespace from the environment
-	if config.Vault.Namespace == "" {
-		config.Vault.Namespace = os.Getenv("VAULT_NAMESPACE")
-	}
-
 	config.Server.DefaultSchedulerConfig.Canonicalize()
 
 	if !c.IsValidConfig(config) {
@@ -479,6 +469,18 @@ func (c *Command) Run(args []string) int {
 		c.Ui.Output(fmt.Sprintf("Loaded configuration from %s", strings.Join(config.Files, ", ")))
 	} else {
 		c.Ui.Output("No configuration files loaded")
+	}
+
+	// Remove CONSUL_* from the environment before the agent makes a Consul
+	// client or starts a task (ADR-0021).
+	removedEnv, err := clearConsulEnv()
+	if err != nil {
+		c.Ui.Error(err.Error())
+		return 1
+	}
+	if len(removedEnv) > 0 {
+		logger.Warn("removed Consul variables from the agent environment; set them in the agent files",
+			"names", removedEnv)
 	}
 
 	// Initialize the telemetry

@@ -63,6 +63,21 @@ Phase 5b, step 2:
 - The 22 `Merge` functions of the agent configuration and `PluginConfigSetMerge` are gone, with their tests. The step removed about 2,300 lines.
 - `TestIsValidConfig` and `TestEventBroker_Parse` load CUE text on top of `DefaultConfig()`, as the agent does.
 
+Phase 5b, step 3:
+
+- `Vault.TokenFile`, `Consul.TokenFile` and `ACL.ReplicationTokenFile` give the path of a token file. The agent reads the file at start and at each reload, and removes the white space at the start and at the end. A configuration that sets a token and its file is an error. An inline token stays possible, but the file keeps the token out of the configuration.
+- The agent does not read `VAULT_TOKEN` and `VAULT_NAMESPACE`. The OpenBao API client of the agent already ignores the environment (`DisableEnvironment`).
+- `DefaultConsulConfig()` and `ConsulConfig.ApiConfig()` do not read `CONSUL_*`.
+- The API client of an allocation migration does not read `RONIN_*` (bug register).
+
+- The agent removes each `CONSUL_*` variable from its environment at start (`clearConsulEnv`), and logs a warning with the names. In `consul.NewClient`, the Consul API library fills each empty field from `CONSUL_*`: the token, the TLS files, the namespace and the Consul admin `Partition`. The agent cannot turn this off in the library, so it removes the variables.
+
+On 2026-12-13 the operator chose to remove `CONSUL_*` from the agent environment. The other choice was to keep the variables and record the exception. Results:
+
+- The tasks of `raw_exec` and `exec` do not get `CONSUL_*` from the agent (`SetHostEnvvars`). A task that needs one sets it in its `Env` block.
+- The Envoy bootstrap command (`consul connect envoy`) gets its Consul settings only from the `Consul` block. Before, it also got `CONSUL_HTTP_TOKEN`, `CONSUL_CACERT` and the other variables from the agent.
+- The CLI commands (`ronin job run`, `ronin operator debug`) are not the agent. They still read `CONSUL_HTTP_TOKEN` and the other variables.
+
 ### Change to the decision: the defaults stay in Go
 
 The ADR first said that the built-in schema holds the defaults. The defaults stay in `DefaultConfig()` and `DevConfig()`, and the agent decodes the unified files into one of them. A file value replaces a default. The result is the same as a CUE default (`*x | y`): the files never conflict with a default.

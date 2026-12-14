@@ -22,6 +22,7 @@ import (
 	"github.com/infrashift/openronin/helper/logging"
 	"github.com/infrashift/openronin/helper/tlsutil"
 	"github.com/infrashift/openronin/nomad/structs"
+	structsc "github.com/infrashift/openronin/nomad/structs/config"
 )
 
 const (
@@ -527,16 +528,7 @@ func (p *remotePrevAlloc) migrateAllocDir(ctx context.Context, nodeAddr string) 
 		return nil, fmt.Errorf("error building alloc dir for previous alloc %q: %v", p.prevAllocID, err)
 	}
 
-	// Create an API client
-	apiConfig := nomadapi.DefaultConfig()
-	apiConfig.Address = nodeAddr
-	apiConfig.TLSConfig = &nomadapi.TLSConfig{
-		CACert:        p.config.TLSConfig.CAFile,
-		ClientCert:    p.config.TLSConfig.CertFile,
-		ClientKey:     p.config.TLSConfig.KeyFile,
-		TLSServerName: tlsutil.ClientName(p.config.Region),
-	}
-	apiClient, err := nomadapi.NewClient(apiConfig)
+	apiClient, err := nomadapi.NewClient(migrateAPIConfig(nodeAddr, p.config.TLSConfig, p.config.Region))
 	if err != nil {
 		return nil, err
 	}
@@ -678,3 +670,19 @@ func (NoopPrevAlloc) Migrate(context.Context, *allocdir.AllocDir) error { return
 
 func (NoopPrevAlloc) IsWaiting() bool   { return false }
 func (NoopPrevAlloc) IsMigrating() bool { return false }
+
+// migrateAPIConfig returns the configuration of the API client that gets the
+// data of a previous allocation from another node. It does not start from
+// api.DefaultConfig, because that reads the RONIN_* environment of the agent,
+// for example the HTTP credentials of RONIN_HTTP_AUTH (ADR-0021).
+func migrateAPIConfig(nodeAddr string, tlsConf *structsc.TLSConfig, region string) *nomadapi.Config {
+	return &nomadapi.Config{
+		Address: nodeAddr,
+		TLSConfig: &nomadapi.TLSConfig{
+			CACert:        tlsConf.CAFile,
+			ClientCert:    tlsConf.CertFile,
+			ClientKey:     tlsConf.KeyFile,
+			TLSServerName: tlsutil.ClientName(region),
+		},
+	}
+}

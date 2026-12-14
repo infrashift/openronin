@@ -33,6 +33,10 @@ type VaultConfig struct {
 	// lifetime.
 	Token string
 
+	// TokenFile is the path of a file that holds the token. The agent reads
+	// it at start and at each reload, and sets Token (ADR-0021).
+	TokenFile string
+
 	// Role sets the role in which to create tokens from. The Token given to
 	// Nomad does not have to be created from this role but must have "update"
 	// capability on "auth/token/create/<create_from_role>". If this value is

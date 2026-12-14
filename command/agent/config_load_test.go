@@ -4,6 +4,7 @@
 package agent
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"testing"
@@ -713,4 +714,53 @@ func TestLoadConfig_Dir(t *testing.T) {
 
 	_, err = LoadConfig([]string{filepath.Join(dir, "missing.cue")}, nil, DefaultConfig())
 	must.ErrorIs(t, err, os.ErrNotExist)
+}
+
+// TestLoadConfig_TokenFiles checks that the agent reads the tokens from their
+// files, at each load (ADR-0021).
+func TestLoadConfig_TokenFiles(t *testing.T) {
+	ci.Parallel(t)
+
+	dir := t.TempDir()
+	vault := filepath.Join(dir, "vault-token")
+	consul := filepath.Join(dir, "consul-token")
+	acl := filepath.Join(dir, "acl-token")
+	must.NoError(t, os.WriteFile(vault, []byte("  vault-1\n"), 0o600))
+	must.NoError(t, os.WriteFile(consul, []byte("consul-1"), 0o600))
+	must.NoError(t, os.WriteFile(acl, []byte("acl-1\n"), 0o600))
+	path := writeConfig(t, "agent.cue", `
+Vault: TokenFile: "`+vault+`"
+Consul: TokenFile: "`+consul+`"
+ACL: ReplicationTokenFile: "`+acl+`"
+`)
+	c, err := LoadConfig([]string{path}, nil, DefaultConfig())
+	must.NoError(t, err)
+	must.Eq(t, "vault-1", c.Vault.Token)
+	must.Eq(t, "consul-1", c.Consul.Token)
+	must.Eq(t, "acl-1", c.ACL.ReplicationToken)
+
+	// A reload reads the files again.
+	must.NoError(t, os.WriteFile(vault, []byte("vault-2"), 0o600))
+	c, err = LoadConfig([]string{path}, nil, DefaultConfig())
+	must.NoError(t, err)
+	must.Eq(t, "vault-2", c.Vault.Token)
+	must.Eq(t, "<redacted>", c.Redacted().Vault.Token)
+	must.Eq(t, vault, c.Redacted().Vault.TokenFile)
+
+	empty := filepath.Join(dir, "empty")
+	must.NoError(t, os.WriteFile(empty, []byte(" \n"), 0o600))
+	cases := []struct {
+		name, text, want string
+	}{
+		{"both", fmt.Sprintf("Vault: {Token: %q, TokenFile: %q}", "x", vault), "not both"},
+		{"missing", fmt.Sprintf("Consul: TokenFile: %q", filepath.Join(dir, "none")), "Consul.TokenFile"},
+		{"empty", fmt.Sprintf("ACL: ReplicationTokenFile: %q", empty), "is empty"},
+		{"directory", fmt.Sprintf("Vault: TokenFile: %q", dir), "regular file"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			_, err := LoadConfig([]string{writeConfig(t, "bad.cue", tc.text)}, nil, DefaultConfig())
+			must.ErrorContains(t, err, tc.want)
+		})
+	}
 }

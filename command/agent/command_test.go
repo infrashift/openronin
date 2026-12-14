@@ -224,3 +224,20 @@ func TestIsValidConfig(t *testing.T) {
 		})
 	}
 }
+
+// TestCommand_NoVaultEnvironment checks that the agent does not take the
+// Vault token and namespace from the environment (ADR-0021). The test sets
+// the environment, so it cannot run in parallel.
+func TestCommand_NoVaultEnvironment(t *testing.T) {
+	t.Setenv("VAULT_TOKEN", "env-vault-token")
+	t.Setenv("VAULT_NAMESPACE", "env-namespace")
+
+	code, out, errOut := runAgent(t, `DataDir: "/srv/ronin", Server: Enabled: true`, "-validate")
+	must.Zero(t, code, must.Sprint(errOut))
+	var got struct {
+		Vault struct{ Token, Namespace string }
+	}
+	must.NoError(t, json.Unmarshal([]byte(out), &got))
+	must.Eq(t, "", got.Vault.Token)
+	must.Eq(t, "", got.Vault.Namespace)
+}

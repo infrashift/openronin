@@ -79,6 +79,35 @@ A field with a default (`*"default" | string`) does not need the tag. A field
 without a default needs it. A `-t` value that no file declares is an error.
 For a number or a boolean, give the type: `@tag(port,type=int)`.
 
+## Tokens
+
+Put each token in a file that only the agent can read, and give the path:
+
+```cue
+Vault: TokenFile:         "/etc/ronin.d/vault-token"
+Consul: TokenFile:        "/etc/ronin.d/consul-token"
+ACL: ReplicationTokenFile: "/etc/ronin.d/replication-token"
+```
+
+The agent reads each file at start and at each reload. It removes the white
+space at the start and at the end of the token. A file can also set the
+token itself, for example `Vault: Token: "..."`, but not both the token and
+its file. `-validate` and `/v1/agent/self` show `<redacted>` in place of a
+token.
+
+## Environment
+
+The agent does not read `VAULT_TOKEN`, `VAULT_NAMESPACE`, or the `CONSUL_*`
+variables. At start, the agent removes each `CONSUL_*` variable from its
+environment and logs a warning with the names. The Consul API library fills
+an empty Consul token, TLS file, namespace or admin `Partition` from these
+variables. When the agent removes them, the library cannot read them.
+
+As a result, the tasks do not get `CONSUL_*` from the agent. A `raw_exec` or `exec`
+task that needs a `CONSUL_*` variable must set it in its `Env` block. The
+Envoy bootstrap command gets its Consul settings only from the `Consul`
+block of the agent files.
+
 ## Reload
 
 On `SIGHUP`, the agent reads the same paths with the same tags again. A

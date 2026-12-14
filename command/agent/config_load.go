@@ -162,8 +162,72 @@ func isTemporaryFile(name string) bool {
 		(strings.HasPrefix(name, "#") && strings.HasSuffix(name, "#")) // emacs
 }
 
-// finish sets the values that come from other fields of c.
+// maxSecretFileBytes is the size limit of a file that holds a token.
+const maxSecretFileBytes = 64 << 10
+
+// readSecretFile returns the text of the file at path without the white
+// space at the start and at the end. The text must not be empty.
+func readSecretFile(field, path string) (string, error) {
+	fi, err := os.Stat(path)
+	if err != nil {
+		return "", fmt.Errorf("%s: %w", field, err)
+	}
+	if !fi.Mode().IsRegular() || fi.Size() > maxSecretFileBytes {
+		return "", fmt.Errorf("%s: %s must be a regular file of at most %d bytes", field, path, maxSecretFileBytes)
+	}
+	data, err := os.ReadFile(path) //nolint:gosec // G304: the operator gives the path of the token file.
+	if err != nil {
+		return "", fmt.Errorf("%s: %w", field, err)
+	}
+	secret := strings.TrimSpace(string(data))
+	if secret == "" {
+		return "", fmt.Errorf("%s: %s is empty", field, path)
+	}
+	return secret, nil
+}
+
+// secretFromFile sets *secret from the file at path. A configuration must
+// not set both the secret and its file.
+func secretFromFile(field string, secret *string, path string) error {
+	if path == "" {
+		return nil
+	}
+	if *secret != "" {
+		return fmt.Errorf("%s: set the token or the token file, not both", field)
+	}
+	s, err := readSecretFile(field, path)
+	if err != nil {
+		return err
+	}
+	*secret = s
+	return nil
+}
+
+// readSecretFiles reads the token files of Vault, Consul and ACL
+// replication into their token fields.
+func (c *Config) readSecretFiles() error {
+	if c.Vault != nil {
+		if err := secretFromFile("Vault.TokenFile", &c.Vault.Token, c.Vault.TokenFile); err != nil {
+			return err
+		}
+	}
+	if c.Consul != nil {
+		if err := secretFromFile("Consul.TokenFile", &c.Consul.Token, c.Consul.TokenFile); err != nil {
+			return err
+		}
+	}
+	if c.ACL != nil {
+		return secretFromFile("ACL.ReplicationTokenFile", &c.ACL.ReplicationToken, c.ACL.ReplicationTokenFile)
+	}
+	return nil
+}
+
+// finish sets the values that come from other fields of c, and reads the
+// token files.
 func (c *Config) finish() error {
+	if err := c.readSecretFiles(); err != nil {
+		return fmt.Errorf("%s: %w", configName, err)
+	}
 	if c.Telemetry != nil && c.Telemetry.CollectionInterval != "" {
 		d, err := time.ParseDuration(c.Telemetry.CollectionInterval)
 		if err != nil {

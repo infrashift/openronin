@@ -10,6 +10,7 @@ import (
 	"time"
 
 	consul "github.com/hashicorp/consul/api"
+	"github.com/hashicorp/go-cleanhttp"
 	"github.com/hashicorp/go-secure-stdlib/listenerutil"
 	"github.com/infrashift/openronin/helper/pointer"
 )
@@ -79,6 +80,10 @@ type ConsulConfig struct {
 	// the agent's default token
 	Token string
 
+	// TokenFile is the path of a file that holds the token. The agent reads
+	// it at start and at each reload, and sets Token (ADR-0021).
+	TokenFile string
+
 	// AllowUnauthenticated allows users to submit jobs requiring Consul
 	// Service Identity tokens without providing a Consul token proving they
 	// have access to such policies.
@@ -133,11 +138,21 @@ type ConsulConfig struct {
 	Namespace string
 }
 
-// DefaultConsulConfig returns the canonical defaults for the Nomad
-// `consul` configuration. Uses Consul's default configuration which reads
-// environment variables.
+// consulAPIBase returns the defaults of the Consul API client. It is
+// consul.DefaultConfig without the CONSUL_* environment variables: the
+// agent takes its settings only from its files (ADR-0021).
+func consulAPIBase() *consul.Config {
+	return &consul.Config{
+		Address:   "localhost:8500",
+		Scheme:    "http",
+		Transport: cleanhttp.DefaultPooledTransport(),
+	}
+}
+
+// DefaultConsulConfig returns the defaults of the agent `Consul`
+// configuration. It does not read the CONSUL_* environment variables.
 func DefaultConsulConfig() *ConsulConfig {
-	def := consul.DefaultConfig()
+	def := consulAPIBase()
 	return &ConsulConfig{
 		ServerServiceName:    "ronin",
 		ServerHTTPCheckName:  "OpenRonin Server HTTP Check",
@@ -173,9 +188,7 @@ func (c *ConsulConfig) AllowsUnauthenticated() bool {
 // ApiConfig returns a usable Consul config that can be passed directly to
 // hashicorp/consul/api.  NOTE: datacenter is not set
 func (c *ConsulConfig) ApiConfig() (*consul.Config, error) {
-	// Get the default config from consul to reuse things like the default
-	// http.Transport.
-	config := consul.DefaultConfig()
+	config := consulAPIBase()
 	if c.Addr != "" {
 		ipStr, err := listenerutil.ParseSingleIPTemplate(c.Addr)
 		if err != nil {
