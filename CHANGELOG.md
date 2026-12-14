@@ -40,6 +40,12 @@ change it.
 
 ### Added
 
+- A server with `Server.NonVotingServer` stays a non-voter of the Raft
+  cluster (ADR-0042). It answers stale reads and runs scheduler workers,
+  but it has no vote and cannot become the leader. Autopilot does not
+  promote it. When a voter starts again with the setting, autopilot demotes
+  it, but not the leader. Redundancy zones and automated upgrades are not
+  available, and their settings have no effect.
 - The `Audit` agent block writes an audit log of each HTTP request
   (ADR-0041). Each request gives two JSON lines: one when the agent gets it
   and one with the status code. Each line names the caller with the

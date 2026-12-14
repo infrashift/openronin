@@ -225,6 +225,34 @@ new sinks and filters. A reload without an `Audit` block stops the audit
 log. On `SIGHUP`, the agent also closes the files and opens them again, so a
 log rotation tool can move them.
 
+## Non-voting servers
+
+A server with `NonVotingServer` is a non-voter of the Raft cluster
+(ADR-0042):
+
+```cue
+Server: {
+	Enabled:         true
+	NonVotingServer: true
+}
+```
+
+- The server has a full copy of the Raft log. It answers stale reads and
+  runs scheduler workers.
+- The server has no vote. It cannot become the leader, and it does not
+  change the quorum or the failure tolerance.
+- Autopilot does not promote a non-voting server. When a voter starts again
+  with `NonVotingServer`, autopilot demotes it. Autopilot does not demote
+  the leader, and it keeps at least `MinQuorum` voters.
+- `BootstrapExpect` counts only the voters. A non-voting server can have
+  the same `BootstrapExpect` value as the voters.
+- `operator raft list-peers` shows the server with `Voter` set to false.
+
+OpenRonin has no redundancy zones and no automated upgrades. The settings
+`Server.RedundancyZone`, `Server.UpgradeVersion` and the `Autopilot`
+settings `EnableRedundancyZones`, `DisableUpgradeMigration` and
+`EnableCustomUpgrades` have no effect.
+
 ## Environment
 
 The agent does not read `VAULT_TOKEN`, `VAULT_NAMESPACE`, or the `CONSUL_*`

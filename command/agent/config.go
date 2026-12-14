@@ -497,8 +497,9 @@ type ServerConfig struct {
 	// true, we ignore the leave, and rejoin the cluster on start.
 	RejoinAfterLeave bool
 
-	// (Enterprise-only) NonVotingServer is whether this server will act as a
-	// non-voting member of the cluster to help provide read scalability.
+	// NonVotingServer makes this server a non-voter of the Raft cluster. It
+	// answers stale reads and runs scheduler workers, but it has no vote
+	// (ADR-0042).
 	NonVotingServer bool
 
 	// (Enterprise-only) RedundancyZone is the redundancy zone to use for this server.
