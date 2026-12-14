@@ -169,16 +169,21 @@ func (s *StateStore) DeleteRBDClaims(msgType structs.MessageType, index uint64, 
 	return txn.Commit()
 }
 
-// deleteRBDClaimsByAllocTxn deletes the claims of one allocation.
-func deleteRBDClaimsByAllocTxn(txn *txn, index uint64, allocID string) error {
-	n, err := txn.DeleteAll(TableRBDClaims, indexAllocID, allocID)
+// markRBDClaimsLostTxn marks the claims of one allocation as lost.
+func markRBDClaimsLostTxn(txn *txn, index uint64, allocID string) error {
+	claims, err := rbdClaimsTxn(txn, nil, indexAllocID, allocID)
 	if err != nil {
-		return fmt.Errorf("rbd claim delete failed: %w", err)
+		return err
 	}
-	if n == 0 {
-		return nil
+	lost := make([]*structs.RBDClaim, 0, len(claims))
+	for _, c := range claims {
+		if !c.Lost {
+			nc := c.Copy()
+			nc.Lost = true
+			lost = append(lost, nc)
+		}
 	}
-	return txn.Insert(tableIndex, &IndexEntry{TableRBDClaims, index})
+	return upsertRBDClaimsTxn(txn, index, lost)
 }
 
 // RBDClaimRestore restores a claim from a snapshot.
@@ -191,14 +196,15 @@ func (r *StateRestore) RBDClaimRestore(claim *structs.RBDClaim) error {
 
 // updateRBDClaimsWithAlloc keeps the claims of an allocation that the state
 // store inserts (ADR-0023). A new allocation that is not terminal gets its
-// claims. An allocation that the server marks lost loses its claims. Then the
-// new owner of a volume can break the lock of the old Ceph client.
+// claims. The claims of an allocation that the server marks lost become
+// lost claims. Then the new owner of a volume can break the lock of the old
+// Ceph client, and delete the lost claims.
 func updateRBDClaimsWithAlloc(txn *txn, index uint64, alloc, exist *structs.Allocation) error {
 	if alloc.ClientStatus == structs.AllocClientStatusLost {
 		if exist != nil && exist.ClientStatus == structs.AllocClientStatusLost {
 			return nil
 		}
-		return deleteRBDClaimsByAllocTxn(txn, index, alloc.ID)
+		return markRBDClaimsLostTxn(txn, index, alloc.ID)
 	}
 	if exist != nil || alloc.TerminalStatus() {
 		return nil

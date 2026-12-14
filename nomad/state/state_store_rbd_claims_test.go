@@ -60,13 +60,15 @@ func TestStateStore_RBDClaims(t *testing.T) {
 	must.SliceLen(t, 1, byVolume)
 	must.Eq(t, "alloc-2", byVolume[0].AllocID)
 
-	// Delete the claims of one allocation.
+	// Mark the claims of one allocation as lost.
 	txn := s.db.WriteTxn(14)
-	must.NoError(t, deleteRBDClaimsByAllocTxn(txn, 14, "alloc-1"))
+	must.NoError(t, markRBDClaimsLostTxn(txn, 14, "alloc-2"))
 	must.NoError(t, txn.Commit())
-	byAlloc, err = s.RBDClaimsByAlloc(nil, "alloc-1")
+	byAlloc, err = s.RBDClaimsByAlloc(nil, "alloc-2")
 	must.NoError(t, err)
-	must.SliceEmpty(t, byAlloc)
+	must.SliceLen(t, 1, byAlloc)
+	must.True(t, byAlloc[0].Lost)
+	must.Eq(t, uint64(14), byAlloc[0].ModifyIndex)
 }
 
 // rbdAlloc returns a mock allocation whose group has one RBD writer volume.
@@ -104,13 +106,15 @@ func TestStateStore_UpsertAllocs_RBDClaims(t *testing.T) {
 	must.SliceLen(t, 1, claims)
 	must.Eq(t, uint64(1000), claims[0].ModifyIndex)
 
-	// The server marks the allocation lost: the claim goes.
+	// The server marks the allocation lost: the claim becomes lost.
 	lost := upd.Copy()
 	lost.ClientStatus = structs.AllocClientStatusLost
 	must.NoError(t, s.UpsertAllocs(structs.MsgTypeTestSetup, 1002, []*structs.Allocation{lost}))
 	claims, err = s.RBDClaimsByAlloc(nil, alloc.ID)
 	must.NoError(t, err)
-	must.SliceEmpty(t, claims)
+	must.SliceLen(t, 1, claims)
+	must.True(t, claims[0].Lost)
+	must.Eq(t, uint64(1002), claims[0].ModifyIndex)
 
 	// A new allocation that is already terminal gets no claim.
 	done := rbdAlloc()
@@ -127,7 +131,11 @@ func TestStateStore_UpsertAllocs_RBDClaims(t *testing.T) {
 	plain := mock.Alloc()
 	must.NoError(t, s.UpsertJob(structs.MsgTypeTestSetup, 1004, nil, plain.Job))
 	must.NoError(t, s.UpsertAllocs(structs.MsgTypeTestSetup, 1005, []*structs.Allocation{plain}))
+	// Only the lost claim of the first allocation is in the table.
 	all, err := s.RBDClaims(nil)
 	must.NoError(t, err)
+	first, ok := all.Next().(*structs.RBDClaim)
+	must.True(t, ok)
+	must.Eq(t, alloc.ID, first.AllocID)
 	must.Nil(t, all.Next())
 }

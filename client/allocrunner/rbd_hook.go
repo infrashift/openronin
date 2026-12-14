@@ -111,20 +111,33 @@ func (h *rbdHook) Prerun() error {
 		return errors.New("the task group has rbd volumes, and this client has no Ceph configuration")
 	}
 	for _, v := range h.volumes {
-		if err := h.waitForClaims(v); err != nil {
+		lost, err := h.waitForClaims(v)
+		if err != nil {
 			return err
+		}
+		v.Fence = len(lost) > 0
+		if v.Fence {
+			h.logger.Warn("breaking the locks of a lost allocation on an rbd image", "volume", v.Name, "image", v.ID)
 		}
 		if _, err := h.mgr.Prepare(h.ctx, v); err != nil {
 			return err
 		}
 		h.logger.Info("prepared rbd volume", "volume", v.Name, "image", v.ID, "path", v.Target)
+		if len(lost) > 0 {
+			// After the fence, the lost claims have no use. A failure is not
+			// an error of the allocation.
+			if err := h.releaseClaims(lost); err != nil {
+				h.logger.Warn("failed to delete lost rbd claims", "volume", v.Name, "error", err)
+			}
+		}
 	}
 	return nil
 }
 
 // waitForClaims returns when no other allocation has a claim on v that
-// conflicts, or when the hook stops.
-func (h *rbdHook) waitForClaims(v *rbd.Volume) error {
+// conflicts, or when the hook stops. It returns the lost claims of other
+// allocations on v.
+func (h *rbdHook) waitForClaims(v *rbd.Volume) ([]structs.RBDClaimKey, error) {
 	var index uint64
 	for h.ctx.Err() == nil {
 		req := &structs.RBDClaimsRequest{
@@ -146,21 +159,32 @@ func (h *rbdHook) waitForClaims(v *rbd.Volume) error {
 		}
 		holder := conflictingClaim(resp.Claims, h.alloc.ID, v.ReadOnly)
 		if holder == "" {
-			return nil
+			return lostClaims(resp.Claims, h.alloc.ID), nil
 		}
 		if resp.Index != index {
 			h.logger.Info("waiting for the release of an rbd claim", "volume", v.Name, "image", v.ID, "alloc", holder)
 		}
 		index = resp.Index
 	}
-	return fmt.Errorf("rbd volume %s: %w", v.Name, h.ctx.Err())
+	return nil, fmt.Errorf("rbd volume %s: %w", v.Name, h.ctx.Err())
+}
+
+// lostClaims returns the keys of the lost claims of other allocations.
+func lostClaims(claims []*structs.RBDClaim, allocID string) []structs.RBDClaimKey {
+	var keys []structs.RBDClaimKey
+	for _, c := range claims {
+		if c.Lost && c.AllocID != allocID {
+			keys = append(keys, c.Key())
+		}
+	}
+	return keys
 }
 
 // conflictingClaim returns the allocation of a claim that conflicts with a
 // claim of allocID, or "".
 func conflictingClaim(claims []*structs.RBDClaim, allocID string, readOnly bool) string {
 	for _, c := range claims {
-		if c.AllocID != allocID && structs.RBDClaimsConflict(readOnly, c.ReadOnly) {
+		if c.AllocID != allocID && !c.Lost && structs.RBDClaimsConflict(readOnly, c.ReadOnly) {
 			return c.AllocID
 		}
 	}

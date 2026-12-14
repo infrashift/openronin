@@ -24,6 +24,11 @@ type RBDClaim struct {
 	// ReadOnly is true for a reader claim.
 	ReadOnly bool
 
+	// Lost is true when the server marked the allocation lost. A lost claim
+	// does not stop a new claim. It lets the new owner of the image break
+	// the lock of the old Ceph client (ADR-0023).
+	Lost bool
+
 	CreateIndex uint64
 	ModifyIndex uint64
 }
@@ -180,7 +185,7 @@ func rbdStateConflict(r RBDClaimReader, stopping map[string]bool, allocID string
 		return "", err
 	}
 	for _, c := range claims {
-		if c.AllocID == allocID || stopping[c.AllocID] || !RBDClaimsConflict(w.ReadOnly, c.ReadOnly) {
+		if c.AllocID == allocID || c.Lost || stopping[c.AllocID] || !RBDClaimsConflict(w.ReadOnly, c.ReadOnly) {
 			continue
 		}
 		holder, err := r.Alloc(c.AllocID)

@@ -98,4 +98,21 @@ func TestNodeEndpoint_RBDClaims(t *testing.T) {
 
 	// A second release of the same claim is not an error.
 	must.NoError(t, release(node.SecretID, mine.Key()))
+
+	// A lost claim of another node: the node can delete it only while it
+	// has a claim on the volume that is not lost.
+	lost := &structs.RBDClaim{VolumeID: "rbd/b", AllocID: "alloc-3", NodeID: other.ID, Lost: true}
+	latest, err = s1.fsm.State().LatestIndex()
+	must.NoError(t, err)
+	must.NoError(t, s1.fsm.State().UpsertRBDClaims(structs.MsgTypeTestSetup, latest, []*structs.RBDClaim{lost}))
+	must.ErrorContains(t, release(node.SecretID, lost.Key()), structs.ErrPermissionDenied.Error())
+
+	owner := &structs.RBDClaim{VolumeID: "rbd/b", AllocID: "alloc-4", NodeID: node.ID}
+	latest, err = s1.fsm.State().LatestIndex()
+	must.NoError(t, err)
+	must.NoError(t, s1.fsm.State().UpsertRBDClaims(structs.MsgTypeTestSetup, latest, []*structs.RBDClaim{owner}))
+	must.NoError(t, release(node.SecretID, lost.Key()))
+	gone, err := s1.fsm.State().RBDClaim(nil, lost.Key())
+	must.NoError(t, err)
+	must.Nil(t, gone)
 }

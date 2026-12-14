@@ -13,6 +13,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 	"time"
 
@@ -53,6 +54,10 @@ type Volume struct {
 	Block    bool
 	FSType   string
 	MakeFS   bool
+	// Fence is true when the server marked a claim of another allocation on
+	// the image as lost. Then the manager breaks each lock on the image
+	// before it maps the image. The break blocklists the old Ceph client.
+	Fence bool
 }
 
 // Result is the output and the exit code of a command.
@@ -137,7 +142,7 @@ func (m *Manager) prepare(ctx context.Context, v *Volume) (string, error) {
 		return "", err
 	}
 	if dev == "" {
-		if dev, err = m.mapImage(ctx, v); err != nil {
+		if dev, err = m.fenceAndMap(ctx, v); err != nil {
 			return "", err
 		}
 	}
@@ -282,6 +287,88 @@ func findDevice(out, id string) (string, error) {
 	return "", nil
 }
 
+// fenceAndMap breaks the old locks if v asks for a fence, and maps the
+// image of v.
+func (m *Manager) fenceAndMap(ctx context.Context, v *Volume) (string, error) {
+	if v.Fence {
+		if err := m.breakLocks(ctx, v.ID); err != nil {
+			return "", err
+		}
+	}
+	return m.mapImage(ctx, v)
+}
+
+// imageLock is one lock of "rbd lock ls --format json".
+type imageLock struct {
+	ID      string `json:"id"`
+	Locker  string `json:"locker"`
+	Address string `json:"address"`
+}
+
+// authArgs returns the arguments that give the Ceph user and its keys.
+func (m *Manager) authArgs() []string {
+	return []string{"--id", m.conf.User, "--keyring", m.conf.KeyringFile, "-c", m.conf.ConfigFile}
+}
+
+// breakLocks removes each lock on the image id. With the default Ceph
+// setting rbd_blocklist_on_break_lock, "rbd lock rm" blocklists the client
+// of the lock, so the old client cannot write to the image again.
+func (m *Manager) breakLocks(ctx context.Context, id string) error {
+	args := append([]string{"lock", "ls", "--format", "json"}, m.authArgs()...)
+	res, err := m.cmds.Run(ctx, m.conf.RBDPath, append(args, id)...)
+	if err != nil {
+		return err
+	}
+	if res.Code != 0 {
+		return fmt.Errorf("rbd lock ls %s: exit code %d: %s", id, res.Code, strings.TrimSpace(res.Out))
+	}
+	locks, err := parseLocks(res.Out)
+	if err != nil {
+		return fmt.Errorf("rbd lock ls %s: %w", id, err)
+	}
+	for _, l := range locks {
+		rmArgs := append(append([]string{"lock", "rm"}, m.authArgs()...), id, l.ID, l.Locker)
+		res, err := m.cmds.Run(ctx, m.conf.RBDPath, rmArgs...)
+		if err != nil {
+			return err
+		}
+		if res.Code != 0 {
+			return fmt.Errorf("rbd lock rm %s %s: exit code %d: %s", id, l.Locker, res.Code, strings.TrimSpace(res.Out))
+		}
+	}
+	return nil
+}
+
+// parseLocks reads the output of "rbd lock ls --format json". New Ceph
+// releases give a list. Old releases give an object with the lock IDs as
+// keys.
+func parseLocks(out string) ([]imageLock, error) {
+	out = strings.TrimSpace(out)
+	if out == "" {
+		return nil, nil
+	}
+	var list []imageLock
+	if err := json.Unmarshal([]byte(out), &list); err == nil {
+		return list, nil
+	}
+	var byID map[string]imageLock
+	if err := json.Unmarshal([]byte(out), &byID); err != nil {
+		return nil, err
+	}
+	ids := make([]string, 0, len(byID))
+	for id := range byID {
+		ids = append(ids, id)
+	}
+	sort.Strings(ids)
+	list = make([]imageLock, 0, len(ids))
+	for _, id := range ids {
+		l := byID[id]
+		l.ID = id
+		list = append(list, l)
+	}
+	return list, nil
+}
+
 // mapImage maps the image of v. A writer gets an exclusive lock, so a second
 // host cannot map the image for writes.
 func (m *Manager) mapImage(ctx context.Context, v *Volume) (string, error) {
@@ -291,7 +378,7 @@ func (m *Manager) mapImage(ctx context.Context, v *Volume) (string, error) {
 	} else {
 		args = append(args, "--exclusive")
 	}
-	args = append(args, "--id", m.conf.User, "--keyring", m.conf.KeyringFile, "-c", m.conf.ConfigFile, v.ID)
+	args = append(append(args, m.authArgs()...), v.ID)
 	res, err := m.cmds.Run(ctx, m.conf.RBDPath, args...)
 	if err != nil {
 		return "", err

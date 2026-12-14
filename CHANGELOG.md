@@ -53,6 +53,10 @@ change it.
   file system if `MakeFS` is true, and mounts it for the tasks. After the
   tasks stop, it unmounts and unmaps the image and releases its claim
   (ADR-0023). A `qemu` task gets a volume in block mode as a raw drive.
+- When the servers mark an allocation lost, its RBD claims become lost
+  claims. Before the client of the new allocation maps the image, it
+  breaks the old locks on the image. Then Ceph blocklists the old client
+  (ADR-0023).
 - The servers keep a claim for each allocation on each RBD image (ADR-0023).
   The scheduler places a group with an `rbd` volume only on a node with the
   attribute `ceph.rbd.version`. It does not place the group while another

@@ -73,14 +73,14 @@ Phase 5c, step 3 (agent configuration):
 - A volume has one writer row or any number of reader rows, not both.
 - The plan applier writes the rows of a new allocation in the same Raft entry as the allocation.
 - The client deletes its row with an RPC after `rbd unmap` succeeds. The terminal client status does not delete the row. The client can send that status before the postrun hooks end.
-- When the server marks an allocation lost, it deletes the rows of the allocation. A deleted row of a lost allocation lets the new owner break the lock and blocklist the old Ceph client (step 6).
+- When the server marks an allocation lost, it deletes the rows of the allocation. A deleted row of a lost allocation lets the new owner break the lock and blocklist the old Ceph client (step 6). Step 6 replaces this rule: the server marks the rows lost and keeps them.
 - The new client waits until no row of another allocation conflicts with its row. The scheduler places a writer only when the allocation of each other row stops, or the server marks it lost.
-- An allocation that the server deletes in a garbage collection keeps its rows. Only the client release or a lost status deletes a row, because a row can show a map that still exists.
+- An allocation that the server deletes in a garbage collection keeps its rows. Only a client release deletes a row, because a row can show a map that still exists.
 - Message type 66 deletes rows. Snapshot type 30 holds the rows. Numbers 61 to 63 stay free: Nomad Enterprise possibly used them.
 
 Phase 5c, step 4b (claim lifecycle):
 
-- `upsertAllocsImpl` calls `updateRBDClaimsWithAlloc`. A new allocation that is not terminal gets its rows in the same Raft entry. An allocation that arrives with the client status `lost` loses its rows.
+- `upsertAllocsImpl` calls `updateRBDClaimsWithAlloc`. A new allocation that is not terminal gets its rows in the same Raft entry. An allocation that arrives with the client status `lost` loses its rows (step 6: its rows become lost rows).
 - `Node.ReleaseRBDClaims` deletes rows of the node of the request. `Node.GetRBDClaims` returns the rows of at most 64 volumes. With a `MinQueryIndex`, it waits for a change of the rows.
 - Both RPCs compare the token with the secret ID of the node, also without ACLs. A release of a row of another node is an error.
 
@@ -110,3 +110,13 @@ Phase 5c, step 5b (block mode for QEMU):
 - The task volume hook gives the link as a device of the task. The task runner now adds the devices of each hook. Before, the devices of the last hook replaced the others.
 - The QEMU driver adds each block device of the task as a raw drive (`format=raw`), with the interface of the main image. It does not use character devices.
 - Two readers in block mode share one mapping. A release does not unmap a device while the link of another allocation points to it.
+
+Phase 5c, step 6 (fence):
+
+- A row has the field `Lost`. When the server marks an allocation lost, its rows become lost rows. The server does not delete them. Without the lost rows, the new client cannot know that a fence is safe.
+- A lost row does not stop a new allocation, in the scheduler, in the plan applier and in the client.
+- The client finds the lost rows of other allocations on the image. Then it breaks each lock on the image before it maps the image (`rbd lock ls`, then `rbd lock rm`). With the default Ceph setting `rbd_blocklist_on_break_lock`, `rbd lock rm` blocklists the old Ceph client. So the old node cannot write to the image again.
+- The client does a fence only when no row that is not lost conflicts with its row. So each lock on the image belongs to a lost client, or to a program outside OpenRonin.
+- After the map, the client deletes the lost rows with `Node.ReleaseRBDClaims`. A node can delete a lost row of another node only while it has a row on the same image that is not lost.
+- The client reads both formats of `rbd lock ls --format json`: a list in new Ceph releases, and an object in old releases.
+- Open item for step 7: check the exit code of `rbd device map --exclusive` when a live client holds the lock. Also measure the time until the new client gets the lock after the fence.

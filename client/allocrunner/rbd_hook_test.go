@@ -61,12 +61,14 @@ func (f *fakeRBDServer) RPC(method string, args, reply any) error {
 // fakeRBDManager records the volumes that the hook prepares and releases.
 type fakeRBDManager struct {
 	prepared   []string
+	fenced     []bool
 	released   []string
 	releaseErr error
 }
 
 func (f *fakeRBDManager) Prepare(_ context.Context, v *rbd.Volume) (string, error) {
 	f.prepared = append(f.prepared, v.ID)
+	f.fenced = append(f.fenced, v.Fence)
 	return "/dev/rbd0", nil
 }
 
@@ -177,4 +179,23 @@ func TestRBDHook_Errors(t *testing.T) {
 	must.NoError(t, h.Postrun())
 	must.Eq(t, 0, srv.calls)
 	must.SliceEmpty(t, srv.released)
+}
+
+// TestRBDHook_Fence checks that a lost claim of another allocation does not
+// stop the hook, gives a fence, and goes after the prepare.
+func TestRBDHook_Fence(t *testing.T) {
+	ci.Parallel(t)
+	alloc := rbdHookAlloc(structs.RBDModeFilesystem)
+	lost := &structs.RBDClaim{VolumeID: "rbd/pg-data", AllocID: "old", NodeID: "node-0", Lost: true}
+	own := &structs.RBDClaim{VolumeID: "rbd/pg-data", AllocID: alloc.ID, NodeID: "node-1"}
+	srv := &fakeRBDServer{claims: func(int) ([]*structs.RBDClaim, uint64) {
+		return []*structs.RBDClaim{lost, own}, 9
+	}}
+	mgr := &fakeRBDManager{}
+	h := newRBDHook(testlog.Logger(t), alloc, srv, mgr, rbdHookConfig())
+
+	must.NoError(t, h.Prerun())
+	must.Eq(t, 1, srv.calls)
+	must.Eq(t, []bool{true}, mgr.fenced)
+	must.Eq(t, []structs.RBDClaimKey{lost.Key()}, srv.released)
 }

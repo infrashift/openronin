@@ -24,6 +24,7 @@ type fakeHost struct {
 	mounts  map[string]string // target to device
 	calls   []string
 	mapCode int
+	locks   string
 }
 
 func newFakeHost() *fakeHost {
@@ -56,6 +57,11 @@ func (f *fakeHost) Run(_ context.Context, path string, args ...string) (Result, 
 				delete(f.mapped, id)
 			}
 		}
+		return Result{}, nil
+	case strings.HasPrefix(call, "rbd lock ls"):
+		return Result{Out: f.locks}, nil
+	case strings.HasPrefix(call, "rbd lock rm"):
+		f.locks = "[]"
 		return Result{}, nil
 	case strings.HasPrefix(call, "blkid"):
 		if t := f.fsType[args[len(args)-1]]; t != "" {
@@ -253,4 +259,54 @@ func TestRunCommand(t *testing.T) {
 func TestMountPath(t *testing.T) {
 	ci.Parallel(t)
 	must.Eq(t, "/data/client/rbd/a1/data", MountPath("/data/client", "a1", "data"))
+}
+
+// TestManager_Fence checks that the manager breaks the lock of a lost client
+// before it maps the image, and only with Fence.
+func TestManager_Fence(t *testing.T) {
+	ci.Parallel(t)
+	host := newFakeHost()
+	host.locks = `[{"id":"auto 1234","locker":"client.4155","address":"10.0.0.9:0/99"}]`
+	host.fsType["/dev/rbd0"] = "ext4"
+	m := testManager(t, host)
+	v := &Volume{Name: "data", ID: "rbd/pg", Target: filepath.Join(t.TempDir(), "data"), FSType: "ext4", Fence: true}
+
+	_, err := m.Prepare(context.Background(), v)
+	must.NoError(t, err)
+	auth := "--id openronin --keyring /etc/ceph/k -c /etc/ceph/ceph.conf"
+	must.Eq(t, []string{
+		"rbd device list --format json",
+		"rbd lock ls --format json " + auth + " rbd/pg",
+		"rbd lock rm " + auth + " rbd/pg auto 1234 client.4155",
+		"rbd device map --exclusive " + auth + " rbd/pg",
+	}, host.calls[:4])
+
+	// Without Fence, the manager does not read the locks.
+	host = newFakeHost()
+	host.fsType["/dev/rbd0"] = "ext4"
+	m = testManager(t, host)
+	v.Fence = false
+	_, err = m.Prepare(context.Background(), v)
+	must.NoError(t, err)
+	for _, c := range host.calls {
+		must.False(t, strings.HasPrefix(c, "rbd lock"), must.Sprint(c))
+	}
+}
+
+func TestParseLocks(t *testing.T) {
+	ci.Parallel(t)
+	locks, err := parseLocks(`[{"id":"auto 1","locker":"client.1","address":"a"}]`)
+	must.NoError(t, err)
+	must.Eq(t, []imageLock{{ID: "auto 1", Locker: "client.1", Address: "a"}}, locks)
+
+	// The format of old Ceph releases.
+	locks, err = parseLocks(`{"b":{"locker":"client.2","address":"x"},"a":{"locker":"client.1","address":"y"}}`)
+	must.NoError(t, err)
+	must.Eq(t, []imageLock{{ID: "a", Locker: "client.1", Address: "y"}, {ID: "b", Locker: "client.2", Address: "x"}}, locks)
+
+	locks, err = parseLocks("")
+	must.NoError(t, err)
+	must.SliceEmpty(t, locks)
+	_, err = parseLocks("not json")
+	must.Error(t, err)
 }

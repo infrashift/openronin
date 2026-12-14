@@ -71,6 +71,10 @@ func TestRBDPlacementConflict(t *testing.T) {
 		},
 		{name: "claim without allocation", claims: []*RBDClaim{writer("gone")}},
 		{
+			name: "lost claim", claims: []*RBDClaim{{VolumeID: vol, AllocID: "old", Lost: true}},
+			allocs: map[string]*Allocation{"old": runningAlloc("old")},
+		},
+		{
 			name: "own claim", claims: []*RBDClaim{writer("new")},
 			allocs: map[string]*Allocation{"new": runningAlloc("new")},
 		},

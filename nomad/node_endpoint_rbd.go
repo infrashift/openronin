@@ -122,7 +122,8 @@ func (n *Node) authorizeRBDNode(nodeID, token string, args structs.RequestWithId
 }
 
 // checkRBDClaimsOfNode returns an error if a claim of the list belongs to an
-// allocation on another node.
+// allocation on another node. A node can also delete a lost claim on a
+// volume where it has a claim that is not lost: it fenced the old client.
 func (n *Node) checkRBDClaimsOfNode(nodeID string, keys []structs.RBDClaimKey) error {
 	store := n.srv.State()
 	for _, k := range keys {
@@ -130,11 +131,36 @@ func (n *Node) checkRBDClaimsOfNode(nodeID string, keys []structs.RBDClaimKey) e
 		if err != nil {
 			return err
 		}
-		if claim != nil && claim.NodeID != nodeID {
+		if claim == nil || claim.NodeID == nodeID {
+			continue
+		}
+		if !claim.Lost {
+			return structs.ErrPermissionDenied
+		}
+		owner, err := hasLiveRBDClaim(store, nodeID, k.VolumeID)
+		if err != nil {
+			return err
+		}
+		if !owner {
 			return structs.ErrPermissionDenied
 		}
 	}
 	return nil
+}
+
+// hasLiveRBDClaim tells if the node has a claim on the volume that is not
+// lost.
+func hasLiveRBDClaim(store *state.StateStore, nodeID, volumeID string) (bool, error) {
+	claims, err := store.RBDClaimsByVolume(nil, volumeID)
+	if err != nil {
+		return false, err
+	}
+	for _, c := range claims {
+		if c.NodeID == nodeID && !c.Lost {
+			return true, nil
+		}
+	}
+	return false, nil
 }
 
 // The parts of the name of a client RPC metric.

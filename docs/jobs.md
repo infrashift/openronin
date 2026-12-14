@@ -100,6 +100,15 @@ After the tasks stop, the client unmounts and unmaps the image. Then it
 releases the claim. If the client cannot unmap the image, it keeps the
 claim, and no other allocation can use the image.
 
+When the servers mark an allocation lost, its claims become lost claims. A
+lost claim does not stop a new allocation. Before the new client maps the
+image, it breaks each lock on the image with `rbd lock rm`. With the default
+Ceph setting `rbd_blocklist_on_break_lock`, Ceph then blocklists the old
+client, so the old node cannot write to the image again. The Ceph user of
+the client must have the rights to break locks and to blocklist clients (the
+Ceph `profile rbd` gives them). After the map, the new client deletes the
+lost claims.
+
 Two readers on one client share one mapping of the image. The client unmaps
 the image when the last reader stops.
 
