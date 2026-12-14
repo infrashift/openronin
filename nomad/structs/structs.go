@@ -122,6 +122,10 @@ const (
 	// Namespace types were moved from enterprise and therefore start at 64
 	NamespaceUpsertRequestType MessageType = 64
 	NamespaceDeleteRequestType MessageType = 65
+
+	// RBDClaimDeleteRequestType deletes RBD claims (ADR-0023). Numbers 61 to
+	// 63 stay free: Nomad Enterprise possibly used them.
+	RBDClaimDeleteRequestType MessageType = 66
 )
 
 const (
@@ -6526,6 +6530,7 @@ func (tg *TaskGroup) Validate(j *Job) error {
 				"Task group volume validation for %s failed: %v", name, err))
 		}
 	}
+	mErr.Errors = append(mErr.Errors, validateRBDImages(tg.Volumes)...)
 
 	// Validate task group and task network resources
 	if err := tg.validateNetworks(); err != nil {

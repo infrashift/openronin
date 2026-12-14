@@ -4,6 +4,7 @@ package structs
 
 import (
 	"fmt"
+	"sort"
 )
 
 // VolumeTypeRBD is the type of a Ceph RBD volume request (ADR-0023).
@@ -176,4 +177,35 @@ func validRBDName(name string) bool {
 		return false
 	}
 	return true
+}
+
+// validateRBDImages returns an error for each RBD image that two volumes of
+// the task group name. One allocation has one claim on an image.
+func validateRBDImages(volumes map[string]*VolumeRequest) []error {
+	seen := make(map[string]string, len(volumes))
+	var errs []error
+	for _, name := range sortedVolumeNames(volumes) {
+		v := volumes[name]
+		if v.Type != VolumeTypeRBD || v.RBD == nil {
+			continue
+		}
+		key := RBDVolumeID(v.RBD.Pool, v.RBD.Image)
+		if first, ok := seen[key]; ok {
+			errs = append(errs, fmt.Errorf("volumes %s and %s name the same rbd image %s", first, name, key))
+			continue
+		}
+		seen[key] = name
+	}
+	return errs
+}
+
+// sortedVolumeNames returns the names of the volumes in order, so that the
+// errors have a fixed order.
+func sortedVolumeNames(volumes map[string]*VolumeRequest) []string {
+	names := make([]string, 0, len(volumes))
+	for name := range volumes {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+	return names
 }

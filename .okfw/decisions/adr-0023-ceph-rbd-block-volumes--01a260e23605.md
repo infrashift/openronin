@@ -65,3 +65,15 @@ Phase 5c, step 3 (agent configuration):
 - The agent checks the block at start and at each reload. `RBDPath` must be absolute and the user name valid. The files must be regular, and other users must not be able to read the keyring.
 - The `ceph` fingerprinter sets `ceph.rbd.version` when the configuration has the block, `/sys/bus/rbd` exists and `rbd --version` runs. Else it removes the attribute. It runs `rbd` with an empty environment, so `CEPH_ARGS` of the agent has no effect. It is reloadable, and `Client.Reload` applies the new block before the fingerprinters run again.
 - The fingerprinter does not load the kernel module. The operator loads it at boot.
+
+### Claim design (Phase 5c, step 4)
+
+- The table `rbd_claims` has one row for each pair of volume and allocation. The volume ID is `pool/image`. With `PerAlloc`, the image name has the index of the allocation, for example `rbd/pg-data[0]`.
+- The volume ID is global, not in a namespace, because a Ceph image is global. Jobs in two namespaces can name one image, and they get the same claims.
+- A volume has one writer row or any number of reader rows, not both.
+- The plan applier writes the rows of a new allocation in the same Raft entry as the allocation.
+- The client deletes its row with an RPC after `rbd unmap` succeeds. The terminal client status does not delete the row. The client can send that status before the postrun hooks end.
+- When the server marks an allocation lost, it deletes the rows of the allocation. A deleted row of a lost allocation lets the new owner break the lock and blocklist the old Ceph client (step 6).
+- The new client waits until no row of another allocation conflicts with its row. The scheduler places a writer only when the allocation of each other row stops, or the server marks it lost.
+- An allocation that the server deletes in a garbage collection keeps its rows. Only the client release or a lost status deletes a row, because a row can show a map that still exists.
+- Message type 66 deletes rows. Snapshot type 30 holds the rows. Numbers 61 to 63 stay free: Nomad Enterprise possibly used them.

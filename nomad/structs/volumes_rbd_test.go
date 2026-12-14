@@ -238,3 +238,50 @@ func TestJob_Validate_RBDVolume(t *testing.T) {
 	tg.Volumes["data"].PerAlloc = false
 	must.ErrorContains(t, job.Validate(), "needs PerAlloc")
 }
+
+// TestValidateRBDImages checks that two volumes of a group cannot name one
+// image.
+func TestValidateRBDImages(t *testing.T) {
+	ci.Parallel(t)
+
+	vols := map[string]*VolumeRequest{
+		"a":    rbdRequest(nil),
+		"b":    rbdRequest(func(v *VolumeRequest) { v.ReadOnly = true }),
+		"c":    rbdRequest(func(v *VolumeRequest) { v.RBD.Image = "other" }),
+		"host": {Type: VolumeTypeHost, Source: "pg-data"},
+	}
+	errs := validateRBDImages(vols)
+	must.SliceLen(t, 1, errs)
+	must.ErrorContains(t, errs[0], "volumes a and b name the same rbd image rbd/pg-data")
+}
+
+// TestNewRBDClaims checks the claims of an allocation.
+func TestNewRBDClaims(t *testing.T) {
+	ci.Parallel(t)
+
+	job := testJob()
+	tg := job.TaskGroups[0]
+	tg.Volumes = map[string]*VolumeRequest{
+		"data": rbdRequest(func(v *VolumeRequest) { v.PerAlloc = true }),
+		"ref":  rbdRequest(func(v *VolumeRequest) { v.RBD.Image = "ref"; v.ReadOnly = true }),
+		"host": {Type: VolumeTypeHost, Source: "h"},
+	}
+	alloc := &Allocation{
+		ID: "alloc-1", NodeID: "node-1", Namespace: job.Namespace, JobID: job.ID,
+		Job: job, TaskGroup: tg.Name, Name: AllocName(job.ID, tg.Name, 3),
+	}
+	claims := NewRBDClaims(alloc)
+	must.SliceLen(t, 2, claims)
+	byVolume := map[string]*RBDClaim{}
+	for _, c := range claims {
+		must.Eq(t, "alloc-1", c.AllocID)
+		must.Eq(t, "node-1", c.NodeID)
+		byVolume[c.VolumeID] = c
+	}
+	must.MapContainsKey(t, byVolume, "rbd/pg-data[3]")
+	must.False(t, byVolume["rbd/pg-data[3]"].ReadOnly)
+	must.True(t, byVolume["rbd/ref"].ReadOnly)
+
+	must.Nil(t, NewRBDClaims(nil))
+	must.Nil(t, NewRBDClaims(&Allocation{}))
+}

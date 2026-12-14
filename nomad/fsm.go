@@ -73,6 +73,9 @@ const (
 	// did not write the job_submission table to the snapshot.
 	JobSubmissionSnapshot SnapshotType = 29
 
+	// RBDClaimSnapshot holds the claims on Ceph RBD images (ADR-0023).
+	RBDClaimSnapshot SnapshotType = 30
+
 	// NamespaceSnapshot starts at 64, because HashiCorp moved the namespace
 	// types from Nomad Enterprise.
 	NamespaceSnapshot SnapshotType = 64
@@ -212,6 +215,8 @@ func (n *nomadFSM) Apply(log *raft.Log) interface{} {
 		return n.applyNodePoolUpsert(msgType, buf[1:], log.Index)
 	case structs.NodePoolDeleteRequestType:
 		return n.applyNodePoolDelete(msgType, buf[1:], log.Index)
+	case structs.RBDClaimDeleteRequestType:
+		return n.applyRBDClaimDelete(msgType, buf[1:], log.Index)
 	case structs.JobRegisterRequestType:
 		return n.applyUpsertJob(msgType, buf[1:], log.Index)
 	case structs.JobDeregisterRequestType:
@@ -1616,6 +1621,15 @@ func (n *nomadFSM) restoreImpl(old io.ReadCloser, filter *FSMFilter) error {
 				return err
 			}
 
+		case RBDClaimSnapshot:
+			claim := new(structs.RBDClaim)
+			if err := dec.Decode(claim); err != nil {
+				return err
+			}
+			if err := restore.RBDClaimRestore(claim); err != nil {
+				return err
+			}
+
 		default:
 			return fmt.Errorf("unrecognized snapshot type: %v", msgType)
 		}
@@ -1975,6 +1989,10 @@ func (s *nomadSnapshot) Persist(sink raft.SnapshotSink) error {
 		return err
 	}
 	if err := s.persistJobSubmissions(sink, encoder); err != nil {
+		sink.Cancel()
+		return err
+	}
+	if err := s.persistRBDClaims(sink, encoder); err != nil {
 		sink.Cancel()
 		return err
 	}
