@@ -7,6 +7,7 @@ import (
 
 	memdb "github.com/hashicorp/go-memdb"
 	"github.com/infrashift/openronin/ci"
+	"github.com/infrashift/openronin/nomad/mock"
 	"github.com/infrashift/openronin/nomad/structs"
 	"github.com/shoenig/test/must"
 )
@@ -66,4 +67,67 @@ func TestStateStore_RBDClaims(t *testing.T) {
 	byAlloc, err = s.RBDClaimsByAlloc(nil, "alloc-1")
 	must.NoError(t, err)
 	must.SliceEmpty(t, byAlloc)
+}
+
+// rbdAlloc returns a mock allocation whose group has one RBD writer volume.
+func rbdAlloc() *structs.Allocation {
+	alloc := mock.Alloc()
+	tg := alloc.Job.LookupTaskGroup(alloc.TaskGroup)
+	tg.Volumes = map[string]*structs.VolumeRequest{
+		"data": {Name: "data", Type: structs.VolumeTypeRBD, RBD: &structs.RBDVolume{Pool: "rbd", Image: "pg-data"}},
+	}
+	return alloc
+}
+
+// TestStateStore_UpsertAllocs_RBDClaims checks the claims of new, updated,
+// terminal and lost allocations (ADR-0023).
+func TestStateStore_UpsertAllocs_RBDClaims(t *testing.T) {
+	ci.Parallel(t)
+	s := testStateStore(t)
+
+	alloc := rbdAlloc()
+	must.NoError(t, s.UpsertJob(structs.MsgTypeTestSetup, 900, nil, alloc.Job))
+	must.NoError(t, s.UpsertAllocs(structs.MsgTypeTestSetup, 1000, []*structs.Allocation{alloc}))
+	claims, err := s.RBDClaimsByAlloc(nil, alloc.ID)
+	must.NoError(t, err)
+	must.SliceLen(t, 1, claims)
+	must.Eq(t, "rbd/pg-data", claims[0].VolumeID)
+	must.Eq(t, alloc.NodeID, claims[0].NodeID)
+	must.Eq(t, uint64(1000), claims[0].CreateIndex)
+
+	// An update of the allocation does not change the claim.
+	upd := alloc.Copy()
+	upd.DesiredStatus = structs.AllocDesiredStatusStop
+	must.NoError(t, s.UpsertAllocs(structs.MsgTypeTestSetup, 1001, []*structs.Allocation{upd}))
+	claims, err = s.RBDClaimsByAlloc(nil, alloc.ID)
+	must.NoError(t, err)
+	must.SliceLen(t, 1, claims)
+	must.Eq(t, uint64(1000), claims[0].ModifyIndex)
+
+	// The server marks the allocation lost: the claim goes.
+	lost := upd.Copy()
+	lost.ClientStatus = structs.AllocClientStatusLost
+	must.NoError(t, s.UpsertAllocs(structs.MsgTypeTestSetup, 1002, []*structs.Allocation{lost}))
+	claims, err = s.RBDClaimsByAlloc(nil, alloc.ID)
+	must.NoError(t, err)
+	must.SliceEmpty(t, claims)
+
+	// A new allocation that is already terminal gets no claim.
+	done := rbdAlloc()
+	done.Job = alloc.Job
+	done.JobID = alloc.JobID
+	done.DesiredStatus = structs.AllocDesiredStatusStop
+	done.ClientStatus = structs.AllocClientStatusComplete
+	must.NoError(t, s.UpsertAllocs(structs.MsgTypeTestSetup, 1003, []*structs.Allocation{done}))
+	claims, err = s.RBDClaimsByAlloc(nil, done.ID)
+	must.NoError(t, err)
+	must.SliceEmpty(t, claims)
+
+	// An allocation without RBD volumes gets no claim.
+	plain := mock.Alloc()
+	must.NoError(t, s.UpsertJob(structs.MsgTypeTestSetup, 1004, nil, plain.Job))
+	must.NoError(t, s.UpsertAllocs(structs.MsgTypeTestSetup, 1005, []*structs.Allocation{plain}))
+	all, err := s.RBDClaims(nil)
+	must.NoError(t, err)
+	must.Nil(t, all.Next())
 }

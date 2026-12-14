@@ -61,6 +61,24 @@ func (s *StateStore) RBDClaims(ws memdb.WatchSet) (memdb.ResultIterator, error) 
 	return iter, nil
 }
 
+// RBDClaim returns one claim, or nil if the claim does not exist.
+func (s *StateStore) RBDClaim(ws memdb.WatchSet, key structs.RBDClaimKey) (*structs.RBDClaim, error) {
+	txn := s.db.ReadTxn()
+	watchCh, raw, err := txn.FirstWatch(TableRBDClaims, indexID, key.VolumeID, key.AllocID)
+	if err != nil {
+		return nil, fmt.Errorf("rbd claim lookup failed: %w", err)
+	}
+	ws.Add(watchCh)
+	if raw == nil {
+		return nil, nil
+	}
+	claim, ok := raw.(*structs.RBDClaim)
+	if !ok {
+		return nil, fmt.Errorf("rbd claims table has a %T", raw)
+	}
+	return claim, nil
+}
+
 // RBDClaimsByVolume returns the claims on one RBD volume.
 func (s *StateStore) RBDClaimsByVolume(ws memdb.WatchSet, volumeID string) ([]*structs.RBDClaim, error) {
 	txn := s.db.ReadTxn()
@@ -169,4 +187,21 @@ func (r *StateRestore) RBDClaimRestore(claim *structs.RBDClaim) error {
 		return fmt.Errorf("rbd claim insert failed: %w", err)
 	}
 	return nil
+}
+
+// updateRBDClaimsWithAlloc keeps the claims of an allocation that the state
+// store inserts (ADR-0023). A new allocation that is not terminal gets its
+// claims. An allocation that the server marks lost loses its claims. Then the
+// new owner of a volume can break the lock of the old Ceph client.
+func updateRBDClaimsWithAlloc(txn *txn, index uint64, alloc, exist *structs.Allocation) error {
+	if alloc.ClientStatus == structs.AllocClientStatusLost {
+		if exist != nil && exist.ClientStatus == structs.AllocClientStatusLost {
+			return nil
+		}
+		return deleteRBDClaimsByAllocTxn(txn, index, alloc.ID)
+	}
+	if exist != nil || alloc.TerminalStatus() {
+		return nil
+	}
+	return upsertRBDClaimsTxn(txn, index, structs.NewRBDClaims(alloc))
 }

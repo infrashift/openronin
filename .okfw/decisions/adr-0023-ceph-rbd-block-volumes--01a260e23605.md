@@ -77,3 +77,9 @@ Phase 5c, step 3 (agent configuration):
 - The new client waits until no row of another allocation conflicts with its row. The scheduler places a writer only when the allocation of each other row stops, or the server marks it lost.
 - An allocation that the server deletes in a garbage collection keeps its rows. Only the client release or a lost status deletes a row, because a row can show a map that still exists.
 - Message type 66 deletes rows. Snapshot type 30 holds the rows. Numbers 61 to 63 stay free: Nomad Enterprise possibly used them.
+
+Phase 5c, step 4b (claim lifecycle):
+
+- `upsertAllocsImpl` calls `updateRBDClaimsWithAlloc`. A new allocation that is not terminal gets its rows in the same Raft entry. An allocation that arrives with the client status `lost` loses its rows.
+- `Node.ReleaseRBDClaims` deletes rows of the node of the request. `Node.GetRBDClaims` returns the rows of at most 64 volumes. With a `MinQueryIndex`, it waits for a change of the rows.
+- Both RPCs compare the token with the secret ID of the node, also without ACLs. A release of a row of another node is an error.

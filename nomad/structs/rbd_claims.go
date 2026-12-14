@@ -47,10 +47,29 @@ type RBDClaimKey struct {
 }
 
 // RBDClaimDeleteRequest deletes claims. A client sends it after it unmaps
-// the images of an allocation.
+// the images of an allocation. Each claim must be a claim of the node.
 type RBDClaimDeleteRequest struct {
+	NodeID string
 	Claims []RBDClaimKey
 	WriteRequest
+}
+
+// MaxRBDClaimVolumes is the maximum number of volumes or claims in one RBD
+// claim request.
+const MaxRBDClaimVolumes = 64
+
+// RBDClaimsRequest asks for the claims on volumes. A client sends it before
+// it maps an image, and waits until no other claim conflicts with its claim.
+type RBDClaimsRequest struct {
+	NodeID    string
+	VolumeIDs []string
+	QueryOptions
+}
+
+// RBDClaimsResponse holds the claims on the volumes of the request.
+type RBDClaimsResponse struct {
+	Claims []*RBDClaim
+	QueryMeta
 }
 
 // RBDVolumeID returns the volume ID of an RBD image: "pool/image".
