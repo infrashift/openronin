@@ -58,6 +58,11 @@ Phase 5b, step 1:
 - `Server.EncryptKey`, `Client.TemplateConfig.Wait` and `Client.TemplateConfig.WaitBounds` had `json:"-"`, so a file could not set them. They now have their JSON names. `/v1/agent/self` and `-validate` show `<redacted>` in place of the encryption key.
 - The error messages of the checks name the fields of the file, for example `DataDir` and `Client.MinDynamicPort`.
 
+Phase 5b, step 2:
+
+- The 22 `Merge` functions of the agent configuration and `PluginConfigSetMerge` are gone, with their tests. The step removed about 2,300 lines.
+- `TestIsValidConfig` and `TestEventBroker_Parse` load CUE text on top of `DefaultConfig()`, as the agent does.
+
 ### Change to the decision: the defaults stay in Go
 
 The ADR first said that the built-in schema holds the defaults. The defaults stay in `DefaultConfig()` and `DevConfig()`, and the agent decodes the unified files into one of them. A file value replaces a default. The result is the same as a CUE default (`*x | y`): the files never conflict with a default.

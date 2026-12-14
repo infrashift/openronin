@@ -56,27 +56,6 @@ func DefaultLimits() Limits {
 	}
 }
 
-// Merge returns a new Limits where non-empty/nil fields in the argument have
-// precedence.
-func (l *Limits) Merge(o Limits) Limits {
-	m := *l
-
-	if o.HTTPSHandshakeTimeout != "" {
-		m.HTTPSHandshakeTimeout = o.HTTPSHandshakeTimeout
-	}
-	if o.HTTPMaxConnsPerClient != nil {
-		m.HTTPMaxConnsPerClient = pointer.Of(*o.HTTPMaxConnsPerClient)
-	}
-	if o.RPCHandshakeTimeout != "" {
-		m.RPCHandshakeTimeout = o.RPCHandshakeTimeout
-	}
-	if o.RPCMaxConnsPerClient != nil {
-		m.RPCMaxConnsPerClient = pointer.Of(*o.RPCMaxConnsPerClient)
-	}
-
-	return m
-}
-
 // Copy returns a new deep copy of a Limits struct.
 func (l *Limits) Copy() Limits {
 	c := *l

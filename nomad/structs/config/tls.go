@@ -15,7 +15,6 @@ import (
 
 // TLSConfig provides TLS related configuration
 type TLSConfig struct {
-
 	// EnableHTTP enabled TLS for http traffic to the Nomad server and clients
 	EnableHTTP bool
 
@@ -186,46 +185,6 @@ func (t *TLSConfig) IsEmpty() bool {
 		t.CertFile == "" &&
 		t.KeyFile == "" &&
 		!t.VerifyHTTPSClient
-}
-
-// Merge is used to merge two TLS configs together
-func (t *TLSConfig) Merge(b *TLSConfig) *TLSConfig {
-	result := t.Copy()
-
-	if b.EnableHTTP {
-		result.EnableHTTP = true
-	}
-	if b.EnableRPC {
-		result.EnableRPC = true
-	}
-	if b.VerifyServerHostname {
-		result.VerifyServerHostname = true
-	}
-	if b.CAFile != "" {
-		result.CAFile = b.CAFile
-	}
-	if b.CertFile != "" {
-		result.CertFile = b.CertFile
-	}
-	if b.KeyFile != "" {
-		result.KeyFile = b.KeyFile
-	}
-	if b.VerifyHTTPSClient {
-		result.VerifyHTTPSClient = true
-	}
-	if b.RPCUpgradeMode {
-		result.RPCUpgradeMode = true
-	}
-	if b.TLSCipherSuites != "" {
-		result.TLSCipherSuites = b.TLSCipherSuites
-	}
-	if b.TLSMinVersion != "" {
-		result.TLSMinVersion = b.TLSMinVersion
-	}
-	if b.TLSPreferServerCipherSuites {
-		result.TLSPreferServerCipherSuites = true
-	}
-	return result
 }
 
 // CertificateInfoIsEqual compares the fields of two TLS configuration objects

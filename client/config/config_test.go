@@ -238,65 +238,6 @@ func TestWaitConfig_IsValid(t *testing.T) {
 	}
 }
 
-func TestWaitConfig_Merge(t *testing.T) {
-	ci.Parallel(t)
-
-	cases := []struct {
-		Name     string
-		Target   *WaitConfig
-		Other    *WaitConfig
-		Expected *WaitConfig
-	}{
-		{
-			"all-fields",
-			mockWaitConfig(),
-			&WaitConfig{
-				Min: pointer.Of(4 * time.Second),
-				Max: pointer.Of(9 * time.Second),
-			},
-			&WaitConfig{
-				Min: pointer.Of(4 * time.Second),
-				Max: pointer.Of(9 * time.Second),
-			},
-		},
-		{
-			"min-only",
-			mockWaitConfig(),
-			&WaitConfig{
-				Min: pointer.Of(4 * time.Second),
-				Max: pointer.Of(10 * time.Second),
-			},
-			&WaitConfig{
-				Min: pointer.Of(4 * time.Second),
-				Max: pointer.Of(10 * time.Second),
-			},
-		},
-		{
-			"max-only",
-			mockWaitConfig(),
-			&WaitConfig{
-				Min: pointer.Of(5 * time.Second),
-				Max: pointer.Of(9 * time.Second),
-			},
-			&WaitConfig{
-				Min: pointer.Of(5 * time.Second),
-				Max: pointer.Of(9 * time.Second),
-			},
-		},
-	}
-
-	for _, _case := range cases {
-		t.Run(_case.Name, func(t *testing.T) {
-			merged := _case.Target.Merge(_case.Other)
-			result := _case.Expected.Equal(merged)
-			if !result {
-				t.Logf("\nExpected %v\n   Found %v", _case.Expected, merged)
-			}
-			require.True(t, result)
-		})
-	}
-}
-
 func TestWaitConfig_ToConsulTemplate(t *testing.T) {
 	ci.Parallel(t)
 
@@ -550,71 +491,6 @@ func TestRetryConfig_IsValid(t *testing.T) {
 				err := _case.Retry.Validate()
 				require.Contains(t, err.Error(), _case.Expected)
 			}
-		})
-	}
-}
-
-func TestRetryConfig_Merge(t *testing.T) {
-	ci.Parallel(t)
-
-	cases := []struct {
-		Name     string
-		Target   *RetryConfig
-		Other    *RetryConfig
-		Expected *RetryConfig
-	}{
-		{
-			"all-fields",
-			mockRetryConfig(),
-			&RetryConfig{
-				Attempts:   pointer.Of(4),
-				Backoff:    pointer.Of(4 * time.Second),
-				MaxBackoff: pointer.Of(9 * time.Second),
-			},
-			&RetryConfig{
-				Attempts:   pointer.Of(4),
-				Backoff:    pointer.Of(4 * time.Second),
-				MaxBackoff: pointer.Of(9 * time.Second),
-			},
-		},
-		{
-			"attempts-only",
-			mockRetryConfig(),
-			&RetryConfig{
-				Attempts:   pointer.Of(4),
-				Backoff:    pointer.Of(5 * time.Second),
-				MaxBackoff: pointer.Of(10 * time.Second),
-			},
-			&RetryConfig{
-				Attempts:   pointer.Of(4),
-				Backoff:    pointer.Of(5 * time.Second),
-				MaxBackoff: pointer.Of(10 * time.Second),
-			},
-		},
-		{
-			"multi-field",
-			mockRetryConfig(),
-			&RetryConfig{
-				Attempts:   pointer.Of(5),
-				Backoff:    pointer.Of(4 * time.Second),
-				MaxBackoff: pointer.Of(9 * time.Second),
-			},
-			&RetryConfig{
-				Attempts:   pointer.Of(5),
-				Backoff:    pointer.Of(4 * time.Second),
-				MaxBackoff: pointer.Of(9 * time.Second),
-			},
-		},
-	}
-
-	for _, _case := range cases {
-		t.Run(_case.Name, func(t *testing.T) {
-			merged := _case.Target.Merge(_case.Other)
-			result := _case.Expected.Equal(merged)
-			if !result {
-				t.Logf("\nExpected %v\n   Found %v", _case.Expected, merged)
-			}
-			require.True(t, result)
 		})
 	}
 }

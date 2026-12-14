@@ -54,37 +54,6 @@ func DefaultAutopilotConfig() *AutopilotConfig {
 	}
 }
 
-func (a *AutopilotConfig) Merge(b *AutopilotConfig) *AutopilotConfig {
-	result := a.Copy()
-
-	if b.CleanupDeadServers != nil {
-		result.CleanupDeadServers = pointer.Of(*b.CleanupDeadServers)
-	}
-	if b.ServerStabilizationTime != 0 {
-		result.ServerStabilizationTime = b.ServerStabilizationTime
-	}
-	if b.LastContactThreshold != 0 {
-		result.LastContactThreshold = b.LastContactThreshold
-	}
-	if b.MaxTrailingLogs != 0 {
-		result.MaxTrailingLogs = b.MaxTrailingLogs
-	}
-	if b.MinQuorum != 0 {
-		result.MinQuorum = b.MinQuorum
-	}
-	if b.EnableRedundancyZones != nil {
-		result.EnableRedundancyZones = b.EnableRedundancyZones
-	}
-	if b.DisableUpgradeMigration != nil {
-		result.DisableUpgradeMigration = pointer.Of(*b.DisableUpgradeMigration)
-	}
-	if b.EnableCustomUpgrades != nil {
-		result.EnableCustomUpgrades = b.EnableCustomUpgrades
-	}
-
-	return result
-}
-
 // Copy returns a copy of this Autopilot config.
 func (a *AutopilotConfig) Copy() *AutopilotConfig {
 	if a == nil {

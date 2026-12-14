@@ -5,20 +5,14 @@ package agent
 
 import (
 	"encoding/json"
-	"math"
 	"os"
 	"path/filepath"
 	"testing"
 
 	"github.com/infrashift/openronin/ci"
-	"github.com/infrashift/openronin/helper/pointer"
 	"github.com/mitchellh/cli"
 	"github.com/shoenig/test/must"
-	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
 
-	"github.com/infrashift/openronin/nomad/structs"
-	"github.com/infrashift/openronin/nomad/structs/config"
 	"github.com/infrashift/openronin/version"
 )
 
@@ -156,238 +150,77 @@ func TestIsValidConfig(t *testing.T) {
 
 	cases := []struct {
 		name string
-		conf Config // merged into DefaultConfig()
+		conf string // a CUE file on top of DefaultConfig()
 
 		// err should appear in error output; success expected if err
 		// is empty
 		err string
 	}{
-		{
-			name: "Default",
-			conf: Config{
-				DataDir: "/tmp",
-				Client:  &ClientConfig{Enabled: true},
-			},
-		},
-		{
-			name: "NoMode",
-			conf: Config{
-				Client: &ClientConfig{Enabled: false},
-				Server: &ServerConfig{Enabled: false},
-			},
-			err: "Must enable a server or a client",
-		},
-		{
-			name: "InvalidRegion",
-			conf: Config{
-				Client: &ClientConfig{
-					Enabled: true,
-				},
-				Region: "Hello\000World",
-			},
-			err: "Region contains",
-		},
-		{
-			name: "InvalidDatacenter",
-			conf: Config{
-				Client: &ClientConfig{
-					Enabled: true,
-				},
-				Datacenter: "Hello\000World",
-			},
-			err: "Datacenter contains",
-		},
-		{
-			name: "RelativeDir",
-			conf: Config{
-				Client: &ClientConfig{
-					Enabled: true,
-				},
-				DataDir: "foo/bar",
-			},
-			err: "must be given as an absolute",
-		},
-		{
-			name: "InvalidNodePoolChar",
-			conf: Config{
-				Client: &ClientConfig{
-					Enabled:  true,
-					NodePool: "not@valid",
-				},
-			},
-			err: "Invalid node pool",
-		},
-		{
-			name: "InvalidNodePoolName",
-			conf: Config{
-				Client: &ClientConfig{
-					Enabled:  true,
-					NodePool: structs.NodePoolAll,
-				},
-			},
-			err: "not allowed",
-		},
-		{
-			name: "NegativeMinDynamicPort",
-			conf: Config{
-				Client: &ClientConfig{
-					Enabled:        true,
-					MinDynamicPort: -1,
-				},
-			},
-			err: "Client.MinDynamicPort",
-		},
-		{
-			name: "NegativeMaxDynamicPort",
-			conf: Config{
-				Client: &ClientConfig{
-					Enabled:        true,
-					MaxDynamicPort: -1,
-				},
-			},
-			err: "Client.MaxDynamicPort",
-		},
-		{
-			name: "BigMinDynamicPort",
-			conf: Config{
-				Client: &ClientConfig{
-					Enabled:        true,
-					MinDynamicPort: math.MaxInt32,
-				},
-			},
-			err: "Client.MinDynamicPort",
-		},
-		{
-			name: "BigMaxDynamicPort",
-			conf: Config{
-				Client: &ClientConfig{
-					Enabled:        true,
-					MaxDynamicPort: math.MaxInt32,
-				},
-			},
-			err: "Client.MaxDynamicPort",
-		},
+		{name: "Default", conf: `DataDir: "/tmp", Client: Enabled: true`},
+		{name: "NoMode", conf: `Client: Enabled: false, Server: Enabled: false`, err: "Must enable a server or a client"},
+		{name: "InvalidRegion", conf: `Client: Enabled: true, Region: "Hello\u0000World"`, err: "Region contains"},
+		{name: "InvalidDatacenter", conf: `Client: Enabled: true, Datacenter: "Hello\u0000World"`, err: "Datacenter contains"},
+		{name: "RelativeDir", conf: `Client: Enabled: true, DataDir: "foo/bar"`, err: "must be given as an absolute path"},
+		{name: "InvalidNodePoolChar", conf: `Client: {Enabled: true, NodePool: "not@valid"}`, err: "Invalid node pool"},
+		{name: "InvalidNodePoolName", conf: `Client: {Enabled: true, NodePool: "all"}`, err: "not allowed to register"},
+		{name: "NegativeMinDynamicPort", conf: `Client: {Enabled: true, MinDynamicPort: -1}`, err: "Client.MinDynamicPort"},
+		{name: "NegativeMaxDynamicPort", conf: `Client: {Enabled: true, MaxDynamicPort: -1}`, err: "Client.MaxDynamicPort"},
+		{name: "BigMinDynamicPort", conf: `Client: {Enabled: true, MinDynamicPort: 2147483647}`, err: "Client.MinDynamicPort"},
+		{name: "BigMaxDynamicPort", conf: `Client: {Enabled: true, MaxDynamicPort: 2147483647}`, err: "Client.MaxDynamicPort"},
 		{
 			name: "MinMaxDynamicPortSwitched",
-			conf: Config{
-				Client: &ClientConfig{
-					Enabled:        true,
-					MinDynamicPort: 5000,
-					MaxDynamicPort: 4000,
-				},
-			},
-			err: "and Client.MaxDynamicPort",
+			conf: `Client: {Enabled: true, MinDynamicPort: 5000, MaxDynamicPort: 4000}`,
+			err:  "and Client.MaxDynamicPort",
 		},
-		{
-			name: "DynamicPortOk",
-			conf: Config{
-				DataDir: "/tmp",
-				Client: &ClientConfig{
-					Enabled:        true,
-					MinDynamicPort: 4000,
-					MaxDynamicPort: 5000,
-				},
-			},
-		},
+		{name: "DynamicPortOk", conf: `DataDir: "/tmp", Client: {Enabled: true, MinDynamicPort: 4000, MaxDynamicPort: 5000}`},
 		{
 			name: "BadReservedPorts",
-			conf: Config{
-				Client: &ClientConfig{
-					Enabled: true,
-					Reserved: &Resources{
-						ReservedPorts: "3-2147483647",
-					},
-				},
-			},
-			err: `Client.Reserved.ReservedPorts "3-2147483647" invalid: port must be < 65536 but found 2147483647`,
+			conf: `Client: {Enabled: true, Reserved: ReservedPorts: "3-2147483647"}`,
+			err:  `Client.Reserved.ReservedPorts "3-2147483647" invalid: port must be < 65536 but found 2147483647`,
 		},
 		{
 			name: "BadHostNetworkReservedPorts",
-			conf: Config{
-				Client: &ClientConfig{
-					Enabled: true,
-					HostNetworks: []*structs.ClientHostNetworkConfig{
-						{
-							Name:          "test",
-							ReservedPorts: "3-2147483647",
-						},
-					},
-				},
-			},
-			err: `Client.HostNetworks["test"].ReservedPorts "3-2147483647" invalid: port must be < 65536 but found 2147483647`,
+			conf: `Client: {Enabled: true, HostNetworks: [{Name: "test", ReservedPorts: "3-2147483647"}]}`,
+			err:  `Client.HostNetworks["test"].ReservedPorts "3-2147483647" invalid: port must be < 65536 but found 2147483647`,
 		},
 		{
 			name: "BadArtifact",
-			conf: Config{
-				Client: &ClientConfig{
-					Enabled: true,
-					Artifact: &config.ArtifactConfig{
-						HTTPReadTimeout: pointer.Of("-10m"),
-					},
-				},
-			},
-			err: "Client.Artifact is invalid: http_read_timeout must be > 0",
+			conf: `Client: {Enabled: true, Artifact: HTTPReadTimeout: "-10m"}`,
+			err:  "Client.Artifact is invalid: http_read_timeout must be > 0",
 		},
 		{
 			name: "BadHostVolumeConfig",
-			conf: Config{
-				DataDir: "/tmp",
-				Client: &ClientConfig{
-					Enabled: true,
-					HostVolumes: []*structs.ClientHostVolumeConfig{
-						{
-							Name:     "test",
-							ReadOnly: true,
-						},
-						{
-							Name:     "test",
-							ReadOnly: true,
-							Path:     "/random/path",
-						},
-					},
-				},
-			},
+			conf: `DataDir: "/tmp", Client: {Enabled: true, HostVolumes: [
+				{Name: "test", ReadOnly: true},
+				{Name: "test", ReadOnly: true, Path: "/random/path"},
+			]}`,
 			err: "Missing Path in Client.HostVolumes",
 		},
 		{
 			name: "ValidHostVolumeConfig",
-			conf: Config{
-				DataDir: "/tmp",
-				Client: &ClientConfig{
-					Enabled: true,
-					HostVolumes: []*structs.ClientHostVolumeConfig{
-						{
-							Name:     "test",
-							ReadOnly: true,
-							Path:     "/random/path1",
-						},
-						{
-							Name:     "test",
-							ReadOnly: true,
-							Path:     "/random/path2",
-						},
-					},
-				},
-			},
+			conf: `DataDir: "/tmp", Client: {Enabled: true, HostVolumes: [
+				{Name: "test", ReadOnly: true, Path: "/random/path1"},
+				{Name: "test", ReadOnly: true, Path: "/random/path2"},
+			]}`,
 		},
 	}
 
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), "agent.cue")
+			must.NoError(t, os.WriteFile(path, []byte(tc.conf), 0o600))
+			cfg, err := LoadConfig([]string{path}, nil, DefaultConfig())
+			must.NoError(t, err)
+
 			mui := cli.NewMockUi()
 			cmd := &Command{Ui: mui}
-			config := DefaultConfig().Merge(&tc.conf)
-			result := cmd.IsValidConfig(config)
+			result := cmd.IsValidConfig(cfg)
 			if tc.err == "" {
-				// No error expected
-				assert.True(t, result, mui.ErrorWriter.String())
+				must.True(t, result, must.Sprint(mui.ErrorWriter.String()))
 				return
 			}
-
-			// Error expected
-			assert.False(t, result)
-			require.Contains(t, mui.ErrorWriter.String(), tc.err)
-			t.Logf("%s returned: %s", tc.name, mui.ErrorWriter.String())
+			must.False(t, result)
+			must.StrContains(t, mui.ErrorWriter.String(), tc.err)
 		})
 	}
 }

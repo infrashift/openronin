@@ -93,31 +93,6 @@ func (a *AuditConfig) Copy() *AuditConfig {
 	return nc
 }
 
-// Merge is used to merge two Audit Configs together. Settings from the input take precedence.
-func (a *AuditConfig) Merge(b *AuditConfig) *AuditConfig {
-	result := a.Copy()
-
-	if b.Enabled != nil {
-		result.Enabled = pointer.Of(*b.Enabled)
-	}
-
-	// Merge Sinks
-	if len(a.Sinks) == 0 && len(b.Sinks) != 0 {
-		result.Sinks = copySliceAuditSink(b.Sinks)
-	} else if len(b.Sinks) != 0 {
-		result.Sinks = auditSinkSliceMerge(a.Sinks, b.Sinks)
-	}
-
-	// Merge Filters
-	if len(a.Filters) == 0 && len(b.Filters) != 0 {
-		result.Filters = copySliceAuditFilter(b.Filters)
-	} else if len(b.Filters) != 0 {
-		result.Filters = auditFilterSliceMerge(a.Filters, b.Filters)
-	}
-
-	return result
-}
-
 func (a *AuditSink) Copy() *AuditSink {
 	if a == nil {
 		return nil

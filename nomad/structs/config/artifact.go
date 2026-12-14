@@ -69,26 +69,6 @@ func (a *ArtifactConfig) Copy() *ArtifactConfig {
 	}
 }
 
-func (a *ArtifactConfig) Merge(o *ArtifactConfig) *ArtifactConfig {
-	switch {
-	case a == nil:
-		return o.Copy()
-	case o == nil:
-		return a.Copy()
-	default:
-		return &ArtifactConfig{
-			HTTPReadTimeout:             pointer.Merge(a.HTTPReadTimeout, o.HTTPReadTimeout),
-			HTTPMaxSize:                 pointer.Merge(a.HTTPMaxSize, o.HTTPMaxSize),
-			GitTimeout:                  pointer.Merge(a.GitTimeout, o.GitTimeout),
-			HgTimeout:                   pointer.Merge(a.HgTimeout, o.HgTimeout),
-			DecompressionFileCountLimit: pointer.Merge(a.DecompressionFileCountLimit, o.DecompressionFileCountLimit),
-			DecompressionSizeLimit:      pointer.Merge(a.DecompressionSizeLimit, o.DecompressionSizeLimit),
-			DisableFilesystemIsolation:  pointer.Merge(a.DisableFilesystemIsolation, o.DisableFilesystemIsolation),
-			SetEnvironmentVariables:     pointer.Merge(a.SetEnvironmentVariables, o.SetEnvironmentVariables),
-		}
-	}
-}
-
 func (a *ArtifactConfig) Equal(o *ArtifactConfig) bool {
 	if a == nil || o == nil {
 		return a == o

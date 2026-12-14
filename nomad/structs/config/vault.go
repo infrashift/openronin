@@ -25,7 +25,6 @@ const (
 //
 // - Create child tokens with policy subsets of the Server's token.
 type VaultConfig struct {
-
 	// Enabled enables or disables Vault support.
 	Enabled *bool
 
@@ -103,56 +102,6 @@ func (c *VaultConfig) IsEnabled() bool {
 // access to Vault
 func (c *VaultConfig) AllowsUnauthenticated() bool {
 	return c.AllowUnauthenticated != nil && *c.AllowUnauthenticated
-}
-
-// Merge merges two Vault configurations together.
-func (c *VaultConfig) Merge(b *VaultConfig) *VaultConfig {
-	result := *c
-
-	if b.Enabled != nil {
-		result.Enabled = b.Enabled
-	}
-	if b.Token != "" {
-		result.Token = b.Token
-	}
-	if b.Role != "" {
-		result.Role = b.Role
-	}
-	if b.Namespace != "" {
-		result.Namespace = b.Namespace
-	}
-	if b.AllowUnauthenticated != nil {
-		result.AllowUnauthenticated = b.AllowUnauthenticated
-	}
-	if b.TaskTokenTTL != "" {
-		result.TaskTokenTTL = b.TaskTokenTTL
-	}
-	if b.Addr != "" {
-		result.Addr = b.Addr
-	}
-	if b.ConnectionRetryIntv.Nanoseconds() != 0 {
-		result.ConnectionRetryIntv = b.ConnectionRetryIntv
-	}
-	if b.TLSCaFile != "" {
-		result.TLSCaFile = b.TLSCaFile
-	}
-	if b.TLSCaPath != "" {
-		result.TLSCaPath = b.TLSCaPath
-	}
-	if b.TLSCertFile != "" {
-		result.TLSCertFile = b.TLSCertFile
-	}
-	if b.TLSKeyFile != "" {
-		result.TLSKeyFile = b.TLSKeyFile
-	}
-	if b.TLSSkipVerify != nil {
-		result.TLSSkipVerify = b.TLSSkipVerify
-	}
-	if b.TLSServerName != "" {
-		result.TLSServerName = b.TLSServerName
-	}
-
-	return &result
 }
 
 // ApiConfig returns a Vault configuration for the OpenBao client module.

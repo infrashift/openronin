@@ -33,7 +33,9 @@ import (
 
 // TestServerConfig is the main server configuration struct.
 // The agent reads it as a JSON file. A zero value has omitempty, so that it
-// does not replace a default, for example the client of -dev.
+// does not replace a default, for example the client of -dev. Vault
+// AllowUnauthenticated has no omitempty: its default is true, and the tests
+// set false to make Vault tokens necessary.
 type TestServerConfig struct {
 	NodeName       string        `json:"NodeName,omitempty"`
 	DataDir        string        `json:"DataDir,omitempty"`
@@ -87,7 +89,7 @@ type ClientConfig struct {
 type VaultConfig struct {
 	Enabled              bool   `json:"Enabled,omitempty"`
 	Address              string `json:"Addr,omitempty"`
-	AllowUnauthenticated bool   `json:"AllowUnauthenticated,omitempty"`
+	AllowUnauthenticated bool   `json:"AllowUnauthenticated"`
 	Token                string `json:"Token,omitempty"`
 }
 

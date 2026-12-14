@@ -533,28 +533,6 @@ func (wc *WaitConfig) Validate() error {
 	return nil
 }
 
-// Merge merges two WaitConfigs. The passed instance always takes precedence.
-func (wc *WaitConfig) Merge(b *WaitConfig) *WaitConfig {
-	if wc == nil {
-		return b
-	}
-
-	result := *wc
-	if b == nil {
-		return &result
-	}
-
-	if b.Min != nil {
-		result.Min = &*b.Min
-	}
-
-	if b.Max != nil {
-		result.Max = &*b.Max
-	}
-
-	return &result
-}
-
 // ToConsulTemplate converts a client WaitConfig instance to a consul-template WaitConfig
 func (wc *WaitConfig) ToConsulTemplate() (*config.WaitConfig, error) {
 	if wc.IsEmpty() {
@@ -663,32 +641,6 @@ func (rc *RetryConfig) Validate() error {
 	}
 
 	return nil
-}
-
-// Merge merges two RetryConfigs. The passed instance always takes precedence.
-func (rc *RetryConfig) Merge(b *RetryConfig) *RetryConfig {
-	if rc == nil {
-		return b
-	}
-
-	result := *rc
-	if b == nil {
-		return &result
-	}
-
-	if b.Attempts != nil {
-		result.Attempts = &*b.Attempts
-	}
-
-	if b.Backoff != nil {
-		result.Backoff = &*b.Backoff
-	}
-
-	if b.MaxBackoff != nil {
-		result.MaxBackoff = &*b.MaxBackoff
-	}
-
-	return &result
 }
 
 // ToConsulTemplate converts a client RetryConfig instance to a consul-template RetryConfig

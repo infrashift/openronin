@@ -9,7 +9,6 @@ import (
 	"os"
 	"os/exec"
 	"testing"
-	"time"
 
 	consulapi "github.com/hashicorp/consul/api"
 	sockaddr "github.com/hashicorp/go-sockaddr"
@@ -31,93 +30,6 @@ func TestMain(m *testing.M) {
 	}
 
 	os.Exit(0)
-}
-
-func TestConsulConfig_Merge(t *testing.T) {
-	ci.Parallel(t)
-
-	yes, no := true, false
-
-	c1 := &ConsulConfig{
-		ServerServiceName:    "1",
-		ServerHTTPCheckName:  "1",
-		ServerSerfCheckName:  "1",
-		ServerRPCCheckName:   "1",
-		ClientServiceName:    "1",
-		ClientHTTPCheckName:  "1",
-		Tags:                 []string{"a", "1"},
-		AutoAdvertise:        &no,
-		ChecksUseAdvertise:   &no,
-		Addr:                 "1",
-		GRPCAddr:             "1",
-		Timeout:              time.Duration(1),
-		Token:                "1",
-		AllowUnauthenticated: &no,
-		Auth:                 "1",
-		EnableSSL:            &no,
-		VerifySSL:            &no,
-		GRPCCAFile:           "1",
-		CAFile:               "1",
-		CertFile:             "1",
-		KeyFile:              "1",
-		ServerAutoJoin:       &no,
-		ClientAutoJoin:       &no,
-	}
-
-	c2 := &ConsulConfig{
-		ServerServiceName:    "2",
-		ServerHTTPCheckName:  "2",
-		ServerSerfCheckName:  "2",
-		ServerRPCCheckName:   "2",
-		ClientServiceName:    "2",
-		ClientHTTPCheckName:  "2",
-		Tags:                 []string{"b", "2"},
-		AutoAdvertise:        &yes,
-		ChecksUseAdvertise:   &yes,
-		Addr:                 "2",
-		GRPCAddr:             "2",
-		Timeout:              time.Duration(2),
-		Token:                "2",
-		AllowUnauthenticated: &yes,
-		Auth:                 "2",
-		EnableSSL:            &yes,
-		VerifySSL:            &yes,
-		GRPCCAFile:           "2",
-		CAFile:               "2",
-		CertFile:             "2",
-		KeyFile:              "2",
-		ServerAutoJoin:       &yes,
-		ClientAutoJoin:       &yes,
-	}
-
-	exp := &ConsulConfig{
-		ServerServiceName:    "2",
-		ServerHTTPCheckName:  "2",
-		ServerSerfCheckName:  "2",
-		ServerRPCCheckName:   "2",
-		ClientServiceName:    "2",
-		ClientHTTPCheckName:  "2",
-		Tags:                 []string{"a", "1", "b", "2"},
-		AutoAdvertise:        &yes,
-		ChecksUseAdvertise:   &yes,
-		Addr:                 "2",
-		GRPCAddr:             "2",
-		Timeout:              time.Duration(2),
-		Token:                "2",
-		AllowUnauthenticated: &yes,
-		Auth:                 "2",
-		EnableSSL:            &yes,
-		VerifySSL:            &yes,
-		GRPCCAFile:           "2",
-		CAFile:               "2",
-		CertFile:             "2",
-		KeyFile:              "2",
-		ServerAutoJoin:       &yes,
-		ClientAutoJoin:       &yes,
-	}
-
-	result := c1.Merge(c2)
-	require.Equal(t, exp, result)
 }
 
 // TestConsulConfig_Defaults asserts Consul defaults are copied from their
