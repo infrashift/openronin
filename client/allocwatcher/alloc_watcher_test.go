@@ -16,12 +16,16 @@ import (
 	"testing"
 	"time"
 
+	"github.com/shoenig/test/must"
+
+	nomadapi "github.com/infrashift/openronin/api"
 	"github.com/infrashift/openronin/ci"
 	"github.com/infrashift/openronin/client/allocdir"
 	cstructs "github.com/infrashift/openronin/client/structs"
 	"github.com/infrashift/openronin/helper/testlog"
 	"github.com/infrashift/openronin/nomad/mock"
 	"github.com/infrashift/openronin/nomad/structs"
+	structsc "github.com/infrashift/openronin/nomad/structs/config"
 	"github.com/infrashift/openronin/testutil"
 	"github.com/stretchr/testify/require"
 )
@@ -226,7 +230,7 @@ func TestPrevAlloc_StreamAllocDir_Error(t *testing.T) {
 	tw := tar.NewWriter(tarBuf)
 	fooHdr := tar.Header{
 		Name:     "foo.txt",
-		Mode:     0666,
+		Mode:     0o666,
 		Size:     1,
 		ModTime:  time.Now(),
 		Typeflag: tar.TypeReg,
@@ -243,7 +247,7 @@ func TestPrevAlloc_StreamAllocDir_Error(t *testing.T) {
 	contents := []byte("SENTINEL ERROR")
 	err = tw.WriteHeader(&tar.Header{
 		Name:       allocdir.SnapshotErrorFilename(prevAlloc.prevAllocID),
-		Mode:       0666,
+		Mode:       0o666,
 		Size:       int64(len(contents)),
 		AccessTime: allocdir.SnapshotErrorTime,
 		ChangeTime: allocdir.SnapshotErrorTime,
@@ -275,4 +279,25 @@ func TestPrevAlloc_StreamAllocDir_Error(t *testing.T) {
 	if fi.Size() != fooHdr.Size {
 		t.Fatalf("expected foo.txt to be size 1 but found %d", fi.Size())
 	}
+}
+
+// TestMigrateAPIConfig_NoEnvironment checks that the API client of a
+// migration does not take the RONIN_* environment of the agent, for example
+// its HTTP credentials (ADR-0021). The test sets the environment, so it
+// cannot run in parallel.
+func TestMigrateAPIConfig_NoEnvironment(t *testing.T) {
+	t.Setenv("RONIN_HTTP_AUTH", "operator:secret")
+	t.Setenv("RONIN_TOKEN", "env-token")
+	t.Setenv("RONIN_REGION", "env-region")
+	t.Setenv("RONIN_NAMESPACE", "env-ns")
+
+	conf := migrateAPIConfig("https://10.0.0.2:4646", &structsc.TLSConfig{}, "global")
+	client, err := nomadapi.NewClient(conf)
+	must.NoError(t, err)
+	must.Eq(t, "https://10.0.0.2:4646", client.Address())
+	must.Nil(t, conf.HttpAuth)
+	must.Eq(t, "", conf.SecretID)
+	must.Eq(t, "", conf.Region)
+	must.Eq(t, "", conf.Namespace)
+	must.Eq(t, "client.global.ronin", conf.TLSConfig.TLSServerName)
 }

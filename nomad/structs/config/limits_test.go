@@ -52,35 +52,3 @@ func TestLimits_Copy(t *testing.T) {
 
 	require.NotEqual(t, c.RPCMaxConnsPerClient, o.RPCMaxConnsPerClient)
 }
-
-// TestLimits_Merge asserts non-zero fields from the method argument take
-// precedence over the existing limits.
-func TestLimits_Merge(t *testing.T) {
-	ci.Parallel(t)
-
-	l := Limits{}
-	o := DefaultLimits()
-	m := l.Merge(o)
-
-	// Operands should not change
-	require.Equal(t, Limits{}, l)
-	require.Equal(t, DefaultLimits(), o)
-
-	// m == o
-	require.Equal(t, m, DefaultLimits())
-
-	o.HTTPSHandshakeTimeout = "10s"
-	m2 := m.Merge(o)
-
-	// Operands should not change
-	require.Equal(t, m, DefaultLimits())
-
-	// Use short struct initialization style so it fails to compile if
-	// fields are added
-	expected := Limits{"10s", pointer.Of(100), "5s", pointer.Of(100)}
-	require.Equal(t, expected, m2)
-
-	// Mergin in 0 values should not change anything
-	m3 := m2.Merge(Limits{})
-	require.Equal(t, m2, m3)
-}

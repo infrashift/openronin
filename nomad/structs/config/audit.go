@@ -13,67 +13,63 @@ import (
 // AuditConfig is the configuration specific to Audit Logging
 type AuditConfig struct {
 	// Enabled controls the Audit Logging mode
-	Enabled *bool `hcl:"enabled"`
+	Enabled *bool
 
 	// Sinks configure output sinks for audit logs
-	Sinks []*AuditSink `hcl:"sink"`
+	Sinks []*AuditSink
 
 	// Filters configure audit event filters to filter out certain eevents
 	// from being written to a sink.
-	Filters []*AuditFilter `hcl:"filter"`
-
-	// ExtraKeysHCL is used by hcl to surface unexpected keys
-	ExtraKeysHCL []string `hcl:",unusedKeys" json:"-"`
+	Filters []*AuditFilter
 }
 
 type AuditSink struct {
 	// Name is a unique name given to the filter
-	Name string `hcl:",key"`
+	Name string
 
 	// DeliveryGuarantee is the level at which delivery of logs must
 	// be met in order to successfully make requests
-	DeliveryGuarantee string `hcl:"delivery_guarantee"`
+	DeliveryGuarantee string
 
 	// Type is the sink type to configure. (file)
-	Type string `hcl:"type"`
+	Type string
 
 	// Format is the sink output format. (json)
-	Format string `hcl:"format"`
+	Format string
 
 	// FileName is the name that the audit log should follow.
 	// If rotation is enabled the pattern will be name-timestamp.log
-	Path string `hcl:"path"`
+	Path string
 
 	// RotateDuration is the time period that logs should be rotated in
-	RotateDuration    time.Duration
-	RotateDurationHCL string `hcl:"rotate_duration" json:"-"`
+	RotateDuration time.Duration
 
 	// RotateBytes is the max number of bytes that should be written to a file
-	RotateBytes int `hcl:"rotate_bytes"`
+	RotateBytes int
 
 	// RotateMaxFiles is the max number of log files to keep
-	RotateMaxFiles int `hcl:"rotate_max_files"`
+	RotateMaxFiles int
 
 	// Mode is the octal formatted permissions for the audit log files.
-	Mode string `hcl:"mode"`
+	Mode string
 }
 
 // AuditFilter is the configuration for a Audit Log Filter
 type AuditFilter struct {
 	// Name is a unique name given to the filter
-	Name string `hcl:",key"`
+	Name string
 
 	// Type of auditing event to filter, such as HTTPEvent
-	Type string `hcl:"type"`
+	Type string
 
 	// Endpoints is the list of endpoints to include in the filter
-	Endpoints []string `hcl:"endpoints"`
+	Endpoints []string
 
 	// State is the auditing request lifecycle stage to filter
-	Stages []string `hcl:"stages"`
+	Stages []string
 
 	// Operations is the type of operation to filter, such as GET, DELETE
-	Operations []string `hcl:"operations"`
+	Operations []string
 }
 
 // Copy returns a new copy of an AuditConfig
@@ -95,31 +91,6 @@ func (a *AuditConfig) Copy() *AuditConfig {
 	nc.Filters = copySliceAuditFilter(nc.Filters)
 
 	return nc
-}
-
-// Merge is used to merge two Audit Configs together. Settings from the input take precedence.
-func (a *AuditConfig) Merge(b *AuditConfig) *AuditConfig {
-	result := a.Copy()
-
-	if b.Enabled != nil {
-		result.Enabled = pointer.Of(*b.Enabled)
-	}
-
-	// Merge Sinks
-	if len(a.Sinks) == 0 && len(b.Sinks) != 0 {
-		result.Sinks = copySliceAuditSink(b.Sinks)
-	} else if len(b.Sinks) != 0 {
-		result.Sinks = auditSinkSliceMerge(a.Sinks, b.Sinks)
-	}
-
-	// Merge Filters
-	if len(a.Filters) == 0 && len(b.Filters) != 0 {
-		result.Filters = copySliceAuditFilter(b.Filters)
-	} else if len(b.Filters) != 0 {
-		result.Filters = auditFilterSliceMerge(a.Filters, b.Filters)
-	}
-
-	return result
 }
 
 func (a *AuditSink) Copy() *AuditSink {

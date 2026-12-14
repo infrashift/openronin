@@ -32,66 +32,70 @@ import (
 )
 
 // TestServerConfig is the main server configuration struct.
+// The agent reads it as a JSON file. A zero value has omitempty, so that it
+// does not replace a default, for example the client of -dev. Vault
+// AllowUnauthenticated has no omitempty: its default is true, and the tests
+// set false to make Vault tokens necessary.
 type TestServerConfig struct {
-	NodeName       string        `json:"name,omitempty"`
-	DataDir        string        `json:"data_dir,omitempty"`
-	Region         string        `json:"region,omitempty"`
-	LogLevel       string        `json:"log_level,omitempty"`
-	Consul         *Consul       `json:"consul,omitempty"`
-	AdvertiseAddrs *Advertise    `json:"advertise,omitempty"`
-	Ports          *PortsConfig  `json:"ports,omitempty"`
-	Server         *ServerConfig `json:"server,omitempty"`
-	Client         *ClientConfig `json:"client,omitempty"`
-	Vault          *VaultConfig  `json:"vault,omitempty"`
-	ACL            *ACLConfig    `json:"acl,omitempty"`
+	NodeName       string        `json:"NodeName,omitempty"`
+	DataDir        string        `json:"DataDir,omitempty"`
+	Region         string        `json:"Region,omitempty"`
+	LogLevel       string        `json:"LogLevel,omitempty"`
+	Consul         *Consul       `json:"Consul,omitempty"`
+	AdvertiseAddrs *Advertise    `json:"AdvertiseAddrs,omitempty"`
+	Ports          *PortsConfig  `json:"Ports,omitempty"`
+	Server         *ServerConfig `json:"Server,omitempty"`
+	Client         *ClientConfig `json:"Client,omitempty"`
+	Vault          *VaultConfig  `json:"Vault,omitempty"`
+	ACL            *ACLConfig    `json:"ACL,omitempty"`
 	DevMode        bool          `json:"-"`
 	Stdout, Stderr io.Writer     `json:"-"`
 }
 
 // Consul is used to configure the communication with Consul
 type Consul struct {
-	Address string `json:"address,omitempty"`
-	Auth    string `json:"auth,omitempty"`
-	Token   string `json:"token,omitempty"`
+	Address string `json:"Addr,omitempty"`
+	Auth    string `json:"Auth,omitempty"`
+	Token   string `json:"Token,omitempty"`
 }
 
 // Advertise is used to configure the addresses to advertise
 type Advertise struct {
-	HTTP string `json:"http,omitempty"`
-	RPC  string `json:"rpc,omitempty"`
-	Serf string `json:"serf,omitempty"`
+	HTTP string `json:"HTTP,omitempty"`
+	RPC  string `json:"RPC,omitempty"`
+	Serf string `json:"Serf,omitempty"`
 }
 
 // PortsConfig is used to configure the network ports we use.
 type PortsConfig struct {
-	HTTP int `json:"http,omitempty"`
-	RPC  int `json:"rpc,omitempty"`
-	Serf int `json:"serf,omitempty"`
+	HTTP int `json:"HTTP,omitempty"`
+	RPC  int `json:"RPC,omitempty"`
+	Serf int `json:"Serf,omitempty"`
 }
 
 // ServerConfig is used to configure the nomad server.
 type ServerConfig struct {
-	Enabled         bool `json:"enabled"`
-	BootstrapExpect int  `json:"bootstrap_expect"`
-	RaftProtocol    int  `json:"raft_protocol,omitempty"`
+	Enabled         bool `json:"Enabled,omitempty"`
+	BootstrapExpect int  `json:"BootstrapExpect,omitempty"`
+	RaftProtocol    int  `json:"RaftProtocol,omitempty"`
 }
 
 // ClientConfig is used to configure the client
 type ClientConfig struct {
-	Enabled bool `json:"enabled"`
+	Enabled bool `json:"Enabled,omitempty"`
 }
 
 // VaultConfig is used to configure Vault
 type VaultConfig struct {
-	Enabled              bool   `json:"enabled"`
-	Address              string `json:"address"`
-	AllowUnauthenticated bool   `json:"allow_unauthenticated"`
-	Token                string `json:"token"`
+	Enabled              bool   `json:"Enabled,omitempty"`
+	Address              string `json:"Addr,omitempty"`
+	AllowUnauthenticated bool   `json:"AllowUnauthenticated"`
+	Token                string `json:"Token,omitempty"`
 }
 
 // ACLConfig is used to configure ACLs
 type ACLConfig struct {
-	Enabled bool `json:"enabled"`
+	Enabled bool `json:"Enabled,omitempty"`
 }
 
 // ServerConfigCallback is a function interface which can be

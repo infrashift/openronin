@@ -13,68 +13,68 @@ import (
 	"github.com/shoenig/test/must"
 )
 
-func TestConfigValidateCommand_FailWithEmptyDir(t *testing.T) {
-	ci.Parallel(t)
-	fh := t.TempDir()
-
+// validateConfig writes the configuration text in a new directory and runs
+// the command on the directory with the extra arguments.
+func validateConfig(t *testing.T, text string, args ...string) (code int, errOut string) {
+	t.Helper()
+	dir := t.TempDir()
+	if text != "" {
+		must.NoError(t, os.WriteFile(filepath.Join(dir, "config.cue"), []byte(text), 0o600))
+	}
 	ui := cli.NewMockUi()
 	cmd := &ConfigValidateCommand{Meta: Meta{Ui: ui}}
-	args := []string{fh}
+	code = cmd.Run(append(args, dir))
+	return code, ui.ErrorWriter.String()
+}
 
-	code := cmd.Run(args)
+func TestConfigValidateCommand_FailWithEmptyDir(t *testing.T) {
+	ci.Parallel(t)
+	code, errOut := validateConfig(t, "")
 	must.One(t, code)
+	must.StrContains(t, errOut, "Must enable a server or a client")
 }
 
 func TestConfigValidateCommand_SucceedWithMinimalConfigFile(t *testing.T) {
 	ci.Parallel(t)
-	fh := t.TempDir()
+	code, errOut := validateConfig(t, `
+DataDir: "/"
+Client: Enabled: true
+`)
+	must.Zero(t, code, must.Sprint(errOut))
+}
 
-	fp := filepath.Join(fh, "config.hcl")
-	err := os.WriteFile(fp, []byte(`data_dir="/"
-	client {
-		enabled = true
-	}`), 0644)
-	must.NoError(t, err)
+func TestConfigValidateCommand_Tags(t *testing.T) {
+	ci.Parallel(t)
+	text := `
+DataDir: string @tag(dir)
+Client: Enabled: true
+`
+	code, errOut := validateConfig(t, text, "-t", "dir=/")
+	must.Zero(t, code, must.Sprint(errOut))
 
-	ui := cli.NewMockUi()
-	cmd := &ConfigValidateCommand{Meta: Meta{Ui: ui}}
-	args := []string{fh}
-
-	code := cmd.Run(args)
-	must.Zero(t, code)
+	code, errOut = validateConfig(t, text)
+	must.One(t, code)
+	must.StrContains(t, errOut, "DataDir")
 }
 
 func TestConfigValidateCommand_FailOnParseBadConfigFile(t *testing.T) {
 	ci.Parallel(t)
-	fh := t.TempDir()
-
-	fp := filepath.Join(fh, "config.hcl")
-	err := os.WriteFile(fp, []byte(`a: b`), 0644)
-	must.NoError(t, err)
-
-	ui := cli.NewMockUi()
-	cmd := &ConfigValidateCommand{Meta: Meta{Ui: ui}}
-	args := []string{fh}
-
-	code := cmd.Run(args)
+	code, errOut := validateConfig(t, `a: b`)
 	must.One(t, code)
+	must.StrContains(t, errOut, "Error loading the configuration")
+
+	// An HCL file does not load.
+	code, errOut = validateConfig(t, "data_dir = \"/\"\nclient {\n  enabled = true\n}\n")
+	must.One(t, code)
+	must.StrContains(t, errOut, "Error loading the configuration")
 }
 
 func TestConfigValidateCommand_FailOnValidateParsableConfigFile(t *testing.T) {
 	ci.Parallel(t)
-	fh := t.TempDir()
-
-	fp := filepath.Join(fh, "config.hcl")
-	err := os.WriteFile(fp, []byte(`data_dir="../" 
-	client {
-		enabled = true 
-	}`), 0644)
-	must.NoError(t, err)
-
-	ui := cli.NewMockUi()
-	cmd := &ConfigValidateCommand{Meta: Meta{Ui: ui}}
-	args := []string{fh}
-
-	code := cmd.Run(args)
+	code, errOut := validateConfig(t, `
+DataDir: "../"
+Client: Enabled: true
+`)
 	must.One(t, code)
+	must.StrContains(t, errOut, "must be given as an absolute path")
 }

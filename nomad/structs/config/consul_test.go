@@ -9,7 +9,6 @@ import (
 	"os"
 	"os/exec"
 	"testing"
-	"time"
 
 	consulapi "github.com/hashicorp/consul/api"
 	sockaddr "github.com/hashicorp/go-sockaddr"
@@ -33,99 +32,6 @@ func TestMain(m *testing.M) {
 	os.Exit(0)
 }
 
-func TestConsulConfig_Merge(t *testing.T) {
-	ci.Parallel(t)
-
-	yes, no := true, false
-
-	c1 := &ConsulConfig{
-		ServerServiceName:    "1",
-		ServerHTTPCheckName:  "1",
-		ServerSerfCheckName:  "1",
-		ServerRPCCheckName:   "1",
-		ClientServiceName:    "1",
-		ClientHTTPCheckName:  "1",
-		Tags:                 []string{"a", "1"},
-		AutoAdvertise:        &no,
-		ChecksUseAdvertise:   &no,
-		Addr:                 "1",
-		GRPCAddr:             "1",
-		Timeout:              time.Duration(1),
-		TimeoutHCL:           "1",
-		Token:                "1",
-		AllowUnauthenticated: &no,
-		Auth:                 "1",
-		EnableSSL:            &no,
-		VerifySSL:            &no,
-		GRPCCAFile:           "1",
-		CAFile:               "1",
-		CertFile:             "1",
-		KeyFile:              "1",
-		ServerAutoJoin:       &no,
-		ClientAutoJoin:       &no,
-		ExtraKeysHCL:         []string{"a", "1"},
-	}
-
-	c2 := &ConsulConfig{
-		ServerServiceName:    "2",
-		ServerHTTPCheckName:  "2",
-		ServerSerfCheckName:  "2",
-		ServerRPCCheckName:   "2",
-		ClientServiceName:    "2",
-		ClientHTTPCheckName:  "2",
-		Tags:                 []string{"b", "2"},
-		AutoAdvertise:        &yes,
-		ChecksUseAdvertise:   &yes,
-		Addr:                 "2",
-		GRPCAddr:             "2",
-		Timeout:              time.Duration(2),
-		TimeoutHCL:           "2",
-		Token:                "2",
-		AllowUnauthenticated: &yes,
-		Auth:                 "2",
-		EnableSSL:            &yes,
-		VerifySSL:            &yes,
-		GRPCCAFile:           "2",
-		CAFile:               "2",
-		CertFile:             "2",
-		KeyFile:              "2",
-		ServerAutoJoin:       &yes,
-		ClientAutoJoin:       &yes,
-		ExtraKeysHCL:         []string{"b", "2"},
-	}
-
-	exp := &ConsulConfig{
-		ServerServiceName:    "2",
-		ServerHTTPCheckName:  "2",
-		ServerSerfCheckName:  "2",
-		ServerRPCCheckName:   "2",
-		ClientServiceName:    "2",
-		ClientHTTPCheckName:  "2",
-		Tags:                 []string{"a", "1", "b", "2"},
-		AutoAdvertise:        &yes,
-		ChecksUseAdvertise:   &yes,
-		Addr:                 "2",
-		GRPCAddr:             "2",
-		Timeout:              time.Duration(2),
-		TimeoutHCL:           "2",
-		Token:                "2",
-		AllowUnauthenticated: &yes,
-		Auth:                 "2",
-		EnableSSL:            &yes,
-		VerifySSL:            &yes,
-		GRPCCAFile:           "2",
-		CAFile:               "2",
-		CertFile:             "2",
-		KeyFile:              "2",
-		ServerAutoJoin:       &yes,
-		ClientAutoJoin:       &yes,
-		ExtraKeysHCL:         []string{"a", "1"}, // not merged
-	}
-
-	result := c1.Merge(c2)
-	require.Equal(t, exp, result)
-}
-
 // TestConsulConfig_Defaults asserts Consul defaults are copied from their
 // upstream API package defaults.
 func TestConsulConfig_Defaults(t *testing.T) {
@@ -143,6 +49,8 @@ func TestConsulConfig_Defaults(t *testing.T) {
 
 // TestConsulConfig_Exec asserts Consul defaults use env vars when they are
 // set by forking a subprocess.
+// TestConsulConfig_Exec runs the defaults in a new process with the CONSUL_*
+// environment, and checks that the environment has no effect (ADR-0021).
 func TestConsulConfig_Exec(t *testing.T) {
 	ci.Parallel(t)
 
@@ -157,7 +65,7 @@ func TestConsulConfig_Exec(t *testing.T) {
 		"CONSUL_CACERT=cacert",
 		"CONSUL_HTTP_ADDR=addr",
 		"CONSUL_HTTP_SSL=1",
-		"CONSUL_HTTP_SSL_VERIFY=1",
+		"CONSUL_HTTP_SSL_VERIFY=0",
 	}
 
 	out, err := cmd.Output()
@@ -170,10 +78,10 @@ func TestConsulConfig_Exec(t *testing.T) {
 
 	conf := ConsulConfig{}
 	require.NoError(t, json.Unmarshal(out, &conf))
-	assert.Equal(t, "cacert", conf.CAFile)
-	assert.Equal(t, "addr", conf.Addr)
+	assert.Empty(t, conf.CAFile)
+	assert.Equal(t, "localhost:8500", conf.Addr)
 	require.NotNil(t, conf.EnableSSL)
-	assert.True(t, *conf.EnableSSL)
+	assert.False(t, *conf.EnableSSL)
 	require.NotNil(t, conf.VerifySSL)
 	assert.True(t, *conf.VerifySSL)
 }
@@ -212,4 +120,31 @@ func TestConsulConfig_IpTemplateParse(t *testing.T) {
 			require.Equal(t, tc.expectedOut, out.Address)
 		})
 	}
+}
+
+// TestConsulConfig_NoEnvironment checks that the CONSUL_* environment does not
+// change the defaults or the API configuration of the agent (ADR-0021). The
+// test sets the environment, so it cannot run in parallel.
+func TestConsulConfig_NoEnvironment(t *testing.T) {
+	t.Setenv("CONSUL_HTTP_ADDR", "https://10.9.9.9:8501")
+	t.Setenv("CONSUL_HTTP_SSL", "true")
+	t.Setenv("CONSUL_HTTP_SSL_VERIFY", "false")
+	t.Setenv("CONSUL_CACERT", "/env/ca.pem")
+	t.Setenv("CONSUL_NAMESPACE", "env-ns")
+	t.Setenv("CONSUL_HTTP_TOKEN", "env-token")
+
+	def := DefaultConsulConfig()
+	require.Equal(t, "localhost:8500", def.Addr)
+	require.False(t, *def.EnableSSL)
+	require.True(t, *def.VerifySSL)
+	require.Empty(t, def.CAFile)
+	require.Empty(t, def.Namespace)
+
+	api, err := def.ApiConfig()
+	require.NoError(t, err)
+	require.Equal(t, "localhost:8500", api.Address)
+	require.Equal(t, "http", api.Scheme)
+	require.Empty(t, api.Token)
+	require.Empty(t, api.Namespace)
+	require.Empty(t, api.TLSConfig.CAFile)
 }

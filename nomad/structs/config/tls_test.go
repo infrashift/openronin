@@ -7,34 +7,8 @@ import (
 	"testing"
 
 	"github.com/infrashift/openronin/ci"
-	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
-
-func TestTLSConfig_Merge(t *testing.T) {
-	ci.Parallel(t)
-
-	assert := assert.New(t)
-	a := &TLSConfig{
-		CAFile:   "test-ca-file",
-		CertFile: "test-cert-file",
-	}
-
-	b := &TLSConfig{
-		EnableHTTP:                  true,
-		EnableRPC:                   true,
-		VerifyServerHostname:        true,
-		CAFile:                      "test-ca-file-2",
-		CertFile:                    "test-cert-file-2",
-		RPCUpgradeMode:              true,
-		TLSCipherSuites:             "TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256",
-		TLSMinVersion:               "tls12",
-		TLSPreferServerCipherSuites: true,
-	}
-
-	new := a.Merge(b)
-	assert.Equal(b, new)
-}
 
 func TestTLS_CertificateInfoIsEqual_TrueWhenEmpty(t *testing.T) {
 	ci.Parallel(t)

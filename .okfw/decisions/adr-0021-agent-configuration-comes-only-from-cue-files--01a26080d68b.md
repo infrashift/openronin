@@ -45,3 +45,45 @@ description: "The agent reads its settings only from CUE files. Flags and enviro
 - Phase 5b comes after the CUE loader of Phase 5, and moves the agent configuration to CUE with this model in one step. This order prevents code that applies flags on top of CUE and that a later step must remove.
 - A file that sets a value two times with different values does not load. The operator must remove one of the two values.
 - Scripts and systemd units that use the removed flags must move the values into a CUE file or into a tag.
+
+## Results
+
+Phase 5b, step 1:
+
+- `LoadConfig` in `command/agent/config_load.go` reads the files, unifies them with `internal/cueconfig` and the `-t` tags, and decodes the result.
+- A field name is the Go name of the field, as in `/v1/agent/self` ([ADR-0009](/decisions/adr-0009-cue-replaces-hcl--01a25e197e74.md)). A `time.Duration` field is a count of nanoseconds, for example `30 * time.Second`.
+- The agent command has only `-config`, `-dev`, `-dev-connect`, `-t` and `-validate`. `ronin config validate` uses the same loader and also accepts `-t`.
+- The HCL parser of the agent, the 21 string fields for durations, the `ExtraKeysHCL` fields and 328 `hcl` struct tags are gone.
+- A file cannot set `Version`, `DevMode` or `Files`. A `null` value is an error.
+- `Server.EncryptKey`, `Client.TemplateConfig.Wait` and `Client.TemplateConfig.WaitBounds` had `json:"-"`, so a file could not set them. They now have their JSON names. `/v1/agent/self` and `-validate` show `<redacted>` in place of the encryption key.
+- The error messages of the checks name the fields of the file, for example `DataDir` and `Client.MinDynamicPort`.
+
+Phase 5b, step 2:
+
+- The 22 `Merge` functions of the agent configuration and `PluginConfigSetMerge` are gone, with their tests. The step removed about 2,300 lines.
+- `TestIsValidConfig` and `TestEventBroker_Parse` load CUE text on top of `DefaultConfig()`, as the agent does.
+
+Phase 5b, step 3:
+
+- `Vault.TokenFile`, `Consul.TokenFile` and `ACL.ReplicationTokenFile` give the path of a token file. The agent reads the file at start and at each reload, and removes the white space at the start and at the end. A configuration that sets a token and its file is an error. An inline token stays possible, but the file keeps the token out of the configuration.
+- The agent does not read `VAULT_TOKEN` and `VAULT_NAMESPACE`. The OpenBao API client of the agent already ignores the environment (`DisableEnvironment`).
+- `DefaultConsulConfig()` and `ConsulConfig.ApiConfig()` do not read `CONSUL_*`.
+- The API client of an allocation migration does not read `RONIN_*` (bug register).
+
+- The agent removes each `CONSUL_*` variable from its environment at start (`clearConsulEnv`), and logs a warning with the names. In `consul.NewClient`, the Consul API library fills each empty field from `CONSUL_*`: the token, the TLS files, the namespace and the Consul admin `Partition`. The agent cannot turn this off in the library, so it removes the variables.
+
+On 2026-12-13 the operator chose to remove `CONSUL_*` from the agent environment. The other choice was to keep the variables and record the exception. Results:
+
+- The tasks of `raw_exec` and `exec` do not get `CONSUL_*` from the agent (`SetHostEnvvars`). A task that needs one sets it in its `Env` block.
+- The Envoy bootstrap command (`consul connect envoy`) gets its Consul settings only from the `Consul` block. Before, it also got `CONSUL_HTTP_TOKEN`, `CONSUL_CACERT` and the other variables from the agent.
+- The CLI commands (`ronin job run`, `ronin operator debug`) are not the agent. They still read `CONSUL_HTTP_TOKEN` and the other variables.
+
+### Change to the decision: the defaults stay in Go
+
+The ADR first said that the built-in schema holds the defaults. The defaults stay in `DefaultConfig()` and `DevConfig()`, and the agent decodes the unified files into one of them. A file value replaces a default. The result is the same as a CUE default (`*x | y`): the files never conflict with a default.
+
+- A CUE schema of all the fields repeats the Go types in a second language. The two can drift apart.
+- The decoder already refuses a field name that the Go type does not have, and a value of the wrong type.
+
+The `-dev` defaults are `DevConfig()`, not a built-in CUE file, for the same reason.
+

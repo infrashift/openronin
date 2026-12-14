@@ -16,41 +16,41 @@ import (
 type ArtifactConfig struct {
 	// HTTPReadTimeout is the duration in which a download must complete or
 	// it will be canceled. Defaults to 30m.
-	HTTPReadTimeout *string `hcl:"http_read_timeout"`
+	HTTPReadTimeout *string
 
 	// HTTPMaxSize is the maximum size of an artifact that will be downloaded.
 	// Defaults to 100GB.
-	HTTPMaxSize *string `hcl:"http_max_size"`
+	HTTPMaxSize *string
 
 	// GitTimeout is the duration in which a git operation must complete or
 	// it will be canceled. Defaults to 30m.
-	GitTimeout *string `hcl:"git_timeout"`
+	GitTimeout *string
 
 	// HgTimeout is the duration in which an hg operation must complete or
 	// it will be canceled. Defaults to 30m.
-	HgTimeout *string `hcl:"hg_timeout"`
+	HgTimeout *string
 
 	// DecompressionFileCountLimit is the maximum number of files that will
 	// be decompressed before triggering an error and cancelling the operation.
 	//
 	// Default is 4006 files.
-	DecompressionFileCountLimit *int `hcl:"decompression_file_count_limit"`
+	DecompressionFileCountLimit *int
 
 	// DecompressionSizeLimit is the maximum amount of data that will be
 	// decompressed before triggering an error and cancelling the operation.
 	//
 	// Default is 100GB.
-	DecompressionSizeLimit *string `hcl:"decompression_size_limit"`
+	DecompressionSizeLimit *string
 
 	// DisableFilesystemIsolation will turn off the security feature where the
 	// artifact downloader can write only to the task sandbox directory, and can
 	// read only from specific locations on the host filesystem.
-	DisableFilesystemIsolation *bool `hcl:"disable_filesystem_isolation"`
+	DisableFilesystemIsolation *bool
 
 	// SetEnvironmentVariables is a comma-separated list of environment
 	// variable names to inherit from the Nomad Client and set in the artifact
 	// download sandbox process.
-	SetEnvironmentVariables *string `hcl:"set_environment_variables"`
+	SetEnvironmentVariables *string
 }
 
 func (a *ArtifactConfig) Copy() *ArtifactConfig {
@@ -66,26 +66,6 @@ func (a *ArtifactConfig) Copy() *ArtifactConfig {
 		DecompressionSizeLimit:      pointer.Copy(a.DecompressionSizeLimit),
 		DisableFilesystemIsolation:  pointer.Copy(a.DisableFilesystemIsolation),
 		SetEnvironmentVariables:     pointer.Copy(a.SetEnvironmentVariables),
-	}
-}
-
-func (a *ArtifactConfig) Merge(o *ArtifactConfig) *ArtifactConfig {
-	switch {
-	case a == nil:
-		return o.Copy()
-	case o == nil:
-		return a.Copy()
-	default:
-		return &ArtifactConfig{
-			HTTPReadTimeout:             pointer.Merge(a.HTTPReadTimeout, o.HTTPReadTimeout),
-			HTTPMaxSize:                 pointer.Merge(a.HTTPMaxSize, o.HTTPMaxSize),
-			GitTimeout:                  pointer.Merge(a.GitTimeout, o.GitTimeout),
-			HgTimeout:                   pointer.Merge(a.HgTimeout, o.HgTimeout),
-			DecompressionFileCountLimit: pointer.Merge(a.DecompressionFileCountLimit, o.DecompressionFileCountLimit),
-			DecompressionSizeLimit:      pointer.Merge(a.DecompressionSizeLimit, o.DecompressionSizeLimit),
-			DisableFilesystemIsolation:  pointer.Merge(a.DisableFilesystemIsolation, o.DisableFilesystemIsolation),
-			SetEnvironmentVariables:     pointer.Merge(a.SetEnvironmentVariables, o.SetEnvironmentVariables),
-		}
 	}
 }
 

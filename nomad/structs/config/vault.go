@@ -25,21 +25,24 @@ const (
 //
 // - Create child tokens with policy subsets of the Server's token.
 type VaultConfig struct {
-
 	// Enabled enables or disables Vault support.
-	Enabled *bool `hcl:"enabled"`
+	Enabled *bool
 
 	// Token is the Vault token given to Nomad such that it can
 	// derive child tokens. Nomad will renew this token at half its lease
 	// lifetime.
-	Token string `hcl:"token"`
+	Token string
+
+	// TokenFile is the path of a file that holds the token. The agent reads
+	// it at start and at each reload, and sets Token (ADR-0021).
+	TokenFile string
 
 	// Role sets the role in which to create tokens from. The Token given to
 	// Nomad does not have to be created from this role but must have "update"
 	// capability on "auth/token/create/<create_from_role>". If this value is
 	// unset and the token is created from a role, the value is defaulted to the
 	// role the token is from.
-	Role string `hcl:"create_from_role"`
+	Role string
 
 	// Namespace sets the Vault namespace used for all calls against the
 	// Vault API. If this is unset, then Nomad does not use Vault namespaces.
@@ -48,16 +51,16 @@ type VaultConfig struct {
 	// AllowUnauthenticated allows users to submit jobs requiring Vault tokens
 	// without providing a Vault token proving they have access to these
 	// policies.
-	AllowUnauthenticated *bool `hcl:"allow_unauthenticated"`
+	AllowUnauthenticated *bool
 
 	// TaskTokenTTL is the TTL of the tokens created by Nomad Servers and used
 	// by the client.  There should be a minimum time value such that the client
 	// does not have to renew with Vault at a very high frequency
-	TaskTokenTTL string `hcl:"task_token_ttl"`
+	TaskTokenTTL string
 
 	// Addr is the address of the local Vault agent. This should be a complete
 	// URL such as "http://vault.example.com"
-	Addr string `hcl:"address"`
+	Addr string
 
 	// ConnectionRetryIntv is the interval to wait before re-attempting to
 	// connect to Vault.
@@ -65,23 +68,23 @@ type VaultConfig struct {
 
 	// TLSCaFile is the path to a PEM-encoded CA cert file to use to verify the
 	// Vault server SSL certificate.
-	TLSCaFile string `hcl:"ca_file"`
+	TLSCaFile string
 
 	// TLSCaFile is the path to a directory of PEM-encoded CA cert files to
 	// verify the Vault server SSL certificate.
-	TLSCaPath string `hcl:"ca_path"`
+	TLSCaPath string
 
 	// TLSCertFile is the path to the certificate for Vault communication
-	TLSCertFile string `hcl:"cert_file"`
+	TLSCertFile string
 
 	// TLSKeyFile is the path to the private key for Vault communication
-	TLSKeyFile string `hcl:"key_file"`
+	TLSKeyFile string
 
 	// TLSSkipVerify enables or disables SSL verification
-	TLSSkipVerify *bool `hcl:"tls_skip_verify"`
+	TLSSkipVerify *bool
 
 	// TLSServerName, if set, is used to set the SNI host when connecting via TLS.
-	TLSServerName string `hcl:"tls_server_name"`
+	TLSServerName string
 }
 
 // DefaultVaultConfig returns the canonical defaults for the Nomad
@@ -103,56 +106,6 @@ func (c *VaultConfig) IsEnabled() bool {
 // access to Vault
 func (c *VaultConfig) AllowsUnauthenticated() bool {
 	return c.AllowUnauthenticated != nil && *c.AllowUnauthenticated
-}
-
-// Merge merges two Vault configurations together.
-func (c *VaultConfig) Merge(b *VaultConfig) *VaultConfig {
-	result := *c
-
-	if b.Enabled != nil {
-		result.Enabled = b.Enabled
-	}
-	if b.Token != "" {
-		result.Token = b.Token
-	}
-	if b.Role != "" {
-		result.Role = b.Role
-	}
-	if b.Namespace != "" {
-		result.Namespace = b.Namespace
-	}
-	if b.AllowUnauthenticated != nil {
-		result.AllowUnauthenticated = b.AllowUnauthenticated
-	}
-	if b.TaskTokenTTL != "" {
-		result.TaskTokenTTL = b.TaskTokenTTL
-	}
-	if b.Addr != "" {
-		result.Addr = b.Addr
-	}
-	if b.ConnectionRetryIntv.Nanoseconds() != 0 {
-		result.ConnectionRetryIntv = b.ConnectionRetryIntv
-	}
-	if b.TLSCaFile != "" {
-		result.TLSCaFile = b.TLSCaFile
-	}
-	if b.TLSCaPath != "" {
-		result.TLSCaPath = b.TLSCaPath
-	}
-	if b.TLSCertFile != "" {
-		result.TLSCertFile = b.TLSCertFile
-	}
-	if b.TLSKeyFile != "" {
-		result.TLSKeyFile = b.TLSKeyFile
-	}
-	if b.TLSSkipVerify != nil {
-		result.TLSSkipVerify = b.TLSSkipVerify
-	}
-	if b.TLSServerName != "" {
-		result.TLSServerName = b.TLSServerName
-	}
-
-	return &result
 }
 
 // ApiConfig returns a Vault configuration for the OpenBao client module.

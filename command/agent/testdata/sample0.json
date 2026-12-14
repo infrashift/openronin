@@ -1,91 +1,93 @@
 {
-  "autopilot": {
-    "cleanup_dead_servers": true
+  "Region": "global",
+  "Datacenter": "dc1",
+  "DataDir": "/opt/data/nomad/data",
+  "LogLevel": "INFO",
+  "BindAddr": "0.0.0.0",
+  "AdvertiseAddrs": {
+    "HTTP": "host.example.com",
+    "RPC": "host.example.com",
+    "Serf": "host.example.com"
   },
-  "acl": {
-    "enabled": true
-  },
-  "audit": {
-    "enabled": true,
-    "sink": [
-      {
-        "file": {
-          "type": "file",
-          "format": "json",
-          "delivery_guarantee": "enforced",
-          "path": "/opt/nomad/audit.log",
-          "rotate_bytes": 100,
-          "rotate_duration": "24h",
-          "rotate_max_files": 10
-        }
-      }
-    ],
-    "filter": [
-      {
-        "default": [
-          {
-            "endpoints": ["/v1/metrics"],
-            "operations": ["*"],
-            "stages": ["*"],
-            "type": "HTTPEvent"
-          }
-        ]
-      }
-    ]
-  },
-  "advertise": {
-    "http": "host.example.com",
-    "rpc": "host.example.com",
-    "serf": "host.example.com"
-  },
-  "bind_addr": "0.0.0.0",
-  "consul": {
-    "server_auto_join": false,
-    "client_auto_join": false,
-    "token": "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"
-  },
-  "data_dir": "/opt/data/nomad/data",
-  "datacenter": "dc1",
-  "enable_syslog": true,
-  "leave_on_interrupt": true,
-  "leave_on_terminate": true,
-  "log_level": "INFO",
-  "region": "global",
-  "server": {
-    "bootstrap_expect": 3,
-    "enabled": true,
-    "encrypt": "sHck3WL6cxuhuY7Mso9BHA==",
-    "plan_rejection_tracker": {
-      "node_threshold": 100,
-      "node_window": "31m"
-    },
-    "server_join": {
-      "retry_join": [
+  "Server": {
+    "Enabled": true,
+    "BootstrapExpect": 3,
+    "EncryptKey": "sHck3WL6cxuhuY7Mso9BHA==",
+    "ServerJoin": {
+      "RetryJoin": [
         "10.0.0.101",
         "10.0.0.102",
         "10.0.0.103"
       ]
+    },
+    "PlanRejectionTracker": {
+      "NodeThreshold": 100,
+      "NodeWindow": 1860000000000
     }
   },
-  "syslog_facility": "LOCAL0",
-  "telemetry": {
-    "collection_interval": "60s",
-    "disable_hostname": true,
-    "prometheus_metrics": true,
-    "publish_allocation_metrics": true,
-    "publish_node_metrics": true
+  "ACL": {
+    "Enabled": true
   },
-  "tls": {
-    "ca_file": "/opt/data/nomad/certs/nomad-ca.pem",
-    "cert_file": "/opt/data/nomad/certs/server.pem",
-    "http": true,
-    "key_file": "/opt/data/nomad/certs/server-key.pem",
-    "rpc": true,
-    "verify_server_hostname": true
+  "Telemetry": {
+    "PrometheusMetrics": true,
+    "DisableHostname": true,
+    "CollectionInterval": "60s",
+    "PublishAllocationMetrics": true,
+    "PublishNodeMetrics": true
   },
-  "vault": {
-    "address": "http://host.example.com:8200",
-    "create_from_role": "nomad-cluster",
-    "enabled": true
+  "LeaveOnInt": true,
+  "LeaveOnTerm": true,
+  "EnableSyslog": true,
+  "SyslogFacility": "LOCAL0",
+  "Consul": {
+    "Token": "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
+    "ServerAutoJoin": false,
+    "ClientAutoJoin": false
+  },
+  "Vault": {
+    "Enabled": true,
+    "Role": "nomad-cluster",
+    "Addr": "http://host.example.com:8200"
+  },
+  "TLSConfig": {
+    "EnableHTTP": true,
+    "EnableRPC": true,
+    "VerifyServerHostname": true,
+    "CAFile": "/opt/data/nomad/certs/nomad-ca.pem",
+    "CertFile": "/opt/data/nomad/certs/server.pem",
+    "KeyFile": "/opt/data/nomad/certs/server-key.pem"
+  },
+  "Autopilot": {
+    "CleanupDeadServers": true
+  },
+  "Audit": {
+    "Enabled": true,
+    "Sinks": [
+      {
+        "Name": "file",
+        "DeliveryGuarantee": "enforced",
+        "Type": "file",
+        "Format": "json",
+        "Path": "/opt/nomad/audit.log",
+        "RotateDuration": 86400000000000,
+        "RotateBytes": 100,
+        "RotateMaxFiles": 10
+      }
+    ],
+    "Filters": [
+      {
+        "Name": "default",
+        "Type": "HTTPEvent",
+        "Endpoints": [
+          "/v1/metrics"
+        ],
+        "Stages": [
+          "*"
+        ],
+        "Operations": [
+          "*"
+        ]
+      }
+    ]
   }
 }

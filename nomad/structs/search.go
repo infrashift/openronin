@@ -34,28 +34,28 @@ const (
 type SearchConfig struct {
 	// FuzzyEnabled toggles whether the FuzzySearch API is enabled. If not
 	// enabled, requests to /v1/search/fuzzy will reply with a 404 response code.
-	FuzzyEnabled bool `hcl:"fuzzy_enabled"`
+	FuzzyEnabled bool
 
 	// LimitQuery limits the number of objects searched in the FuzzySearch API.
 	// The results are indicated as truncated if the limit is reached.
 	//
 	// Lowering this value can reduce resource consumption of Nomad server when
 	// the FuzzySearch API is enabled.
-	LimitQuery int `hcl:"limit_query"`
+	LimitQuery int
 
 	// LimitResults limits the number of results provided by the FuzzySearch API.
 	// The results are indicated as truncate if the limit is reached.
 	//
 	// Lowering this value can reduce resource consumption of Nomad server per
 	// fuzzy search request when the FuzzySearch API is enabled.
-	LimitResults int `hcl:"limit_results"`
+	LimitResults int
 
 	// MinTermLength is the minimum length of Text required before the FuzzySearch
 	// API will return results.
 	//
 	// Increasing this value can avoid resource consumption on Nomad server by
 	// reducing searches with less meaningful results.
-	MinTermLength int `hcl:"min_term_length"`
+	MinTermLength int
 }
 
 func (s *SearchConfig) Copy() *SearchConfig {

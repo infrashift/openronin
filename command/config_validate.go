@@ -5,11 +5,10 @@ package command
 
 import (
 	"fmt"
-	"reflect"
 	"strings"
 
-	multierror "github.com/hashicorp/go-multierror"
 	agent "github.com/infrashift/openronin/command/agent"
+	flaghelper "github.com/infrashift/openronin/helper/flags"
 )
 
 type ConfigValidateCommand struct {
@@ -18,23 +17,24 @@ type ConfigValidateCommand struct {
 
 func (c *ConfigValidateCommand) Help() string {
 	helpText := `
-Usage: ronin config validate <config_path> [<config_path...>]
+Usage: ronin config validate [-t key=value ...] <config_path> [<config_path...>]
 
-  Perform validation on a set of OpenRonin configuration files. This is useful
-  to test the OpenRonin configuration without starting the agent.
+  Validates a set of agent configuration files, without an agent. A path is
+  a CUE or JSON file, or a directory. In a directory, the command reads the
+  files with the extension .cue or .json in name order.
 
-  Accepts the path to either a single config file or a directory of
-  config files to use for configuring the OpenRonin agent. This option may
-  be specified multiple times. If multiple config files are used, the
-  values from each will be merged together. During merging, values from
-  files found later in the list are merged over values from previously
-  parsed files.
-
-  This command cannot operate on partial configuration fragments since
-  those won't pass the full agent validation. This command does not
-  require an ACL token.
+  The command unifies the files as the agent does. Two files that give
+  different values to one field are an error. A partial configuration
+  fails, because the command does the full agent validation. The command
+  does not need an ACL token.
 
   Returns 0 if the configuration is valid, or 1 if there are problems.
+
+Options:
+
+  -t <key>=<value>
+    Sets the value of a field with the attribute @tag(key) in a file, as
+    the agent option -t does.
 `
 
 	return strings.TrimSpace(helpText)
@@ -47,9 +47,10 @@ func (c *ConfigValidateCommand) Synopsis() string {
 func (c *ConfigValidateCommand) Name() string { return "config validate" }
 
 func (c *ConfigValidateCommand) Run(args []string) int {
-	var mErr multierror.Error
+	var tags []string
 	flags := c.Meta.FlagSet(c.Name(), FlagSetClient)
 	flags.Usage = func() { c.Ui.Output(c.Help()) }
+	flags.Var((*flaghelper.StringFlag)(&tags), "t", "")
 	if err := flags.Parse(args); err != nil {
 		c.Ui.Error(err.Error())
 		return 1
@@ -61,28 +62,13 @@ func (c *ConfigValidateCommand) Run(args []string) int {
 		return 1
 	}
 
-	config := agent.DefaultConfig()
-
-	for _, path := range configPath {
-		fc, err := agent.LoadConfig(path)
-		if err != nil {
-			multierror.Append(&mErr, fmt.Errorf(
-				"Error loading configuration from %s: %s", path, err))
-			continue
-		}
-		if fc == nil || reflect.DeepEqual(fc, &agent.Config{}) {
-			c.Ui.Warn(fmt.Sprintf("No configuration loaded from %s", path))
-		}
-
-		config = config.Merge(fc)
-	}
-	if err := mErr.ErrorOrNil(); err != nil {
-		c.Ui.Error(err.Error())
+	config, err := agent.LoadConfig(configPath, tags, agent.DefaultConfig())
+	if err != nil {
+		c.Ui.Error(fmt.Sprintf("Error loading the configuration: %s", err))
 		return 1
 	}
 	cmd := agent.Command{Ui: c.Ui}
-	valid := cmd.IsValidConfig(config, agent.DefaultConfig())
-	if !valid {
+	if !cmd.IsValidConfig(config) {
 		c.Ui.Error("Configuration is invalid")
 		return 1
 	}

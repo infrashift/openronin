@@ -10,6 +10,7 @@ import (
 	"time"
 
 	consul "github.com/hashicorp/consul/api"
+	"github.com/hashicorp/go-cleanhttp"
 	"github.com/hashicorp/go-secure-stdlib/listenerutil"
 	"github.com/infrashift/openronin/helper/pointer"
 )
@@ -29,119 +30,129 @@ import (
 type ConsulConfig struct {
 	// ServerServiceName is the name of the service that Nomad uses to register
 	// servers with Consul
-	ServerServiceName string `hcl:"server_service_name"`
+	ServerServiceName string
 
 	// ServerHTTPCheckName is the name of the health check that Nomad uses
 	// to register the server HTTP health check with Consul
-	ServerHTTPCheckName string `hcl:"server_http_check_name"`
+	ServerHTTPCheckName string
 
 	// ServerSerfCheckName is the name of the health check that Nomad uses
 	// to register the server Serf health check with Consul
-	ServerSerfCheckName string `hcl:"server_serf_check_name"`
+	ServerSerfCheckName string
 
 	// ServerRPCCheckName is the name of the health check that Nomad uses
 	// to register the server RPC health check with Consul
-	ServerRPCCheckName string `hcl:"server_rpc_check_name"`
+	ServerRPCCheckName string
 
 	// ClientServiceName is the name of the service that Nomad uses to register
 	// clients with Consul
-	ClientServiceName string `hcl:"client_service_name"`
+	ClientServiceName string
 
 	// ClientHTTPCheckName is the name of the health check that Nomad uses
 	// to register the client HTTP health check with Consul
-	ClientHTTPCheckName string `hcl:"client_http_check_name"`
+	ClientHTTPCheckName string
 
 	// Tags are optional service tags that get registered with the service
 	// in Consul
-	Tags []string `hcl:"tags"`
+	Tags []string
 
 	// AutoAdvertise determines if this Nomad Agent will advertise its
 	// services via Consul.  When true, Nomad Agent will register
 	// services with Consul.
-	AutoAdvertise *bool `hcl:"auto_advertise"`
+	AutoAdvertise *bool
 
 	// ChecksUseAdvertise specifies that Consul checks should use advertise
 	// address instead of bind address
-	ChecksUseAdvertise *bool `hcl:"checks_use_advertise"`
+	ChecksUseAdvertise *bool
 
 	// Addr is the HTTP endpoint address of the local Consul agent
 	//
 	// Uses Consul's default and env var.
-	Addr string `hcl:"address"`
+	Addr string
 
 	// GRPCAddr is the gRPC endpoint address of the local Consul agent
-	GRPCAddr string `hcl:"grpc_address"`
+	GRPCAddr string
 
 	// Timeout is used by Consul HTTP Client
-	Timeout    time.Duration `hcl:"-"`
-	TimeoutHCL string        `hcl:"timeout" json:"-"`
+	Timeout time.Duration
 
 	// Token is used to provide a per-request ACL token. This options overrides
 	// the agent's default token
-	Token string `hcl:"token"`
+	Token string
+
+	// TokenFile is the path of a file that holds the token. The agent reads
+	// it at start and at each reload, and sets Token (ADR-0021).
+	TokenFile string
 
 	// AllowUnauthenticated allows users to submit jobs requiring Consul
 	// Service Identity tokens without providing a Consul token proving they
 	// have access to such policies.
-	AllowUnauthenticated *bool `hcl:"allow_unauthenticated"`
+	AllowUnauthenticated *bool
 
 	// Auth is the information to use for http access to Consul agent
-	Auth string `hcl:"auth"`
+	Auth string
 
 	// EnableSSL sets the transport scheme to talk to the Consul agent as https
 	//
 	// Uses Consul's default and env var.
-	EnableSSL *bool `hcl:"ssl"`
+	EnableSSL *bool
 
 	// ShareSSL enables Consul Connect Native applications to use the TLS
 	// configuration of the Nomad Client for establishing connections to Consul.
 	//
 	// Does not include sharing of ACL tokens.
-	ShareSSL *bool `hcl:"share_ssl"`
+	ShareSSL *bool
 
 	// VerifySSL enables or disables SSL verification when the transport scheme
 	// for the consul api client is https
 	//
 	// Uses Consul's default and env var.
-	VerifySSL *bool `hcl:"verify_ssl"`
+	VerifySSL *bool
 
 	// GRPCCAFile is the path to the ca certificate used for Consul gRPC communication.
 	//
 	// Uses Consul's default and env var.
-	GRPCCAFile string `hcl:"grpc_ca_file"`
+	GRPCCAFile string
 
 	// CAFile is the path to the ca certificate used for Consul communication.
 	//
 	// Uses Consul's default and env var.
-	CAFile string `hcl:"ca_file"`
+	CAFile string
 
 	// CertFile is the path to the certificate for Consul communication
-	CertFile string `hcl:"cert_file"`
+	CertFile string
 
 	// KeyFile is the path to the private key for Consul communication
-	KeyFile string `hcl:"key_file"`
+	KeyFile string
 
 	// ServerAutoJoin enables Nomad servers to find peers by querying Consul and
 	// joining them
-	ServerAutoJoin *bool `hcl:"server_auto_join"`
+	ServerAutoJoin *bool
 
 	// ClientAutoJoin enables Nomad servers to find addresses of Nomad servers
 	// and register with them
-	ClientAutoJoin *bool `hcl:"client_auto_join"`
-
-	// ExtraKeysHCL is used by hcl to surface unexpected keys
-	ExtraKeysHCL []string `hcl:",unusedKeys" json:"-"`
+	ClientAutoJoin *bool
 
 	// Namespace sets the Consul namespace used for all calls against the
 	// Consul API. If this is unset, then Nomad does not specify a consul namespace.
-	Namespace string `hcl:"namespace"`
+	Namespace string
 }
 
-// DefaultConsulConfig returns the canonical defaults for the Nomad
-// `consul` configuration. Uses Consul's default configuration which reads
-// environment variables.
+// consulAPIBase returns the defaults of the Consul API client. It is
+// consul.DefaultConfig without the CONSUL_* environment variables: the
+// agent takes its settings only from its files (ADR-0021).
+func consulAPIBase() *consul.Config {
+	return &consul.Config{
+		Address:   "localhost:8500",
+		Scheme:    "http",
+		Transport: cleanhttp.DefaultPooledTransport(),
+	}
+}
+
+// DefaultConsulConfig returns the defaults of the agent `Consul`
+// configuration. It does not read the CONSUL_* environment variables.
 func DefaultConsulConfig() *ConsulConfig {
-	def := consul.DefaultConfig()
+	def := consulAPIBase()
 	return &ConsulConfig{
 		ServerServiceName:    "ronin",
 		ServerHTTPCheckName:  "OpenRonin Server HTTP Check",
@@ -174,95 +185,10 @@ func (c *ConsulConfig) AllowsUnauthenticated() bool {
 	return c.AllowUnauthenticated != nil && *c.AllowUnauthenticated
 }
 
-// Merge merges two Consul Configurations together.
-func (c *ConsulConfig) Merge(b *ConsulConfig) *ConsulConfig {
-	result := c.Copy()
-
-	if b.ServerServiceName != "" {
-		result.ServerServiceName = b.ServerServiceName
-	}
-	if b.ServerHTTPCheckName != "" {
-		result.ServerHTTPCheckName = b.ServerHTTPCheckName
-	}
-	if b.ServerSerfCheckName != "" {
-		result.ServerSerfCheckName = b.ServerSerfCheckName
-	}
-	if b.ServerRPCCheckName != "" {
-		result.ServerRPCCheckName = b.ServerRPCCheckName
-	}
-	if b.ClientServiceName != "" {
-		result.ClientServiceName = b.ClientServiceName
-	}
-	if b.ClientHTTPCheckName != "" {
-		result.ClientHTTPCheckName = b.ClientHTTPCheckName
-	}
-	result.Tags = append(result.Tags, b.Tags...)
-	if b.AutoAdvertise != nil {
-		result.AutoAdvertise = pointer.Of(*b.AutoAdvertise)
-	}
-	if b.Addr != "" {
-		result.Addr = b.Addr
-	}
-	if b.GRPCAddr != "" {
-		result.GRPCAddr = b.GRPCAddr
-	}
-	if b.Timeout != 0 {
-		result.Timeout = b.Timeout
-	}
-	if b.TimeoutHCL != "" {
-		result.TimeoutHCL = b.TimeoutHCL
-	}
-	if b.Token != "" {
-		result.Token = b.Token
-	}
-	if b.Auth != "" {
-		result.Auth = b.Auth
-	}
-	if b.EnableSSL != nil {
-		result.EnableSSL = pointer.Of(*b.EnableSSL)
-	}
-	if b.VerifySSL != nil {
-		result.VerifySSL = pointer.Of(*b.VerifySSL)
-	}
-	if b.ShareSSL != nil {
-		result.ShareSSL = pointer.Of(*b.ShareSSL)
-	}
-	if b.GRPCCAFile != "" {
-		result.GRPCCAFile = b.GRPCCAFile
-	}
-	if b.CAFile != "" {
-		result.CAFile = b.CAFile
-	}
-	if b.CertFile != "" {
-		result.CertFile = b.CertFile
-	}
-	if b.KeyFile != "" {
-		result.KeyFile = b.KeyFile
-	}
-	if b.ServerAutoJoin != nil {
-		result.ServerAutoJoin = pointer.Of(*b.ServerAutoJoin)
-	}
-	if b.ClientAutoJoin != nil {
-		result.ClientAutoJoin = pointer.Of(*b.ClientAutoJoin)
-	}
-	if b.ChecksUseAdvertise != nil {
-		result.ChecksUseAdvertise = pointer.Of(*b.ChecksUseAdvertise)
-	}
-	if b.AllowUnauthenticated != nil {
-		result.AllowUnauthenticated = pointer.Of(*b.AllowUnauthenticated)
-	}
-	if b.Namespace != "" {
-		result.Namespace = b.Namespace
-	}
-	return result
-}
-
 // ApiConfig returns a usable Consul config that can be passed directly to
 // hashicorp/consul/api.  NOTE: datacenter is not set
 func (c *ConsulConfig) ApiConfig() (*consul.Config, error) {
-	// Get the default config from consul to reuse things like the default
-	// http.Transport.
-	config := consul.DefaultConfig()
+	config := consulAPIBase()
 	if c.Addr != "" {
 		ipStr, err := listenerutil.ParseSingleIPTemplate(c.Addr)
 		if err != nil {

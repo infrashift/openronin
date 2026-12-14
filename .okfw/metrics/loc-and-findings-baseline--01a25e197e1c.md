@@ -34,6 +34,7 @@ Run `scripts/loc-report.sh`. It counts the lines of the files that git tracks.
 | End of Phase 4 (the driver protobuf goes; the new `retry_join` parser, the EC2 metadata client and the subdirectory copy add lines) | `1b2a03e` | 225,802 | 255,972 | 1,600 | 14,754 | 16 | 1,739 |
 | End of Phase 4b (the slog helpers add lines; the split functions add 600 lines) | `ddfa4d2` | 226,915 | 256,325 | 1,600 | 14,787 | 16 | 1,747 |
 | End of Phase 5 (HCL2, HIL, `hclspec` and `cty` removed; CUE and JSON parsers and the smoke suite added) | `b984ec0` | 223,719 | 254,193 | 476 | 14,089 | 16 | 1,739 |
+| End of Phase 5b (the HCL agent loader, 58 agent flags and the 22 `Merge` functions go; the CUE loader and the token files add lines) | `85990aa` | 221,891 | 252,310 | 476 | 13,588 | 16 | 1,725 |
 
 Phase 1 removed 18,553 lines of handwritten Go (6.6%), 255,584 generated lines (codecgen) and 1,976 files.
 

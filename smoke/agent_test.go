@@ -91,28 +91,25 @@ func startAgent(t *testing.T) *agent {
 	t.Helper()
 	dir := t.TempDir()
 	http, rpc, serf := freePort(t), freePort(t), freePort(t)
-	cfg := filepath.Join(dir, "agent.hcl")
-	must.NoError(t, os.WriteFile(cfg, []byte(fmt.Sprintf(`
-bind_addr = "127.0.0.1"
-ports {
-  http = %d
-  rpc  = %d
-  serf = %d
+	// The ports come from -t tags, so the test also covers the tags of the
+	// agent configuration (ADR-0021).
+	cfg := filepath.Join(dir, "agent.cue")
+	must.NoError(t, os.WriteFile(cfg, []byte(`
+BindAddr: "127.0.0.1"
+Ports: {
+	HTTP: int @tag(http,type=int)
+	RPC:  int @tag(rpc,type=int)
+	Serf: int @tag(serf,type=int)
 }
-acl {
-  enabled = true
-}
-plugin "raw_exec" {
-  config {
-    enabled = true
-  }
-}
-`, http, rpc, serf)), 0o600))
+ACL: Enabled: true
+Plugins: [{Name: "raw_exec", Config: enabled: true}]
+`), 0o600))
 
 	logFile, err := os.Create(filepath.Join(dir, "agent.log")) //nolint:gosec // G304: a file in the test directory.
 	must.NoError(t, err)
 	ctx, cancel := context.WithCancel(context.Background())
-	cmd := exec.CommandContext(ctx, roninBin(t), "agent", "-dev", "-config", cfg) //nolint:gosec // G204: the test gives fixed arguments.
+	cmd := exec.CommandContext(ctx, roninBin(t), "agent", "-dev", "-config", cfg, //nolint:gosec // G204: the test gives fixed arguments.
+		"-t", fmt.Sprintf("http=%d", http), "-t", fmt.Sprintf("rpc=%d", rpc), "-t", fmt.Sprintf("serf=%d", serf))
 	cmd.Stdout, cmd.Stderr = logFile, logFile
 	cmd.Cancel = func() error { return cmd.Process.Signal(syscall.SIGINT) }
 	cmd.WaitDelay = 20 * time.Second

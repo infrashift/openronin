@@ -238,65 +238,6 @@ func TestWaitConfig_IsValid(t *testing.T) {
 	}
 }
 
-func TestWaitConfig_Merge(t *testing.T) {
-	ci.Parallel(t)
-
-	cases := []struct {
-		Name     string
-		Target   *WaitConfig
-		Other    *WaitConfig
-		Expected *WaitConfig
-	}{
-		{
-			"all-fields",
-			mockWaitConfig(),
-			&WaitConfig{
-				Min: pointer.Of(4 * time.Second),
-				Max: pointer.Of(9 * time.Second),
-			},
-			&WaitConfig{
-				Min: pointer.Of(4 * time.Second),
-				Max: pointer.Of(9 * time.Second),
-			},
-		},
-		{
-			"min-only",
-			mockWaitConfig(),
-			&WaitConfig{
-				Min: pointer.Of(4 * time.Second),
-				Max: pointer.Of(10 * time.Second),
-			},
-			&WaitConfig{
-				Min: pointer.Of(4 * time.Second),
-				Max: pointer.Of(10 * time.Second),
-			},
-		},
-		{
-			"max-only",
-			mockWaitConfig(),
-			&WaitConfig{
-				Min: pointer.Of(5 * time.Second),
-				Max: pointer.Of(9 * time.Second),
-			},
-			&WaitConfig{
-				Min: pointer.Of(5 * time.Second),
-				Max: pointer.Of(9 * time.Second),
-			},
-		},
-	}
-
-	for _, _case := range cases {
-		t.Run(_case.Name, func(t *testing.T) {
-			merged := _case.Target.Merge(_case.Other)
-			result := _case.Expected.Equal(merged)
-			if !result {
-				t.Logf("\nExpected %v\n   Found %v", _case.Expected, merged)
-			}
-			require.True(t, result)
-		})
-	}
-}
-
 func TestWaitConfig_ToConsulTemplate(t *testing.T) {
 	ci.Parallel(t)
 
@@ -319,13 +260,12 @@ func TestWaitConfig_ToConsulTemplate(t *testing.T) {
 
 func mockRetryConfig() *RetryConfig {
 	return &RetryConfig{
-		Attempts:      pointer.Of(5),
-		Backoff:       pointer.Of(5 * time.Second),
-		BackoffHCL:    "5s",
-		MaxBackoff:    pointer.Of(10 * time.Second),
-		MaxBackoffHCL: "10s",
+		Attempts:   pointer.Of(5),
+		Backoff:    pointer.Of(5 * time.Second),
+		MaxBackoff: pointer.Of(10 * time.Second),
 	}
 }
+
 func TestRetryConfig_Copy(t *testing.T) {
 	ci.Parallel(t)
 
@@ -338,11 +278,9 @@ func TestRetryConfig_Copy(t *testing.T) {
 			"fully-populated",
 			mockRetryConfig(),
 			&RetryConfig{
-				Attempts:      pointer.Of(5),
-				Backoff:       pointer.Of(5 * time.Second),
-				BackoffHCL:    "5s",
-				MaxBackoff:    pointer.Of(10 * time.Second),
-				MaxBackoffHCL: "10s",
+				Attempts:   pointer.Of(5),
+				Backoff:    pointer.Of(5 * time.Second),
+				MaxBackoff: pointer.Of(10 * time.Second),
 			},
 		},
 		{
@@ -365,12 +303,8 @@ func TestRetryConfig_Copy(t *testing.T) {
 		},
 		{
 			"backoff-hcl-only",
-			&RetryConfig{
-				BackoffHCL: "5s",
-			},
-			&RetryConfig{
-				BackoffHCL: "5s",
-			},
+			&RetryConfig{},
+			&RetryConfig{},
 		},
 		{
 			"max-backoff-only",
@@ -383,12 +317,8 @@ func TestRetryConfig_Copy(t *testing.T) {
 		},
 		{
 			"max-backoff-hcl-only",
-			&RetryConfig{
-				MaxBackoffHCL: "10s",
-			},
-			&RetryConfig{
-				MaxBackoffHCL: "10s",
-			},
+			&RetryConfig{},
+			&RetryConfig{},
 		},
 	}
 
@@ -450,11 +380,9 @@ func TestRetryConfig_IsEqual(t *testing.T) {
 			"are-equal",
 			mockRetryConfig(),
 			&RetryConfig{
-				Attempts:      pointer.Of(5),
-				Backoff:       pointer.Of(5 * time.Second),
-				BackoffHCL:    "5s",
-				MaxBackoff:    pointer.Of(10 * time.Second),
-				MaxBackoffHCL: "10s",
+				Attempts:   pointer.Of(5),
+				Backoff:    pointer.Of(5 * time.Second),
+				MaxBackoff: pointer.Of(10 * time.Second),
 			},
 			true,
 		},
@@ -462,11 +390,9 @@ func TestRetryConfig_IsEqual(t *testing.T) {
 			"attempts-different",
 			mockRetryConfig(),
 			&RetryConfig{
-				Attempts:      pointer.Of(4),
-				Backoff:       pointer.Of(5 * time.Second),
-				BackoffHCL:    "5s",
-				MaxBackoff:    pointer.Of(10 * time.Second),
-				MaxBackoffHCL: "10s",
+				Attempts:   pointer.Of(4),
+				Backoff:    pointer.Of(5 * time.Second),
+				MaxBackoff: pointer.Of(10 * time.Second),
 			},
 			false,
 		},
@@ -474,23 +400,9 @@ func TestRetryConfig_IsEqual(t *testing.T) {
 			"backoff-different",
 			mockRetryConfig(),
 			&RetryConfig{
-				Attempts:      pointer.Of(5),
-				Backoff:       pointer.Of(4 * time.Second),
-				BackoffHCL:    "5s",
-				MaxBackoff:    pointer.Of(10 * time.Second),
-				MaxBackoffHCL: "10s",
-			},
-			false,
-		},
-		{
-			"backoff-hcl-different",
-			mockRetryConfig(),
-			&RetryConfig{
-				Attempts:      pointer.Of(5),
-				Backoff:       pointer.Of(5 * time.Second),
-				BackoffHCL:    "4s",
-				MaxBackoff:    pointer.Of(10 * time.Second),
-				MaxBackoffHCL: "10s",
+				Attempts:   pointer.Of(5),
+				Backoff:    pointer.Of(4 * time.Second),
+				MaxBackoff: pointer.Of(10 * time.Second),
 			},
 			false,
 		},
@@ -498,23 +410,9 @@ func TestRetryConfig_IsEqual(t *testing.T) {
 			"max-backoff-different",
 			mockRetryConfig(),
 			&RetryConfig{
-				Attempts:      pointer.Of(5),
-				Backoff:       pointer.Of(5 * time.Second),
-				BackoffHCL:    "5s",
-				MaxBackoff:    pointer.Of(9 * time.Second),
-				MaxBackoffHCL: "10s",
-			},
-			false,
-		},
-		{
-			"max-backoff-hcl-different",
-			mockRetryConfig(),
-			&RetryConfig{
-				Attempts:      pointer.Of(5),
-				Backoff:       pointer.Of(5 * time.Second),
-				BackoffHCL:    "5s",
-				MaxBackoff:    pointer.Of(10 * time.Second),
-				MaxBackoffHCL: "9s",
+				Attempts:   pointer.Of(5),
+				Backoff:    pointer.Of(5 * time.Second),
+				MaxBackoff: pointer.Of(9 * time.Second),
 			},
 			false,
 		},
@@ -593,83 +491,6 @@ func TestRetryConfig_IsValid(t *testing.T) {
 				err := _case.Retry.Validate()
 				require.Contains(t, err.Error(), _case.Expected)
 			}
-		})
-	}
-}
-
-func TestRetryConfig_Merge(t *testing.T) {
-	ci.Parallel(t)
-
-	cases := []struct {
-		Name     string
-		Target   *RetryConfig
-		Other    *RetryConfig
-		Expected *RetryConfig
-	}{
-		{
-			"all-fields",
-			mockRetryConfig(),
-			&RetryConfig{
-				Attempts:      pointer.Of(4),
-				Backoff:       pointer.Of(4 * time.Second),
-				BackoffHCL:    "4s",
-				MaxBackoff:    pointer.Of(9 * time.Second),
-				MaxBackoffHCL: "9s",
-			},
-			&RetryConfig{
-				Attempts:      pointer.Of(4),
-				Backoff:       pointer.Of(4 * time.Second),
-				BackoffHCL:    "4s",
-				MaxBackoff:    pointer.Of(9 * time.Second),
-				MaxBackoffHCL: "9s",
-			},
-		},
-		{
-			"attempts-only",
-			mockRetryConfig(),
-			&RetryConfig{
-				Attempts:      pointer.Of(4),
-				Backoff:       pointer.Of(5 * time.Second),
-				BackoffHCL:    "5s",
-				MaxBackoff:    pointer.Of(10 * time.Second),
-				MaxBackoffHCL: "10s",
-			},
-			&RetryConfig{
-				Attempts:      pointer.Of(4),
-				Backoff:       pointer.Of(5 * time.Second),
-				BackoffHCL:    "5s",
-				MaxBackoff:    pointer.Of(10 * time.Second),
-				MaxBackoffHCL: "10s",
-			},
-		},
-		{
-			"multi-field",
-			mockRetryConfig(),
-			&RetryConfig{
-				Attempts:      pointer.Of(5),
-				Backoff:       pointer.Of(4 * time.Second),
-				BackoffHCL:    "4s",
-				MaxBackoff:    pointer.Of(9 * time.Second),
-				MaxBackoffHCL: "9s",
-			},
-			&RetryConfig{
-				Attempts:      pointer.Of(5),
-				Backoff:       pointer.Of(4 * time.Second),
-				BackoffHCL:    "4s",
-				MaxBackoff:    pointer.Of(9 * time.Second),
-				MaxBackoffHCL: "9s",
-			},
-		},
-	}
-
-	for _, _case := range cases {
-		t.Run(_case.Name, func(t *testing.T) {
-			merged := _case.Target.Merge(_case.Other)
-			result := _case.Expected.Equal(merged)
-			if !result {
-				t.Logf("\nExpected %v\n   Found %v", _case.Expected, merged)
-			}
-			require.True(t, result)
 		})
 	}
 }
