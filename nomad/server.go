@@ -1435,7 +1435,7 @@ func (s *Server) setupSerf(conf *serf.Config, ch chan serf.Event, path string) (
 		conf.Tags["expect"] = fmt.Sprintf("%d", bootstrapExpect)
 	}
 	if s.config.NonVoter {
-		conf.Tags["nonvoter"] = "1"
+		conf.Tags[nonVoterTag] = "1"
 	}
 	if s.config.RedundancyZone != "" {
 		conf.Tags[AutopilotRZTag] = s.config.RedundancyZone

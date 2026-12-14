@@ -40,6 +40,7 @@ Run `scripts/loc-report.sh`. It counts the lines of the files that git tracks.
 | End of Phase 6 (the key set endpoint, named identities and the JWT login add lines; the Vault token flow goes) | `c330473` | 223,072 | 251,738 | 476 | 14,330 | 16 | 1,777 |
 | Phase 7, the audit log (ADR-0041) | the ADR-0041 commit | 223,865 | 252,169 | 476 | 14,469 | 16 | 1,786 |
 | End of Phase 7 (the audit log adds lines) | `407aea0` | 223,866 | 252,180 | 476 | 14,473 | 16 | 1,786 |
+| Phase 8, non-voting servers (ADR-0042) | the ADR-0042 commit | 223,976 | 252,421 | 476 | 14,585 | 16 | 1,788 |
 
 Phase 1 removed 18,553 lines of handwritten Go (6.6%), 255,584 generated lines (codecgen) and 1,976 files.
 

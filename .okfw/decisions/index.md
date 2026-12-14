@@ -45,4 +45,5 @@
 * [ADR-0039: Remove the Vault token flow](adr-0039-remove-the-vault-token-flow--01a274fb69da.md) - Tasks get Vault tokens only with the JWT login; servers keep no Vault token.
 * [ADR-0040: OpenRonin uses OpenMiso in place of Consul](adr-0040-openronin-uses-openmiso-in-place-of-consul--01a2754bfef4.md) - OpenRonin requires the published OpenMiso API module and drops the Consul API client.
 * [ADR-0041: Audit log of each HTTP request](adr-0041-audit-log-of-each-http-request--01a2755d1a02.md) - Each agent writes a JSON line for each stage of an HTTP request, without secrets.
+* [ADR-0042: Non-voting servers](adr-0042-non-voting-servers--01a2759f701b.md) - A server with the non-voting setting stays a Raft non-voter; autopilot does not promote it.
 

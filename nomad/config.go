@@ -105,8 +105,8 @@ type Config struct {
 	// RaftTimeout is applied to any network traffic for raft. Defaults to 10s.
 	RaftTimeout time.Duration
 
-	// (Enterprise-only) NonVoter is used to prevent this server from being added
-	// as a voting member of the Raft cluster.
+	// NonVoter keeps this server a non-voter of the Raft cluster. Autopilot
+	// does not promote it (ADR-0042).
 	NonVoter bool
 
 	// (Enterprise-only) RedundancyZone is the redundancy zone to use for this server.

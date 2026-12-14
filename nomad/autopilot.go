@@ -226,11 +226,12 @@ func (s *Server) autopilotServerFromMetadata(srv *serverParts) (*autopilot.Serve
 		Address:     raft.ServerAddress(srv.Addr.String()),
 		Version:     srv.Build.String(),
 		RaftVersion: srv.RaftVersion,
-		// The default promoter makes each server a voter. raft-autopilot
-		// counts only the servers with the voter type as potential voters
-		// when it removes failed servers. Non-voting servers come with the
-		// server operations on the roadmap.
+		// raft-autopilot counts only the servers with the voter type as
+		// potential voters. A non-voting server is not one (ADR-0042).
 		NodeType: autopilot.NodeVoter,
+	}
+	if srv.NonVoter {
+		server.NodeType = nodeNonVoter
 	}
 
 	switch srv.Status {

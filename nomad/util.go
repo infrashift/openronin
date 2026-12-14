@@ -107,7 +107,7 @@ func isNomadServer(m serf.Member) (bool, *serverParts) {
 	}
 
 	// Check if the server is a non voter
-	_, nonVoter := m.Tags["nonvoter"]
+	_, nonVoter := m.Tags[nonVoterTag]
 
 	addr := &net.TCPAddr{IP: m.Addr, Port: port}
 	rpcAddr := &net.TCPAddr{IP: rpcIP, Port: port}
