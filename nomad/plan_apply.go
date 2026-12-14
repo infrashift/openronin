@@ -734,6 +734,11 @@ func evaluateNodePlan(snap *state.StateSnapshot, plan *structs.Plan, nodeID stri
 		return false, "node is not eligible", nil
 	}
 
+	// Check the RBD claims of the new allocations (ADR-0023).
+	if rbdReason, rbdErr := rbdNodePlanConflict(snap, plan, nodeID); rbdErr != nil || rbdReason != "" {
+		return false, rbdReason, rbdErr
+	}
+
 	// Determine the proposed allocation by first removing allocations
 	// that are planned evictions and adding the new allocations.
 	var remove []*structs.Allocation

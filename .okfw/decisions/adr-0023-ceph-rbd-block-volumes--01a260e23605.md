@@ -83,3 +83,11 @@ Phase 5c, step 4b (claim lifecycle):
 - `upsertAllocsImpl` calls `updateRBDClaimsWithAlloc`. A new allocation that is not terminal gets its rows in the same Raft entry. An allocation that arrives with the client status `lost` loses its rows.
 - `Node.ReleaseRBDClaims` deletes rows of the node of the request. `Node.GetRBDClaims` returns the rows of at most 64 volumes. With a `MinQueryIndex`, it waits for a change of the rows.
 - Both RPCs compare the token with the secret ID of the node, also without ACLs. A release of a row of another node is an error.
+
+Phase 5c, step 4c (scheduler and plan check):
+
+- `structs.RBDPlacementConflict` holds the rules. The scheduler and the plan applier use it. A row of another allocation stops a new allocation when the two claims conflict and the other allocation runs. An allocation runs when it exists, is not terminal, and the plan does not stop or preempt it. A new allocation of the same plan with a claim that conflicts also stops it.
+- The generic and the system stack have the scheduler checker `RBDVolumeChecker` in their node checks. So the wrapper does not cache it by node class. It needs the node attribute `ceph.rbd.version`.
+- The plan applier checks the claims again in `evaluateNodePlan`, because two schedulers can plan with old snapshots.
+- An in-place update does not conflict with its own claim: `inplaceUpdate` puts the allocation in the stops of the plan during the check.
+- Open item: a row of an allocation that the server deleted in a garbage collection does not stop a new allocation. But the new client waits for the release of the row. An operator command to delete such a row does not exist yet.

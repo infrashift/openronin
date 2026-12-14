@@ -89,6 +89,9 @@ type State interface {
 	// AllocByID returns the allocation
 	AllocByID(ws memdb.WatchSet, allocID string) (*structs.Allocation, error)
 
+	// RBDClaimsByVolume returns the claims on one RBD volume (ADR-0023).
+	RBDClaimsByVolume(ws memdb.WatchSet, volumeID string) ([]*structs.RBDClaim, error)
+
 	// AllocsByNodeTerminal returns all the allocations by node filtering by terminal status
 	AllocsByNodeTerminal(ws memdb.WatchSet, node string, terminal bool) ([]*structs.Allocation, error)
 

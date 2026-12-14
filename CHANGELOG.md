@@ -49,6 +49,10 @@ change it.
   (`Pool`, `Image`, `Mode`, `FSType`, `MakeFS`). The server checks the
   request (ADR-0023). The client support is not complete, so a client fails
   a task of a group with an `rbd` volume.
+- The servers keep a claim for each allocation on each RBD image (ADR-0023).
+  The scheduler places a group with an `rbd` volume only on a node with the
+  attribute `ceph.rbd.version`. It does not place the group while another
+  allocation that runs writes the image.
 - A client agent applies the `Client.HostVolumes` of its files again on a
   reload (`SIGHUP`), and sends the new host volumes to the servers
   (ADR-0023). The allocations that run keep their mounts.

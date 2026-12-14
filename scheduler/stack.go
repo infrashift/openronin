@@ -56,6 +56,7 @@ type GenericStack struct {
 	taskGroupConstraint  *ConstraintChecker
 	taskGroupDevices     *DeviceChecker
 	taskGroupHostVolumes *HostVolumeChecker
+	taskGroupRBD         *RBDVolumeChecker
 	taskGroupNetwork     *NetworkChecker
 
 	distinctHostsConstraint    *DistinctHostsIterator
@@ -102,6 +103,7 @@ func (s *GenericStack) SetJob(job *structs.Job) {
 	s.jobVersion = &jobVer
 
 	s.jobConstraint.SetConstraints(job.Constraints)
+	s.taskGroupRBD.SetJob(job)
 	s.distinctHostsConstraint.SetJob(job)
 	s.distinctPropertyConstraint.SetJob(job)
 	s.binPack.SetJob(job)
@@ -152,6 +154,7 @@ func (s *GenericStack) Select(tg *structs.TaskGroup, options *SelectOptions) *Ra
 	s.taskGroupConstraint.SetConstraints(tgConstr.constraints)
 	s.taskGroupDevices.SetTaskGroup(tg)
 	s.taskGroupHostVolumes.SetVolumes(options.AllocName, tg.Volumes)
+	s.taskGroupRBD.SetVolumes(options.AllocName, tg)
 	if len(tg.Networks) > 0 {
 		s.taskGroupNetwork.SetNetwork(tg.Networks[0])
 	}
@@ -205,6 +208,7 @@ type SystemStack struct {
 	taskGroupConstraint  *ConstraintChecker
 	taskGroupDevices     *DeviceChecker
 	taskGroupHostVolumes *HostVolumeChecker
+	taskGroupRBD         *RBDVolumeChecker
 	taskGroupNetwork     *NetworkChecker
 
 	distinctPropertyConstraint *DistinctPropertyIterator
@@ -236,6 +240,7 @@ func NewSystemStack(sysbatch bool, ctx Context) *SystemStack {
 
 	// Filter on task group host volumes
 	s.taskGroupHostVolumes = NewHostVolumeChecker(ctx)
+	s.taskGroupRBD = NewRBDVolumeChecker(ctx)
 
 	// Filter on task group devices
 	s.taskGroupDevices = NewDeviceChecker(ctx)
@@ -254,9 +259,9 @@ func NewSystemStack(sysbatch bool, ctx Context) *SystemStack {
 		s.taskGroupDevices,
 		s.taskGroupNetwork,
 	}
-	// The host volumes of a node are not part of its computed class, so the
-	// wrapper must check them on each node.
-	nodeChecks := []FeasibilityChecker{s.taskGroupHostVolumes}
+	// The computed class of a node does not have its host volumes or the RBD
+	// claims. So the wrapper must check them on each node.
+	nodeChecks := []FeasibilityChecker{s.taskGroupHostVolumes, s.taskGroupRBD}
 	s.wrappedChecks = NewFeasibilityWrapper(ctx, s.source, jobs, tgs, nodeChecks)
 
 	// Filter on distinct property constraints.
@@ -305,6 +310,7 @@ func (s *SystemStack) SetNodes(baseNodes []*structs.Node) {
 
 func (s *SystemStack) SetJob(job *structs.Job) {
 	s.jobConstraint.SetConstraints(job.Constraints)
+	s.taskGroupRBD.SetJob(job)
 	s.distinctPropertyConstraint.SetJob(job)
 	s.binPack.SetJob(job)
 	s.ctx.Eligibility().SetJob(job)
@@ -335,6 +341,7 @@ func (s *SystemStack) Select(tg *structs.TaskGroup, options *SelectOptions) *Ran
 	s.taskGroupConstraint.SetConstraints(tgConstr.constraints)
 	s.taskGroupDevices.SetTaskGroup(tg)
 	s.taskGroupHostVolumes.SetVolumes(options.AllocName, tg.Volumes)
+	s.taskGroupRBD.SetVolumes(options.AllocName, tg)
 	if len(tg.Networks) > 0 {
 		s.taskGroupNetwork.SetNetwork(tg.Networks[0])
 	}
@@ -381,6 +388,7 @@ func NewGenericStack(batch bool, ctx Context) *GenericStack {
 
 	// Filter on task group host volumes
 	s.taskGroupHostVolumes = NewHostVolumeChecker(ctx)
+	s.taskGroupRBD = NewRBDVolumeChecker(ctx)
 
 	// Filter on available client networks
 	s.taskGroupNetwork = NewNetworkChecker(ctx)
@@ -396,9 +404,9 @@ func NewGenericStack(batch bool, ctx Context) *GenericStack {
 		s.taskGroupDevices,
 		s.taskGroupNetwork,
 	}
-	// The host volumes of a node are not part of its computed class, so the
-	// wrapper must check them on each node.
-	nodeChecks := []FeasibilityChecker{s.taskGroupHostVolumes}
+	// The computed class of a node does not have its host volumes or the RBD
+	// claims. So the wrapper must check them on each node.
+	nodeChecks := []FeasibilityChecker{s.taskGroupHostVolumes, s.taskGroupRBD}
 	s.wrappedChecks = NewFeasibilityWrapper(ctx, s.source, jobs, tgs, nodeChecks)
 
 	// Filter on distinct host constraints.

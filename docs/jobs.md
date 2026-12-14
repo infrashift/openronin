@@ -81,6 +81,13 @@ Volumes: data: {
   count is more than 1, set `PerAlloc`. Then each allocation gets its own
   image, for example `pg-data[0]` and `pg-data[1]`.
 
+The scheduler places a group with an `rbd` volume only on a node with the
+attribute `ceph.rbd.version` (see `Client.Ceph` in the agent configuration).
+While an allocation runs and writes an image, the scheduler does not place
+another allocation that uses the image. Readers can share an image. When the old
+allocation stops, the scheduler can place the new one, and its client waits
+until the old client releases the image.
+
 The client support for RBD volumes is not complete. Until it is, a client
 fails each task of a group that has an `rbd` volume.
 
