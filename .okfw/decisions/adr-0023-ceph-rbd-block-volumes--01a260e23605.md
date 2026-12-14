@@ -120,3 +120,9 @@ Phase 5c, step 6 (fence):
 - After the map, the client deletes the lost rows with `Node.ReleaseRBDClaims`. A node can delete a lost row of another node only while it has a row on the same image that is not lost.
 - The client reads both formats of `rbd lock ls --format json`: a list in new Ceph releases, and an object in old releases.
 - Open item for step 7: check the exit code of `rbd device map --exclusive` when a live client holds the lock. Also measure the time until the new client gets the lock after the fence.
+
+Phase 5c close-out:
+
+- The phase closed without step 7. This host has no Ceph tools, no Ceph cluster and no root. The tests use fake `rbd` commands.
+- Step 7 stays open. It needs a Ceph cluster and a root shell. It must check the exit code of `rbd device map --exclusive` with a live lock. It must also measure the time until the new client gets the lock after the fence. Then it must check the JSON format of `rbd lock ls` for each Ceph release.
+- Open item: an operator command that deletes the row of an allocation that the garbage collection removed. Without this command, a new allocation on that image waits until an operator removes the row.
