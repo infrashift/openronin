@@ -83,3 +83,9 @@ Phase 6, step 4 (real secrets servers):
 
 - `TestVault_JWTLogin` starts an agent with `DefaultIdentity`, and a `bao` v2.7.3 or a `vault` 1.12.2 dev server from `tools.lock`. The test mounts the `jwt` auth method with the `jwks_url` of the agent and `jwt_supported_algs=EdDSA`. Then it runs a job with `Role: "web"`.
 - Both servers accept the EdDSA token. The task gets a Vault token with the policy `web` and the claim mapping `nomad_job_id` to the metadata `job`.
+
+Phase 6 close-out:
+
+- The phase closed with the Vault and OpenBao login, the key set endpoint and the named identities. [ADR-0039](/decisions/adr-0039-remove-the-vault-token-flow--01a274fb69da.md) removed the token flow.
+- The Consul login did not start. OpenMiso changed the names of its API, so OpenRonin must first use the OpenMiso API module. [ADR-0040](/decisions/adr-0040-openronin-uses-openmiso-in-place-of-consul--01a2754bfef4.md) has the plan.
+- ADR-0040 waits until the OpenMiso agent is complete. Then the operator publishes OpenMiso and a consul-template fork.
