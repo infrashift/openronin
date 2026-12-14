@@ -6320,6 +6320,10 @@ func (tg *TaskGroup) Canonicalize(job *Job) {
 		tg.RestartPolicy = NewRestartPolicy(job.Type)
 	}
 
+	for _, v := range tg.Volumes {
+		v.Canonicalize()
+	}
+
 	if tg.ReschedulePolicy == nil {
 		tg.ReschedulePolicy = NewReschedulePolicy(job.Type)
 	}
@@ -6517,7 +6521,7 @@ func (tg *TaskGroup) Validate(j *Job) error {
 		canaries = tg.Update.Canary
 	}
 	for name, volReq := range tg.Volumes {
-		if err := volReq.Validate(j.Type, canaries); err != nil {
+		if err := volReq.Validate(j.Type, canaries, tg.Count); err != nil {
 			mErr.Errors = append(mErr.Errors, fmt.Errorf(
 				"Task group volume validation for %s failed: %v", name, err))
 		}
@@ -7368,8 +7372,11 @@ func (t *Task) Validate(jobType string, tg *TaskGroup) error {
 		// Validate the task does not reference undefined volume mounts
 		if vm.Volume == "" {
 			mErr.Errors = append(mErr.Errors, fmt.Errorf("Volume Mount (%d) references an empty volume", idx))
-		} else if _, ok := tg.Volumes[vm.Volume]; !ok {
+		} else if req, ok := tg.Volumes[vm.Volume]; !ok {
 			mErr.Errors = append(mErr.Errors, fmt.Errorf("Volume Mount (%d) references undefined volume %s", idx, vm.Volume))
+		} else if req.isRBDBlock() && t.Driver != rbdBlockDriver {
+			// Only a QEMU task can use a raw block device (ADR-0023).
+			mErr.Errors = append(mErr.Errors, fmt.Errorf("volume mount (%d) references rbd volume %s in block mode; only the %q driver can use it", idx, vm.Volume, rbdBlockDriver))
 		}
 	}
 

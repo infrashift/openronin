@@ -1006,6 +1006,7 @@ func ApiTgToStructsTG(job *structs.Job, taskGroup *api.TaskGroup, tg *structs.Ta
 				ReadOnly: v.ReadOnly,
 				Source:   v.Source,
 				PerAlloc: v.PerAlloc,
+				RBD:      apiRBDToStructs(v.RBD),
 			}
 		}
 	}
@@ -1743,4 +1744,18 @@ func validateEvalPriorityOpt(priority int) HTTPCodedError {
 		return CodedError(400, "Eval priority must be between 1 and 100 inclusively")
 	}
 	return nil
+}
+
+// apiRBDToStructs converts the RBD block of a volume request (ADR-0023).
+func apiRBDToStructs(r *api.RBDVolume) *structs.RBDVolume {
+	if r == nil {
+		return nil
+	}
+	return &structs.RBDVolume{
+		Pool:   r.Pool,
+		Image:  r.Image,
+		Mode:   r.Mode,
+		FSType: r.FSType,
+		MakeFS: r.MakeFS,
+	}
 }

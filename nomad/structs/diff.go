@@ -1918,6 +1918,9 @@ func volumeDiff(oldVR, newVR *VolumeRequest, contextual bool) *ObjectDiff {
 	}
 
 	diff.Fields = fieldDiffs(oldPrimitiveFlat, newPrimitiveFlat, contextual)
+	if rbdDiff := primitiveObjectDiff(oldVR.RBD, newVR.RBD, nil, "RBD", contextual); rbdDiff != nil {
+		diff.Objects = append(diff.Objects, rbdDiff)
+	}
 	return diff
 }
 

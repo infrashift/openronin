@@ -48,3 +48,12 @@ Phase 5c, step 1 (host volume reload):
 - `Client.Reload` calls `reloadHostVolumes` (`client/host_volumes.go`). The client replaces the host volumes of its node and calls `updateNode`. The server computes the node class again when the node registers.
 - Each path must exist. If one path does not exist, the client keeps all its current host volumes and the reload returns an error.
 - An allocation that runs keeps its mounts: its task runner keeps the client configuration of its start, and the reload does not stop it. A new allocation goes only to a node that has the volume (`HostVolumeChecker`).
+
+Phase 5c, step 2 (job schema):
+
+- A volume request with `Type: "rbd"` has an `RBD` block: `Pool`, `Image`, `Mode`, `FSType` and `MakeFS`. `Source` stays empty. The server sets the defaults `Mode: "filesystem"` and `FSType: "ext4"`.
+- A pool name or an image name matches `^[A-Za-z0-9][A-Za-z0-9._-]*$`, with 128 characters or fewer. Ceph accepts more names. But a name goes on the command line of the `rbd` tool, and `/` and `@` separate the parts of an image spec. A name that starts with `-` can look like an option.
+- One writer for each image: a volume that is not read-only cannot be in a `system` or `sysbatch` job, and cannot have canaries. A group with a count of more than 1 must set `PerAlloc`. Each of these cases needs two allocations on one image at the same time.
+- Only a `qemu` task can mount a volume in block mode.
+- The job diff shows the `RBD` block as an object.
+- Until the client can prepare an RBD volume, the volume hook fails each task of a group with a volume type other than `host`. Without this check, the task runs without the volume. The scheduler does not yet check RBD volumes.

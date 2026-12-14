@@ -40,6 +40,10 @@ change it.
 
 ### Added
 
+- A job can declare a Ceph RBD volume: `Type: "rbd"` with an `RBD` block
+  (`Pool`, `Image`, `Mode`, `FSType`, `MakeFS`). The server checks the
+  request (ADR-0023). The client support is not complete, so a client fails
+  a task of a group with an `rbd` volume.
 - A client agent applies the `Client.HostVolumes` of its files again on a
   reload (`SIGHUP`), and sends the new host volumes to the servers
   (ADR-0023). The allocations that run keep their mounts.

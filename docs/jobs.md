@@ -53,6 +53,37 @@ of the task environment, for example `${RONIN_ALLOC_ID}`,
 text. A number or a bool field accepts a string, so `"${RONIN_META_port}"`
 can set a number. `Config` has no HCL functions; compute such values in CUE.
 
+## Ceph RBD volumes
+
+A task group can use a Ceph RBD image as a volume. Give the type `rbd` and
+an `RBD` block:
+
+```cue
+Volumes: data: {
+	Type:     "rbd"
+	PerAlloc: true
+	RBD: {
+		Pool:   "rbd"
+		Image:  "pg-data"
+		FSType: "xfs"
+		MakeFS: true
+	}
+}
+```
+
+- `Mode` is `filesystem` (the default) or `block`. Only a `qemu` task can
+  mount a volume in block mode.
+- `FSType` is `ext4` (the default) or `xfs`. In block mode, leave it out.
+- `MakeFS: true` makes a file system on an empty image.
+- A pool name or an image name has only letters, digits, `.`, `_` and `-`.
+- An image has one writer. A volume that is not `ReadOnly` cannot be in a
+  `system` or `sysbatch` job, and cannot have canaries. When the group
+  count is more than 1, set `PerAlloc`. Then each allocation gets its own
+  image, for example `pg-data[0]` and `pg-data[1]`.
+
+The client support for RBD volumes is not complete. Until it is, a client
+fails each task of a group that has an `rbd` volume.
+
 ## Tags
 
 A tag gives a value to a field from the command line. Mark the field with

@@ -150,6 +150,24 @@ func (h *volumeHook) prepareHostVolumes(req *interfaces.TaskPrestartRequest, vol
 	return hostVolumeMounts, nil
 }
 
+// checkVolumeTypes returns an error if the task group has a volume of a type
+// that this client cannot prepare. Without this check, the task runs without
+// the volume and writes its data to the allocation directory.
+//
+// The client cannot prepare an rbd volume until Phase 5c adds the RBD hook
+// (ADR-0023).
+func checkVolumeTypes(volumes map[string]map[string]*structs.VolumeRequest) error {
+	for typ, byName := range volumes {
+		if typ == structs.VolumeTypeHost {
+			continue
+		}
+		for name := range byName {
+			return fmt.Errorf("volume %q has type %q, and this client cannot prepare volumes of this type", name, typ)
+		}
+	}
+	return nil
+}
+
 // partitionMountsByVolume takes a list of volume mounts and returns them in the
 // form of volume-alias:[]volume-mount because one volume may be mounted multiple
 // times.
@@ -167,6 +185,9 @@ func (h *volumeHook) Prestart(ctx context.Context, req *interfaces.TaskPrestartR
 	interpolateVolumeMounts(req.Task.VolumeMounts, h.taskEnv)
 
 	volumes := partitionVolumesByType(h.alloc.Job.LookupTaskGroup(h.alloc.TaskGroup).Volumes)
+	if err := checkVolumeTypes(volumes); err != nil {
+		return err
+	}
 
 	hostVolumeMounts, err := h.prepareHostVolumes(req, volumes[structs.VolumeTypeHost])
 	if err != nil {

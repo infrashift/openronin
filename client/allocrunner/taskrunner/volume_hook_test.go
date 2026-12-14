@@ -10,6 +10,7 @@ import (
 	"github.com/infrashift/openronin/client/taskenv"
 	"github.com/infrashift/openronin/nomad/mock"
 	"github.com/infrashift/openronin/nomad/structs"
+	"github.com/shoenig/test/must"
 	"github.com/stretchr/testify/require"
 )
 
@@ -135,4 +136,21 @@ func TestVolumeHook_Interpolation(t *testing.T) {
 
 	interpolateVolumeMounts(mounts, taskEnv)
 	require.Equal(t, expected, mounts)
+}
+
+// TestVolumeHook_CheckVolumeTypes checks that a task does not start without a
+// volume of a type that the client cannot prepare (ADR-0023).
+func TestVolumeHook_CheckVolumeTypes(t *testing.T) {
+	ci.Parallel(t)
+
+	host := map[string]*structs.VolumeRequest{"h": {Type: structs.VolumeTypeHost, Source: "h"}}
+	must.NoError(t, checkVolumeTypes(nil))
+	must.NoError(t, checkVolumeTypes(partitionVolumesByType(host)))
+
+	withRBD := map[string]*structs.VolumeRequest{
+		"h":    {Type: structs.VolumeTypeHost, Source: "h"},
+		"data": {Type: structs.VolumeTypeRBD, RBD: &structs.RBDVolume{Pool: "rbd", Image: "x"}},
+	}
+	err := checkVolumeTypes(partitionVolumesByType(withRBD))
+	must.ErrorContains(t, err, `volume "data" has type "rbd"`)
 }
