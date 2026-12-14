@@ -328,6 +328,10 @@ type Config struct {
 	// Artifact configuration from the agent's config file.
 	Artifact *ArtifactConfig
 
+	// Ceph is the Ceph block of the agent, with its defaults. A client
+	// without it cannot prepare RBD volumes (ADR-0023).
+	Ceph *structsc.CephConfig
+
 	// Drain configuration from the agent's config file.
 	Drain *DrainConfig
 
@@ -681,6 +685,7 @@ func (c *Config) Copy() *Config {
 	nc.TemplateConfig = c.TemplateConfig.Copy()
 	nc.ReservableCores = slices.Clone(c.ReservableCores)
 	nc.Artifact = c.Artifact.Copy()
+	nc.Ceph = c.Ceph.Copy()
 	return &nc
 }
 

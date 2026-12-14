@@ -95,6 +95,34 @@ token itself, for example `Vault: Token: "..."`, but not both the token and
 its file. `-validate` and `/v1/agent/self` show `<redacted>` in place of a
 token.
 
+## Ceph RBD volumes
+
+A client with a `Ceph` block can prepare the `rbd` volumes of a job
+(ADR-0023):
+
+```cue
+Client: Ceph: {
+	User:        "ronin"
+	KeyringFile: "/etc/ceph/ceph.client.ronin.keyring"
+	// The defaults:
+	// RBDPath:    "/usr/bin/rbd"
+	// ConfigFile: "/etc/ceph/ceph.conf"
+}
+```
+
+- `User` is the Ceph user without the `client.` prefix. Give it the Ceph
+  capabilities `mon 'profile rbd'` and `osd 'profile rbd pool=<pool>'`.
+- The `rbd` tool reads the keyring file. The key does not go on a command
+  line. Other users must not be able to read the file: use mode `0600` or
+  `0640`.
+- `ConfigFile` names the monitors, for example with `mon_host`.
+- Load the `rbd` kernel module at boot, for example with
+  `/etc/modules-load.d/rbd.conf`.
+
+The agent checks the files at start and at each reload. When the `rbd` tool
+runs and the kernel has the `rbd` module, the node gets the attribute
+`ceph.rbd.version`. A reload can add, change or remove the `Ceph` block.
+
 ## Environment
 
 The agent does not read `VAULT_TOKEN`, `VAULT_NAMESPACE`, or the `CONSUL_*`

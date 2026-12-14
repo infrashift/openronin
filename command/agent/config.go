@@ -315,6 +315,9 @@ type ClientConfig struct {
 	// Artifact contains the configuration for artifacts.
 	Artifact *config.ArtifactConfig
 
+	// Ceph lets the client prepare Ceph RBD volumes (ADR-0023).
+	Ceph *config.CephConfig
+
 	// Drain specifies whether to drain the client on shutdown; ignored in dev mode.
 	Drain *config.DrainConfig
 }
@@ -336,6 +339,7 @@ func (c *ClientConfig) Copy() *ClientConfig {
 	nc.HostVolumes = helper.CopySlice(c.HostVolumes)
 	nc.HostNetworks = helper.CopySlice(c.HostNetworks)
 	nc.Artifact = c.Artifact.Copy()
+	nc.Ceph = c.Ceph.Copy()
 	nc.Drain = c.Drain.Copy()
 	return &nc
 }

@@ -40,6 +40,11 @@ change it.
 
 ### Added
 
+- A `Client.Ceph` block (`User`, `KeyringFile`, `ConfigFile`, `RBDPath`)
+  lets a client prepare RBD volumes. The agent checks the files at start and
+  at each reload. The keyring file must not be readable by other users. A
+  node that can run the `rbd` tool, with the kernel module loaded, gets the
+  attribute `ceph.rbd.version` (ADR-0023).
 - A job can declare a Ceph RBD volume: `Type: "rbd"` with an `RBD` block
   (`Pool`, `Image`, `Mode`, `FSType`, `MakeFS`). The server checks the
   request (ADR-0023). The client support is not complete, so a client fails

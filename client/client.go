@@ -674,6 +674,7 @@ func (c *Client) Reload(newConfig *config.Config) error {
 		}
 	}
 
+	c.reloadCeph(newConfig.Ceph)
 	c.fingerprintManager.Reload()
 
 	if err := c.reloadHostVolumes(newConfig.HostVolumes); err != nil {

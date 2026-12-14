@@ -211,8 +211,8 @@ func checkDirs(config *Config) string {
 	return ""
 }
 
-// checkClientSettings checks the meta keys, the node pool, the host volumes
-// and the artifact settings of the client.
+// checkClientSettings checks the meta keys, the node pool and the storage
+// and artifact settings of the client.
 func checkClientSettings(config *Config) string {
 	if config.Client.Enabled {
 		for k := range config.Client.Meta {
@@ -231,13 +231,25 @@ func checkClientSettings(config *Config) string {
 			return fmt.Sprintf("Invalid node pool: node is not allowed to register in node pool %q", structs.NodePoolAll)
 		}
 	}
+	if msg := checkClientStorage(config); msg != "" {
+		return msg
+	}
+	if err := config.Client.Artifact.Validate(); err != nil {
+		return fmt.Sprintf("Client.Artifact is invalid: %v", err)
+	}
+	return ""
+}
+
+// checkClientStorage checks the host volumes and the Ceph block of the
+// client.
+func checkClientStorage(config *Config) string {
 	for _, volumeConfig := range config.Client.HostVolumes {
 		if volumeConfig.Path == "" {
 			return "Missing Path in Client.HostVolumes"
 		}
 	}
-	if err := config.Client.Artifact.Validate(); err != nil {
-		return fmt.Sprintf("Client.Artifact is invalid: %v", err)
+	if err := config.Client.Ceph.WithDefaults().Check(); err != nil {
+		return err.Error()
 	}
 	return ""
 }

@@ -57,3 +57,11 @@ Phase 5c, step 2 (job schema):
 - Only a `qemu` task can mount a volume in block mode.
 - The job diff shows the `RBD` block as an object.
 - Until the client can prepare an RBD volume, the volume hook fails each task of a group with a volume type other than `host`. Without this check, the task runs without the volume. The scheduler does not yet check RBD volumes.
+
+Phase 5c, step 3 (agent configuration):
+
+- `Client.Ceph` has `User`, `KeyringFile`, `ConfigFile` (default `/etc/ceph/ceph.conf`) and `RBDPath` (default `/usr/bin/rbd`). The agent and the client use the type `CephConfig` of `nomad/structs/config`.
+- The agent does not read the keyring. The `rbd` tool reads it with `--keyring`. The other choice, `--key`, puts the key in the process list.
+- The agent checks the block at start and at each reload. `RBDPath` must be absolute and the user name valid. The files must be regular, and other users must not be able to read the keyring.
+- The `ceph` fingerprinter sets `ceph.rbd.version` when the configuration has the block, `/sys/bus/rbd` exists and `rbd --version` runs. Else it removes the attribute. It runs `rbd` with an empty environment, so `CEPH_ARGS` of the agent has no effect. It is reloadable, and `Client.Reload` applies the new block before the fingerprinters run again.
+- The fingerprinter does not load the kernel module. The operator loads it at boot.
