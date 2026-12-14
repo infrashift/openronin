@@ -193,6 +193,11 @@ func (e *Encrypter) VerifyClaim(tokenString string) (*structs.IdentityClaims, er
 	if !ok || !token.Valid {
 		return nil, fmt.Errorf("failed to verify token: invalid token")
 	}
+	// A named identity has an audience. Its token is for another service,
+	// so OpenRonin does not accept it (ADR-0038).
+	if len(claims.Audience) > 0 {
+		return nil, fmt.Errorf("failed to verify token: the token has an audience")
+	}
 	return claims, nil
 }
 
@@ -248,6 +253,23 @@ func (e *Encrypter) GetKey(keyID string) ([]byte, error) {
 		return nil, err
 	}
 	return keyset.rootKey.Key, nil
+}
+
+// PublicKey returns the Ed25519 public key of the root key with the ID.
+// The public key checks the signature of a workload identity (ADR-0038).
+func (e *Encrypter) PublicKey(keyID string) (ed25519.PublicKey, error) {
+	e.lock.RLock()
+	defer e.lock.RUnlock()
+
+	keyset, err := e.keysetByIDLocked(keyID)
+	if err != nil {
+		return nil, err
+	}
+	pub, ok := keyset.privateKey.Public().(ed25519.PublicKey)
+	if !ok {
+		return nil, fmt.Errorf("key %q has no Ed25519 public key", keyID)
+	}
+	return pub, nil
 }
 
 // activeKeySetLocked returns the keyset that belongs to the key marked as

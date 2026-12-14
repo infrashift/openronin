@@ -75,6 +75,7 @@ func NewJobEndpoints(s *Server, ctx *RPCContext) *Job {
 			jobExposeCheckHook{},
 			jobImpliedConstraints{},
 			jobNodePoolMutatingHook{srv: s},
+			jobVaultHook{srv: s},
 		},
 		validators: []jobValidator{
 			jobConnectHook{},

@@ -7081,6 +7081,10 @@ type Task struct {
 	// Identity controls if and how the workload identity is exposed to
 	// tasks similar to the Vault block.
 	Identity *WorkloadIdentity
+
+	// Identities are the named identities of the task. Each has its own
+	// audience and TTL (ADR-0038).
+	Identities []*WorkloadIdentity
 }
 
 // UsesConnect is for conveniently detecting if the Task is able to make use
@@ -7141,6 +7145,7 @@ func (t *Task) Copy() *Task {
 	nt.DispatchPayload = nt.DispatchPayload.Copy()
 	nt.Lifecycle = nt.Lifecycle.Copy()
 	nt.Identity = nt.Identity.Copy()
+	nt.Identities = copyIdentities(nt.Identities)
 
 	if t.Artifacts != nil {
 		artifacts := make([]*TaskArtifact, 0, len(t.Artifacts))
@@ -7207,6 +7212,10 @@ func (t *Task) Canonicalize(job *Job, tg *TaskGroup) {
 
 	for _, template := range t.Templates {
 		template.Canonicalize()
+	}
+
+	for _, wi := range t.Identities {
+		wi.Canonicalize()
 	}
 }
 
@@ -7311,6 +7320,11 @@ func (t *Task) Validate(jobType string, tg *TaskGroup) error {
 			outer := fmt.Errorf("Artifact %d validation failed: %v", idx+1, err)
 			mErr.Errors = append(mErr.Errors, outer)
 		}
+	}
+
+	// Check the identities (ADR-0038).
+	if err := t.validateIdentities(); err != nil {
+		mErr.Errors = append(mErr.Errors, err)
 	}
 
 	// Validate Vault.
@@ -9296,6 +9310,11 @@ type Vault struct {
 	// Policies is the set of policies that the task needs access to
 	Policies []string
 
+	// Role is the role of the jwt auth method for the JWT login of the
+	// task (ADR-0038). When it is empty, Vault uses the default role of
+	// the auth method.
+	Role string
+
 	// Namespace is the vault namespace that should be used.
 	Namespace string
 
@@ -9333,6 +9352,8 @@ func (v *Vault) Equal(o *Vault) bool {
 		return false
 	case v.ChangeSignal != o.ChangeSignal:
 		return false
+	case v.Role != o.Role:
+		return false
 	}
 	return true
 }
@@ -9364,11 +9385,9 @@ func (v *Vault) Validate() error {
 		return nil
 	}
 
+	// The job admission checks that a task without the JWT login has
+	// policies (ADR-0038). With the JWT login, the role gives the policies.
 	var mErr multierror.Error
-	if len(v.Policies) == 0 {
-		_ = multierror.Append(&mErr, fmt.Errorf("Policy list cannot be empty"))
-	}
-
 	for _, p := range v.Policies {
 		if p == "root" {
 			_ = multierror.Append(&mErr, fmt.Errorf("Can not specify \"root\" policy"))

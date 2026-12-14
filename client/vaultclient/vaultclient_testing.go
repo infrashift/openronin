@@ -34,6 +34,12 @@ type MockVaultClient struct {
 	// a token is generated and returned
 	DeriveTokenFn func(a *structs.Allocation, tasks []string) (map[string]string, error)
 
+	// loginErr is the error of LoginWithJWT.
+	loginErr error
+
+	// logins records the JWT of each call of LoginWithJWT.
+	logins []string
+
 	mu sync.Mutex
 }
 
@@ -115,6 +121,32 @@ func (vc *MockVaultClient) StopRenewToken(token string) error {
 }
 
 func (vc *MockVaultClient) Start() {}
+
+// LoginWithJWT records the JWT. It returns the error of SetLoginError, or a
+// token that names the role and the JWT.
+func (vc *MockVaultClient) LoginWithJWT(_, role, jwt string) (string, error) {
+	vc.mu.Lock()
+	defer vc.mu.Unlock()
+	vc.logins = append(vc.logins, jwt)
+	if vc.loginErr != nil {
+		return "", vc.loginErr
+	}
+	return role + ":" + jwt, nil
+}
+
+// SetLoginError sets the error of LoginWithJWT.
+func (vc *MockVaultClient) SetLoginError(err error) {
+	vc.mu.Lock()
+	defer vc.mu.Unlock()
+	vc.loginErr = err
+}
+
+// Logins returns the JWT of each call of LoginWithJWT.
+func (vc *MockVaultClient) Logins() []string {
+	vc.mu.Lock()
+	defer vc.mu.Unlock()
+	return append([]string(nil), vc.logins...)
+}
 
 func (vc *MockVaultClient) Stop() {}
 

@@ -290,7 +290,9 @@ func NewVaultClient(c *config.VaultConfig, logger *slog.Logger, purgeFn PurgeVau
 		entHandler:         delegate,
 	}
 
-	if v.config.IsEnabled() {
+	// With the JWT login, a server without a Vault token does not start the
+	// client of the token flow (ADR-0038).
+	if v.config.UsesTokenFlow() {
 		if err := v.buildClient(); err != nil {
 			return nil, err
 		}
@@ -403,8 +405,10 @@ func (v *vaultClient) SetConfig(config *config.VaultConfig) error {
 	// Store the new config
 	v.config = config
 
-	// Check if we should relaunch
-	if v.config.IsEnabled() {
+	// Start the client again when the token flow needs it. With the JWT
+	// login, a server without a Vault token does not start the client of
+	// the token flow (ADR-0038).
+	if v.config.UsesTokenFlow() {
 		// Rebuild the client
 		if err := v.buildClient(); err != nil {
 			return err

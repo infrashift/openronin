@@ -6796,6 +6796,12 @@ func TestTaskDiff(t *testing.T) {
 								Old:  "ns1",
 								New:  "ns1",
 							},
+							{
+								Type: DiffTypeNone,
+								Name: "Role",
+								Old:  "",
+								New:  "",
+							},
 						},
 						Objects: []*ObjectDiff{
 							{

@@ -123,6 +123,50 @@ The agent checks the files at start and at each reload. When the `rbd` tool
 runs and the kernel has the `rbd` module, the node gets the attribute
 `ceph.rbd.version`. A reload can add, change or remove the `Ceph` block.
 
+## Vault and OpenBao login with a workload identity
+
+With `DefaultIdentity`, a task logs in to Vault or OpenBao with the JWT of a
+workload identity (ADR-0038). The servers need no Vault token for these
+tasks.
+
+```cue
+import "time"
+
+Vault: {
+	Enabled: true
+	Addr:    "https://bao.example.com:8200"
+	DefaultIdentity: {
+		Audience: ["openbao"]
+		TTL:      30 * time.Minute
+	}
+	// The default:
+	// JWTAuthPath: "jwt-ronin"
+}
+```
+
+- Set `DefaultIdentity` on the servers. The servers give each task with a
+  `Vault` block the named identity `vault_default`, with this audience and
+  TTL. The default TTL is 1 hour.
+- Set `Enabled`, `Addr` and `JWTAuthPath` on the clients. A client logs in at
+  `auth/<JWTAuthPath>/login` with the role of the `Vault` block of the task.
+- A server without `Token` does not start the token flow of Nomad 1.6.1. Keep
+  `Token` on the servers while some tasks use the token flow.
+
+Configure the `jwt` auth method in Vault or OpenBao:
+
+```
+bao auth enable -path=jwt-ronin jwt
+bao write auth/jwt-ronin/config \
+    jwks_url=https://ronin.example.com:4646/.well-known/jwks.json \
+    jwt_supported_algs=EdDSA
+bao write auth/jwt-ronin/role/web role_type=jwt \
+    bound_audiences=openbao user_claim=nomad_job_id \
+    bound_claims=nomad_namespace=default token_policies=web token_ttl=1h
+```
+
+Vault and OpenBao must reach the key set URL of an agent. See
+`docs/workload-identity.md`.
+
 ## Environment
 
 The agent does not read `VAULT_TOKEN`, `VAULT_NAMESPACE`, or the `CONSUL_*`

@@ -273,6 +273,7 @@ func (ar *allocRunner) initTaskRunners(tasks []*structs.Task) error {
 			ShutdownDelayCtx:    ar.shutdownDelayCtx,
 			ServiceRegHandler:   ar.serviceRegHandler,
 			Getter:              ar.getter,
+			RPCClient:           ar.rpcClient,
 		}
 
 		if ar.cpusetManager != nil {

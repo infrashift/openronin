@@ -112,3 +112,35 @@ func TestVaultConfig_ApiConfigIgnoresEnvironment(t *testing.T) {
 	must.Eq(t, "", client.Token())
 	must.Eq(t, "", client.Namespace())
 }
+
+// TestVaultConfig_JWT checks the JWT settings of the Vault configuration
+// (ADR-0038).
+func TestVaultConfig_JWT(t *testing.T) {
+	ci.Parallel(t)
+
+	c := &VaultConfig{Enabled: pointer.Of(true)}
+	must.Eq(t, DefaultVaultJWTAuthPath, c.JWTAuthBackendPath())
+	must.False(t, c.UsesWorkloadIdentity())
+	must.True(t, c.UsesTokenFlow())
+
+	c.DefaultIdentity = &VaultIdentityConfig{Audience: []string{"openbao"}, TTL: time.Hour}
+	c.JWTAuthPath = "jwt-a"
+	must.Eq(t, "jwt-a", c.JWTAuthBackendPath())
+	must.True(t, c.UsesWorkloadIdentity())
+	must.False(t, c.UsesTokenFlow())
+	c.Token = "t"
+	must.True(t, c.UsesTokenFlow())
+
+	cp := c.Copy()
+	must.True(t, c.Equal(cp))
+	cp.DefaultIdentity.Audience[0] = "vault"
+	must.Eq(t, "openbao", c.DefaultIdentity.Audience[0])
+	must.False(t, c.Equal(cp))
+	cp = c.Copy()
+	cp.JWTAuthPath = "jwt-b"
+	must.False(t, c.Equal(cp))
+
+	var none *VaultConfig
+	must.False(t, none.UsesWorkloadIdentity())
+	must.False(t, none.UsesTokenFlow())
+}

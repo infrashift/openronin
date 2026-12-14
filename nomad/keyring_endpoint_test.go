@@ -4,14 +4,19 @@
 package nomad
 
 import (
+	"crypto/ed25519"
+	"net/rpc"
 	"sync"
 	"testing"
 	"time"
 
+	jwt "github.com/golang-jwt/jwt/v5"
 	msgpackrpc "github.com/hashicorp/net-rpc-msgpackrpc"
+	"github.com/shoenig/test/must"
 	"github.com/stretchr/testify/require"
 
 	"github.com/infrashift/openronin/ci"
+	"github.com/infrashift/openronin/nomad/mock"
 	"github.com/infrashift/openronin/nomad/structs"
 	"github.com/infrashift/openronin/testutil"
 )
@@ -294,4 +299,58 @@ func TestKeyringEndpoint_Rotate(t *testing.T) {
 
 	gotKey := getResp.Key
 	require.Len(t, gotKey.Key, 32)
+}
+
+// TestKeyringEndpoint_PublicKeys checks that a caller without a token gets the
+// public keys, and that a public key checks a signed workload identity
+// (ADR-0038).
+func TestKeyringEndpoint_PublicKeys(t *testing.T) {
+	ci.Parallel(t)
+	srv, rootToken, shutdown := TestACLServer(t, func(c *Config) {
+		c.NumSchedulers = 0 // Prevent automatic dequeue
+	})
+	defer shutdown()
+	testutil.WaitForLeader(t, srv.RPC)
+	codec := rpcClient(t, srv)
+
+	var token string
+	testutil.WaitForResult(func() (bool, error) {
+		signed, _, err := srv.encrypter.SignClaims(mock.Alloc().ToTaskIdentityClaims(nil, "web"))
+		token = signed
+		return err == nil, err
+	}, func(err error) {
+		t.Fatalf("the keyring has no active key: %v", err)
+	})
+
+	req := &structs.KeyringListPublicRequest{
+		QueryOptions: structs.QueryOptions{Region: "global"},
+	}
+	var resp structs.KeyringListPublicResponse
+	must.NoError(t, msgpackrpc.CallWithCodec(codec, "Keyring.PublicKeys", req, &resp))
+	must.Len(t, 1, resp.PublicKeys)
+	pub := resp.PublicKeys[0]
+	must.Eq(t, structs.PublicKeyAlgorithmEdDSA, pub.Algorithm)
+	must.Len(t, ed25519.PublicKeySize, pub.PublicKey)
+
+	parsed, err := jwt.Parse(token, func(*jwt.Token) (any, error) {
+		return ed25519.PublicKey(pub.PublicKey), nil
+	}, jwt.WithValidMethods([]string{structs.PublicKeyAlgorithmEdDSA}))
+	must.NoError(t, err)
+	must.Eq(t, any(pub.KeyID), parsed.Header["kid"])
+
+	rotateKeyring(t, codec, rootToken.SecretID)
+
+	req.MinQueryIndex = resp.Index
+	must.NoError(t, msgpackrpc.CallWithCodec(codec, "Keyring.PublicKeys", req, &resp))
+	must.Len(t, 2, resp.PublicKeys)
+}
+
+// rotateKeyring makes a new active root key with the token.
+func rotateKeyring(t *testing.T, codec rpc.ClientCodec, token string) {
+	t.Helper()
+	req := &structs.KeyringRotateRootKeyRequest{
+		WriteRequest: structs.WriteRequest{Region: "global", AuthToken: token},
+	}
+	var resp structs.KeyringRotateRootKeyResponse
+	must.NoError(t, msgpackrpc.CallWithCodec(codec, "Keyring.Rotate", req, &resp))
 }

@@ -3640,3 +3640,18 @@ func TestConversion_apiRBDToStructs(t *testing.T) {
 	out := ApiJobToStructJob(job)
 	must.Eq(t, &structs.RBDVolume{Pool: "rbd", Image: "x", MakeFS: true}, out.TaskGroups[0].Volumes["data"].RBD)
 }
+
+// TestJobs_ApiWorkloadIdentityToStructs checks the conversion of an identity
+// block of a task (ADR-0038).
+func TestJobs_ApiWorkloadIdentityToStructs(t *testing.T) {
+	ci.Parallel(t)
+
+	must.Nil(t, apiWorkloadIdentityToStructs(nil))
+	in := &api.WorkloadIdentity{Name: "bao", Audience: []string{"openbao"}, Env: true, File: true, TTL: time.Hour}
+	out := apiWorkloadIdentityToStructs(in)
+	must.Eq(t, &structs.WorkloadIdentity{
+		Name: "bao", Audience: []string{"openbao"}, Env: true, File: true, TTL: time.Hour,
+	}, out)
+	in.Audience[0] = "changed"
+	must.Eq(t, "openbao", out.Audience[0])
+}

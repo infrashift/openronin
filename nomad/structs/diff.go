@@ -549,6 +549,7 @@ func (t *Task) Diff(other *Task, contextual bool) (*TaskDiff, error) {
 	if idDiffs != nil {
 		diff.Objects = append(diff.Objects, idDiffs)
 	}
+	diff.Objects = append(diff.Objects, identitiesDiffs(t.Identities, other.Identities, contextual)...)
 
 	return diff, nil
 }
@@ -2225,14 +2226,14 @@ func idDiff(oldWI, newWI *WorkloadIdentity, contextual bool) *ObjectDiff {
 		return nil
 	} else if oldWI == nil {
 		diff.Type = DiffTypeAdded
-		newPrimitiveFlat = flatmap.Flatten(newWI, nil, true)
+		newPrimitiveFlat = flattenIdentity(newWI)
 	} else if newWI == nil {
 		diff.Type = DiffTypeDeleted
-		oldPrimitiveFlat = flatmap.Flatten(oldWI, nil, true)
+		oldPrimitiveFlat = flattenIdentity(oldWI)
 	} else {
 		diff.Type = DiffTypeEdited
-		oldPrimitiveFlat = flatmap.Flatten(oldWI, nil, true)
-		newPrimitiveFlat = flatmap.Flatten(newWI, nil, true)
+		oldPrimitiveFlat = flattenIdentity(oldWI)
+		newPrimitiveFlat = flattenIdentity(newWI)
 	}
 
 	// Diff the primitive fields.

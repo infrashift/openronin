@@ -4,14 +4,20 @@
 package agent
 
 import (
+	"crypto/ed25519"
+	"encoding/base64"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"testing"
 
+	"github.com/shoenig/test/must"
 	"github.com/stretchr/testify/require"
 
+	"github.com/infrashift/openronin/api"
 	"github.com/infrashift/openronin/ci"
 	"github.com/infrashift/openronin/nomad/structs"
+	"github.com/infrashift/openronin/testutil"
 )
 
 func TestHTTP_Keyring_CRUD(t *testing.T) {
@@ -75,5 +81,47 @@ func TestHTTP_Keyring_CRUD(t *testing.T) {
 		require.Equal(t, newID1, listResp[0].KeyID)
 		require.True(t, listResp[0].Active())
 		require.Len(t, listResp, 1)
+	})
+}
+
+// TestHTTP_JWKS checks that an agent serves the public keys of the keyring
+// as a JSON Web Key Set without a token (ADR-0038).
+func TestHTTP_JWKS(t *testing.T) {
+	ci.Parallel(t)
+
+	httpTest(t, nil, func(s *TestAgent) {
+		var set *api.JSONWebKeySet
+		testutil.WaitForResult(func() (bool, error) {
+			got, _, err := s.Client().Keyring().PublicKeys(nil)
+			set = got
+			if err != nil {
+				return false, err
+			}
+			return len(got.Keys) == 1, fmt.Errorf("got %d keys", len(got.Keys))
+		}, func(err error) {
+			t.Fatalf("no key set: %v", err)
+		})
+
+		key := set.Keys[0]
+		must.Eq(t, "OKP", key.KeyType)
+		must.Eq(t, "Ed25519", key.Curve)
+		must.Eq(t, "EdDSA", key.Algorithm)
+		must.Eq(t, "sig", key.Use)
+		must.UUIDv4(t, key.KeyID)
+		x, err := base64.RawURLEncoding.DecodeString(key.X)
+		must.NoError(t, err)
+		must.Len(t, ed25519.PublicKeySize, x)
+
+		respW := httptest.NewRecorder()
+		req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/.well-known/jwks.json", http.NoBody)
+		body, err := s.Server.JWKSRequest(respW, req)
+		must.NoError(t, err)
+		must.Eq(t, jwksCacheControl, respW.Header().Get("Cache-Control"))
+		must.Eq(t, "application/json", respW.Header().Get("Content-Type"))
+		must.StrContains(t, string(body), `"kid":"`+key.KeyID+`"`)
+
+		req = httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/.well-known/jwks.json", http.NoBody)
+		_, err = s.Server.JWKSRequest(httptest.NewRecorder(), req)
+		must.ErrorContains(t, err, ErrInvalidMethod)
 	})
 }

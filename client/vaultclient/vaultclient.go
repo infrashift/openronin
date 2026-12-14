@@ -49,6 +49,10 @@ type VaultClient interface {
 	// StopRenewToken removes the token from the min-heap, stopping its
 	// renewal.
 	StopRenewToken(string) error
+
+	// LoginWithJWT logs in to the jwt auth method with the JWT of a
+	// workload identity and returns the Vault token (ADR-0038).
+	LoginWithJWT(namespace, role, jwt string) (string, error)
 }
 
 // Implementation of VaultClient interface to interact with vault and perform

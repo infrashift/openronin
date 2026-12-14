@@ -85,6 +85,16 @@ type VaultConfig struct {
 
 	// TLSServerName, if set, is used to set the SNI host when connecting via TLS.
 	TLSServerName string
+
+	// DefaultIdentity turns on the JWT login of tasks (ADR-0038). The
+	// servers give each task with a vault block the identity
+	// "vault_default" with this audience and TTL.
+	DefaultIdentity *VaultIdentityConfig
+
+	// JWTAuthPath is the mount path of the jwt auth method in Vault. A
+	// client logs in at auth/<JWTAuthPath>/login. The default is
+	// "jwt-ronin".
+	JWTAuthPath string
 }
 
 // DefaultVaultConfig returns the canonical defaults for the Nomad
@@ -147,6 +157,7 @@ func (c *VaultConfig) Copy() *VaultConfig {
 
 	nc := new(VaultConfig)
 	*nc = *c
+	nc.DefaultIdentity = c.DefaultIdentity.Copy()
 	return nc
 }
 
@@ -220,5 +231,5 @@ func (c *VaultConfig) Equal(b *VaultConfig) bool {
 		return false
 	}
 
-	return true
+	return vaultJWTEqual(c, b)
 }

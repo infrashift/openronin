@@ -34,6 +34,15 @@ func (h jobVaultHook) Validate(job *structs.Job) ([]error, error) {
 		return nil, fmt.Errorf("Vault not enabled but used in the job")
 	}
 
+	// With the JWT login, the Vault role gives the policies, and the user
+	// needs no Vault token (ADR-0038).
+	if vconf.UsesWorkloadIdentity() {
+		return nil, nil
+	}
+	if err := requireVaultPolicies(vaultBlocks); err != nil {
+		return nil, err
+	}
+
 	// Return early if Vault configuration doesn't require authentication.
 	if vconf.AllowsUnauthenticated() {
 		return nil, nil

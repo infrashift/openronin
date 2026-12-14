@@ -33,7 +33,7 @@ func (n *Node) ReleaseRBDClaims(args *structs.RBDClaimDeleteRequest, reply *stru
 	if len(args.Claims) > structs.MaxRBDClaimVolumes {
 		return fmt.Errorf("a request can release at most %d claims", structs.MaxRBDClaimVolumes)
 	}
-	if err := n.authorizeRBDNode(args.NodeID, args.AuthToken, args); err != nil {
+	if err := n.authorizeNodeSecret(args.NodeID, args.AuthToken, args); err != nil {
 		return err
 	}
 	if err := n.checkRBDClaimsOfNode(args.NodeID, args.Claims); err != nil {
@@ -68,7 +68,7 @@ func (n *Node) GetRBDClaims(args *structs.RBDClaimsRequest, reply *structs.RBDCl
 	if len(args.VolumeIDs) > structs.MaxRBDClaimVolumes {
 		return fmt.Errorf("a request can name at most %d volumes", structs.MaxRBDClaimVolumes)
 	}
-	if err := n.authorizeRBDNode(args.NodeID, args.AuthToken, args); err != nil {
+	if err := n.authorizeNodeSecret(args.NodeID, args.AuthToken, args); err != nil {
 		return err
 	}
 
@@ -97,11 +97,11 @@ func (n *Node) GetRBDClaims(args *structs.RBDClaimsRequest, reply *structs.RBDCl
 	return n.srv.blockingRPC(&opts)
 }
 
-// authorizeRBDNode checks that the request comes from the node nodeID. With
+// authorizeNodeSecret checks that the request comes from the node nodeID. With
 // ACLs, AuthorizeNode checks the identity. Also, the token must be the secret
 // ID of the node, as GetClientAllocs checks. Else a caller can name the node
 // of another client.
-func (n *Node) authorizeRBDNode(nodeID, token string, args structs.RequestWithIdentity) error {
+func (n *Node) authorizeNodeSecret(nodeID, token string, args structs.RequestWithIdentity) error {
 	if nodeID == "" {
 		return fmt.Errorf("missing node ID")
 	}

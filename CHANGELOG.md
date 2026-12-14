@@ -40,6 +40,20 @@ change it.
 
 ### Added
 
+- A task can log in to Vault or OpenBao with the JWT of a workload identity
+  (ADR-0038). Set `Vault.DefaultIdentity` on the servers and `Vault.Role`
+  in the job. The servers then need no Vault token, and a `Vault` block
+  needs no `Policies`. The client setting `Vault.JWTAuthPath` (default
+  `jwt-ronin`) names the mount of the `jwt` auth method.
+- A task can have named identities in `Identities`, each with a `Name`, an
+  `Audience`, a `TTL` and the `Env` and `File` settings. The client gets
+  the tokens from the servers with the RPC `Node.SignIdentities`, writes
+  them to `secrets/<name>.jwt` and renews them before they expire
+  (ADR-0038). OpenRonin does not accept a token with an audience.
+- Each agent serves the public keys of the keyring at
+  `GET /.well-known/jwks.json` (RFC 7517), without an ACL token. Vault,
+  OpenBao and other identity providers use the keys to check a workload
+  identity. The API client gets them with `Keyring().PublicKeys` (ADR-0038).
 - A `Client.Ceph` block (`User`, `KeyringFile`, `ConfigFile`, `RBDPath`)
   lets a client prepare RBD volumes. The agent checks the files at start and
   at each reload. The keyring file must not be readable by other users. A
