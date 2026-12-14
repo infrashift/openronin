@@ -59,3 +59,8 @@ description: "Each agent writes a JSON line for each stage of an HTTP request, w
 - The 404 handler (`auditHTTPHandler`) sends its response before the complete event. A failure of that event goes only to the agent log.
 - The `/debug/pprof` paths do not go through the wrappers, so they are not in the audit log.
 - `TestHTTPServer_AuditLog` sends requests to an agent with ACLs. It checks the two stages, the `auth` part, the filter, the 404 path and the `enforced` failure. It also checks that no secret ID is in the file.
+
+## Phase 7 close-out
+
+- Phase 7 closes with commit `407aea0` and merges into `openronin`.
+- Each of the 12 gates and `zmake verify` passed.
