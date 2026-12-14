@@ -151,6 +151,9 @@ func (c *Command) configProblem(config *Config) string {
 	if msg := checkClientPorts(config); msg != "" {
 		return msg
 	}
+	if msg := checkAuditSettings(config); msg != "" {
+		return msg
+	}
 	return checkDataDir(config)
 }
 

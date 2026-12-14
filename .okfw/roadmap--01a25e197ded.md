@@ -30,11 +30,12 @@ description: "The phases of the OpenRonin fork and the clean-room features after
 | 5b | Done. The agent reads its settings only from CUE and JSON files. Only `-config`, `-dev`, `-dev-connect`, `-t` and `-validate` stay. The `Merge` functions are gone. Tokens come from files, and the agent does not read `VAULT_*` or `CONSUL_*` from its environment. See [ADR-0021](/decisions/adr-0021-agent-configuration-comes-only-from-cue-files--01a26080d68b.md) |
 | 5c | Done, except the test on a real Ceph cluster. Ceph RBD block volumes without CSI, with claims in the state store, a fence of a lost client and block mode for QEMU. A reload of static host volumes. See [ADR-0023](/decisions/adr-0023-ceph-rbd-block-volumes--01a260e23605.md) |
 | 6 | Done, except the Consul login. Tasks log in to Vault and OpenBao with the JWT of a named workload identity, and agents serve `/.well-known/jwks.json`. The servers keep no Vault token. See [ADR-0038](/decisions/adr-0038-workload-identity-login-to-vault-and-openbao--01a2749ce7f8.md) and [ADR-0039](/decisions/adr-0039-remove-the-vault-token-flow--01a274fb69da.md). The Consul login waits for OpenMiso ([ADR-0040](/decisions/adr-0040-openronin-uses-openmiso-in-place-of-consul--01a2754bfef4.md)) |
+| 7 | Done. The `Audit` agent block writes two JSON lines for each HTTP request, with the caller and no secret, to rotated files. Filters, an `enforced` or `best-effort` delivery, and a reload of the block. See [ADR-0041](/decisions/adr-0041-audit-log-of-each-http-request--01a2755d1a02.md) |
 
 ## After phase 5 (clean-room, from public documents only)
 
 1. Required: Vault and OpenBao JWT authentication with workload identity, and a `/.well-known/jwks.json` endpoint. Then Consul workload identity authentication. Phase 6 did the Vault and OpenBao part. The Consul part waits for OpenMiso (ADR-0040).
-2. Audit logging of each HTTP request as JSON.
+2. Audit logging of each HTTP request as JSON. Phase 7 did this (ADR-0041).
 3. Server operations: non-voting servers, redundancy zones, automated upgrades.
 4. Resource quotas for each namespace, and CUE admission policies at job submission.
 5. More than one Vault or OpenBao cluster and more than one Consul cluster.
