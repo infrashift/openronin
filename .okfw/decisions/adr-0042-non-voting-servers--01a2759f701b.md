@@ -53,3 +53,8 @@ description: "A server with the non-voting setting stays a Raft non-voter; autop
 - The promoter returns the promotions in ID order. When it demotes, it demotes the server with the lowest ID.
 - `TestAutopilot_NonVotingServer` starts three voters and one non-voting server. The non-voting server stays a non-voter for 2 seconds after it is stable, and the failure tolerance is 1. With the default promoter, the test fails.
 - The bootstrap code of Nomad 1.6.1 already counted only voters (`TestNomad_BootstrapExpect_NonVoter`). It did not change.
+
+## Phase 8 close-out
+
+- Phase 8 closes with commit `e49a2cc` and merges into `openronin`.
+- Each of the 12 gates, `zmake verify` and the `nomad` test group passed.
