@@ -36,6 +36,7 @@ Run `scripts/loc-report.sh`. It counts the lines of the files that git tracks.
 | End of Phase 5 (HCL2, HIL, `hclspec` and `cty` removed; CUE and JSON parsers and the smoke suite added) | `b984ec0` | 223,719 | 254,193 | 476 | 14,089 | 16 | 1,739 |
 | End of Phase 5b (the HCL agent loader, 58 agent flags and the 22 `Merge` functions go; the CUE loader and the token files add lines) | `85990aa` | 221,891 | 252,310 | 476 | 13,588 | 16 | 1,725 |
 | End of Phase 5c (the RBD claims, the scheduler and plan checks, the client manager, block mode for QEMU and the fence add lines) | `c03ef38` | 224,506 | 254,290 | 476 | 13,924 | 16 | 1,758 |
+| Phase 6, after the Vault token flow removal (ADR-0039) | the ADR-0039 commit | 223,072 | 251,738 | 476 | 14,262 | 16 | 1,776 |
 
 Phase 1 removed 18,553 lines of handwritten Go (6.6%), 255,584 generated lines (codecgen) and 1,976 files.
 

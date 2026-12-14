@@ -1656,20 +1656,18 @@ func TestTaskRunner_BlockForVaultToken(t *testing.T) {
 	task.Config = map[string]interface{}{
 		"run_for": "0s",
 	}
-	task.Vault = &structs.Vault{Policies: []string{"default"}}
+	task.Vault = &structs.Vault{Role: "default"}
 
 	conf, cleanup := testTaskRunnerConfig(t, alloc, task.Name)
 	defer cleanup()
+	useVaultIdentity(task, conf)
 
 	// Control when we get a Vault token
 	token := "1234"
 	waitCh := make(chan struct{})
-	handler := func(*structs.Allocation, []string) (map[string]string, error) {
-		<-waitCh
-		return map[string]string{task.Name: token}, nil
-	}
 	vaultClient := conf.Vault.(*vaultclient.MockVaultClient)
-	vaultClient.DeriveTokenFn = handler
+	vaultClient.SetLoginToken(token)
+	vaultClient.SetLoginGate(waitCh)
 
 	tr, err := NewTaskRunner(conf)
 	require.NoError(t, err)
@@ -1743,20 +1741,18 @@ func TestTaskRunner_DisableFileForVaultToken(t *testing.T) {
 		"run_for": "0s",
 	}
 	task.Vault = &structs.Vault{
-		Policies:    []string{"default"},
+		Role:        "default",
 		DisableFile: true,
 	}
 
 	conf, cleanup := testTaskRunnerConfig(t, alloc, task.Name)
 	defer cleanup()
+	useVaultIdentity(task, conf)
 
 	// Setup a test Vault client
 	token := "1234"
-	handler := func(*structs.Allocation, []string) (map[string]string, error) {
-		return map[string]string{task.Name: token}, nil
-	}
 	vaultClient := conf.Vault.(*vaultclient.MockVaultClient)
-	vaultClient.DeriveTokenFn = handler
+	vaultClient.SetLoginToken(token)
 
 	// Start task runner and wait for it to complete.
 	tr, err := NewTaskRunner(conf)
@@ -1790,24 +1786,17 @@ func TestTaskRunner_DeriveToken_Retry(t *testing.T) {
 	ci.Parallel(t)
 	alloc := mock.BatchAlloc()
 	task := alloc.Job.TaskGroups[0].Tasks[0]
-	task.Vault = &structs.Vault{Policies: []string{"default"}}
+	task.Vault = &structs.Vault{Role: "default"}
 
 	conf, cleanup := testTaskRunnerConfig(t, alloc, task.Name)
 	defer cleanup()
+	useVaultIdentity(task, conf)
 
 	// Fail on the first attempt to derive a vault token
 	token := "1234"
-	count := 0
-	handler := func(*structs.Allocation, []string) (map[string]string, error) {
-		if count > 0 {
-			return map[string]string{task.Name: token}, nil
-		}
-
-		count++
-		return nil, structs.NewRecoverableError(fmt.Errorf("Want a retry"), true)
-	}
 	vaultClient := conf.Vault.(*vaultclient.MockVaultClient)
-	vaultClient.DeriveTokenFn = handler
+	vaultClient.SetLoginErrors(structs.NewRecoverableError(fmt.Errorf("Want a retry"), true))
+	vaultClient.SetLoginToken(token)
 
 	tr, err := NewTaskRunner(conf)
 	require.NoError(t, err)
@@ -1829,7 +1818,7 @@ func TestTaskRunner_DeriveToken_Retry(t *testing.T) {
 		require.Fail(t, "timed out waiting for task runner to exit")
 	}
 
-	require.Equal(t, 1, count)
+	require.Len(t, vaultClient.Logins(), 2)
 
 	// Check that the token is on disk
 	tokenPath := filepath.Join(conf.TaskDir.PrivateDir, vaultTokenFile)
@@ -1868,14 +1857,15 @@ func TestTaskRunner_DeriveToken_Unrecoverable(t *testing.T) {
 	task.Config = map[string]interface{}{
 		"run_for": "0s",
 	}
-	task.Vault = &structs.Vault{Policies: []string{"default"}}
+	task.Vault = &structs.Vault{Role: "default"}
 
 	conf, cleanup := testTaskRunnerConfig(t, alloc, task.Name)
 	defer cleanup()
+	useVaultIdentity(task, conf)
 
 	// Error the token derivation
 	vaultClient := conf.Vault.(*vaultclient.MockVaultClient)
-	vaultClient.SetDeriveTokenError(alloc.ID, []string{task.Name}, fmt.Errorf("Non recoverable"))
+	vaultClient.SetLoginError(fmt.Errorf("Non recoverable"))
 
 	tr, err := NewTaskRunner(conf)
 	require.NoError(t, err)
@@ -2180,20 +2170,18 @@ func TestTaskRunner_RestartSignalTask_NotRunning(t *testing.T) {
 	}
 
 	// Use vault to block the start
-	task.Vault = &structs.Vault{Policies: []string{"default"}}
+	task.Vault = &structs.Vault{Role: "default"}
 
 	conf, cleanup := testTaskRunnerConfig(t, alloc, task.Name)
 	defer cleanup()
+	useVaultIdentity(task, conf)
 
 	// Control when we get a Vault token
 	waitCh := make(chan struct{}, 1)
 	defer close(waitCh)
-	handler := func(*structs.Allocation, []string) (map[string]string, error) {
-		<-waitCh
-		return map[string]string{task.Name: "1234"}, nil
-	}
 	vaultClient := conf.Vault.(*vaultclient.MockVaultClient)
-	vaultClient.DeriveTokenFn = handler
+	vaultClient.SetLoginToken("1234")
+	vaultClient.SetLoginGate(waitCh)
 
 	tr, err := NewTaskRunner(conf)
 	require.NoError(t, err)
@@ -2340,10 +2328,11 @@ func TestTaskRunner_Template_BlockingPreStart(t *testing.T) {
 		},
 	}
 
-	task.Vault = &structs.Vault{Policies: []string{"default"}}
+	task.Vault = &structs.Vault{Role: "default"}
 
 	conf, cleanup := testTaskRunnerConfig(t, alloc, task.Name)
 	defer cleanup()
+	useVaultIdentity(task, conf)
 
 	tr, err := NewTaskRunner(conf)
 	require.NoError(t, err)
@@ -2400,10 +2389,11 @@ func TestTaskRunner_Template_NewVaultToken(t *testing.T) {
 			ChangeMode:   structs.TemplateChangeModeNoop,
 		},
 	}
-	task.Vault = &structs.Vault{Policies: []string{"default"}}
+	task.Vault = &structs.Vault{Role: "default"}
 
 	conf, cleanup := testTaskRunnerConfig(t, alloc, task.Name)
 	defer cleanup()
+	useVaultIdentity(task, conf)
 
 	tr, err := NewTaskRunner(conf)
 	require.NoError(t, err)
@@ -2475,12 +2465,13 @@ func TestTaskRunner_VaultManager_Restart(t *testing.T) {
 		"run_for": "10s",
 	}
 	task.Vault = &structs.Vault{
-		Policies:   []string{"default"},
+		Role:       "default",
 		ChangeMode: structs.VaultChangeModeRestart,
 	}
 
 	conf, cleanup := testTaskRunnerConfig(t, alloc, task.Name)
 	defer cleanup()
+	useVaultIdentity(task, conf)
 
 	tr, err := NewTaskRunner(conf)
 	require.NoError(t, err)
@@ -2548,13 +2539,14 @@ func TestTaskRunner_VaultManager_Signal(t *testing.T) {
 		"run_for": "10s",
 	}
 	task.Vault = &structs.Vault{
-		Policies:     []string{"default"},
+		Role:         "default",
 		ChangeMode:   structs.VaultChangeModeSignal,
 		ChangeSignal: "SIGUSR1",
 	}
 
 	conf, cleanup := testTaskRunnerConfig(t, alloc, task.Name)
 	defer cleanup()
+	useVaultIdentity(task, conf)
 
 	tr, err := NewTaskRunner(conf)
 	require.NoError(t, err)
@@ -2761,4 +2753,16 @@ func TestTaskRunner_IdentityHook_Disabled(t *testing.T) {
 	// Assert the token is built into the task env
 	taskEnv := tr.envBuilder.Build()
 	must.MapNotContainsKey(t, taskEnv.EnvMap, "RONIN_TOKEN")
+}
+
+// useVaultIdentity gives the task the identity vault_default and gives the
+// task runner a fake signer. Then the vault hook logs in with a JWT
+// (ADR-0039).
+func useVaultIdentity(task *structs.Task, conf *Config) {
+	task.Identities = append(task.Identities, &structs.WorkloadIdentity{
+		Name:     structs.WorkloadIdentityVaultName,
+		Audience: []string{"openbao"},
+		TTL:      time.Hour,
+	})
+	conf.RPCClient = &fakeIdentityRPC{ttl: time.Hour}
 }

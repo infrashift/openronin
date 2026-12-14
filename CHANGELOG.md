@@ -40,11 +40,12 @@ change it.
 
 ### Added
 
-- A task can log in to Vault or OpenBao with the JWT of a workload identity
-  (ADR-0038). Set `Vault.DefaultIdentity` on the servers and `Vault.Role`
-  in the job. The servers then need no Vault token, and a `Vault` block
-  needs no `Policies`. The client setting `Vault.JWTAuthPath` (default
-  `jwt-ronin`) names the mount of the `jwt` auth method.
+- A task logs in to Vault or OpenBao with the JWT of a workload identity
+  (ADR-0038). Give the role of the `jwt` auth method in `Vault.Role` of the
+  job. The optional server setting `Vault.DefaultIdentity` sets the
+  audience (default `openbao`) and the TTL (default 1 hour) of the identity.
+  The client setting `Vault.JWTAuthPath` (default `jwt-ronin`) names the
+  mount of the `jwt` auth method.
 - A task can have named identities in `Identities`, each with a `Name`, an
   `Audience`, a `TTL` and the `Env` and `File` settings. The client gets
   the tokens from the servers with the RPC `Node.SignIdentities`, writes
@@ -112,7 +113,7 @@ change it.
   replaces the default value. The HCL merge ignored these values for most
   fields.
 - `ronin config validate` reads CUE or JSON files and accepts `-t`.
-- New agent fields `Vault.TokenFile`, `Consul.TokenFile` and
+- New agent fields `Consul.TokenFile` and
   `ACL.ReplicationTokenFile`. The agent reads each token file at start and
   at each reload.
 - The `CONSUL_*` environment of the agent does not change the Consul
@@ -296,7 +297,16 @@ change it.
 ### Removed
 
 - The agent does not read `VAULT_TOKEN` and `VAULT_NAMESPACE`. Use
-  `Vault.TokenFile` and `Vault.Namespace` (ADR-0021).
+  `Vault.Namespace` (ADR-0021).
+- The Vault token flow of Nomad 1.6.1 (ADR-0039). The servers keep no Vault
+  token and do not make tokens for tasks.
+  - The agent settings `Vault.Token`, `Vault.TokenFile`, `Vault.Role`,
+    `Vault.TaskTokenTTL` and `Vault.AllowUnauthenticated`.
+  - The RPC `Node.DeriveVaultToken` and the job field `VaultToken`.
+  - The flag `-vault-token` of `job run`, `job plan`, `job validate` and
+    `job revert`, and the argument `vaultToken` of `api.Jobs.Revert`.
+  - The servers refuse a job with `Policies` in a `Vault` block. The Vault
+    role sets the policies.
 - The HCL agent configuration files, and the 58 agent flags that set
   configuration values, for example `-server`, `-data-dir`, `-bind`,
   `-log-level`, `-vault-token` and `-consul-token` (ADR-0021).

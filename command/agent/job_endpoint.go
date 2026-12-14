@@ -864,7 +864,6 @@ func ApiJobToStructJob(job *api.Job) *structs.Job {
 		Payload:        job.Payload,
 		Meta:           job.Meta,
 		ConsulToken:    *job.ConsulToken,
-		VaultToken:     *job.VaultToken,
 		VaultNamespace: *job.VaultNamespace,
 		Constraints:    ApiConstraintsToStructs(job.Constraints),
 		Affinities:     ApiAffinitiesToStructs(job.Affinities),

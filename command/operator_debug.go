@@ -1888,12 +1888,13 @@ func (c *OperatorDebugCommand) getVaultAddrFromSelf(self *api.AgentSelf) string 
 		if ok {
 			raw := m["EnableSSL"]
 			c.vault.ssl, _ = raw.(bool)
-			raw = m["Addr"]
-			c.vault.setAddr(raw.(string))
+			if addr, ok := m["Addr"].(string); ok {
+				c.vault.setAddr(addr)
+			}
 			raw = m["Auth"]
 			c.vault.auth, _ = raw.(string)
-			raw = m["Token"]
-			c.vault.tokenVal = raw.(string)
+			// The agent has no Vault token (ADR-0039). The command uses the
+			// token of -vault-token or of the environment.
 
 			vaultAddr = c.vault.addr("")
 		}

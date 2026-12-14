@@ -210,19 +210,15 @@ var basicConfig = &Config{
 		Timeout:              5 * time.Second,
 	},
 	Vault: &config.VaultConfig{
-		Addr:                 "127.0.0.1:9500",
-		AllowUnauthenticated: &trueValue,
-		ConnectionRetryIntv:  config.DefaultVaultConnectRetryIntv,
-		Enabled:              &falseValue,
-		Role:                 "test_role",
-		TLSCaFile:            "/path/to/ca/file",
-		TLSCaPath:            "/path/to/ca",
-		TLSCertFile:          "/path/to/cert/file",
-		TLSKeyFile:           "/path/to/key/file",
-		TLSServerName:        "foobar",
-		TLSSkipVerify:        &trueValue,
-		TaskTokenTTL:         "1s",
-		Token:                "12345",
+		Addr:                "127.0.0.1:9500",
+		ConnectionRetryIntv: config.DefaultVaultConnectRetryIntv,
+		Enabled:             &falseValue,
+		TLSCaFile:           "/path/to/ca/file",
+		TLSCaPath:           "/path/to/ca",
+		TLSCertFile:         "/path/to/cert/file",
+		TLSKeyFile:          "/path/to/key/file",
+		TLSServerName:       "foobar",
+		TLSSkipVerify:       &trueValue,
 	},
 	TLSConfig: &config.TLSConfig{
 		EnableHTTP:                  true,
@@ -398,9 +394,9 @@ var sample0 = &Config{
 		ClientAutoJoin: pointer.Of(false),
 	},
 	Vault: &config.VaultConfig{
-		Enabled: pointer.Of(true),
-		Role:    "nomad-cluster",
-		Addr:    "http://host.example.com:8200",
+		Enabled:     pointer.Of(true),
+		JWTAuthPath: "jwt-cluster",
+		Addr:        "http://host.example.com:8200",
 	},
 	TLSConfig: &config.TLSConfig{
 		EnableHTTP:           true,
@@ -483,9 +479,9 @@ var sample1 = &Config{
 		ClientAutoJoin: pointer.Of(false),
 	},
 	Vault: &config.VaultConfig{
-		Enabled: pointer.Of(true),
-		Role:    "nomad-cluster",
-		Addr:    "http://host.example.com:8200",
+		Enabled:     pointer.Of(true),
+		JWTAuthPath: "jwt-cluster",
+		Addr:        "http://host.example.com:8200",
 	},
 	TLSConfig: &config.TLSConfig{
 		EnableHTTP:           true,
@@ -722,40 +718,37 @@ func TestLoadConfig_TokenFiles(t *testing.T) {
 	ci.Parallel(t)
 
 	dir := t.TempDir()
-	vault := filepath.Join(dir, "vault-token")
 	consul := filepath.Join(dir, "consul-token")
 	acl := filepath.Join(dir, "acl-token")
-	must.NoError(t, os.WriteFile(vault, []byte("  vault-1\n"), 0o600))
-	must.NoError(t, os.WriteFile(consul, []byte("consul-1"), 0o600))
+	must.NoError(t, os.WriteFile(consul, []byte("  consul-1\n"), 0o600))
 	must.NoError(t, os.WriteFile(acl, []byte("acl-1\n"), 0o600))
 	path := writeConfig(t, "agent.cue", `
-Vault: TokenFile: "`+vault+`"
 Consul: TokenFile: "`+consul+`"
 ACL: ReplicationTokenFile: "`+acl+`"
 `)
 	c, err := LoadConfig([]string{path}, nil, DefaultConfig())
 	must.NoError(t, err)
-	must.Eq(t, "vault-1", c.Vault.Token)
 	must.Eq(t, "consul-1", c.Consul.Token)
 	must.Eq(t, "acl-1", c.ACL.ReplicationToken)
 
 	// A reload reads the files again.
-	must.NoError(t, os.WriteFile(vault, []byte("vault-2"), 0o600))
+	must.NoError(t, os.WriteFile(consul, []byte("consul-2"), 0o600))
 	c, err = LoadConfig([]string{path}, nil, DefaultConfig())
 	must.NoError(t, err)
-	must.Eq(t, "vault-2", c.Vault.Token)
-	must.Eq(t, "<redacted>", c.Redacted().Vault.Token)
-	must.Eq(t, vault, c.Redacted().Vault.TokenFile)
+	must.Eq(t, "consul-2", c.Consul.Token)
+	must.Eq(t, "<redacted>", c.Redacted().Consul.Token)
+	must.Eq(t, consul, c.Redacted().Consul.TokenFile)
 
 	empty := filepath.Join(dir, "empty")
 	must.NoError(t, os.WriteFile(empty, []byte(" \n"), 0o600))
 	cases := []struct {
 		name, text, want string
 	}{
-		{"both", fmt.Sprintf("Vault: {Token: %q, TokenFile: %q}", "x", vault), "not both"},
+		{"both", fmt.Sprintf("Consul: {Token: %q, TokenFile: %q}", "x", consul), "not both"},
 		{"missing", fmt.Sprintf("Consul: TokenFile: %q", filepath.Join(dir, "none")), "Consul.TokenFile"},
 		{"empty", fmt.Sprintf("ACL: ReplicationTokenFile: %q", empty), "is empty"},
-		{"directory", fmt.Sprintf("Vault: TokenFile: %q", dir), "regular file"},
+		{"directory", fmt.Sprintf("Consul: TokenFile: %q", dir), "regular file"},
+		{"removed", `Vault: Token: "x"`, "Token"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

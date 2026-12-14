@@ -17,73 +17,57 @@ func TestVaultConfig_Equals(t *testing.T) {
 	ci.Parallel(t)
 
 	c1 := &VaultConfig{
-		Enabled:              pointer.Of(false),
-		Token:                "1",
-		Role:                 "1",
-		Namespace:            "1",
-		AllowUnauthenticated: pointer.Of(true),
-		TaskTokenTTL:         "1",
-		Addr:                 "1",
-		ConnectionRetryIntv:  time.Second,
-		TLSCaFile:            "1",
-		TLSCaPath:            "1",
-		TLSCertFile:          "1",
-		TLSKeyFile:           "1",
-		TLSSkipVerify:        pointer.Of(true),
-		TLSServerName:        "1",
+		Enabled:             pointer.Of(false),
+		Namespace:           "1",
+		Addr:                "1",
+		ConnectionRetryIntv: time.Second,
+		TLSCaFile:           "1",
+		TLSCaPath:           "1",
+		TLSCertFile:         "1",
+		TLSKeyFile:          "1",
+		TLSSkipVerify:       pointer.Of(true),
+		TLSServerName:       "1",
 	}
 
 	c2 := &VaultConfig{
-		Enabled:              pointer.Of(false),
-		Token:                "1",
-		Role:                 "1",
-		Namespace:            "1",
-		AllowUnauthenticated: pointer.Of(true),
-		TaskTokenTTL:         "1",
-		Addr:                 "1",
-		ConnectionRetryIntv:  time.Second,
-		TLSCaFile:            "1",
-		TLSCaPath:            "1",
-		TLSCertFile:          "1",
-		TLSKeyFile:           "1",
-		TLSSkipVerify:        pointer.Of(true),
-		TLSServerName:        "1",
+		Enabled:             pointer.Of(false),
+		Namespace:           "1",
+		Addr:                "1",
+		ConnectionRetryIntv: time.Second,
+		TLSCaFile:           "1",
+		TLSCaPath:           "1",
+		TLSCertFile:         "1",
+		TLSKeyFile:          "1",
+		TLSSkipVerify:       pointer.Of(true),
+		TLSServerName:       "1",
 	}
 
 	must.Equal(t, c1, c2)
 
 	c3 := &VaultConfig{
-		Enabled:              pointer.Of(true),
-		Token:                "1",
-		Role:                 "1",
-		Namespace:            "1",
-		AllowUnauthenticated: pointer.Of(true),
-		TaskTokenTTL:         "1",
-		Addr:                 "1",
-		ConnectionRetryIntv:  time.Second,
-		TLSCaFile:            "1",
-		TLSCaPath:            "1",
-		TLSCertFile:          "1",
-		TLSKeyFile:           "1",
-		TLSSkipVerify:        pointer.Of(true),
-		TLSServerName:        "1",
+		Enabled:             pointer.Of(true),
+		Namespace:           "1",
+		Addr:                "1",
+		ConnectionRetryIntv: time.Second,
+		TLSCaFile:           "1",
+		TLSCaPath:           "1",
+		TLSCertFile:         "1",
+		TLSKeyFile:          "1",
+		TLSSkipVerify:       pointer.Of(true),
+		TLSServerName:       "1",
 	}
 
 	c4 := &VaultConfig{
-		Enabled:              pointer.Of(false),
-		Token:                "1",
-		Role:                 "1",
-		Namespace:            "1",
-		AllowUnauthenticated: pointer.Of(true),
-		TaskTokenTTL:         "1",
-		Addr:                 "1",
-		ConnectionRetryIntv:  time.Second,
-		TLSCaFile:            "1",
-		TLSCaPath:            "1",
-		TLSCertFile:          "1",
-		TLSKeyFile:           "1",
-		TLSSkipVerify:        pointer.Of(true),
-		TLSServerName:        "1",
+		Enabled:             pointer.Of(false),
+		Namespace:           "1",
+		Addr:                "1",
+		ConnectionRetryIntv: time.Second,
+		TLSCaFile:           "1",
+		TLSCaPath:           "1",
+		TLSCertFile:         "1",
+		TLSKeyFile:          "1",
+		TLSSkipVerify:       pointer.Of(true),
+		TLSServerName:       "1",
 	}
 
 	must.NotEqual(t, c3, c4)
@@ -114,33 +98,27 @@ func TestVaultConfig_ApiConfigIgnoresEnvironment(t *testing.T) {
 }
 
 // TestVaultConfig_JWT checks the JWT settings of the Vault configuration
-// (ADR-0038).
+// (ADR-0038, ADR-0039).
 func TestVaultConfig_JWT(t *testing.T) {
 	ci.Parallel(t)
 
 	c := &VaultConfig{Enabled: pointer.Of(true)}
 	must.Eq(t, DefaultVaultJWTAuthPath, c.JWTAuthBackendPath())
-	must.False(t, c.UsesWorkloadIdentity())
-	must.True(t, c.UsesTokenFlow())
+	must.Eq(t, []string{DefaultVaultAudience}, c.IdentityConfig().Audience)
+	must.Eq(t, 0, c.IdentityConfig().TTL)
 
-	c.DefaultIdentity = &VaultIdentityConfig{Audience: []string{"openbao"}, TTL: time.Hour}
+	c.DefaultIdentity = &VaultIdentityConfig{Audience: []string{"vault"}, TTL: time.Hour}
 	c.JWTAuthPath = "jwt-a"
 	must.Eq(t, "jwt-a", c.JWTAuthBackendPath())
-	must.True(t, c.UsesWorkloadIdentity())
-	must.False(t, c.UsesTokenFlow())
-	c.Token = "t"
-	must.True(t, c.UsesTokenFlow())
+	must.Eq(t, []string{"vault"}, c.IdentityConfig().Audience)
+	must.Eq(t, time.Hour, c.IdentityConfig().TTL)
 
 	cp := c.Copy()
 	must.True(t, c.Equal(cp))
-	cp.DefaultIdentity.Audience[0] = "vault"
-	must.Eq(t, "openbao", c.DefaultIdentity.Audience[0])
+	cp.DefaultIdentity.Audience[0] = "openbao"
+	must.Eq(t, "vault", c.DefaultIdentity.Audience[0])
 	must.False(t, c.Equal(cp))
 	cp = c.Copy()
 	cp.JWTAuthPath = "jwt-b"
 	must.False(t, c.Equal(cp))
-
-	var none *VaultConfig
-	must.False(t, none.UsesWorkloadIdentity())
-	must.False(t, none.UsesTokenFlow())
 }

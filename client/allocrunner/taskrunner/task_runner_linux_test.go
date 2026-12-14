@@ -29,11 +29,12 @@ func TestTaskRunner_DisableFileForVaultToken_UpgradePath(t *testing.T) {
 		"run_for": "0s",
 	}
 	task.Vault = &structs.Vault{
-		Policies: []string{"default"},
+		Role: "default",
 	}
 
 	conf, cleanup := testTaskRunnerConfig(t, alloc, task.Name)
 	defer cleanup()
+	useVaultIdentity(task, conf)
 
 	// Remove private dir and write the Vault token to the secrets dir to
 	// simulate an old task.
@@ -51,11 +52,8 @@ func TestTaskRunner_DisableFileForVaultToken_UpgradePath(t *testing.T) {
 	must.NoError(t, err)
 
 	// Setup a test Vault client.
-	handler := func(*structs.Allocation, []string) (map[string]string, error) {
-		return map[string]string{task.Name: token}, nil
-	}
 	vaultClient := conf.Vault.(*vaultclient.MockVaultClient)
-	vaultClient.DeriveTokenFn = handler
+	vaultClient.SetLoginToken(token)
 
 	// Start task runner and wait for task to finish.
 	tr, err := NewTaskRunner(conf)

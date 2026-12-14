@@ -80,8 +80,8 @@ service does not give access to the OpenRonin API.
 
 ## Vault and OpenBao
 
-When the servers have `Vault.DefaultIdentity`, each task with a `Vault` block
-gets the named identity `vault_default`. The client logs in to the `jwt` auth
+When the servers have Vault on, each task with a `Vault` block gets the named
+identity `vault_default`. The client logs in to the `jwt` auth
 method with its token, and writes the Vault token to `secrets/vault_token`.
 See `docs/agent-configuration.md`.
 
@@ -96,8 +96,8 @@ Job: TaskGroups: [{
 
 - `Role` names the role of the `jwt` auth method. When it is empty, Vault
   uses the default role of the auth method.
-- The role gives the policies of the token. The `Policies` of the `Vault`
-  block are not necessary. The token flow of Nomad 1.6.1 needs them.
+- The role gives the policies of the token. The servers refuse a `Vault`
+  block with `Policies` (ADR-0039).
 - A task can declare `vault_default` in `Identities` itself, for example
   with an other audience or TTL. The servers then keep its declaration.
 - When the client cannot renew the Vault token, it gets a new JWT and logs

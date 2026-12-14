@@ -308,38 +308,6 @@ func TestStateStore_RestoreAlloc(t *testing.T) {
 	}
 }
 
-func TestStateStore_RestoreVaultAccessor(t *testing.T) {
-	ci.Parallel(t)
-
-	state := testStateStore(t)
-	a := mock.VaultAccessor()
-
-	restore, err := state.Restore()
-	if err != nil {
-		t.Fatalf("err: %v", err)
-	}
-
-	err = restore.VaultAccessorRestore(a)
-	if err != nil {
-		t.Fatalf("err: %v", err)
-	}
-	require.NoError(t, restore.Commit())
-
-	ws := memdb.NewWatchSet()
-	out, err := state.VaultAccessor(ws, a.Accessor)
-	if err != nil {
-		t.Fatalf("err: %v", err)
-	}
-
-	if !reflect.DeepEqual(out, a) {
-		t.Fatalf("Bad: %#v %#v", out, a)
-	}
-
-	if watchFired(ws) {
-		t.Fatalf("bad")
-	}
-}
-
 func TestStateStore_RestoreSITokenAccessor(t *testing.T) {
 	ci.Parallel(t)
 	r := require.New(t)

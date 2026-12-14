@@ -171,10 +171,6 @@ Consul: {
 }
 Vault: {
 	Enabled:              false
-	Token:                "12345"
-	Role:                 "test_role"
-	AllowUnauthenticated: true
-	TaskTokenTTL:         "1s"
 	Addr:                 "127.0.0.1:9500"
 	TLSCaFile:            "/path/to/ca/file"
 	TLSCaPath:            "/path/to/ca"

@@ -203,14 +203,9 @@ func secretFromFile(field string, secret *string, path string) error {
 	return nil
 }
 
-// readSecretFiles reads the token files of Vault, Consul and ACL
-// replication into their token fields.
+// readSecretFiles reads the token files of Consul and ACL replication into
+// their token fields. The agent has no Vault token (ADR-0039).
 func (c *Config) readSecretFiles() error {
-	if c.Vault != nil {
-		if err := secretFromFile("Vault.TokenFile", &c.Vault.Token, c.Vault.TokenFile); err != nil {
-			return err
-		}
-	}
 	if c.Consul != nil {
 		if err := secretFromFile("Consul.TokenFile", &c.Consul.Token, c.Consul.TokenFile); err != nil {
 			return err
@@ -276,9 +271,6 @@ func (c *Config) Redacted() *Config {
 		return nil
 	}
 	const redacted = "<redacted>"
-	if r.Vault != nil && r.Vault.Token != "" {
-		r.Vault.Token = redacted
-	}
 	if r.ACL != nil && r.ACL.ReplicationToken != "" {
 		r.ACL.ReplicationToken = redacted
 	}

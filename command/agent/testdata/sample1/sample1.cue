@@ -24,7 +24,7 @@ LeaveOnInt:     true
 LeaveOnTerm:    true
 EnableSyslog:   true
 SyslogFacility: "LOCAL0"
-Vault: Role: "nomad-cluster"
+Vault: JWTAuthPath: "jwt-cluster"
 TLSConfig: {
 	EnableRPC:            true
 	VerifyServerHostname: true

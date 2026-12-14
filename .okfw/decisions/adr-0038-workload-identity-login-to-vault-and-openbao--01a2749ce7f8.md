@@ -37,7 +37,7 @@ description: "Tasks log in to Vault and OpenBao with a workload identity JWT."
 - The server setting `Vault.DefaultIdentity` turns on JWT login to Vault. Then the job admission adds the identity `vault_default` to each task with a `vault` block. The audience and the TTL come from the setting.
 - A task with the identity `vault_default` logs in to Vault with the JWT of that identity. The client sends the role of the `vault` block (`Role`) to `auth/<JWTAuthPath>/login`. The client setting `Vault.JWTAuthPath` has the default `jwt-ronin`. When the role is empty, Vault uses the default role of the auth method.
 - When the client cannot renew the Vault token, it gets a new JWT and logs in again.
-- The flow of Nomad 1.6.1 stays in this phase. The operator decides when it goes.
+- The flow of Nomad 1.6.1 stays in this phase. The operator decides when it goes. Update: [ADR-0039](/decisions/adr-0039-remove-the-vault-token-flow--01a274fb69da.md) removes it, and `DefaultIdentity` becomes optional.
 
 ## Plan
 

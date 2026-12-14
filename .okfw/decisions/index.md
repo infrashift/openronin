@@ -42,4 +42,5 @@
 * [ADR-0036: No HCL2 or HIL at run time](adr-0036-no-hcl2-or-hil-at-run-time--01a2710573d0.md) - Local code replaces hclsyntax for node meta keys and HIL for bind names.
 * [ADR-0037: Local smoke suite with Ory Hydra](adr-0037-local-smoke-suite-with-ory-hydra--01a271729b32.md) - zmake smoke tests a dev agent, the CLI, and OIDC and JWT logins with a standalone Ory Hydra.
 * [ADR-0038: Workload identity login to Vault and OpenBao](adr-0038-workload-identity-login-to-vault-and-openbao--01a2749ce7f8.md) - Tasks log in to Vault and OpenBao with a workload identity JWT.
+* [ADR-0039: Remove the Vault token flow](adr-0039-remove-the-vault-token-flow--01a274fb69da.md) - Tasks get Vault tokens only with the JWT login; servers keep no Vault token.
 

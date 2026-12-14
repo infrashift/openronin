@@ -243,9 +243,6 @@ type Server struct {
 	// consulACLs is used for managing Consul Service Identity tokens.
 	consulACLs ConsulACLsAPI
 
-	// vault is the client for communicating with Vault.
-	vault VaultClient
-
 	// Worker used for processing
 	workers          []*Worker
 	workerLock       sync.RWMutex
@@ -362,13 +359,6 @@ func NewServer(config *Config, consulCatalog consul.CatalogAPI, consulConfigEntr
 	// Setup Consul (more)
 	s.setupConsul(consulConfigEntries, consulACLs)
 
-	// Setup Vault
-	if err := s.setupVaultClient(); err != nil {
-		s.Shutdown()
-		s.logger.Error("failed to setup Vault client", "error", err)
-		return nil, fmt.Errorf("Failed to setup Vault client: %v", err)
-	}
-
 	// Set up the keyring
 	keystorePath := filepath.Join(s.config.DataDir, "keystore")
 	if s.config.DevMode && s.config.DataDir == "" {
@@ -459,9 +449,6 @@ func NewServer(config *Config, consulCatalog consul.CatalogAPI, consulConfigEntr
 
 	// Emit metrics for the blocked eval tracker.
 	go s.blockedEvals.EmitStats(time.Second, s.shutdownCh)
-
-	// Emit metrics for the Vault client.
-	go s.vault.EmitStats(time.Second, s.shutdownCh)
 
 	// Emit metrics
 	go s.heartbeatStats()
@@ -672,11 +659,6 @@ func (s *Server) Shutdown() error {
 		s.fsm.Close()
 	}
 
-	// Stop Vault token renewal and revocations
-	if s.vault != nil {
-		s.vault.Stop()
-	}
-
 	// Stop the Consul ACLs token revocations
 	s.consulACLs.Stop()
 
@@ -804,13 +786,6 @@ func (s *Server) Reload(newConfig *Config) error {
 	}
 
 	var mErr multierror.Error
-
-	// Handle the Vault reload. Vault should never be nil but just guard.
-	if s.vault != nil {
-		if err := s.vault.SetConfig(newConfig.VaultConfig); err != nil {
-			_ = multierror.Append(&mErr, err)
-		}
-	}
 
 	shouldReloadTLS, err := tlsutil.ShouldReloadRPCConnections(s.config.TLSConfig, newConfig.TLSConfig)
 	if err != nil {
@@ -1083,16 +1058,6 @@ func (s *Server) setupNodeDrainer() {
 func (s *Server) setupConsul(consulConfigEntries consul.ConfigAPI, consulACLs consul.ACLsAPI) {
 	s.consulConfigEntries = NewConsulConfigsAPI(consulConfigEntries, s.logger)
 	s.consulACLs = NewConsulACLsAPI(consulACLs, s.logger, s.purgeSITokenAccessors)
-}
-
-// setupVaultClient is used to set up the Vault API client.
-func (s *Server) setupVaultClient() error {
-	v, err := NewVaultClient(s.config.VaultConfig, s.logger, s.purgeVaultAccessors, &VaultNoopDelegate{})
-	if err != nil {
-		return err
-	}
-	s.vault = v
-	return nil
 }
 
 // setupRPC is used to setup the RPC listener
@@ -1901,7 +1866,6 @@ func (s *Server) Stats() map[string]map[string]string {
 		"raft":    s.raft.Stats(),
 		"serf":    s.serf.Stats(),
 		"runtime": stats.RuntimeStats(),
-		"vault":   s.vault.Stats(),
 	}
 
 	return stats

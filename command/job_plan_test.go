@@ -174,17 +174,11 @@ Job: {
 }
 
 func TestPlanCommand_From_Files(t *testing.T) {
-
-	// Create a Vault server
-	v := testutil.NewTestVault(t)
-	defer v.Stop()
-
-	// Create a Nomad server
+	// Create a server with Vault on. The servers do not call Vault: a task
+	// logs in with its workload identity (ADR-0039).
 	s := testutil.NewTestServer(t, func(c *testutil.TestServerConfig) {
-		c.Vault.Address = v.HTTPAddr
+		c.Vault.Address = "http://127.0.0.1:8200"
 		c.Vault.Enabled = true
-		c.Vault.AllowUnauthenticated = false
-		c.Vault.Token = v.RootToken
 	})
 	defer s.Stop()
 
@@ -197,32 +191,13 @@ func TestPlanCommand_From_Files(t *testing.T) {
 		must.StrContains(t, ui.OutputWriter.String(), "WARNING: Failed to place all allocations.")
 	})
 
-	t.Run("vault no token", func(t *testing.T) {
+	t.Run("vault policies", func(t *testing.T) {
 		ui := cli.NewMockUi()
 		cmd := &JobPlanCommand{Meta: Meta{Ui: ui}}
-		args := []string{"-address", "http://" + s.HTTPAddr, "testdata/example-vault.cue"}
+		args := []string{"-address", "http://" + s.HTTPAddr, "testdata/example-vault-policies.cue"}
 		code := cmd.Run(args)
 		must.Eq(t, 255, code)
-		must.StrContains(t, ui.ErrorWriter.String(), "* Vault used in the job but missing Vault token")
-	})
-
-	t.Run("vault bad token via flag", func(t *testing.T) {
-		ui := cli.NewMockUi()
-		cmd := &JobPlanCommand{Meta: Meta{Ui: ui}}
-		args := []string{"-address", "http://" + s.HTTPAddr, "-vault-token=abc123", "testdata/example-vault.cue"}
-		code := cmd.Run(args)
-		must.Eq(t, 255, code)
-		must.StrContains(t, ui.ErrorWriter.String(), "* bad token")
-	})
-
-	t.Run("vault bad token via env", func(t *testing.T) {
-		t.Setenv("VAULT_TOKEN", "abc123")
-		ui := cli.NewMockUi()
-		cmd := &JobPlanCommand{Meta: Meta{Ui: ui}}
-		args := []string{"-address", "http://" + s.HTTPAddr, "testdata/example-vault.cue"}
-		code := cmd.Run(args)
-		must.Eq(t, 255, code)
-		must.StrContains(t, ui.ErrorWriter.String(), "* bad token")
+		must.StrContains(t, ui.ErrorWriter.String(), "the vault block has policies")
 	})
 }
 

@@ -77,8 +77,8 @@ const (
 	AllocUpdateRequestType                       MessageType = 8
 	AllocClientUpdateRequestType                 MessageType = 9
 	ReconcileJobSummariesRequestType             MessageType = 10
-	VaultAccessorRegisterRequestType             MessageType = 11
-	VaultAccessorDeregisterRequestType           MessageType = 12
+	VaultAccessorRegisterRequestType             MessageType = 11 // Reserved: the Vault token flow is gone (ADR-0039).
+	VaultAccessorDeregisterRequestType           MessageType = 12 // Reserved: the Vault token flow is gone (ADR-0039).
 	ApplyPlanResultsRequestType                  MessageType = 13
 	DeploymentStatusUpdateRequestType            MessageType = 14
 	DeploymentPromoteRequestType                 MessageType = 15
@@ -934,12 +934,6 @@ type JobRevertRequest struct {
 	// token and is not stored after the Job revert.
 	ConsulToken string
 
-	// VaultToken is the Vault token that proves the submitter of the job revert
-	// has access to any Vault policies specified in the targeted job version. This
-	// field is only used to transfer the token and is not stored after the Job
-	// revert.
-	VaultToken string
-
 	WriteRequest
 }
 
@@ -1212,46 +1206,6 @@ type ServerMember struct {
 type ClusterMetadata struct {
 	ClusterID  string
 	CreateTime int64
-}
-
-// DeriveVaultTokenRequest is used to request wrapped Vault tokens for the
-// following tasks in the given allocation
-type DeriveVaultTokenRequest struct {
-	NodeID   string
-	SecretID string
-	AllocID  string
-	Tasks    []string
-	QueryOptions
-}
-
-// VaultAccessorsRequest is used to operate on a set of Vault accessors
-type VaultAccessorsRequest struct {
-	Accessors []*VaultAccessor
-}
-
-// VaultAccessor is a reference to a created Vault token on behalf of
-// an allocation's task.
-type VaultAccessor struct {
-	AllocID     string
-	Task        string
-	NodeID      string
-	Accessor    string
-	CreationTTL int
-
-	// Raft Indexes
-	CreateIndex uint64
-}
-
-// DeriveVaultTokenResponse returns the wrapped tokens for each requested task
-type DeriveVaultTokenResponse struct {
-	// Tasks is a mapping between the task name and the wrapped token
-	Tasks map[string]string
-
-	// Error stores any error that occurred. Errors are stored here so we can
-	// communicate whether it is retryable
-	Error *RecoverableError
-
-	QueryMeta
 }
 
 // GenericRequest is used to request where no
@@ -4222,11 +4176,6 @@ type Job struct {
 
 	// ConsulNamespace is the Consul namespace
 	ConsulNamespace string
-
-	// VaultToken is the Vault token that proves the submitter of the job has
-	// access to the specified Vault policies. This field is only used to
-	// transfer the token and is not stored after Job submission.
-	VaultToken string
 
 	// VaultNamespace is the Vault namespace
 	VaultNamespace string
@@ -9307,7 +9256,9 @@ const (
 
 // Vault stores the set of permissions a task needs access to from Vault.
 type Vault struct {
-	// Policies is the set of policies that the task needs access to
+	// Policies was the set of policies of the token flow. The job admission
+	// refuses a vault block with policies: the role sets the policies
+	// (ADR-0039).
 	Policies []string
 
 	// Role is the role of the jwt auth method for the JWT login of the

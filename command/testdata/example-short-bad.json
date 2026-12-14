@@ -102,7 +102,6 @@
         "Migrate": null,
         "Meta": null,
         "ConsulToken": null,
-        "VaultToken": null,
         "Stop": null,
         "ParentID": null,
         "Dispatched": false,

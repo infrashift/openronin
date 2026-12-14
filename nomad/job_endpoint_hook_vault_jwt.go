@@ -3,7 +3,6 @@
 package nomad
 
 import (
-	"fmt"
 	"slices"
 
 	"github.com/infrashift/openronin/nomad/structs"
@@ -11,14 +10,14 @@ import (
 )
 
 // Mutate adds the identity vault_default to each task with a vault block
-// when the servers use the JWT login for Vault (ADR-0038). A task that has
-// this identity keeps it.
+// when Vault is on (ADR-0038, ADR-0039). A task that has this identity keeps
+// it.
 func (h jobVaultHook) Mutate(job *structs.Job) (*structs.Job, []error, error) {
 	if len(job.Vault()) == 0 || h.srv == nil || h.srv.config == nil {
 		return job, nil, nil
 	}
 	vconf := h.srv.config.VaultConfig
-	if !vconf.UsesWorkloadIdentity() {
+	if !vconf.IsEnabled() {
 		return job, nil, nil
 	}
 	for _, tg := range job.TaskGroups {
@@ -26,7 +25,7 @@ func (h jobVaultHook) Mutate(job *structs.Job) (*structs.Job, []error, error) {
 			if task.Vault == nil || task.IdentityByName(structs.WorkloadIdentityVaultName) != nil {
 				continue
 			}
-			task.Identities = append(task.Identities, vaultDefaultIdentity(vconf.DefaultIdentity))
+			task.Identities = append(task.Identities, vaultDefaultIdentity(vconf.IdentityConfig()))
 		}
 	}
 	return job, nil, nil
@@ -45,17 +44,4 @@ func vaultDefaultIdentity(conf *config.VaultIdentityConfig) *structs.WorkloadIde
 		Audience: slices.Clone(conf.Audience),
 		TTL:      ttl,
 	}
-}
-
-// requireVaultPolicies returns an error when a vault block has no policy.
-// Without the JWT login, the servers make a token with these policies.
-func requireVaultPolicies(blocks map[string]map[string]*structs.Vault) error {
-	for group, tasks := range blocks {
-		for task, v := range tasks {
-			if len(v.Policies) == 0 {
-				return fmt.Errorf("task %q of group %q: the vault block must have policies", task, group)
-			}
-		}
-	}
-	return nil
 }

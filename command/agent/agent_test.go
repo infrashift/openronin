@@ -1217,7 +1217,6 @@ func TestServer_Reload_VaultConfig(t *testing.T) {
 		c.Server.NumSchedulers = pointer.Of(0)
 		c.Vault = &config.VaultConfig{
 			Enabled:   pointer.Of(true),
-			Token:     "vault-token",
 			Namespace: "vault-namespace",
 			Addr:      "https://vault.consul:8200",
 		}
@@ -1227,7 +1226,6 @@ func TestServer_Reload_VaultConfig(t *testing.T) {
 	newConfig := agent.GetConfig().Copy()
 	newConfig.Vault = &config.VaultConfig{
 		Enabled:   pointer.Of(true),
-		Token:     "vault-token",
 		Namespace: "another-namespace",
 		Addr:      "https://vault.consul:8200",
 	}
@@ -1236,10 +1234,7 @@ func TestServer_Reload_VaultConfig(t *testing.T) {
 	must.NoError(t, err)
 	agent.finalizeServerConfig(sconf)
 
-	// TODO: the vault client isn't accessible here, and we don't actually
-	// overwrite the agent's server config on reload. We probably should? See
-	// tests in nomad/server_test.go for verification of this code path's
-	// behavior on the VaultClient
+	// The servers have no Vault client (ADR-0039). The reload must not fail.
 	must.NoError(t, agent.server.Reload(sconf))
 }
 

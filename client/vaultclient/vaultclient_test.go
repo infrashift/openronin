@@ -29,8 +29,7 @@ func TestVaultClient_TokenRenewals(t *testing.T) {
 
 	logger := testlog.Logger(t)
 	v.Config.ConnectionRetryIntv = 100 * time.Millisecond
-	v.Config.TaskTokenTTL = "4s"
-	c, err := NewVaultClient(v.Config, logger, nil)
+	c, err := NewVaultClient(v.Config, logger)
 	if err != nil {
 		t.Fatalf("failed to build vault client: %v", err)
 	}
@@ -52,7 +51,7 @@ func TestVaultClient_TokenRenewals(t *testing.T) {
 	num := 5
 	tokens := make([]string, num)
 	for i := 0; i < num; i++ {
-		c.client.SetToken(v.Config.Token)
+		c.client.SetToken(v.RootToken)
 
 		if err := c.client.SetAddress(v.Config.Addr); err != nil {
 			t.Fatal(err)
@@ -120,9 +119,8 @@ func TestVaultClient_NamespaceSupport(t *testing.T) {
 
 	conf := testConfig()
 	conf.VaultConfig.Enabled = &tr
-	conf.VaultConfig.Token = "testvaulttoken"
 	conf.VaultConfig.Namespace = testNs
-	c, err := NewVaultClient(conf.VaultConfig, logger, nil)
+	c, err := NewVaultClient(conf.VaultConfig, logger)
 	require.NoError(err)
 	require.Equal(testNs, c.client.Headers().Get(vaultapi.NamespaceHeaderName))
 }
@@ -133,11 +131,9 @@ func TestVaultClient_Heap(t *testing.T) {
 	tr := true
 	conf := testConfig()
 	conf.VaultConfig.Enabled = &tr
-	conf.VaultConfig.Token = "testvaulttoken"
-	conf.VaultConfig.TaskTokenTTL = "10s"
 
 	logger := testlog.Logger(t)
-	c, err := NewVaultClient(conf.VaultConfig, logger, nil)
+	c, err := NewVaultClient(conf.VaultConfig, logger)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -242,8 +238,7 @@ func TestVaultClient_RenewNonRenewableLease(t *testing.T) {
 
 	logger := testlog.Logger(t)
 	v.Config.ConnectionRetryIntv = 100 * time.Millisecond
-	v.Config.TaskTokenTTL = "4s"
-	c, err := NewVaultClient(v.Config, logger, nil)
+	c, err := NewVaultClient(v.Config, logger)
 	if err != nil {
 		t.Fatalf("failed to build vault client: %v", err)
 	}
@@ -261,7 +256,7 @@ func TestVaultClient_RenewNonRenewableLease(t *testing.T) {
 		Renewable:   new(bool),
 	}
 
-	c.client.SetToken(v.Config.Token)
+	c.client.SetToken(v.RootToken)
 
 	if err := c.client.SetAddress(v.Config.Addr); err != nil {
 		t.Fatal(err)
@@ -292,8 +287,7 @@ func TestVaultClient_RenewNonexistentLease(t *testing.T) {
 
 	logger := testlog.Logger(t)
 	v.Config.ConnectionRetryIntv = 100 * time.Millisecond
-	v.Config.TaskTokenTTL = "4s"
-	c, err := NewVaultClient(v.Config, logger, nil)
+	c, err := NewVaultClient(v.Config, logger)
 	if err != nil {
 		t.Fatalf("failed to build vault client: %v", err)
 	}
@@ -304,7 +298,7 @@ func TestVaultClient_RenewNonexistentLease(t *testing.T) {
 	// Sleep a little while to ensure that the renewal loop is active
 	time.Sleep(time.Duration(testutil.TestMultiplier()) * time.Second)
 
-	c.client.SetToken(v.Config.Token)
+	c.client.SetToken(v.RootToken)
 
 	if err := c.client.SetAddress(v.Config.Addr); err != nil {
 		t.Fatal(err)
@@ -366,7 +360,7 @@ func TestVaultClient_SetUserAgent(t *testing.T) {
 	conf := testConfig()
 	conf.VaultConfig.Enabled = pointer.Of(true)
 	logger := testlog.Logger(t)
-	c, err := NewVaultClient(conf.VaultConfig, logger, nil)
+	c, err := NewVaultClient(conf.VaultConfig, logger)
 	must.NoError(t, err)
 
 	ua := c.client.Headers().Get("User-Agent")

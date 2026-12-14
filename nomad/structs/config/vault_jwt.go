@@ -11,6 +11,10 @@ import (
 // in Vault (ADR-0038).
 const DefaultVaultJWTAuthPath = "jwt-ronin"
 
+// DefaultVaultAudience is the default audience of the identity
+// vault_default (ADR-0039).
+const DefaultVaultAudience = "openbao"
+
 // VaultIdentityConfig is the identity that the servers give to each task
 // with a vault block (ADR-0038).
 type VaultIdentityConfig struct {
@@ -39,6 +43,16 @@ func (c *VaultIdentityConfig) Equal(o *VaultIdentityConfig) bool {
 	return slices.Equal(c.Audience, o.Audience) && c.TTL == o.TTL
 }
 
+// IdentityConfig returns the identity that the servers give to each task
+// with a vault block: DefaultIdentity, or the audience "openbao" with the
+// default TTL (ADR-0039).
+func (c *VaultConfig) IdentityConfig() *VaultIdentityConfig {
+	if c.DefaultIdentity != nil {
+		return c.DefaultIdentity
+	}
+	return &VaultIdentityConfig{Audience: []string{DefaultVaultAudience}}
+}
+
 // JWTAuthBackendPath returns the mount path of the jwt auth method.
 func (c *VaultConfig) JWTAuthBackendPath() string {
 	if c.JWTAuthPath == "" {
@@ -47,20 +61,7 @@ func (c *VaultConfig) JWTAuthBackendPath() string {
 	return c.JWTAuthPath
 }
 
-// UsesWorkloadIdentity tells if the tasks log in to Vault with the JWT of a
-// workload identity.
-func (c *VaultConfig) UsesWorkloadIdentity() bool {
-	return c != nil && c.IsEnabled() && c.DefaultIdentity != nil
-}
-
 // vaultJWTEqual tells if the JWT settings of two configurations are equal.
 func vaultJWTEqual(c, b *VaultConfig) bool {
 	return c.DefaultIdentity.Equal(b.DefaultIdentity) && c.JWTAuthPath == b.JWTAuthPath
-}
-
-// UsesTokenFlow tells if a server starts the Vault client of the token flow
-// of Nomad 1.6.1. With the JWT login, a server needs it only when it has a
-// Vault token.
-func (c *VaultConfig) UsesTokenFlow() bool {
-	return c != nil && c.IsEnabled() && (c.Token != "" || !c.UsesWorkloadIdentity())
 }

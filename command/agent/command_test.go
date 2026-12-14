@@ -128,7 +128,6 @@ DataDir:  "/srv/ronin"
 NodeName: string @tag(node)
 Server: {Enabled: true, EncryptKey: "c2VjcmV0LWtleS0xNmJ5dA=="}
 Consul: Token: "consul-secret"
-Vault: Token: "vault-secret"
 ACL: ReplicationToken: "acl-secret"
 `
 	code, out, errOut := runAgent(t, text, "-validate", "-t", "node=n7")
@@ -138,7 +137,7 @@ ACL: ReplicationToken: "acl-secret"
 	must.Eq(t, "/srv/ronin", got["DataDir"])
 	must.Eq(t, "n7", got["NodeName"])
 	must.Eq(t, "global", got["Region"])
-	for _, secret := range []string{"c2VjcmV0", "consul-secret", "vault-secret", "acl-secret"} {
+	for _, secret := range []string{"c2VjcmV0", "consul-secret", "acl-secret"} {
 		must.StrNotContains(t, out, secret)
 	}
 	must.StrContains(t, out, "<redacted>")
@@ -245,9 +244,8 @@ func TestCommand_NoVaultEnvironment(t *testing.T) {
 	code, out, errOut := runAgent(t, `DataDir: "/srv/ronin", Server: Enabled: true`, "-validate")
 	must.Zero(t, code, must.Sprint(errOut))
 	var got struct {
-		Vault struct{ Token, Namespace string }
+		Vault struct{ Namespace string }
 	}
 	must.NoError(t, json.Unmarshal([]byte(out), &got))
-	must.Eq(t, "", got.Vault.Token)
 	must.Eq(t, "", got.Vault.Namespace)
 }

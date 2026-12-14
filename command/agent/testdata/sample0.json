@@ -46,7 +46,7 @@
   },
   "Vault": {
     "Enabled": true,
-    "Role": "nomad-cluster",
+    "JWTAuthPath": "jwt-cluster",
     "Addr": "http://host.example.com:8200"
   },
   "TLSConfig": {

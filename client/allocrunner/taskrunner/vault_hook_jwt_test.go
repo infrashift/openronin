@@ -56,15 +56,16 @@ func TestVaultHook_DeriveOnceJWT(t *testing.T) {
 	must.False(t, structs.IsRecoverable(err))
 }
 
-// TestVaultHook_DeriveOnceTokenFlow checks that a task without the identity
-// vault_default gets its token from the servers.
-func TestVaultHook_DeriveOnceTokenFlow(t *testing.T) {
+// TestVaultHook_DeriveOnceNoIdentity checks that a task without the
+// identity vault_default gets no token, and that the error fails the task
+// (ADR-0039).
+func TestVaultHook_DeriveOnceNoIdentity(t *testing.T) {
 	ci.Parallel(t)
 
 	alloc := mock.Alloc()
 	client := vaultclient.NewMockVaultClient()
 	hook := newVaultHook(&vaultHookConfig{
-		vaultBlock: &structs.Vault{Policies: []string{"p"}},
+		vaultBlock: &structs.Vault{Role: "web"},
 		client:     client,
 		logger:     testlog.Logger(t),
 		alloc:      alloc,
@@ -73,8 +74,9 @@ func TestVaultHook_DeriveOnceTokenFlow(t *testing.T) {
 	t.Cleanup(hook.Shutdown)
 
 	token, err := hook.deriveOnce()
-	must.NoError(t, err)
-	must.NotEq(t, "", token)
+	must.ErrorContains(t, err, "no identity vault_default")
+	must.False(t, structs.IsRecoverable(err))
+	must.Eq(t, "", token)
 	must.SliceEmpty(t, client.Logins())
 }
 

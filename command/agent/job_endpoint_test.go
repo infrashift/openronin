@@ -2436,7 +2436,6 @@ func TestJobs_ApiJobToStructsJob(t *testing.T) {
 			},
 		},
 		ConsulToken:       pointer.Of("abc123"),
-		VaultToken:        pointer.Of("def456"),
 		VaultNamespace:    pointer.Of("ghi789"),
 		Status:            pointer.Of("status"),
 		StatusDescription: pointer.Of("status_desc"),
@@ -2824,7 +2823,6 @@ func TestJobs_ApiJobToStructsJob(t *testing.T) {
 		},
 
 		ConsulToken: "abc123",
-		VaultToken:  "def456",
 	}
 
 	structsJob := ApiJobToStructJob(apiJob)

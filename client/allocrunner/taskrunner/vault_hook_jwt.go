@@ -14,8 +14,8 @@ type identitySource interface {
 }
 
 // vaultIdentitySource returns the signer of the task when the task has the
-// identity vault_default, or nil. The servers add this identity when they
-// use the JWT login for Vault.
+// identity vault_default, or nil. The servers add this identity to each task
+// with a vault block when Vault is on.
 func (tr *TaskRunner) vaultIdentitySource() identitySource {
 	if tr.task.IdentityByName(structs.WorkloadIdentityVaultName) == nil {
 		return nil
@@ -27,16 +27,13 @@ func (tr *TaskRunner) vaultIdentitySource() identitySource {
 	return signer
 }
 
-// deriveOnce gets a Vault token one time. With the identity vault_default,
-// the hook gets a new JWT and logs in to Vault with it. Else the servers
-// make the token (the token flow of Nomad 1.6.1).
+// deriveOnce gets a Vault token one time: the hook gets a new JWT of the
+// identity vault_default and logs in to Vault with it (ADR-0039). A task
+// without this identity cannot get a Vault token.
 func (h *vaultHook) deriveOnce() (string, error) {
 	if h.identities == nil {
-		tokens, err := h.client.DeriveToken(h.alloc, []string{h.taskName})
-		if err != nil {
-			return "", err
-		}
-		return tokens[h.taskName], nil
+		err := errors.New("the task has no identity vault_default: the servers add it when Vault is on")
+		return "", structs.NewRecoverableError(err, false)
 	}
 	signed, err := h.identities.Sign([]string{structs.WorkloadIdentityVaultName})
 	if err != nil {
