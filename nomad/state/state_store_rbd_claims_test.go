@@ -139,3 +139,33 @@ func TestStateStore_UpsertAllocs_RBDClaims(t *testing.T) {
 	must.Eq(t, alloc.ID, first.AllocID)
 	must.Nil(t, all.Next())
 }
+
+func TestStateStore_MarkRBDClaimsLost(t *testing.T) {
+	ci.Parallel(t)
+	s := testStateStore(t)
+
+	a := &structs.RBDClaim{VolumeID: "rbd/a", AllocID: "alloc-1", NodeID: "node-1"}
+	b := &structs.RBDClaim{VolumeID: "rbd/a", AllocID: "alloc-2", NodeID: "node-1", ReadOnly: true}
+	must.NoError(t, s.UpsertRBDClaims(structs.MsgTypeTestSetup, 10, []*structs.RBDClaim{a, b}))
+
+	missing := structs.RBDClaimKey{VolumeID: "rbd/z", AllocID: "alloc-9"}
+	must.NoError(t, s.MarkRBDClaimsLost(structs.MsgTypeTestSetup, 11, []structs.RBDClaimKey{a.Key(), missing}))
+
+	out, err := s.RBDClaim(nil, a.Key())
+	must.NoError(t, err)
+	must.True(t, out.Lost)
+	must.Eq(t, uint64(10), out.CreateIndex)
+	must.Eq(t, uint64(11), out.ModifyIndex)
+	out, err = s.RBDClaim(nil, b.Key())
+	must.NoError(t, err)
+	must.False(t, out.Lost)
+	index, err := s.Index(TableRBDClaims)
+	must.NoError(t, err)
+	must.Eq(t, uint64(11), index)
+
+	// A claim that is already lost keeps its ModifyIndex.
+	must.NoError(t, s.MarkRBDClaimsLost(structs.MsgTypeTestSetup, 12, []structs.RBDClaimKey{a.Key()}))
+	out, err = s.RBDClaim(nil, a.Key())
+	must.NoError(t, err)
+	must.Eq(t, uint64(11), out.ModifyIndex)
+}

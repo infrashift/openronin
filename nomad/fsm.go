@@ -231,6 +231,8 @@ func (n *nomadFSM) Apply(log *raft.Log) interface{} {
 		return n.applyAdmissionPolicyUpsert(msgType, buf[1:], log.Index)
 	case structs.AdmissionPolicyDeleteRequestType:
 		return n.applyAdmissionPolicyDelete(msgType, buf[1:], log.Index)
+	case structs.RBDClaimFenceRequestType:
+		return n.applyRBDClaimFence(msgType, buf[1:], log.Index)
 	case structs.JobRegisterRequestType:
 		return n.applyUpsertJob(msgType, buf[1:], log.Index)
 	case structs.JobDeregisterRequestType:

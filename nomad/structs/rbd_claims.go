@@ -246,3 +246,85 @@ func planStoppedAllocIDs(plan *Plan) map[string]bool {
 	}
 	return ids
 }
+
+// RBDClaimFenceRequest marks orphaned claims lost (ADR-0045). The next
+// allocation on the image then breaks the lock of the old Ceph client.
+type RBDClaimFenceRequest struct {
+	Claims []RBDClaimKey
+	WriteRequest
+}
+
+// RBDClaimListRequest asks for the RBD claims. QueryOptions.Prefix is a
+// prefix of the volume ID.
+type RBDClaimListRequest struct {
+	QueryOptions
+}
+
+// RBDClaimStub is a claim with the status of its allocation and its node.
+type RBDClaimStub struct {
+	VolumeID  string
+	AllocID   string
+	NodeID    string
+	Namespace string
+	JobID     string
+	ReadOnly  bool
+	Lost      bool
+
+	// AllocStatus is the client status of the allocation, or "" when the
+	// allocation does not exist.
+	AllocStatus string
+
+	// NodeStatus is the status of the node, or "" when the node does not
+	// exist.
+	NodeStatus string
+
+	// Orphaned is true when an operator can fence the claim (ADR-0045).
+	Orphaned bool
+
+	CreateIndex uint64
+	ModifyIndex uint64
+}
+
+// RBDClaimListResponse holds the RBD claims.
+type RBDClaimListResponse struct {
+	Claims []*RBDClaimStub
+	QueryMeta
+}
+
+// RBDClaimOrphaned tells if no client can release the claim of alloc on
+// node (ADR-0045). This is true when the allocation does not exist, or
+// when it is terminal and its node does not exist or is down. alloc and
+// node are nil when they do not exist.
+func RBDClaimOrphaned(alloc *Allocation, node *Node) bool {
+	if alloc == nil {
+		return true
+	}
+	if !alloc.TerminalStatus() {
+		return false
+	}
+	return node == nil || node.Status == NodeStatusDown
+}
+
+// NewRBDClaimStub returns the stub of the claim c of alloc on node. alloc
+// and node are nil when they do not exist.
+func NewRBDClaimStub(c *RBDClaim, alloc *Allocation, node *Node) *RBDClaimStub {
+	stub := &RBDClaimStub{
+		VolumeID:    c.VolumeID,
+		AllocID:     c.AllocID,
+		NodeID:      c.NodeID,
+		Namespace:   c.Namespace,
+		JobID:       c.JobID,
+		ReadOnly:    c.ReadOnly,
+		Lost:        c.Lost,
+		Orphaned:    RBDClaimOrphaned(alloc, node),
+		CreateIndex: c.CreateIndex,
+		ModifyIndex: c.ModifyIndex,
+	}
+	if alloc != nil {
+		stub.AllocStatus = alloc.ClientStatus
+	}
+	if node != nil {
+		stub.NodeStatus = node.Status
+	}
+	return stub
+}

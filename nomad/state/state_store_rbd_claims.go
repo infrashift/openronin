@@ -169,6 +169,32 @@ func (s *StateStore) DeleteRBDClaims(msgType structs.MessageType, index uint64, 
 	return txn.Commit()
 }
 
+// MarkRBDClaimsLost marks claims as lost (ADR-0045). A claim that does not
+// exist is not an error.
+func (s *StateStore) MarkRBDClaimsLost(msgType structs.MessageType, index uint64, keys []structs.RBDClaimKey) error {
+	txn := s.db.WriteTxnMsgT(msgType, index)
+	defer txn.Abort()
+
+	lost := make([]*structs.RBDClaim, 0, len(keys))
+	for _, k := range keys {
+		existing, err := txn.First(TableRBDClaims, indexID, k.VolumeID, k.AllocID)
+		if err != nil {
+			return fmt.Errorf("rbd claim lookup failed: %w", err)
+		}
+		claim, ok := existing.(*structs.RBDClaim)
+		if !ok || claim.Lost {
+			continue
+		}
+		nc := claim.Copy()
+		nc.Lost = true
+		lost = append(lost, nc)
+	}
+	if err := upsertRBDClaimsTxn(txn, index, lost); err != nil {
+		return err
+	}
+	return txn.Commit()
+}
+
 // markRBDClaimsLostTxn marks the claims of one allocation as lost.
 func markRBDClaimsLostTxn(txn *txn, index uint64, allocID string) error {
 	claims, err := rbdClaimsTxn(txn, nil, indexAllocID, allocID)

@@ -40,6 +40,10 @@ change it.
 
 ### Added
 
+- `ronin operator rbd claims` lists the Ceph RBD claims and shows the
+  orphaned claims. `ronin operator rbd fence` marks an orphaned claim lost,
+  so the next allocation on the image can start (ADR-0045). The HTTP routes
+  are `/v1/operator/rbd/claims` and `/v1/operator/rbd/fence`.
 - CUE admission policies (ADR-0044). When a user registers or plans a job,
   the servers unify the CUE text of each policy of the job namespace with
   `{"Job": <job>}`. A `mandatory` policy refuses a job with a conflict or a

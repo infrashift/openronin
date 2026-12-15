@@ -90,7 +90,7 @@ Phase 5c, step 4c (scheduler and plan check):
 - The generic and the system stack have the scheduler checker `RBDVolumeChecker` in their node checks. So the wrapper does not cache it by node class. It needs the node attribute `ceph.rbd.version`.
 - The plan applier checks the claims again in `evaluateNodePlan`, because two schedulers can plan with old snapshots.
 - An in-place update does not conflict with its own claim: `inplaceUpdate` puts the allocation in the stops of the plan during the check.
-- Open item: a row of an allocation that the server deleted in a garbage collection does not stop a new allocation. But the new client waits for the release of the row. An operator command to delete such a row does not exist yet.
+- Open item: a row of an allocation that the server deleted in a garbage collection does not stop a new allocation. But the new client waits for the release of the row. An operator command to delete such a row does not exist yet. Closed by [ADR-0045](adr-0045-fence-of-orphaned-rbd-claims--01a2782d0479.md): the operator fences the row.
 
 Phase 5c, step 5 (client hook, file system mode):
 
@@ -125,4 +125,11 @@ Phase 5c close-out:
 
 - The phase closed without step 7. This host has no Ceph tools, no Ceph cluster and no root. The tests use fake `rbd` commands.
 - Step 7 stays open. It needs a Ceph cluster and a root shell. It must check the exit code of `rbd device map --exclusive` with a live lock. It must also measure the time until the new client gets the lock after the fence. Then it must check the JSON format of `rbd lock ls` for each Ceph release.
-- Open item: an operator command that deletes the row of an allocation that the garbage collection removed. Without this command, a new allocation on that image waits until an operator removes the row.
+- Open item: an operator command that deletes the row of an allocation that the garbage collection removed. Without this command, a new allocation on that image waits until an operator removes the row. Closed by [ADR-0045](adr-0045-fence-of-orphaned-rbd-claims--01a2782d0479.md): `ronin operator rbd fence` marks the row lost.
+
+Phase 5c leftovers (2026-12-14):
+
+- [ADR-0045](adr-0045-fence-of-orphaned-rbd-claims--01a2782d0479.md) closes the open item of the orphaned claims. `ronin operator rbd fence` marks an orphaned claim lost, so the next client fences the old Ceph client.
+- Step 7 has a test now, but the test did not run. `TestCephE2E` in `client/rbd/ceph_e2e_test.go` has the build tag `ceph_e2e`, so the normal test run does not build it. It needs root, the `rbd` kernel module, the `rbd` tool and a Ceph cluster. This host has none of them.
+- The test makes its own image. An old client maps it with `--exclusive -o noshare`, so it has its own Ceph client instance. Then the test logs the three results of step 7. It also checks that the old client cannot write after the fence.
+- To run it: `go test -c -tags ceph_e2e -o rbd-e2e.test ./client/rbd`, then `sudo RONIN_CEPH_E2E_POOL=rbd ./rbd-e2e.test -test.run TestCephE2E -test.v`.

@@ -35,6 +35,25 @@ func (n *nomadFSM) applyRBDClaimDelete(msgType structs.MessageType, buf []byte, 
 	return nil
 }
 
+// rbdClaimFenceMetric is the last part of the name of the FSM metric of a
+// claim fence.
+const rbdClaimFenceMetric = "apply_rbd_claim_fence"
+
+// applyRBDClaimFence marks the orphaned RBD claims of an operator request
+// lost (ADR-0045).
+func (n *nomadFSM) applyRBDClaimFence(msgType structs.MessageType, buf []byte, index uint64) interface{} {
+	defer metrics.MeasureSince(append(fsmMetricPrefix(), rbdClaimFenceMetric), time.Now())
+	var req structs.RBDClaimFenceRequest
+	if err := structs.Decode(buf, &req); err != nil {
+		return fmt.Errorf("failed to decode request: %w", err)
+	}
+	if err := n.state.MarkRBDClaimsLost(msgType, index, req.Claims); err != nil {
+		n.logger.Error("MarkRBDClaimsLost failed", "error", err)
+		return err
+	}
+	return nil
+}
+
 // persistRBDClaims writes each RBD claim to the snapshot.
 func (s *nomadSnapshot) persistRBDClaims(sink raft.SnapshotSink, encoder *codec.Encoder) error {
 	claims, err := s.snap.RBDClaims(memdb.NewWatchSet())

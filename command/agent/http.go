@@ -469,6 +469,8 @@ func (s *HTTPServer) registerHandlers(enableDebug bool) {
 	s.mux.HandleFunc("/v1/system/reconcile/summaries", s.wrap(s.ReconcileJobSummaries))
 
 	s.mux.HandleFunc("/v1/operator/scheduler/configuration", s.wrap(s.OperatorSchedulerConfiguration))
+	s.mux.HandleFunc("/v1/operator/rbd/claims", s.wrap(s.OperatorRBDClaimsRequest))
+	s.mux.HandleFunc("/v1/operator/rbd/fence", s.wrap(s.OperatorRBDFenceRequest))
 
 	s.mux.HandleFunc("/v1/event/stream", s.wrap(s.EventStream))
 
