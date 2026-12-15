@@ -141,6 +141,15 @@ func JSON(name string, texts []Text, tags []string) ([]byte, error) {
 	return data, nil
 }
 
+// Concrete returns an error if v has a conflict or a regular field without a
+// concrete value. The error gives the position of each part.
+func Concrete(v cue.Value) error {
+	if err := v.Validate(cue.Concrete(true)); err != nil {
+		return errors.New(details(err))
+	}
+	return nil
+}
+
 // details returns the text of a CUE error with the position of each part.
 func details(err error) string {
 	return strings.TrimSpace(cueerrors.Details(err, nil))

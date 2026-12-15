@@ -7,17 +7,21 @@ import (
 	"github.com/infrashift/openronin/nomad/structs"
 )
 
-// quotaSpecExists on returns whether the quota exists
+// quotaSpecExists returns whether the quota exists (ADR-0043).
 func (s *StateStore) quotaSpecExists(txn *txn, name string) (bool, error) {
-	return false, nil
+	existing, err := txn.First(TableQuotaSpecs, indexID, name)
+	return existing != nil, err
 }
 
-func (s *StateStore) quotaReconcile(index uint64, txn *txn, newQuota, oldQuota string) error {
+// quotaReconcile does nothing. The servers compute the usage of a quota from
+// the allocations when they need it. So the state store keeps no usage to
+// change when a namespace changes its quota (ADR-0043).
+func (s *StateStore) quotaReconcile(_ uint64, _ *txn, _, _ string) error {
 	return nil
 }
 
-// updateEntWithAlloc is used to update Nomad Enterprise objects when an allocation is
-// added/modified/deleted
-func (s *StateStore) updateEntWithAlloc(index uint64, new, existing *structs.Allocation, txn *txn) error {
+// updateEntWithAlloc does nothing. The state store keeps no quota usage
+// (ADR-0043).
+func (s *StateStore) updateEntWithAlloc(_ uint64, _, _ *structs.Allocation, _ *txn) error {
 	return nil
 }

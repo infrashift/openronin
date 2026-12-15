@@ -160,6 +160,10 @@ func formatNamespaceBasics(ns *api.Namespace) string {
 		fmt.Sprintf("EnabledDrivers|%s", enabled_drivers),
 		fmt.Sprintf("DisabledDrivers|%s", disabled_drivers),
 	}
+	// The quota of the namespace (ADR-0043).
+	if ns.Quota != "" {
+		basic = append(basic, "Quota|"+ns.Quota)
+	}
 
 	return formatKV(basic)
 }

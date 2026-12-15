@@ -88,6 +88,8 @@ func init() {
 		aclAuthMethodsTableSchema,
 		bindingRulesTableSchema,
 		rbdClaimTableSchema,
+		quotaSpecTableSchema,
+		admissionPolicyTableSchema,
 	}...)
 }
 

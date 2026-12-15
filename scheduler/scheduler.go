@@ -89,6 +89,10 @@ type State interface {
 	// AllocByID returns the allocation
 	AllocByID(ws memdb.WatchSet, allocID string) (*structs.Allocation, error)
 
+	// QuotaStateOfNamespace returns the quota of the namespace and its
+	// usage, or nil if the namespace has no quota (ADR-0043).
+	QuotaStateOfNamespace(ws memdb.WatchSet, namespace string) (*structs.QuotaState, error)
+
 	// RBDClaimsByVolume returns the claims on one RBD volume (ADR-0023).
 	RBDClaimsByVolume(ws memdb.WatchSet, volumeID string) ([]*structs.RBDClaim, error)
 

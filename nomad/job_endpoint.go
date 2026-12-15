@@ -85,6 +85,7 @@ func NewJobEndpoints(s *Server, ctx *RPCContext) *Job {
 			jobNodePoolValidatingHook{srv: s},
 			&jobValidate{srv: s},
 			&memoryOversubscriptionValidate{srv: s},
+			jobAdmissionPolicyHook{srv: s},
 		},
 	}
 }

@@ -8,8 +8,8 @@ import (
 	"github.com/infrashift/openronin/nomad/structs"
 )
 
-// refreshIndex returns the index the scheduler should refresh to as the maximum
-// of both the allocation and node tables.
+// refreshIndex returns the index to which the scheduler refreshes its state:
+// the maximum of the indexes of the allocation and node tables.
 func refreshIndex(snap *state.StateSnapshot) (uint64, error) {
 	allocIndex, err := snap.Index("allocs")
 	if err != nil {
@@ -22,7 +22,18 @@ func refreshIndex(snap *state.StateSnapshot) (uint64, error) {
 	return maxUint64(nodeIndex, allocIndex), nil
 }
 
-// evaluatePlanQuota returns whether the plan would be over quota
-func evaluatePlanQuota(_ *state.StateSnapshot, _ *structs.Plan) (bool, error) {
-	return false, nil
+// evaluatePlanQuota returns true if the plan makes the usage of the quota of
+// the job namespace go above the limit. The
+// scheduler did the same check on an older state, so another plan can have
+// used the quota since then (ADR-0043).
+func evaluatePlanQuota(snap *state.StateSnapshot, plan *structs.Plan) (bool, error) {
+	if plan == nil || plan.Job == nil {
+		return false, nil
+	}
+	quota, err := snap.QuotaStateOfNamespace(nil, plan.Job.Namespace)
+	if err != nil || quota == nil || quota.Spec.Limit == nil {
+		return false, err
+	}
+	after := quota.UsageWithPlan(plan)
+	return len(quota.Spec.Limit.Exceeded(quota.Used, after)) > 0, nil
 }

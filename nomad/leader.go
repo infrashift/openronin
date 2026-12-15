@@ -384,6 +384,8 @@ func (s *Server) establishLeadership(stopCh chan struct{}) error {
 			go s.replicateACLRoles(stopCh)
 			go s.replicateACLAuthMethods(stopCh)
 			go s.replicateACLBindingRules(stopCh)
+			go s.replicateQuotaSpecs(stopCh)
+			go s.replicateAdmissionPolicies(stopCh)
 			go s.replicateNamespaces(stopCh)
 			go s.replicateNodePools(stopCh)
 		}
