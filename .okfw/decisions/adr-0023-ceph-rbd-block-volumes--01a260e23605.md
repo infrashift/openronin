@@ -133,3 +133,16 @@ Phase 5c leftovers (2026-12-14):
 - Step 7 has a test now, but the test did not run. `TestCephE2E` in `client/rbd/ceph_e2e_test.go` has the build tag `ceph_e2e`, so the normal test run does not build it. It needs root, the `rbd` kernel module, the `rbd` tool and a Ceph cluster. This host has none of them.
 - The test makes its own image. An old client maps it with `--exclusive -o noshare`, so it has its own Ceph client instance. Then the test logs the three results of step 7. It also checks that the old client cannot write after the fence.
 - To run it: `go test -c -tags ceph_e2e -o rbd-e2e.test ./client/rbd`, then `sudo RONIN_CEPH_E2E_POOL=rbd ./rbd-e2e.test -test.run TestCephE2E -test.v`.
+
+Phase 5c, step 7 (2026-12-15, real Ceph cluster):
+
+- The test ran on this host against a one-node Ceph 19.2.7 cluster. The cluster runs in a rootless podman container: one mon, one mgr and one OSD with a memory store. The Linux kernel is 6.17. The test ran as root in a privileged container with the host `/dev` and `/sys`. The operator ran the `sudo` command.
+- `scripts/ceph-e2e-cluster.sh start` makes the cluster, builds the test binary and saves the Ceph image. `sudo scripts/ceph-e2e-run.sh` runs `TestCephE2E`. The scripts pin the Ceph image by its digest.
+- Item 1: `rbd device map --exclusive` fails at once when a live client holds the lock. The exit code is 30 (`EROFS`, "Read-only file system"), after 68 ms. It does not wait. The client treats it as an error of the map, so the hook stays in its wait loop.
+- Item 2: `rbd lock ls --format json` of Ceph 19.2.7 gives a list: `[{"id":"auto 18446462598732840961","locker":"client.4466","address":"127.0.0.1:0/1027522970"}]`. The lock of the kernel client has the ID `auto <cookie>`. `parseLocks` reads it. Older Ceph releases did not run.
+- Item 3: after `rbd lock rm`, the new client got the lock on the first map, 313 ms after the fence. A second run with the scripts of the repository gave 657 ms. Ceph added the old client to the blocklist. A write of the old client then failed with an I/O error. The kernel log named the object map lock of client4466.
+- The user `client.ronin` with `mon 'profile rbd'` and `osd 'profile rbd pool=rbd'` can break the lock and blocklist the old client. So the capabilities of the agent document are enough.
+- Finding 1: Ceph 19.2.7 makes keys of the type `aes256k`. The kernel client of Linux 6.17 cannot use them: `rbd: failed to add secret`, error 524 (`ENOTSUPP`). The key of the agent user must have the type `aes`. The mon map settings `auth_allowed_ciphers`, `auth_preferred_cipher` and `auth_service_cipher` control the type of a new key. Ceph refuses an `aes` key ("insecure key type") until the mon map has the new settings. The agent document tells the operator.
+- Finding 2: `rbd device map` can write a warning before the device, for example "image already mapped as /dev/rbd0". The client required one line of output, so it refused a map that succeeded. The image then stayed mapped with the lock, and no claim release unmapped it. `mapImage` now reads the device from the last line. `TestManager_MapWarning` checks this.
+- In the test, both clients are on one host. The old client maps with `-o noshare`, so it has its own Ceph client instance. A test with two hosts did not run.
+- This closes step 7.

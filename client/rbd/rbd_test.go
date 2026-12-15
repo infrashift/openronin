@@ -25,6 +25,9 @@ type fakeHost struct {
 	calls   []string
 	mapCode int
 	locks   string
+
+	// mapWarning is output of "rbd device map" before the device.
+	mapWarning string
 }
 
 func newFakeHost() *fakeHost {
@@ -50,7 +53,7 @@ func (f *fakeHost) Run(_ context.Context, path string, args ...string) (Result, 
 		}
 		dev := fmt.Sprintf("/dev/rbd%d", len(f.mapped))
 		f.mapped[args[len(args)-1]] = dev
-		return Result{Out: dev + "\n"}, nil
+		return Result{Out: f.mapWarning + dev + "\n"}, nil
 	case strings.HasPrefix(call, "rbd device unmap"):
 		for id, dev := range f.mapped {
 			if dev == args[2] {
@@ -183,6 +186,34 @@ func TestManager_PrepareErrors(t *testing.T) {
 	m = testManager(t, host)
 	_, err = m.Prepare(context.Background(), v)
 	must.ErrorContains(t, err, "exit code 16: rbd: map failed")
+}
+
+// TestManager_MapWarning checks that a warning of rbd before the device does
+// not stop the map. Ceph 19.2.7 gives this warning when the image has a
+// mapping of another Ceph client on the host (step 7 of ADR-0023).
+func TestManager_MapWarning(t *testing.T) {
+	ci.Parallel(t)
+
+	host := newFakeHost()
+	host.mapWarning = "rbd: warning: image already mapped as /dev/rbd7\n"
+	m := testManager(t, host)
+	v := &Volume{Name: "vm", ID: "rbd/vm", Target: filepath.Join(t.TempDir(), "vm"), Block: true}
+	dev, err := m.Prepare(context.Background(), v)
+	must.NoError(t, err)
+	must.Eq(t, "/dev/rbd0", dev)
+
+	cases := map[string]string{
+		"/dev/rbd3\n":                        "/dev/rbd3",
+		"rbd: warning: x\n/dev/rbd4\n\n":     "/dev/rbd4",
+		"rbd: warning: x\n/dev/rbd5 extra\n": "/dev/rbd5 extra",
+		"":                                   "",
+	}
+	for out, want := range cases {
+		must.Eq(t, want, mappedDeviceLine(out))
+	}
+	host.mapWarning = "/dev/rbd9 is not the device\n/dev/rbd1 and more"
+	_, err = m.mapImage(context.Background(), &Volume{Name: "x", ID: "rbd/x"})
+	must.ErrorContains(t, err, "unknown output")
 }
 
 // TestManager_Block checks block mode: the manager maps the image and puts a

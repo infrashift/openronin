@@ -387,10 +387,20 @@ func (m *Manager) mapImage(ctx context.Context, v *Volume) (string, error) {
 	if res.Code != 0 {
 		return "", fmt.Errorf("rbd device map %s: exit code %d: %s", v.ID, res.Code, out)
 	}
-	if !strings.HasPrefix(out, devicePrefix) || strings.ContainsAny(out, " \n") {
+	dev := mappedDeviceLine(out)
+	if !strings.HasPrefix(dev, devicePrefix) || strings.ContainsAny(dev, " \t") {
 		return "", fmt.Errorf("rbd device map %s: unknown output %q", v.ID, out)
 	}
-	return out, nil
+	return dev, nil
+}
+
+// mappedDeviceLine returns the last line of the output of "rbd device map".
+// The output has the standard output and the standard error of rbd. The
+// device is on the last line. Lines before it can have warnings, for
+// example "rbd: warning: image already mapped as /dev/rbd0".
+func mappedDeviceLine(out string) string {
+	lines := strings.Split(strings.TrimSpace(out), "\n")
+	return strings.TrimSpace(lines[len(lines)-1])
 }
 
 // ensureFS makes a file system on dev when v asks for one and dev has none.

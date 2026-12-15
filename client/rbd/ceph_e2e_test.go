@@ -46,6 +46,7 @@ const (
 	e2eMapRetryWait = time.Second
 	e2eImageSizeMB  = "64"
 	e2eBlockSize    = 4096
+	e2eWriteTimeout = time.Minute
 )
 
 // e2eEnv returns the value of the environment variable name, or def.
@@ -160,14 +161,25 @@ func TestCephE2E(t *testing.T) {
 }
 
 // e2eWrite writes one block to dev and flushes it to the cluster. The flush
-// makes sure that the error of the cluster comes back.
+// makes sure that the error of the cluster comes back. A write that does not
+// end in e2eWriteTimeout is also an error.
 func e2eWrite(dev string) error {
-	f, err := os.OpenFile(dev, os.O_WRONLY, 0) //nolint:gosec // G304: dev is the device of "rbd device map" of this test.
-	if err != nil {
+	done := make(chan error, 1)
+	go func() {
+		f, err := os.OpenFile(dev, os.O_WRONLY, 0) //nolint:gosec // G304: dev is the device of "rbd device map" of this test.
+		if err != nil {
+			done <- err
+			return
+		}
+		_, werr := f.Write(make([]byte, e2eBlockSize))
+		done <- errors.Join(werr, f.Sync(), f.Close())
+	}()
+	select {
+	case err := <-done:
 		return err
+	case <-time.After(e2eWriteTimeout):
+		return fmt.Errorf("the write did not end in %s", e2eWriteTimeout)
 	}
-	_, werr := f.Write(make([]byte, e2eBlockSize))
-	return errors.Join(werr, f.Sync(), f.Close())
 }
 
 // e2eFenceAndMap breaks the locks of v one time, and then maps the image

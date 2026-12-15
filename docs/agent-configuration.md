@@ -114,6 +114,12 @@ Client: Ceph: {
 - The `rbd` tool reads the keyring file. The key does not go on a command
   line. Other users must not be able to read the file: use mode `0600` or
   `0640`.
+- The key of the user must have the type `aes`. The `rbd` kernel module
+  of Linux 6.17 cannot use the type `aes256k`, which Ceph 19.2.7 makes by
+  default. With such a key, the map fails with `rbd: failed to add secret`
+  and `(524) Unknown error 524`. On the cluster, add `aes` to the mon map
+  setting `auth_allowed_ciphers`, set `auth_preferred_cipher` to `aes`, and
+  then make the key. `scripts/ceph-e2e-bootstrap.sh` shows the commands.
 - `ConfigFile` names the monitors, for example with `mon_host`.
 - Load the `rbd` kernel module at boot, for example with
   `/etc/modules-load.d/rbd.conf`.
