@@ -77,3 +77,15 @@ Quota: {
 - A job that goes above its quota waits with a blocked evaluation. `ronin job status` shows the dimensions.
 - The scheduler and the plan applier read all the allocations of the namespaces of the quota. The cost is linear in the number of these allocations.
 - A namespace spec with a `Quota` field must come after the quota spec.
+
+## Results
+
+- Commit `082bad2` does the quotas. Nomad 1.6.1 had the hooks, and Phase 9 gives each one its function.
+- The state store computes the usage from the allocations of the namespaces of the quota. It keeps no usage table.
+- `TestQuotaIterator_ServiceJob` places three tasks of 500 MHz under a limit of 1500 MHz and gets a blocked evaluation that names the quota. `TestQuota_BlockedJobRunsAfterLimitChange` shows that a new limit makes the blocked evaluation ready.
+- Without the quota iterator, these two tests fail.
+
+## Phase 9 close-out
+
+- Phase 9 closes with commit `da511cb` and merges into `openronin`.
+- Each lint gate, `zmake verify` and the `nomad` and `command` test groups passed.

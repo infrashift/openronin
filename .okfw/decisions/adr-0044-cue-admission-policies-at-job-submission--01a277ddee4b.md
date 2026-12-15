@@ -66,3 +66,14 @@ AdmissionPolicy: {
 - The check does not run for `Job.Scale`, `Job.Dispatch` or a periodic launch. These change a job that a policy already checked, or start a copy of it.
 - A policy that refers to a field name that the job JSON does not have always fails. The operator tests a policy with `ronin job plan` before it is `mandatory`.
 - CUE evaluation has no time limit. The size limits keep the cost low, and only management tokens can write a policy.
+
+## Results
+
+- Commit `da511cb` does the admission policies.
+- The check uses `cueconfig.Unify` on the policy text and the job JSON, then the new `cueconfig.Concrete`. The CUE errors give the position in the policy and in `job.json`.
+- `TestAdmissionPolicyEndpoint_Register` shows that a mandatory policy refuses `Job.Register` and `Job.Plan`, an advisory policy gives a warning, and a policy of another namespace does nothing.
+
+## Phase 9 close-out
+
+- Phase 9 closes with commit `da511cb` and merges into `openronin`.
+- Each lint gate, `zmake verify` and the `nomad` and `command` test groups passed.
