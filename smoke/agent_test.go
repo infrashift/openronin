@@ -85,9 +85,31 @@ func waitFor(t *testing.T, what string, check func() error) {
 	t.Fatalf("timeout: %s: %v", what, err)
 }
 
-// startAgent starts a dev agent with ACLs and raw_exec, bootstraps the ACLs
-// and waits for a ready node with a healthy raw_exec driver.
+// agentOptions are the settings of a dev agent that differ between tests.
+type agentOptions struct {
+	// devFlag is "-dev" or "-dev-connect".
+	devFlag string
+
+	// config is CUE text at the end of the agent configuration.
+	config string
+
+	// driver is the driver that must be healthy before the test continues.
+	driver string
+}
+
+// startAgent starts a dev agent with ACLs and raw_exec.
 func startAgent(t *testing.T) *agent {
+	t.Helper()
+	return startAgentWith(t, agentOptions{
+		devFlag: "-dev",
+		config:  `Plugins: [{Name: "raw_exec", Config: enabled: true}]`,
+		driver:  "raw_exec",
+	})
+}
+
+// startAgentWith starts a dev agent with ACLs, bootstraps the ACLs and waits
+// for a ready node with a healthy driver.
+func startAgentWith(t *testing.T, opts agentOptions) *agent {
 	t.Helper()
 	dir := t.TempDir()
 	http, rpc, serf := freePort(t), freePort(t), freePort(t)
@@ -102,13 +124,12 @@ Ports: {
 	Serf: int @tag(serf,type=int)
 }
 ACL: Enabled: true
-Plugins: [{Name: "raw_exec", Config: enabled: true}]
-`), 0o600))
+`+opts.config+"\n"), 0o600))
 
 	logFile, err := os.Create(filepath.Join(dir, "agent.log")) //nolint:gosec // G304: a file in the test directory.
 	must.NoError(t, err)
 	ctx, cancel := context.WithCancel(context.Background())
-	cmd := exec.CommandContext(ctx, roninBin(t), "agent", "-dev", "-config", cfg, //nolint:gosec // G204: the test gives fixed arguments.
+	cmd := exec.CommandContext(ctx, roninBin(t), "agent", opts.devFlag, "-config", cfg, //nolint:gosec // G204: the test gives fixed arguments.
 		"-t", fmt.Sprintf("http=%d", http), "-t", fmt.Sprintf("rpc=%d", rpc), "-t", fmt.Sprintf("serf=%d", serf))
 	cmd.Stdout, cmd.Stderr = logFile, logFile
 	cmd.Cancel = func() error { return cmd.Process.Signal(syscall.SIGINT) }
@@ -147,23 +168,22 @@ Plugins: [{Name: "raw_exec", Config: enabled: true}]
 	})
 	a.token = boot.SecretID
 	a.client.SetSecretID(a.token)
-	waitFor(t, "ready node with raw_exec", a.nodeReady)
+	waitFor(t, "ready node with "+opts.driver, func() error { return a.nodeReady(opts.driver) })
 	return a
 }
 
-// nodeReady returns nil when a node is ready and its raw_exec driver is
-// healthy.
-func (a *agent) nodeReady() error {
+// nodeReady returns nil when a node is ready and its driver is healthy.
+func (a *agent) nodeReady(driver string) error {
 	nodes, _, err := a.client.Nodes().List(nil)
 	if err != nil {
 		return err
 	}
 	for _, n := range nodes {
-		if d, ok := n.Drivers["raw_exec"]; ok && n.Status == "ready" && d.Healthy {
+		if d, ok := n.Drivers[driver]; ok && n.Status == "ready" && d.Healthy {
 			return nil
 		}
 	}
-	return errors.New("no ready node with a healthy raw_exec driver")
+	return errors.New("no ready node with a healthy driver " + driver)
 }
 
 // ronin runs the CLI with the address of the agent and the token. An empty

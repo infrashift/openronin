@@ -38,6 +38,10 @@ const (
 	// a subordinate ID file.
 	maxSubIDLines = 4096
 
+	// pingSysctl is the last part of the name of the sysctl that
+	// containers.conf sets by default in each container.
+	pingSysctl = "ping_group_range"
+
 	// idmapOption is the mount option of an ID-mapped mount.
 	idmapOption = "idmap"
 
@@ -195,6 +199,19 @@ func checkRootlessNetwork(rootless bool, task *drivers.TaskConfig) error {
 		return errors.New("rootless Podman cannot join the network namespace of the group: use rootful Podman for a bridge network")
 	}
 	return nil
+}
+
+// explainStartError adds the fix to the error of a container that cannot write
+// the ping sysctl. Podman sets the default_sysctls of containers.conf in each
+// container. A container in an "auto" user namespace cannot write a network
+// sysctl in the network namespace of its group, because the agent made that
+// namespace. The Podman API cannot remove a default sysctl (ADR-0024).
+func explainStartError(err error) error {
+	assert.That(err != nil, "the error must be set")
+	if !strings.Contains(err.Error(), pingSysctl) {
+		return err
+	}
+	return fmt.Errorf("the node is not ready for tasks in a bridge network: set default_sysctls = [] in the [containers] table of containers.conf and restart the Podman service: %w", err)
 }
 
 // taskUserNS is the user namespace of a task.

@@ -239,6 +239,14 @@ func injectPort(group *structs.TaskGroup, label string) {
 // A sidecar_task block can set a different driver.
 const connectProxyDriver = "podman"
 
+// connectProxyUser is the user of the default sidecar proxy and gateway
+// tasks. It is the envoy user of the official Envoy image. When the image
+// starts as root, its entrypoint changes the owner of the output streams and
+// then starts Envoy as this user. In an automatic user namespace, root cannot
+// change that owner, so the proxy stops (ADR-0024). A sidecar_task block can
+// set a different user.
+const connectProxyUser = "101"
+
 func groupConnectHook(job *structs.Job, g *structs.TaskGroup) error {
 	// Create an environment interpolator with what we have at submission time.
 	// This should only be used to interpolate connect service names which are
@@ -475,6 +483,7 @@ func newConnectGatewayTask(prefix, service string, netHost, customizedTls bool) 
 		Name:          fmt.Sprintf("%s-%s", prefix, service),
 		Kind:          structs.NewTaskKind(prefix, service),
 		Driver:        connectProxyDriver,
+		User:          connectProxyUser,
 		Config:        connectGatewayDriverConfig(netHost),
 		ShutdownDelay: 5 * time.Second,
 		LogConfig: &structs.LogConfig{
@@ -492,6 +501,7 @@ func newConnectSidecarTask(service, driver string) *structs.Task {
 		Name:          fmt.Sprintf("%s-%s", structs.ConnectProxyPrefix, service),
 		Kind:          structs.NewTaskKind(structs.ConnectProxyPrefix, service),
 		Driver:        driver,
+		User:          connectProxyUser,
 		Config:        connectSidecarDriverConfig(),
 		ShutdownDelay: 5 * time.Second,
 		LogConfig: &structs.LogConfig{

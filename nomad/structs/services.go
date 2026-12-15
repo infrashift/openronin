@@ -1206,10 +1206,12 @@ func (t *SidecarTask) MergeIntoTask(task *Task) {
 	}
 
 	// If the driver changes then the driver config can be overwritten.
-	// Otherwise we'll merge the driver config together
+	// Otherwise we'll merge the driver config together. The user of the task
+	// is the user of the default image, so a different driver does not get it.
 	if t.Driver != "" && t.Driver != task.Driver {
 		task.Driver = t.Driver
 		task.Config = t.Config
+		task.User = ""
 	} else {
 		for k, v := range t.Config {
 			task.Config[k] = v

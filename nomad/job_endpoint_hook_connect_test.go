@@ -70,6 +70,47 @@ func TestJobEndpointConnect_newConnectSidecarTask(t *testing.T) {
 	must.Eq(t, "docker", task2.Driver)
 }
 
+// TestJobEndpointConnect_proxyUser checks the user of the injected proxy tasks
+// (ADR-0024). The sidecar_task block can change it. A different driver does not
+// get the user of the Envoy image.
+func TestJobEndpointConnect_proxyUser(t *testing.T) {
+	ci.Parallel(t)
+
+	must.Eq(t, "101", newConnectGatewayTask(structs.ConnectIngressPrefix, "gw", false, false).User)
+
+	cases := []struct {
+		name    string
+		sidecar *structs.SidecarTask
+		want    string
+	}{
+		{name: "default", want: "101"},
+		{name: "other config", sidecar: &structs.SidecarTask{Config: map[string]any{"image": "envoy:custom"}}, want: "101"},
+		{name: "user", sidecar: &structs.SidecarTask{User: "root"}, want: "root"},
+		{name: "same driver", sidecar: &structs.SidecarTask{Driver: "podman"}, want: "101"},
+		{name: "other driver", sidecar: &structs.SidecarTask{Driver: "exec"}, want: ""},
+		{name: "other driver and user", sidecar: &structs.SidecarTask{Driver: "exec", User: "envoy"}, want: "envoy"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			job := mock.Job()
+			tg := job.TaskGroups[0]
+			tg.Tasks = nil
+			tg.Networks = structs.Networks{{Mode: "bridge"}}
+			tg.Services = []*structs.Service{{
+				Name:      "web",
+				PortLabel: "8080",
+				Connect: &structs.ConsulConnect{
+					SidecarService: &structs.ConsulSidecarService{},
+					SidecarTask:    tc.sidecar,
+				},
+			}}
+			must.NoError(t, groupConnectHook(job, tg))
+			must.Len(t, 1, tg.Tasks)
+			must.Eq(t, tc.want, tg.Tasks[0].User)
+		})
+	}
+}
+
 func TestJobEndpointConnect_groupConnectHook(t *testing.T) {
 	ci.Parallel(t)
 

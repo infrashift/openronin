@@ -148,6 +148,10 @@ HELP_FILE := Makefile
 @smoke: dev
     GO="$(GO)" scripts/smoke.sh
 
+## podman-e2e-prepare: build the root checks of the Podman driver and save their images for sudo scripts/podman-e2e-run.sh (needs podman)
+@podman-e2e-prepare: dev
+    GO="$(GO)" scripts/podman-e2e-prepare.sh
+
 ## test-api: run the unit tests of the api module
 @test-api: dev
     GOTESTSUM="$(GOTESTSUM)" scripts/test-api.sh

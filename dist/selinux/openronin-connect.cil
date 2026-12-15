@@ -1,0 +1,18 @@
+; SPDX-License-Identifier: MPL-2.0
+;
+; SELinux policy for Consul Connect with the Podman driver (ADR-0024).
+;
+; The agent listens on a Unix socket in the directory of the allocation, and
+; the sidecar connects to it to get its configuration from Consul. This module
+; permits only that connection: from a container to a Unix stream socket of a
+; service without its own SELinux domain. An agent that systemd starts is such
+; a service.
+;
+; A container can open only the socket files that its SELinux label permits.
+; So it can connect only to the sockets in its own mounts.
+;
+;   semodule -i openronin-connect.cil     install the module
+;   semodule -r openronin-connect         remove the module
+(typeattributeset cil_gen_require container_t)
+(typeattributeset cil_gen_require unconfined_service_t)
+(allow container_t unconfined_service_t (unix_stream_socket (connectto)))

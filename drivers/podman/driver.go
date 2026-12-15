@@ -805,7 +805,7 @@ func (d *Driver) StartTask(cfg *drivers.TaskConfig) (*drivers.TaskHandle, *drive
 	if !recoverRunningContainer {
 		if startErr := d.podman.ContainerStart(d.ctx, containerID); startErr != nil {
 			cleanup()
-			return nil, nil, fmt.Errorf("failed to start task, could not start container: %w", startErr)
+			return nil, nil, fmt.Errorf("failed to start task, could not start container: %w", explainStartError(startErr))
 		}
 	}
 
