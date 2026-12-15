@@ -481,6 +481,10 @@ func (s *HTTPServer) registerHandlers(enableDebug bool) {
 	s.mux.HandleFunc("/v1/quota", s.wrap(s.QuotaCreateRequest))
 	s.mux.HandleFunc("/v1/quota/", s.wrap(s.QuotaSpecificRequest))
 
+	s.mux.HandleFunc("/v1/admission-policies", s.wrap(s.AdmissionPoliciesRequest))
+	s.mux.HandleFunc("/v1/admission-policy", s.wrap(s.AdmissionPolicyCreateRequest))
+	s.mux.HandleFunc("/v1/admission-policy/", s.wrap(s.AdmissionPolicySpecificRequest))
+
 	agentConfig := s.agent.GetConfig()
 	s.mux.Handle("/", s.handleRootFallthrough())
 

@@ -38,7 +38,7 @@ description: "The phases of the OpenRonin fork and the clean-room features after
 1. Required: Vault and OpenBao JWT authentication with workload identity, and a `/.well-known/jwks.json` endpoint. Then Consul workload identity authentication. Phase 6 did the Vault and OpenBao part. The Consul part waits for OpenMiso (ADR-0040).
 2. Audit logging of each HTTP request as JSON. Phase 7 did this (ADR-0041).
 3. Server operations: non-voting servers, redundancy zones, automated upgrades. Phase 8 did the non-voting servers (ADR-0042). Redundancy zones and automated upgrades wait: the operator thinks that they add complexity without a need.
-4. Resource quotas for each namespace, and CUE admission policies at job submission.
+4. Resource quotas for each namespace, and CUE admission policies at job submission. Phase 9 does both: quotas ([ADR-0043](/decisions/adr-0043-resource-quotas-for-each-namespace--01a277cfdc04.md)) and CUE admission policies ([ADR-0044](/decisions/adr-0044-cue-admission-policies-at-job-submission--01a277ddee4b.md)).
 5. More than one Vault or OpenBao cluster and more than one Consul cluster. On hold (2026-12-14): the operator does not need this now. It can come back later. With ADR-0040, the Consul part means more than one OpenMiso cluster.
 
 Not in the plan: multiregion deployments, Dynamic Application Sizing.

@@ -40,6 +40,13 @@ change it.
 
 ### Added
 
+- CUE admission policies (ADR-0044). When a user registers or plans a job,
+  the servers unify the CUE text of each policy of the job namespace with
+  `{"Job": <job>}`. A `mandatory` policy refuses a job with a conflict or a
+  field without a value. An `advisory` policy gives a warning. Use
+  `ronin admission policy apply`, `delete`, `list`, `inspect` and `init`,
+  the `/v1/admission-policy` routes and `Client.AdmissionPolicies()` of the
+  API, with a management token. See `docs/admission-policies.md`.
 - Resource quotas for each namespace (ADR-0043). A quota limits the CPU,
   the reserved cores, the memory and the maximum memory of the allocations
   of its namespaces. A namespace names its quota in the `Quota` field. The

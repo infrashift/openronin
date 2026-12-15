@@ -89,6 +89,7 @@ func init() {
 		bindingRulesTableSchema,
 		rbdClaimTableSchema,
 		quotaSpecTableSchema,
+		admissionPolicyTableSchema,
 	}...)
 }
 

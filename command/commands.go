@@ -280,6 +280,41 @@ func Commands(metaPtr *Meta, agentUi cli.Ui) map[string]cli.CommandFactory {
 				Meta: meta,
 			}, nil
 		},
+		"admission": func() (cli.Command, error) {
+			return &AdmissionCommand{
+				Meta: meta,
+			}, nil
+		},
+		"admission policy": func() (cli.Command, error) {
+			return &AdmissionPolicyCommand{
+				Meta: meta,
+			}, nil
+		},
+		"admission policy apply": func() (cli.Command, error) {
+			return &AdmissionPolicyApplyCommand{
+				Meta: meta,
+			}, nil
+		},
+		"admission policy delete": func() (cli.Command, error) {
+			return &AdmissionPolicyDeleteCommand{
+				Meta: meta,
+			}, nil
+		},
+		"admission policy init": func() (cli.Command, error) {
+			return &AdmissionPolicyInitCommand{
+				Meta: meta,
+			}, nil
+		},
+		"admission policy inspect": func() (cli.Command, error) {
+			return &AdmissionPolicyInspectCommand{
+				Meta: meta,
+			}, nil
+		},
+		"admission policy list": func() (cli.Command, error) {
+			return &AdmissionPolicyListCommand{
+				Meta: meta,
+			}, nil
+		},
 		"agent": func() (cli.Command, error) {
 			return &agent.Command{
 				Version:    version.GetVersion(),

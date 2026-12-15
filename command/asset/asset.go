@@ -47,3 +47,29 @@ Quota: {
 	}
 }
 `
+
+// AdmissionPolicy is the example admission policy of "ronin admission policy
+// init" (ADR-0044).
+const AdmissionPolicy = `// An example admission policy. Apply it with "ronin admission policy apply".
+// When a user registers or plans a job of the namespaces, the servers unify
+// the CUE text in Policy with {"Job": <job>} (ADR-0044). The field names are
+// the names of the API JSON, with the same case.
+AdmissionPolicy: {
+	Name:        "example"
+	Description: "Each task uses the podman driver and at most 4096 MB of memory"
+	Namespaces: ["*"]
+
+	// "mandatory" refuses a job that does not obey the policy. "advisory"
+	// gives a warning, and the job continues.
+	EnforcementLevel: "advisory"
+
+	Policy: """
+		Job: TaskGroups: [...{
+			Tasks: [...{
+				Driver: "podman"
+				Resources: MemoryMB: <=4096
+			}]
+		}]
+		"""
+}
+`

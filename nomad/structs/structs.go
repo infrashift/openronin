@@ -131,6 +131,11 @@ const (
 	// delete quota specs (ADR-0043).
 	QuotaSpecUpsertRequestType MessageType = 67
 	QuotaSpecDeleteRequestType MessageType = 68
+
+	// AdmissionPolicyUpsertRequestType and AdmissionPolicyDeleteRequestType
+	// write and delete admission policies (ADR-0044).
+	AdmissionPolicyUpsertRequestType MessageType = 69
+	AdmissionPolicyDeleteRequestType MessageType = 70
 )
 
 const (

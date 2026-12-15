@@ -29,8 +29,8 @@ const (
 	flagQuiet    = "-quiet"
 )
 
-// quotaInitFileMode is the file mode of the example quota spec.
-const quotaInitFileMode = 0o600
+// exampleFileMode is the file mode of an example file of an init command.
+const exampleFileMode = 0o600
 
 // QuotaCommand is the group of the quota commands.
 type QuotaCommand struct {
@@ -109,7 +109,7 @@ func (c *QuotaApplyCommand) AutocompleteArgs() complete.Predictor {
 
 // Run reads the spec file and writes the quota.
 func (c *QuotaApplyCommand) Run(args []string) int {
-	client, arg, code := quotaClientAndArg(&c.Meta, c, args, "<input>")
+	client, arg, code := clientAndOneArg(&c.Meta, c, args, "<input>")
 	if client == nil {
 		return code
 	}
@@ -147,9 +147,9 @@ type helpedCommand interface {
 	Help() string
 }
 
-// quotaClientAndArg parses the flags of a command with one argument. It
+// clientAndOneArg parses the flags of a command with one argument. It
 // returns a nil client and the exit code on an error.
-func quotaClientAndArg(m *Meta, cmd helpedCommand, args []string, argName string) (client *api.Client, arg string, code int) {
+func clientAndOneArg(m *Meta, cmd helpedCommand, args []string, argName string) (client *api.Client, arg string, code int) {
 	flags := m.FlagSet(cmd.Name(), FlagSetClient)
 	flags.Usage = func() { m.Ui.Output(cmd.Help()) }
 	if err := flags.Parse(args); err != nil {
@@ -206,7 +206,7 @@ func (c *QuotaDeleteCommand) AutocompleteArgs() complete.Predictor { return comp
 
 // Run deletes the quota.
 func (c *QuotaDeleteCommand) Run(args []string) int {
-	client, name, code := quotaClientAndArg(&c.Meta, c, args, "<name>")
+	client, name, code := clientAndOneArg(&c.Meta, c, args, "<name>")
 	if client == nil {
 		return code
 	}
@@ -347,7 +347,7 @@ func (c *QuotaInspectCommand) AutocompleteArgs() complete.Predictor {
 
 // Run prints the quota.
 func (c *QuotaInspectCommand) Run(args []string) int {
-	client, name, code := quotaClientAndArg(&c.Meta, c, args, "<name>")
+	client, name, code := clientAndOneArg(&c.Meta, c, args, "<name>")
 	if client == nil {
 		return code
 	}
@@ -402,7 +402,7 @@ func (c *QuotaStatusCommand) AutocompleteArgs() complete.Predictor {
 
 // Run prints the quota and its usage.
 func (c *QuotaStatusCommand) Run(args []string) int {
-	client, name, code := quotaClientAndArg(&c.Meta, c, args, "<name>")
+	client, name, code := clientAndOneArg(&c.Meta, c, args, "<name>")
 	if client == nil {
 		return code
 	}
@@ -502,19 +502,26 @@ func (c *QuotaInitCommand) Run(args []string) int {
 	if len(flags.Args()) == 1 {
 		fileName = flags.Args()[0]
 	}
-	if _, err := os.Stat(fileName); err == nil {
-		c.Ui.Error(fmt.Sprintf("File %q already exists", fileName))
-		return 1
-	} else if !errors.Is(err, fs.ErrNotExist) {
-		c.Ui.Error(fmt.Sprintf("Failed to stat %q: %v", fileName, err))
-		return 1
-	}
-	if err := os.WriteFile(fileName, []byte(asset.QuotaSpec), quotaInitFileMode); err != nil {
-		c.Ui.Error(fmt.Sprintf("Failed to write %q: %v", fileName, err))
+	if err := writeExampleFile(fileName, asset.QuotaSpec); err != nil {
+		c.Ui.Error(err.Error())
 		return 1
 	}
 	if !quiet {
 		c.Ui.Output(fmt.Sprintf("Example quota specification written to %s", fileName))
 	}
 	return 0
+}
+
+// writeExampleFile writes the text to a new file. It refuses to replace a
+// file.
+func writeExampleFile(fileName, text string) error {
+	if _, err := os.Stat(fileName); err == nil {
+		return fmt.Errorf("File %q already exists", fileName) //nolint:staticcheck // ST1005: the CLI prints the error as a sentence.
+	} else if !errors.Is(err, fs.ErrNotExist) {
+		return fmt.Errorf("Failed to stat %q: %w", fileName, err) //nolint:staticcheck // ST1005: the CLI prints the error as a sentence.
+	}
+	if err := os.WriteFile(fileName, []byte(text), exampleFileMode); err != nil {
+		return fmt.Errorf("Failed to write %q: %w", fileName, err) //nolint:staticcheck // ST1005: the CLI prints the error as a sentence.
+	}
+	return nil
 }

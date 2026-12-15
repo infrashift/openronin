@@ -79,6 +79,9 @@ const (
 	// QuotaSpecSnapshot holds the quota specs (ADR-0043).
 	QuotaSpecSnapshot SnapshotType = 31
 
+	// AdmissionPolicySnapshot holds the admission policies (ADR-0044).
+	AdmissionPolicySnapshot SnapshotType = 32
+
 	// NamespaceSnapshot starts at 64, because HashiCorp moved the namespace
 	// types from Nomad Enterprise.
 	NamespaceSnapshot SnapshotType = 64
@@ -224,6 +227,10 @@ func (n *nomadFSM) Apply(log *raft.Log) interface{} {
 		return n.applyQuotaSpecUpsert(msgType, buf[1:], log.Index)
 	case structs.QuotaSpecDeleteRequestType:
 		return n.applyQuotaSpecDelete(msgType, buf[1:], log.Index)
+	case structs.AdmissionPolicyUpsertRequestType:
+		return n.applyAdmissionPolicyUpsert(msgType, buf[1:], log.Index)
+	case structs.AdmissionPolicyDeleteRequestType:
+		return n.applyAdmissionPolicyDelete(msgType, buf[1:], log.Index)
 	case structs.JobRegisterRequestType:
 		return n.applyUpsertJob(msgType, buf[1:], log.Index)
 	case structs.JobDeregisterRequestType:
@@ -1602,6 +1609,15 @@ func (n *nomadFSM) restoreImpl(old io.ReadCloser, filter *FSMFilter) error {
 				return err
 			}
 
+		case AdmissionPolicySnapshot:
+			policy := new(structs.AdmissionPolicy)
+			if err := dec.Decode(policy); err != nil {
+				return err
+			}
+			if err := restore.AdmissionPolicyRestore(policy); err != nil {
+				return err
+			}
+
 		default:
 			return fmt.Errorf("unrecognized snapshot type: %v", msgType)
 		}
@@ -1965,6 +1981,10 @@ func (s *nomadSnapshot) Persist(sink raft.SnapshotSink) error {
 		return err
 	}
 	if err := s.persistQuotaSpecs(sink, encoder); err != nil {
+		sink.Cancel()
+		return err
+	}
+	if err := s.persistAdmissionPolicies(sink, encoder); err != nil {
 		sink.Cancel()
 		return err
 	}
