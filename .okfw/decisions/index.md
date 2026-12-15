@@ -46,4 +46,6 @@
 * [ADR-0040: OpenRonin uses OpenMiso in place of Consul](adr-0040-openronin-uses-openmiso-in-place-of-consul--01a2754bfef4.md) - OpenRonin requires the published OpenMiso API module and drops the Consul API client.
 * [ADR-0041: Audit log of each HTTP request](adr-0041-audit-log-of-each-http-request--01a2755d1a02.md) - Each agent writes a JSON line for each stage of an HTTP request, without secrets.
 * [ADR-0042: Non-voting servers](adr-0042-non-voting-servers--01a2759f701b.md) - A server with the non-voting setting stays a Raft non-voter; autopilot does not promote it.
+* [ADR-0043: Resource quotas for each namespace](adr-0043-resource-quotas-for-each-namespace--01a277cfdc04.md) - A quota spec limits the CPU, the cores and the memory of the allocations of its namespaces.
+* [ADR-0044: CUE admission policies at job submission](adr-0044-cue-admission-policies-at-job-submission--01a277ddee4b.md) - When a user registers or plans a job, the job JSON must unify with each CUE admission policy.
 

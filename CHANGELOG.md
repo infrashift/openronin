@@ -40,6 +40,15 @@ change it.
 
 ### Added
 
+- Resource quotas for each namespace (ADR-0043). A quota limits the CPU,
+  the reserved cores, the memory and the maximum memory of the allocations
+  of its namespaces. A namespace names its quota in the `Quota` field. The
+  scheduler does not place an allocation above the limit. A blocked
+  evaluation waits until an allocation stops or the limit changes. The plan
+  applier checks the limit again. Use `ronin quota apply`, `delete`, `list`,
+  `status`, `inspect` and `init`, the `/v1/quota` routes and
+  `Client.Quotas()` of the API. See `docs/quotas.md`.
+
 - A server with `Server.NonVotingServer` stays a non-voter of the Raft
   cluster (ADR-0042). It answers stale reads and runs scheduler workers,
   but it has no vote and cannot become the leader. Autopilot does not

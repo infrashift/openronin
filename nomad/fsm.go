@@ -76,6 +76,9 @@ const (
 	// RBDClaimSnapshot holds the claims on Ceph RBD images (ADR-0023).
 	RBDClaimSnapshot SnapshotType = 30
 
+	// QuotaSpecSnapshot holds the quota specs (ADR-0043).
+	QuotaSpecSnapshot SnapshotType = 31
+
 	// NamespaceSnapshot starts at 64, because HashiCorp moved the namespace
 	// types from Nomad Enterprise.
 	NamespaceSnapshot SnapshotType = 64
@@ -217,6 +220,10 @@ func (n *nomadFSM) Apply(log *raft.Log) interface{} {
 		return n.applyNodePoolDelete(msgType, buf[1:], log.Index)
 	case structs.RBDClaimDeleteRequestType:
 		return n.applyRBDClaimDelete(msgType, buf[1:], log.Index)
+	case structs.QuotaSpecUpsertRequestType:
+		return n.applyQuotaSpecUpsert(msgType, buf[1:], log.Index)
+	case structs.QuotaSpecDeleteRequestType:
+		return n.applyQuotaSpecDelete(msgType, buf[1:], log.Index)
 	case structs.JobRegisterRequestType:
 		return n.applyUpsertJob(msgType, buf[1:], log.Index)
 	case structs.JobDeregisterRequestType:
@@ -985,6 +992,10 @@ func (n *nomadFSM) applyPlanResults(msgType structs.MessageType, buf []byte, ind
 
 	// Add evals for jobs that were preempted
 	n.handleUpsertedEvals(req.PreemptionEvals)
+
+	// When a plan stops or preempts an allocation, the usage of its quota
+	// decreases (ADR-0043).
+	n.unblockQuotasOfPlan(&req, index)
 	return nil
 }
 
@@ -1582,6 +1593,15 @@ func (n *nomadFSM) restoreImpl(old io.ReadCloser, filter *FSMFilter) error {
 				return err
 			}
 
+		case QuotaSpecSnapshot:
+			spec := new(structs.QuotaSpec)
+			if err := dec.Decode(spec); err != nil {
+				return err
+			}
+			if err := restore.QuotaSpecRestore(spec); err != nil {
+				return err
+			}
+
 		default:
 			return fmt.Errorf("unrecognized snapshot type: %v", msgType)
 		}
@@ -1941,6 +1961,10 @@ func (s *nomadSnapshot) Persist(sink raft.SnapshotSink) error {
 		return err
 	}
 	if err := s.persistRBDClaims(sink, encoder); err != nil {
+		sink.Cancel()
+		return err
+	}
+	if err := s.persistQuotaSpecs(sink, encoder); err != nil {
 		sink.Cancel()
 		return err
 	}

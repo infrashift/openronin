@@ -816,6 +816,41 @@ func Commands(metaPtr *Meta, agentUi cli.Ui) map[string]cli.CommandFactory {
 				Meta: meta,
 			}, nil
 		},
+		"quota": func() (cli.Command, error) {
+			return &QuotaCommand{
+				Meta: meta,
+			}, nil
+		},
+		"quota apply": func() (cli.Command, error) {
+			return &QuotaApplyCommand{
+				Meta: meta,
+			}, nil
+		},
+		"quota delete": func() (cli.Command, error) {
+			return &QuotaDeleteCommand{
+				Meta: meta,
+			}, nil
+		},
+		"quota init": func() (cli.Command, error) {
+			return &QuotaInitCommand{
+				Meta: meta,
+			}, nil
+		},
+		"quota inspect": func() (cli.Command, error) {
+			return &QuotaInspectCommand{
+				Meta: meta,
+			}, nil
+		},
+		"quota list": func() (cli.Command, error) {
+			return &QuotaListCommand{
+				Meta: meta,
+			}, nil
+		},
+		"quota status": func() (cli.Command, error) {
+			return &QuotaStatusCommand{
+				Meta: meta,
+			}, nil
+		},
 		"scaling": func() (cli.Command, error) {
 			return &ScalingCommand{
 				Meta: meta,

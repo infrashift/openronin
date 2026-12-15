@@ -126,6 +126,11 @@ const (
 	// RBDClaimDeleteRequestType deletes RBD claims (ADR-0023). Numbers 61 to
 	// 63 stay free: Nomad Enterprise possibly used them.
 	RBDClaimDeleteRequestType MessageType = 66
+
+	// QuotaSpecUpsertRequestType and QuotaSpecDeleteRequestType write and
+	// delete quota specs (ADR-0043).
+	QuotaSpecUpsertRequestType MessageType = 67
+	QuotaSpecDeleteRequestType MessageType = 68
 )
 
 const (
