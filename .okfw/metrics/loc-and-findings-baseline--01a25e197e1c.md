@@ -45,6 +45,7 @@ Run `scripts/loc-report.sh`. It counts the lines of the files that git tracks.
 | Phase 9, quotas and admission policies (ADR-0043, ADR-0044) | the ADR-0044 commit | 227,690 | 253,606 | 476 | 14,955 | 16 | 1,820 |
 | End of Phase 9 | `da511cb` | 227,690 | 253,606 | 476 | 14,955 | 16 | 1,820 |
 | Phase 5c leftovers, fence of orphaned RBD claims (ADR-0045) | the ADR-0045 commit | 228,435 | 254,138 | 476 | 15,090 | 16 | 1,829 |
+| Phase 5c step 7, Ceph test cluster and map output fix (ADR-0023) | the step 7 commit | 228,445 | 254,181 | 476 | 15,362 | 16 | 1,833 |
 
 Phase 1 removed 18,553 lines of handwritten Go (6.6%), 255,584 generated lines (codecgen) and 1,976 files.
 

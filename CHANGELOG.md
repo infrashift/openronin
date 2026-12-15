@@ -40,6 +40,9 @@ change it.
 
 ### Added
 
+- `scripts/ceph-e2e-cluster.sh` starts a one-node Ceph test cluster in a
+  rootless container. `sudo scripts/ceph-e2e-run.sh` runs the test of the
+  kernel RBD client against it (ADR-0023, step 7).
 - `ronin operator rbd claims` lists the Ceph RBD claims and shows the
   orphaned claims. `ronin operator rbd fence` marks an orphaned claim lost,
   so the next allocation on the image can start (ADR-0045). The HTTP routes
@@ -500,6 +503,10 @@ change it.
 
 ### Fixed
 
+- A Ceph RBD map that succeeded no longer fails when `rbd device map` gives a
+  warning before the device. Before, the client did not accept the output,
+  and the image stayed mapped with the lock. The test on a real Ceph 19.2.7
+  cluster found this (ADR-0023, step 7).
 - `ronin namespace apply -` panicked. It now reads the spec from stdin.
 - Syslog now gets the error messages of the agent at the error priority.
   Before, they had the notice priority.
