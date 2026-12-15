@@ -40,6 +40,12 @@ change it.
 
 ### Added
 
+- `zmake podman-e2e-prepare` and `sudo scripts/podman-e2e-run.sh` run the
+  root checks of the Podman driver: automatic user namespaces, ID-mapped
+  mounts and Connect sidecars (ADR-0024).
+- `docs/podman.md` tells you how to prepare a node for Podman tasks. The
+  SELinux module `openronin-connect.cil` in the release archive lets Connect
+  sidecars use the Consul socket of the agent.
 - `scripts/ceph-e2e-cluster.sh` starts a one-node Ceph test cluster in a
   rootless container. `sudo scripts/ceph-e2e-run.sh` runs the test of the
   kernel RBD client against it (ADR-0023, step 7).
@@ -143,6 +149,9 @@ change it.
 
 ### Changed
 
+- The default Connect sidecar and gateway tasks run as user `101`, the
+  `envoy` user of the Envoy image (ADR-0024). Set `SidecarTask: User` for an
+  image that needs a different user.
 - The agent reads its configuration only from CUE or JSON files (ADR-0021).
   A field name is the Go name, for example `DataDir` and
   `Server: Enabled: true`. Two files that give different values to one field
@@ -503,6 +512,10 @@ change it.
 
 ### Fixed
 
+- Connect sidecars start in an automatic user namespace. Before, the Envoy
+  image stopped when it changed the owner of its output (ADR-0024).
+- When `containers.conf` sets a network sysctl that stops a Podman task in a
+  bridge network, the task error tells you to set `default_sysctls = []`.
 - A Ceph RBD map that succeeded no longer fails when `rbd device map` gives a
   warning before the device. Before, the client did not accept the output,
   and the image stayed mapped with the lock. The test on a real Ceph 19.2.7

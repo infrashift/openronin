@@ -3,7 +3,8 @@
 #
 # For each architecture, the script builds ronin, ronin-logmon and
 # ronin-executor. Then it puts them in ronin_<version>_linux_<arch>.tar.gz
-# with LICENSE, README.md and CHANGELOG.md. Last, it writes SHA256SUMS. The
+# with LICENSE, README.md, CHANGELOG.md and the SELinux module
+# openronin-connect.cil. Last, it writes SHA256SUMS. The
 # output goes to pkg/release/.
 #
 # The archives are reproducible: the files are in a fixed order, each file
@@ -79,7 +80,7 @@ pack() {
     tar --create --directory "$dir" --sort=name --mtime="@${epoch}" \
         --owner=0 --group=0 --numeric-owner --format=gnu \
         --mode='u+rwX,go+rX,go-w' \
-        ronin ronin-logmon ronin-executor LICENSE README.md CHANGELOG.md |
+        ronin ronin-logmon ronin-executor LICENSE README.md CHANGELOG.md openronin-connect.cil |
         gzip -n -9 >"$archive"
 }
 
@@ -98,7 +99,7 @@ for arch in "$@"; do
     mkdir -p "$dir"
     echo "==> linux/${arch}"
     build_arch "$arch" "$dir"
-    cp LICENSE README.md CHANGELOG.md "$dir/"
+    cp LICENSE README.md CHANGELOG.md dist/selinux/openronin-connect.cil "$dir/"
     touch --no-dereference --date="@${epoch}" "$dir"/*
     pack "$dir" "$out/ronin_${version}_linux_${arch}.tar.gz"
 done

@@ -3,6 +3,7 @@
 package podman
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"testing"
@@ -138,4 +139,19 @@ func TestCheckRootlessNetwork(t *testing.T) {
 	must.ErrorContains(t, checkRootlessNetwork(true, group), "rootless Podman cannot join")
 	must.NoError(t, checkRootlessNetwork(false, group))
 	must.NoError(t, checkRootlessNetwork(true, plain))
+}
+
+// TestExplainStartError checks that the error of the ping sysctl tells the
+// operator what to do, and that other errors do not change.
+func TestExplainStartError(t *testing.T) {
+	ci.Parallel(t)
+
+	// The text is from Podman 6.1.4 with crun 1.30.1.
+	sysctl := errors.New("cannot start container, status code: 500: {\"cause\":\"OCI permission denied\",\"message\":\"crun: open `/proc/sys/net/ipv4/ping_group_range`: Permission denied: OCI permission denied\",\"response\":500}")
+	err := explainStartError(sysctl)
+	must.ErrorIs(t, err, sysctl)
+	must.ErrorContains(t, err, "default_sysctls = []")
+
+	other := errors.New("cannot start container, status code: 500: no such file")
+	must.Eq(t, other, explainStartError(other))
 }

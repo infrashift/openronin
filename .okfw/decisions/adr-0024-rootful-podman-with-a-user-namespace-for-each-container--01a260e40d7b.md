@@ -51,9 +51,31 @@ Phase 2e makes these changes:
 - The driver adds `idmap` after it makes the mounts. Only the binds of the task directories and of the host volumes get it. The binds of the `volumes` task option do not get it.
 - When the operator sets `default_userns = "host"`, a task gets the host user namespace without `allow_privileged`. That is the choice of the operator.
 
-## Not verified (needs root)
+## Root checks (2026-12-15)
 
-- A rootful task in an `auto` user namespace with ID-mapped binds. This host has only rootless Podman and no password-free sudo.
-- A Consul Connect sidecar in an `auto` user namespace that joins the network namespace of the group.
-- Run these checks with `sudo -E` on a node with crun, Linux 6.3 or later and `containers` ranges, before the first release.
+`zmake podman-e2e-prepare` builds the checks, and `sudo scripts/podman-e2e-run.sh` runs them. The run script has its own mount and network namespaces, Podman service, storage and ID ranges. So it does not change the ID files, the firewall or the containers of the host.
 
+The first runs were in a virtual machine with Rocky Linux 10.2, Linux 6.12, Podman 6.1.4, crun 1.30.1 and SELinux in the mode `Enforcing`.
+
+- **Passed: ID-mapped binds.** A task as root and a task as user 1234 read and write the `alloc`, `local` and `secrets` directories and a host volume. The files have the correct owner on the host. The task cannot read a file of the host root user through a bind without ID mapping.
+- **Passed: separate ranges.** Two tasks get different ID ranges, and root in each container is a user with no privilege on the host.
+- **Failed at first: Connect sidecars with the default settings.** There were three causes:
+  1. Podman sets the sysctl `net.ipv4.ping_group_range` in each container, from `default_sysctls` in `containers.conf`. A container in an `auto` user namespace cannot write it in the network namespace that the agent made. So no Podman task in a bridge network started. Podman 4.9.3 and 6.1.4 have the same rule in their source.
+  2. The Envoy image starts as root and changes the owner of its output streams. In an `auto` user namespace, that fails and the sidecar stops.
+  3. SELinux did not let a container connect to the Consul socket of the agent.
+
+A bridge network on Rocky Linux 10 also needs the package `kernel-modules-extra`. The CNI plugins use the kernel module `xt_comment` from it.
+
+## Fixes for Connect (2026-12-15)
+
+The operator accepted these three fixes:
+
+1. **Node setting.** A node needs `default_sysctls = []` in `containers.conf`. The Podman API cannot remove a default sysctl for one container. Without the setting, the error of the task tells the operator what to do (`explainStartError`).
+2. **User 101.** The default sidecar and gateway tasks run as user `101`, the `envoy` user of the image. The `sidecar_task` block can set a different user. A task with a different driver does not get the default.
+3. **SELinux module.** `dist/selinux/openronin-connect.cil` lets `container_t` connect to a Unix stream socket of `unconfined_service_t`. That is the domain of an agent that systemd starts. The release archive holds the module. The alternative was to run the sidecars without an SELinux label, and that gives a container more access.
+
+`docs/podman.md` tells the operator how to prepare a node. On the Rocky Linux virtual machine with SELinux in the mode `Enforcing`, the root checks pass. An agent that systemd started, with the steps of that page, also passed. Without the sysctl setting the task failed with the new error. Without the module the sidecar did not get its configuration.
+
+## Not verified
+
+- The root checks on a host with Podman 4.9 and no SELinux.

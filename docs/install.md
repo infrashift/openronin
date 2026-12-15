@@ -16,6 +16,7 @@ The archive `ronin_<version>_linux_<arch>.tar.gz` holds these files:
 | `LICENSE` | The Mozilla Public License 2.0 |
 | `README.md` | A description of OpenRonin |
 | `CHANGELOG.md` | The changes in each release |
+| `openronin-connect.cil` | The SELinux policy module for Connect sidecars. See [Podman nodes](podman.md) |
 
 The `SHA256SUMS` file gives the SHA-256 checksum of each archive.
 
