@@ -136,6 +136,9 @@ const (
 	// write and delete admission policies (ADR-0044).
 	AdmissionPolicyUpsertRequestType MessageType = 69
 	AdmissionPolicyDeleteRequestType MessageType = 70
+
+	// RBDClaimFenceRequestType marks orphaned RBD claims lost (ADR-0045).
+	RBDClaimFenceRequestType MessageType = 71
 )
 
 const (

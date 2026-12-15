@@ -779,6 +779,21 @@ func Commands(metaPtr *Meta, agentUi cli.Ui) map[string]cli.CommandFactory {
 				Meta: meta,
 			}, nil
 		},
+		"operator rbd": func() (cli.Command, error) {
+			return &OperatorRBDCommand{
+				Meta: meta,
+			}, nil
+		},
+		"operator rbd claims": func() (cli.Command, error) {
+			return &OperatorRBDClaimsCommand{
+				Meta: meta,
+			}, nil
+		},
+		"operator rbd fence": func() (cli.Command, error) {
+			return &OperatorRBDFenceCommand{
+				Meta: meta,
+			}, nil
+		},
 		"operator scheduler": func() (cli.Command, error) {
 			return &OperatorSchedulerCommand{
 				Meta: meta,

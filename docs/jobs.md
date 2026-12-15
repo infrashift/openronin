@@ -109,6 +109,23 @@ the client must have the rights to break locks and to blocklist clients (the
 Ceph `profile rbd` gives them). After the map, the new client deletes the
 lost claims.
 
+A claim can stay after its allocation is gone: the garbage collection does
+not delete a claim, because a client can still map the image. A claim also
+stays when an allocation stops on a node that goes down before the client
+releases the claim. The next allocation on the image then waits. To free
+the image, find the orphaned claims and fence them (ADR-0045):
+
+```shell
+$ ronin operator rbd claims -orphaned -verbose
+$ ronin operator rbd fence 'rbd/pg-data[0]' <alloc ID>
+```
+
+A fence marks the claim lost, so the next client breaks the lock of the old
+Ceph client as above. The servers refuse a claim that a client can still
+release. The fence needs the `write` level of the operator ACL capability.
+The HTTP routes are `GET /v1/operator/rbd/claims` and
+`PUT /v1/operator/rbd/fence`.
+
 Two readers on one client share one mapping of the image. The client unmaps
 the image when the last reader stops.
 

@@ -81,6 +81,12 @@ func NodePolicy(policy string) string {
 	return mustJSON(map[string]any{"node": map[string]any{policyKey: policy}})
 }
 
+// OperatorPolicy is a helper that returns the JSON for a given operator
+// policy.
+func OperatorPolicy(policy string) string {
+	return mustJSON(map[string]any{"operator": map[string]any{policyKey: policy}})
+}
+
 // QuotaPolicy is a helper that returns the JSON for a given quota policy.
 func QuotaPolicy(policy string) string {
 	return mustJSON(map[string]any{"quota": map[string]any{policyKey: policy}})

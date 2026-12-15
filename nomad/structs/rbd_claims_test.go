@@ -137,3 +137,38 @@ func TestRBDPlacementConflict_Plan(t *testing.T) {
 	must.NoError(t, err)
 	must.Eq(t, "", reason)
 }
+
+func TestRBDClaimOrphaned(t *testing.T) {
+	ci.Parallel(t)
+
+	running := &Allocation{ClientStatus: AllocClientStatusRunning}
+	stopped := &Allocation{ClientStatus: AllocClientStatusComplete}
+	ready := &Node{Status: NodeStatusReady}
+	down := &Node{Status: NodeStatusDown}
+
+	cases := []struct {
+		name  string
+		alloc *Allocation
+		node  *Node
+		want  bool
+	}{
+		{"allocation gone", nil, ready, true},
+		{"allocation runs", running, down, false},
+		{"stopped on a live node", stopped, ready, false},
+		{"stopped on a down node", stopped, down, true},
+		{"stopped and node gone", stopped, nil, true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			must.Eq(t, tc.want, RBDClaimOrphaned(tc.alloc, tc.node))
+		})
+	}
+
+	claim := &RBDClaim{VolumeID: "rbd/a", AllocID: "a", NodeID: "n", ReadOnly: true, Lost: true}
+	stub := NewRBDClaimStub(claim, stopped, nil)
+	must.Eq(t, AllocClientStatusComplete, stub.AllocStatus)
+	must.Eq(t, "", stub.NodeStatus)
+	must.True(t, stub.Orphaned)
+	must.True(t, stub.ReadOnly)
+	must.True(t, stub.Lost)
+}
