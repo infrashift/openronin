@@ -43,7 +43,7 @@
 * [ADR-0037: Local smoke suite with Ory Hydra](adr-0037-local-smoke-suite-with-ory-hydra--01a271729b32.md) - zmake smoke tests a dev agent, the CLI, and OIDC and JWT logins with a standalone Ory Hydra.
 * [ADR-0038: Workload identity login to Vault and OpenBao](adr-0038-workload-identity-login-to-vault-and-openbao--01a2749ce7f8.md) - Tasks log in to Vault and OpenBao with a workload identity JWT.
 * [ADR-0039: Remove the Vault token flow](adr-0039-remove-the-vault-token-flow--01a274fb69da.md) - Tasks get Vault tokens only with the JWT login; servers keep no Vault token.
-* [ADR-0040: OpenRonin uses OpenMiso in place of Consul](adr-0040-openronin-uses-openmiso-in-place-of-consul--01a2754bfef4.md) - OpenRonin requires the published OpenMiso API module and drops the Consul API client.
+* [ADR-0040: OpenRonin uses OpenMiso in place of Consul](adr-0040-openronin-uses-openmiso-in-place-of-consul--01a2754bfef4.md) - OpenRonin uses the OpenMiso modules and Miso Template, and drops the Consul API client and consul-template.
 * [ADR-0041: Audit log of each HTTP request](adr-0041-audit-log-of-each-http-request--01a2755d1a02.md) - Each agent writes a JSON line for each stage of an HTTP request, without secrets.
 * [ADR-0042: Non-voting servers](adr-0042-non-voting-servers--01a2759f701b.md) - A server with the non-voting setting stays a Raft non-voter; autopilot does not promote it.
 * [ADR-0043: Resource quotas for each namespace](adr-0043-resource-quotas-for-each-namespace--01a277cfdc04.md) - A quota spec limits the CPU, the cores and the memory of the allocations of its namespaces.

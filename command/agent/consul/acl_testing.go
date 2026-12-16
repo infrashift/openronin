@@ -9,7 +9,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/hashicorp/consul/api"
+	"github.com/infrashift/openmiso/api"
 	"github.com/infrashift/openronin/helper/logging"
 	"github.com/infrashift/openronin/helper/uuid"
 )

@@ -16,13 +16,12 @@ import (
 	"strings"
 	"time"
 
-	"github.com/hashicorp/consul-template/config"
+	"github.com/infrashift/miso-template/config"
 
 	"github.com/infrashift/openronin/client/allocrunner/interfaces"
 	"github.com/infrashift/openronin/client/lib/cgutil"
 	"github.com/infrashift/openronin/client/state"
 	"github.com/infrashift/openronin/command/agent/host"
-	"github.com/infrashift/openronin/helper/bufconndialer"
 	"github.com/infrashift/openronin/helper/logging"
 	"github.com/infrashift/openronin/helper/pluginutils/loader"
 	"github.com/infrashift/openronin/helper/pointer"
@@ -313,16 +312,10 @@ type Config struct {
 	// ReservableCores if set overrides the set of reservable cores reported in fingerprinting.
 	ReservableCores []uint16
 
-	// TemplateDialer is our custom HTTP dialer for consul-template. This is
-	// used for template functions which require access to the Nomad API.
-	TemplateDialer *bufconndialer.BufConnWrapper
-
 	// APIListenerRegistrar allows the client to register listeners created at
 	// runtime (eg the Task API) with the agent's HTTP server. Since the agent
 	// creates the HTTP *after* the client starts, we have to use this shim to
 	// pass listeners back to the agent.
-	// This is the same design as the bufconndialer but for the
-	// http.Serve(listener) API instead of the net.Dial API.
 	APIListenerRegistrar APIListenerRegistrar
 
 	// Artifact configuration from the agent's config file.
@@ -405,13 +398,6 @@ type ClientTemplateConfig struct {
 	// to wait for the cluster to become available, as is customary in distributed
 	// systems.
 	VaultRetry *RetryConfig
-
-	// This controls the retry behavior when an error is returned from Nomad.
-	// Consul Template is highly fault tolerant, meaning it does not exit in the
-	// face of failure. Instead, it uses exponential back-off and retry functions
-	// to wait for the cluster to become available, as is customary in distributed
-	// systems.
-	NomadRetry *RetryConfig
 }
 
 // Copy returns a deep copy of a ClientTemplateConfig
@@ -450,10 +436,6 @@ func (c *ClientTemplateConfig) Copy() *ClientTemplateConfig {
 		nc.VaultRetry = c.VaultRetry.Copy()
 	}
 
-	if c.NomadRetry != nil {
-		nc.NomadRetry = c.NomadRetry.Copy()
-	}
-
 	return nc
 }
 
@@ -468,8 +450,7 @@ func (c *ClientTemplateConfig) IsEmpty() bool {
 		c.MaxStale == nil &&
 		c.Wait.IsEmpty() &&
 		c.ConsulRetry.IsEmpty() &&
-		c.VaultRetry.IsEmpty() &&
-		c.NomadRetry.IsEmpty()
+		c.VaultRetry.IsEmpty()
 }
 
 // WaitConfig is a copy of templateconfig.WaitConfig.
@@ -537,8 +518,8 @@ func (wc *WaitConfig) Validate() error {
 	return nil
 }
 
-// ToConsulTemplate converts a client WaitConfig instance to a consul-template WaitConfig
-func (wc *WaitConfig) ToConsulTemplate() (*config.WaitConfig, error) {
+// ToTemplateConfig converts a client WaitConfig instance to a Miso Template WaitConfig
+func (wc *WaitConfig) ToTemplateConfig() (*config.WaitConfig, error) {
 	if wc.IsEmpty() {
 		return nil, errors.New("wait config is empty")
 	}
@@ -647,8 +628,8 @@ func (rc *RetryConfig) Validate() error {
 	return nil
 }
 
-// ToConsulTemplate converts a client RetryConfig instance to a consul-template RetryConfig
-func (rc *RetryConfig) ToConsulTemplate() (*config.RetryConfig, error) {
+// ToTemplateConfig converts a client RetryConfig instance to a Miso Template RetryConfig
+func (rc *RetryConfig) ToTemplateConfig() (*config.RetryConfig, error) {
 	if err := rc.Validate(); err != nil {
 		return nil, err
 	}
@@ -718,9 +699,6 @@ func DefaultConfig() *Config {
 				Attempts: pointer.Of(0), // unlimited
 			},
 			VaultRetry: &RetryConfig{
-				Attempts: pointer.Of(0), // unlimited
-			},
-			NomadRetry: &RetryConfig{
 				Attempts: pointer.Of(0), // unlimited
 			},
 		},

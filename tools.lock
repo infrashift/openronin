@@ -40,13 +40,15 @@ GOVULNCHECK_VERSION=v1.10.0
 # It installs with "go install", the same as govulncheck.
 GOTESTSUM_VERSION=v1.13.0
 
-# Test servers. The Consul and Vault integration tests run the "consul" and
-# "bao" binaries on PATH. Consul and Vault are the versions that Nomad 1.6.1 CI
-# used. Both releases come before the BUSL license change. OpenBao (MPL-2.0)
-# is the default secrets server of the tests (ADR-0026). One test also runs
-# the "vault" binary, to show that the agent works with Vault too.
-CONSUL_VERSION=1.14.4
-CONSUL_SHA256=eafb7c853ce9cc1536bffa99325f8df365ff70a3b83c037836e63964a8adfd7a
+# Test servers. The tests run the "miso", "bao" and "vault" binaries on PATH.
+# OpenMiso has no release file, so the script builds this commit from the
+# repository in ../consul (ADR-0040). Vault is the version that Nomad 1.6.1 CI
+# used. This release comes before the BUSL license change. OpenBao (MPL-2.0) is
+# the default secrets server of the tests (ADR-0026). One test also runs the
+# "vault" binary, to show that the agent works with Vault too.
+MISO_COMMIT=36b2a151089c4cee12771dc163edc1433446b657
+# The commit of Miso Template in ../consul-template, for the CI workflow.
+MISO_TEMPLATE_COMMIT=318b420dea81ad3b72255c8c45362a99c5b290d1
 
 VAULT_VERSION=1.12.2
 VAULT_SHA256=116c143de377a77a7ea455a367d5e9fe5290458e8a941a6e2dd85d92aaedba67

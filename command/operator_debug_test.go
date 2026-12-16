@@ -17,8 +17,8 @@ import (
 	"testing"
 	"time"
 
-	consulapi "github.com/hashicorp/consul/api"
-	consultest "github.com/hashicorp/consul/sdk/testutil"
+	consulapi "github.com/infrashift/openmiso/api"
+	consultest "github.com/infrashift/openmiso/sdk/testutil"
 	"github.com/infrashift/openronin/api"
 	"github.com/infrashift/openronin/ci"
 	clienttest "github.com/infrashift/openronin/client/testutil"
@@ -560,7 +560,7 @@ func TestDebug_StringToSlice(t *testing.T) {
 func TestDebug_External(t *testing.T) {
 	ci.Parallel(t)
 
-	// address calculation honors CONSUL_HTTP_SSL
+	// MISO_HTTP_SSL selects the scheme of the address.
 	// ssl: true - Correct alignment
 	e := &external{addrVal: "https://127.0.0.1:8500", ssl: true}
 	addr := e.addr("foo")

@@ -8,6 +8,11 @@ name: CI
 #   scripts/run.sh ci              every quality gate and the vulnerability gate
 #
 # Outputs: bin/reports/ (SARIF and text reports).
+#
+# go.mod and the test server need two private repositories: OpenMiso in ../consul
+# and Miso Template in ../consul-template. tools.lock pins their commits. Each
+# secret is an SSH key that can only read one repository.
+# scripts/setup-ci-access.sh makes the keys and sets the secrets.
 on:
   push:
     branches: [openronin]
@@ -25,6 +30,9 @@ jobs:
   ci:
     runs-on: ubuntu-latest
     timeout-minutes: 120
+    defaults:
+      run:
+        working-directory: openronin
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -32,13 +40,38 @@ jobs:
           # The ratchet gates compare with the fork commit, and the secrets
           # gate scans the history after it.
           fetch-depth: 0
+          path: openronin
+          persist-credentials: false
+
+      - name: Read the pinned commits
+        id: pins
+        run: |
+          echo "miso=$(scripts/lock-value.sh MISO_COMMIT tools.lock)" >> "$GITHUB_OUTPUT"
+          echo "template=$(scripts/lock-value.sh MISO_TEMPLATE_COMMIT tools.lock)" >> "$GITHUB_OUTPUT"
+
+      - name: Checkout OpenMiso
+        uses: actions/checkout@v7
+        with:
+          repository: infrashift/openmiso
+          ref: ${{ steps.pins.outputs.miso }}
+          ssh-key: ${{ secrets.OPENMISO_DEPLOY_KEY }}
+          path: consul
+          persist-credentials: false
+
+      - name: Checkout Miso Template
+        uses: actions/checkout@v7
+        with:
+          repository: infrashift/miso-template
+          ref: ${{ steps.pins.outputs.template }}
+          ssh-key: ${{ secrets.MISO_TEMPLATE_DEPLOY_KEY }}
+          path: consul-template
           persist-credentials: false
 
       - name: Cache the toolchain
         uses: actions/cache@v6
         with:
-          path: .tools
-          key: tools-${{ runner.os }}-${{ hashFiles('tools.lock') }}
+          path: openronin/.tools
+          key: tools-${{ runner.os }}-${{ hashFiles('openronin/tools.lock') }}
           restore-keys: tools-${{ runner.os }}-
 
       - name: Install the toolchain
@@ -52,5 +85,5 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: reports
-          path: bin/reports/
+          path: openronin/bin/reports/
           if-no-files-found: ignore

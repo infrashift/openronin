@@ -190,15 +190,12 @@ func NewHTTPServers(agent *Agent, config *Config) ([]*HTTPServer, error) {
 		return srvs, serverInitializationErrors
 	}
 
-	// This HTTP server is only created when running in client mode, otherwise
-	// the builtinDialer and builtinListener will be nil.
-	if agent.builtinDialer != nil && agent.builtinListener != nil {
+	// This HTTP server serves the Task API. Only an agent with a client has it.
+	if agent.taskAPIServer != nil {
 		srv := &HTTPServer{
 			agent:        agent,
 			eventAuditor: agent.auditor,
 			mux:          http.NewServeMux(),
-			listener:     agent.builtinListener,
-			listenerCh:   make(chan struct{}),
 			logger:       agent.httpLogger,
 			Addr:         "builtin",
 			wsUpgrader:   wsUpgrader,
@@ -214,11 +211,6 @@ func NewHTTPServers(agent *Agent, config *Config) ([]*HTTPServer, error) {
 		}
 
 		agent.taskAPIServer.SetServer(&httpServer)
-
-		go func() {
-			defer close(srv.listenerCh)
-			httpServer.Serve(agent.builtinListener)
-		}()
 
 		// Don't append builtin servers to srvs as they don't need to be reloaded
 		// when TLS changes. This does mean they need to be shutdown independently.
@@ -507,9 +499,6 @@ func (s *HTTPServer) registerHandlers(enableDebug bool) {
 // *after* the client has been initialized, so this wrapper blocks Serve
 // requests from task api hooks until the HTTP server is setup and ready to
 // accept from new listeners.
-//
-// bufconndialer provides similar functionality to consul-template except it
-// satisfies the Dialer API as opposed to the Serve(Listener) API.
 type builtinAPI struct {
 	// srvReadyCh is closed when srv is ready
 	srvReadyCh chan struct{}

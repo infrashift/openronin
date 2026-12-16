@@ -12,8 +12,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/hashicorp/consul/api"
 	"github.com/hashicorp/go-multierror"
+	"github.com/infrashift/openmiso/api"
 	"github.com/infrashift/openronin/ci"
 	"github.com/infrashift/openronin/helper/pointer"
 	"github.com/infrashift/openronin/helper/uuid"

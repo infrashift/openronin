@@ -58,7 +58,7 @@ Alias: ronin run
 
   The run command will set the consul_token of the job based on the following
   precedence, going from highest to lowest: the -consul-token flag, the
-  $CONSUL_HTTP_TOKEN environment variable and finally the value in the job file.
+  $MISO_HTTP_TOKEN environment variable and finally the value in the job file.
 
   When ACLs are enabled, this command requires a token with the 'submit-job'
   capability for the job's namespace. Jobs that mount host volumes require a
@@ -100,7 +100,7 @@ Run Options:
   -consul-token
     If set, the passed Consul token is stored in the job before sending to the
     OpenRonin servers. This allows passing the Consul token without storing it in
-    the job file. This overrides the token found in $CONSUL_HTTP_TOKEN environment
+    the job file. This overrides the token found in $MISO_HTTP_TOKEN environment
     variable and that found in the job.
 
   -vault-namespace
@@ -215,7 +215,7 @@ func (c *JobRunCommand) Run(args []string) int {
 	// Parse the Consul token
 	if consulToken == "" {
 		// Check the environment variable
-		consulToken = os.Getenv("CONSUL_HTTP_TOKEN")
+		consulToken = os.Getenv("MISO_HTTP_TOKEN")
 	}
 
 	if consulToken != "" {

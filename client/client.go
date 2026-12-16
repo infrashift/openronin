@@ -18,9 +18,9 @@ import (
 	"sync"
 	"time"
 
-	consulapi "github.com/hashicorp/consul/api"
 	metrics "github.com/hashicorp/go-metrics"
 	multierror "github.com/hashicorp/go-multierror"
+	consulapi "github.com/infrashift/openmiso/api"
 	"github.com/infrashift/openronin/client/allocdir"
 	"github.com/infrashift/openronin/client/allocrunner"
 	"github.com/infrashift/openronin/client/allocrunner/interfaces"

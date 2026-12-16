@@ -26,16 +26,6 @@ var (
 		RTarget: ">= 0.6.1",
 		Operand: structs.ConstraintSemver,
 	}
-
-	// consulServiceDiscoveryConstraint is the implicit constraint added to
-	// task groups which include services utilising the Consul provider. The
-	// Consul version is pinned to a minimum of that which introduced the
-	// namespace feature.
-	consulServiceDiscoveryConstraint = &structs.Constraint{
-		LTarget: attrConsulVersion,
-		RTarget: ">= 1.7.0",
-		Operand: structs.ConstraintSemver,
-	}
 )
 
 type admissionController interface {
@@ -170,7 +160,7 @@ func (jobImpliedConstraints) Mutate(j *structs.Job) (*structs.Job, []error, erro
 
 		// If the task group utilises Consul service discovery, run the mutator.
 		if ok := consulServiceDisco[tg.Name]; ok {
-			mutateConstraint(constraintMatcherLeft, tg, consulServiceDiscoveryConstraint)
+			mutateConstraint(constraintMatcherLeft, tg, connectAgentConstraint())
 		}
 	}
 

@@ -48,6 +48,7 @@ Run `scripts/loc-report.sh`. It counts the lines of the files that git tracks.
 | Phase 5c step 7, Ceph test cluster and map output fix (ADR-0023) | the step 7 commit | 228,445 | 254,181 | 476 | 15,362 | 16 | 1,833 |
 | Phase 2e root checks, and the Connect fixes (ADR-0024) | the root checks commit | 228,474 | 254,736 | 476 | 15,770 | 16 | 1,839 |
 | Phase 2e bridge network check in place of the Consul test (ADR-0024) | the bridge check commit | 228,474 | 254,680 | 476 | 15,760 | 16 | 1,839 |
+| Phase 10, step 1 (OpenMiso and Miso Template) | the step 1 commit | 227,980 | 254,201 | 476 | 15,025 | 16 | 1,837 |
 
 Phase 1 removed 18,553 lines of handwritten Go (6.6%), 255,584 generated lines (codecgen) and 1,976 files.
 

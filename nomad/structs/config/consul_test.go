@@ -10,8 +10,8 @@ import (
 	"os/exec"
 	"testing"
 
-	consulapi "github.com/hashicorp/consul/api"
 	sockaddr "github.com/hashicorp/go-sockaddr"
+	consulapi "github.com/infrashift/openmiso/api"
 	"github.com/infrashift/openronin/ci"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -32,16 +32,15 @@ func TestMain(m *testing.M) {
 	os.Exit(0)
 }
 
-// TestConsulConfig_Defaults asserts Consul defaults are copied from their
-// upstream API package defaults.
+// TestConsulConfig_Defaults checks that the defaults, without the address, are
+// the defaults of the OpenMiso API client.
 func TestConsulConfig_Defaults(t *testing.T) {
 	ci.Parallel(t)
 
 	nomadDef := DefaultConsulConfig()
-	consulDef := consulapi.DefaultConfig()
+	consulDef := consulapi.NewConfig()
 
-	require.Equal(t, consulDef.Address, nomadDef.Addr)
-	require.NotZero(t, nomadDef.Addr)
+	require.Equal(t, "localhost:8500", nomadDef.Addr)
 	require.Equal(t, consulDef.Scheme == "https", *nomadDef.EnableSSL)
 	require.Equal(t, !consulDef.TLSConfig.InsecureSkipVerify, *nomadDef.VerifySSL)
 	require.Equal(t, consulDef.TLSConfig.CAFile, nomadDef.CAFile)
@@ -49,7 +48,7 @@ func TestConsulConfig_Defaults(t *testing.T) {
 
 // TestConsulConfig_Exec asserts Consul defaults use env vars when they are
 // set by forking a subprocess.
-// TestConsulConfig_Exec runs the defaults in a new process with the CONSUL_*
+// TestConsulConfig_Exec runs the defaults in a new process with the MISO_*
 // environment, and checks that the environment has no effect (ADR-0021).
 func TestConsulConfig_Exec(t *testing.T) {
 	ci.Parallel(t)
@@ -62,10 +61,10 @@ func TestConsulConfig_Exec(t *testing.T) {
 	cmd := exec.Command(self)
 	cmd.Env = []string{
 		"RONIN_ENV_TEST=1",
-		"CONSUL_CACERT=cacert",
-		"CONSUL_HTTP_ADDR=addr",
-		"CONSUL_HTTP_SSL=1",
-		"CONSUL_HTTP_SSL_VERIFY=0",
+		"MISO_CACERT=cacert",
+		"MISO_HTTP_ADDR=addr",
+		"MISO_HTTP_SSL=1",
+		"MISO_HTTP_SSL_VERIFY=0",
 	}
 
 	out, err := cmd.Output()
@@ -122,16 +121,16 @@ func TestConsulConfig_IpTemplateParse(t *testing.T) {
 	}
 }
 
-// TestConsulConfig_NoEnvironment checks that the CONSUL_* environment does not
+// TestConsulConfig_NoEnvironment checks that the MISO_* environment does not
 // change the defaults or the API configuration of the agent (ADR-0021). The
 // test sets the environment, so it cannot run in parallel.
 func TestConsulConfig_NoEnvironment(t *testing.T) {
-	t.Setenv("CONSUL_HTTP_ADDR", "https://10.9.9.9:8501")
-	t.Setenv("CONSUL_HTTP_SSL", "true")
-	t.Setenv("CONSUL_HTTP_SSL_VERIFY", "false")
-	t.Setenv("CONSUL_CACERT", "/env/ca.pem")
-	t.Setenv("CONSUL_NAMESPACE", "env-ns")
-	t.Setenv("CONSUL_HTTP_TOKEN", "env-token")
+	t.Setenv("MISO_HTTP_ADDR", "https://10.9.9.9:8501")
+	t.Setenv("MISO_HTTP_SSL", "true")
+	t.Setenv("MISO_HTTP_SSL_VERIFY", "false")
+	t.Setenv("MISO_CACERT", "/env/ca.pem")
+	t.Setenv("MISO_NAMESPACE", "env-ns")
+	t.Setenv("MISO_HTTP_TOKEN", "env-token")
 
 	def := DefaultConsulConfig()
 	require.Equal(t, "localhost:8500", def.Addr)

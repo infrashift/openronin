@@ -26,10 +26,5 @@ Client: {
 			Backoff:    15 * time.Second
 			MaxBackoff: 20 * time.Second
 		}
-		NomadRetry: {
-			Attempts:   15
-			Backoff:    20 * time.Second
-			MaxBackoff: 25 * time.Second
-		}
 	}
 }

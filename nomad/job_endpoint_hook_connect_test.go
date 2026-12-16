@@ -76,7 +76,7 @@ func TestJobEndpointConnect_newConnectSidecarTask(t *testing.T) {
 func TestJobEndpointConnect_proxyUser(t *testing.T) {
 	ci.Parallel(t)
 
-	must.Eq(t, "101", newConnectGatewayTask(structs.ConnectIngressPrefix, "gw", false, false).User)
+	must.Eq(t, "101", newConnectGatewayTask(structs.ConnectIngressPrefix, "gw", false).User)
 
 	cases := []struct {
 		name    string
@@ -190,7 +190,7 @@ func TestJobEndpointConnect_groupConnectHook_IngressGateway_BridgeNetwork(t *tes
 	expTG := job.TaskGroups[0].Copy()
 	expTG.Tasks = []*structs.Task{
 		// inject the gateway task
-		newConnectGatewayTask(structs.ConnectIngressPrefix, "my-gateway", false, true),
+		newConnectGatewayTask(structs.ConnectIngressPrefix, "my-gateway", false),
 	}
 	expTG.Services[0].Name = "my-gateway"
 	expTG.Tasks[0].Canonicalize(job, expTG)
@@ -206,11 +206,10 @@ func TestJobEndpointConnect_groupConnectHook_IngressGateway_BridgeNetwork(t *tes
 	require.NoError(t, groupConnectHook(job, job.TaskGroups[0]))
 	require.Exactly(t, expTG, job.TaskGroups[0])
 
-	// Test that the hook populates the correct constraint for customized tls
+	// The node must have an OpenMiso agent. The version is not important.
 	require.Contains(t, job.TaskGroups[0].Tasks[0].Constraints, &structs.Constraint{
 		LTarget: "${attr.consul.version}",
-		RTarget: ">= 1.11.2",
-		Operand: structs.ConstraintSemver,
+		Operand: structs.ConstraintAttributeIsSet,
 	})
 }
 
@@ -229,7 +228,7 @@ func TestJobEndpointConnect_groupConnectHook_IngressGateway_HostNetwork(t *testi
 	expTG := job.TaskGroups[0].Copy()
 	expTG.Tasks = []*structs.Task{
 		// inject the gateway task
-		newConnectGatewayTask(structs.ConnectIngressPrefix, "my-gateway", true, false),
+		newConnectGatewayTask(structs.ConnectIngressPrefix, "my-gateway", true),
 	}
 	expTG.Services[0].Name = "my-gateway"
 	expTG.Tasks[0].Canonicalize(job, expTG)
@@ -295,7 +294,7 @@ func TestJobEndpointConnect_groupConnectHook_IngressGateway_CustomTask(t *testin
 			ShutdownDelay: 5 * time.Second,
 			KillSignal:    "SIGHUP",
 			Constraints: structs.Constraints{
-				connectGatewayVersionConstraint(),
+				connectAgentConstraint(),
 				connectListenerConstraint(),
 			},
 		},
@@ -331,7 +330,7 @@ func TestJobEndpointConnect_groupConnectHook_TerminatingGateway(t *testing.T) {
 	expTG := job.TaskGroups[0].Copy()
 	expTG.Tasks = []*structs.Task{
 		// inject the gateway task
-		newConnectGatewayTask(structs.ConnectTerminatingPrefix, "my-gateway", false, false),
+		newConnectGatewayTask(structs.ConnectTerminatingPrefix, "my-gateway", false),
 	}
 	expTG.Services[0].Name = "my-gateway"
 	expTG.Tasks[0].Canonicalize(job, expTG)
@@ -365,7 +364,7 @@ func TestJobEndpointConnect_groupConnectHook_MeshGateway(t *testing.T) {
 	expTG := job.TaskGroups[0].Copy()
 	expTG.Tasks = []*structs.Task{
 		// inject the gateway task
-		newConnectGatewayTask(structs.ConnectMeshPrefix, "my-gateway", false, false),
+		newConnectGatewayTask(structs.ConnectMeshPrefix, "my-gateway", false),
 	}
 	expTG.Services[0].Name = "my-gateway"
 	expTG.Services[0].PortLabel = "public_port"
@@ -679,19 +678,19 @@ func TestJobEndpointConnect_newConnectGatewayTask_host(t *testing.T) {
 	ci.Parallel(t)
 
 	t.Run("ingress", func(t *testing.T) {
-		task := newConnectGatewayTask(structs.ConnectIngressPrefix, "foo", true, false)
+		task := newConnectGatewayTask(structs.ConnectIngressPrefix, "foo", true)
 		require.Equal(t, "connect-ingress-foo", task.Name)
 		require.Equal(t, "connect-ingress:foo", string(task.Kind))
-		require.Equal(t, ">= 1.8.0", task.Constraints[0].RTarget)
+		require.Equal(t, structs.ConstraintAttributeIsSet, task.Constraints[0].Operand)
 		require.Equal(t, "host", task.Config["network_mode"])
 		require.Nil(t, task.Lifecycle)
 	})
 
 	t.Run("terminating", func(t *testing.T) {
-		task := newConnectGatewayTask(structs.ConnectTerminatingPrefix, "bar", true, false)
+		task := newConnectGatewayTask(structs.ConnectTerminatingPrefix, "bar", true)
 		require.Equal(t, "connect-terminating-bar", task.Name)
 		require.Equal(t, "connect-terminating:bar", string(task.Kind))
-		require.Equal(t, ">= 1.8.0", task.Constraints[0].RTarget)
+		require.Equal(t, structs.ConstraintAttributeIsSet, task.Constraints[0].Operand)
 		require.Equal(t, "host", task.Config["network_mode"])
 		require.Nil(t, task.Lifecycle)
 	})
@@ -700,7 +699,7 @@ func TestJobEndpointConnect_newConnectGatewayTask_host(t *testing.T) {
 func TestJobEndpointConnect_newConnectGatewayTask_bridge(t *testing.T) {
 	ci.Parallel(t)
 
-	task := newConnectGatewayTask(structs.ConnectIngressPrefix, "service1", false, false)
+	task := newConnectGatewayTask(structs.ConnectIngressPrefix, "service1", false)
 	require.NotContains(t, task.Config, "network_mode")
 }
 

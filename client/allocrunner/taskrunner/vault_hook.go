@@ -13,7 +13,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/hashicorp/consul-template/signals"
+	"github.com/infrashift/miso-template/signals"
 
 	"github.com/infrashift/openronin/client/allocrunner/interfaces"
 	ti "github.com/infrashift/openronin/client/allocrunner/taskrunner/interfaces"

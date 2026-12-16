@@ -26,12 +26,11 @@ func RequireNonRoot(t *testing.T) {
 	}
 }
 
-// RequireConsul skips tests unless:
-// - "consul" executable is detected on $PATH
+// RequireConsul skips a test when PATH does not have the "miso" command.
 func RequireConsul(t *testing.T) {
-	_, err := exec.Command("consul", "version").CombinedOutput()
+	_, err := exec.CommandContext(t.Context(), "miso", "version").CombinedOutput()
 	if err != nil {
-		t.Skipf("Test requires Consul: %v", err)
+		t.Skipf("Test requires OpenMiso: %v", err)
 	}
 }
 

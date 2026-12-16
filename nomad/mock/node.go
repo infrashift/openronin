@@ -31,7 +31,7 @@ func Node() *structs.Node {
 			"ronin.version":      "0.5.0",
 			"driver.exec":        "1",
 			"driver.mock_driver": "1",
-			"consul.version":     "1.11.4",
+			"consul.version":     "0.1.0",
 		},
 
 		NodeResources: &structs.NodeResources{

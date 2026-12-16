@@ -5,13 +5,13 @@ package template
 import (
 	"testing"
 
-	cttemplate "github.com/hashicorp/consul-template/template"
+	cttemplate "github.com/infrashift/miso-template/template"
 	"github.com/infrashift/openronin/ci"
 	"github.com/infrashift/openronin/client/config"
 	"github.com/shoenig/test/must"
 )
 
-// TestFunctionDenylist checks that the client denies the Variables
+// TestFunctionDenylist checks that the client denies the removed
 // functions with the default list, with an empty list and with a list that
 // names them.
 func TestFunctionDenylist(t *testing.T) {
@@ -23,7 +23,7 @@ func TestFunctionDenylist(t *testing.T) {
 
 	must.SliceContainsAll(t, removed, functionDenylist(nil))
 	must.SliceContainsAll(t, removed, functionDenylist([]string{}))
-	must.SliceContainsAll(t, removed, functionDenylist([]string{"nomadVar"}))
+	must.SliceContainsAll(t, removed, functionDenylist([]string{"sprig_env"}))
 }
 
 // renderWithDenylist renders contents with consul-template and the

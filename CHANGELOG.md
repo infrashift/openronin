@@ -42,7 +42,7 @@ change it.
 
 - `zmake podman-e2e-prepare` and `sudo scripts/podman-e2e-run.sh` run the
   root checks of the Podman driver: automatic user namespaces, ID-mapped
-  mounts and bridge networks (ADR-0024).
+  mounts, bridge networks and Connect sidecars with OpenMiso (ADR-0024).
 - `docs/podman.md` tells you how to prepare a node for Podman tasks. The
   SELinux module `openronin-connect.cil` in the release archive lets Connect
   sidecars use the Consul socket of the agent.
@@ -164,9 +164,19 @@ change it.
 - New agent fields `Consul.TokenFile` and
   `ACL.ReplicationTokenFile`. The agent reads each token file at start and
   at each reload.
-- The `CONSUL_*` environment of the agent does not change the Consul
-  defaults of the agent.
-- At start, the agent removes each `CONSUL_*` variable from its environment
+- OpenRonin works only with OpenMiso, and does not work with HashiCorp Consul
+  (ADR-0040). The agent block keeps the name `Consul`. The agent and the CLI use
+  the `X-Miso-*` headers, the `MISO_*` variables and the command
+  `miso connect envoy`.
+- A job that uses OpenMiso runs on a node with an OpenMiso agent of any version.
+  Before, the node needed Consul 1.7.0, 1.8.0 or 1.11.2.
+- The agent syncs its services in each OpenMiso namespace that its token can
+  read. Before, it did this only with a Consul Enterprise license.
+- Miso Template replaces consul-template. The templates of a task use OpenMiso
+  and OpenBao.
+- The `MISO_*` environment of the agent does not change the OpenMiso defaults
+  of the agent.
+- At start, the agent removes each `MISO_*` variable from its environment
   and logs the names. `raw_exec` and `exec` tasks and the Envoy bootstrap
   command do not get these variables from the agent. Set them in the task
   `Env` block or in the agent `Consul` block.
@@ -225,13 +235,11 @@ change it.
 - A task with a Vault token gets `BAO_TOKEN` and `BAO_NAMESPACE` too.
 - The `job run`, `job plan`, `job revert`, `job validate` and `operator debug`
   commands read the `BAO_*` variables first and the `VAULT_*` variables second.
-- The Consul API client is v1.35.1 and consul-template is v0.43.1 (Phase 4).
-  The Vault API client is v1.23.0.
 - The agent configuration, ACL policies and the CLI specifications use the HCL
   decoder v1.0.1-vault-7. A boolean or a number in a string field is an error.
   For example, write `meta { rack = "12" }`, not `meta { rack = 12 }`.
 - Templates do not have the `sprig_env`, `sprig_expandenv` and
-  `sprig_getHostByName` functions. consul-template v0.43 uses only the sprig
+  `sprig_getHostByName` functions. Miso Template uses only the sprig
   functions that do not read the host.
 - Raft, raft-boltdb, raft-autopilot, Serf, memberlist and yamux are at their
   current versions (Phase 4). The metrics come from `hashicorp/go-metrics`, the new
@@ -344,6 +352,11 @@ change it.
 
 ### Removed
 
+- The node attributes `consul.sku` and `consul.ft.namespaces`. Each OpenMiso
+  agent has namespaces.
+- The agent setting `Client.TemplateConfig.NomadRetry`, and the template
+  functions that read OpenRonin. They need the native service discovery or the
+  Variables, which are gone (ADR-0006, ADR-0007).
 - The agent does not read `VAULT_TOKEN` and `VAULT_NAMESPACE`. Use
   `Vault.Namespace` (ADR-0021).
 - The Vault token flow of Nomad 1.6.1 (ADR-0039). The servers keep no Vault
@@ -512,6 +525,8 @@ change it.
 
 ### Fixed
 
+- The agent continues to sync its services with the local OpenMiso agent when
+  the OpenMiso servers do not answer.
 - Connect sidecars start in an automatic user namespace. Before, the Envoy
   image stopped when it changed the owner of its output (ADR-0024).
 - When `containers.conf` sets a network sysctl that stops a Podman task in a
@@ -605,6 +620,10 @@ change it.
 
 ### Security
 
+- The templates of a task do not use the secrets token of the operator. Before,
+  the templates of a task without a `Vault` block used the token from
+  `~/.vault-token` or from the environment of the agent. The same fault was
+  there for the Consul token in the environment of the agent.
 - A client agent with `RONIN_HTTP_AUTH` in its environment does not send
   these HTTP credentials to another node when it migrates the data of an
   allocation.

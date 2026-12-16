@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/hashicorp/consul/api"
+	"github.com/infrashift/openmiso/api"
 	"github.com/infrashift/openronin/ci"
 	"github.com/infrashift/openronin/client/serviceregistration"
 	"github.com/infrashift/openronin/helper/testlog"
@@ -490,8 +490,8 @@ func TestSyncLogic_maybeTweakTags_emptySC(t *testing.T) {
 func TestServiceRegistration_CheckOnUpdate(t *testing.T) {
 	ci.Parallel(t)
 
-	mockAgent := NewMockAgent(ossFeatures)
-	namespacesClient := NewNamespacesClient(NewMockNamespaces(nil), mockAgent)
+	mockAgent := NewMockAgent()
+	namespacesClient := NewNamespacesClient(NewMockNamespaces(nil), testlog.Logger(t))
 	logger := testlog.Logger(t)
 	sc := NewServiceClient(mockAgent, namespacesClient, logger, true)
 

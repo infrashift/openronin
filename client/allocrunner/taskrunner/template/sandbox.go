@@ -14,7 +14,7 @@ import (
 	"strconv"
 	"syscall"
 
-	"github.com/hashicorp/consul-template/renderer"
+	"github.com/infrashift/miso-template/renderer"
 
 	"github.com/infrashift/openronin/helper/assert"
 )
@@ -125,7 +125,7 @@ func (s *sandboxFS) Render(in *renderer.RenderInput) (result *renderer.RenderRes
 
 	perms := in.Perms
 	if perms == 0 {
-		perms = renderer.DefaultFilePerms
+		perms = defaultTemplatePerms
 		if info != nil {
 			perms = info.Mode().Perm()
 		}

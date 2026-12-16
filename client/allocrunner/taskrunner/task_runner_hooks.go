@@ -130,7 +130,6 @@ func (tr *TaskRunner) initHooks() {
 			clientConfig:    tr.clientConfig,
 			envBuilder:      tr.envBuilder,
 			consulNamespace: consulNamespace,
-			nomadNamespace:  tr.alloc.Job.Namespace,
 		}))
 	}
 
@@ -270,7 +269,6 @@ func (tr *TaskRunner) prestart() error {
 		}
 
 		req.VaultToken = tr.getVaultToken()
-		req.NomadToken = tr.getNomadToken()
 
 		// Time the prestart hook
 		var start time.Time
@@ -509,7 +507,6 @@ func (tr *TaskRunner) updateHooks() {
 
 		// Build the request
 		req := interfaces.TaskUpdateRequest{
-			NomadToken: tr.getNomadToken(),
 			VaultToken: tr.getVaultToken(),
 			Alloc:      alloc,
 			TaskEnv:    tr.envBuilder.Build(),

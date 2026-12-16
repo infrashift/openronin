@@ -17,18 +17,17 @@ import (
 	"time"
 
 	"github.com/dustin/go-humanize"
-	consulapi "github.com/hashicorp/consul/api"
 	metrics "github.com/hashicorp/go-metrics"
 	multierror "github.com/hashicorp/go-multierror"
 	uuidparse "github.com/hashicorp/go-uuid"
 	"github.com/hashicorp/raft"
+	consulapi "github.com/infrashift/openmiso/api"
 	"github.com/infrashift/openronin/client"
 	clientconfig "github.com/infrashift/openronin/client/config"
 	"github.com/infrashift/openronin/client/lib/cgutil"
 	"github.com/infrashift/openronin/client/state"
 	"github.com/infrashift/openronin/command/agent/consul"
 	"github.com/infrashift/openronin/command/agent/event"
-	"github.com/infrashift/openronin/helper/bufconndialer"
 	"github.com/infrashift/openronin/helper/escapingfs"
 	"github.com/infrashift/openronin/helper/logging"
 	"github.com/infrashift/openronin/helper/pluginutils/loader"
@@ -112,12 +111,6 @@ type Agent struct {
 	shutdown     bool
 	shutdownCh   chan struct{}
 	shutdownLock sync.Mutex
-
-	// builtinDialer dials the builtinListener. It is used for connecting
-	// consul-template to the HTTP API in process. In the event this agent is
-	// not running in client mode, these two fields will be nil.
-	builtinListener net.Listener
-	builtinDialer   *bufconndialer.BufConnWrapper
 
 	// taskAPIServer is an HTTP server for attaching per-task listeners. Always
 	// requires auth.
@@ -1049,13 +1042,6 @@ func (a *Agent) setupClient() error {
 		conf.StateDBFactory = state.GetStateDBFactory(conf.DevMode)
 	}
 
-	// Set up a custom listener and dialer. This is used by Nomad clients when
-	// running consul-template functions that utilize the Nomad API. We lazy
-	// load this into the client config, therefore this needs to happen before
-	// we call NewClient.
-	a.builtinListener, a.builtinDialer = bufconndialer.New()
-	conf.TemplateDialer = a.builtinDialer
-
 	// Initialize builtin Task API server here for use in the client, but it
 	// won't accept connections until the HTTP servers are created.
 	a.taskAPIServer = newBuiltinAPI()
@@ -1365,7 +1351,7 @@ func (a *Agent) setupConsul(consulConfig *config.ConsulConfig) error {
 	}
 	// Create Consul Agent client for looking info about the agent.
 	consulAgentClient := consulClient.Agent()
-	namespacesClient := consul.NewNamespacesClient(consulClient.Namespaces(), consulAgentClient)
+	namespacesClient := consul.NewNamespacesClient(consulClient.Namespaces(), a.logger)
 	a.consulService = consul.NewServiceClient(consulAgentClient, namespacesClient, a.logger, isClient)
 	a.consulProxies = consul.NewConnectProxiesClient(consulAgentClient)
 

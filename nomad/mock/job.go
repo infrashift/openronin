@@ -36,8 +36,7 @@ func Job() *structs.Job {
 				Constraints: []*structs.Constraint{
 					{
 						LTarget: "${attr.consul.version}",
-						RTarget: ">= 1.7.0",
-						Operand: structs.ConstraintSemver,
+						Operand: structs.ConstraintAttributeIsSet,
 					},
 				},
 				EphemeralDisk: &structs.EphemeralDisk{

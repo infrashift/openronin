@@ -124,66 +124,6 @@ func TestConsulFingerprint_version(t *testing.T) {
 	})
 }
 
-func TestConsulFingerprint_sku(t *testing.T) {
-	ci.Parallel(t)
-
-	fp := newConsulFingerPrint(t)
-
-	t.Run("oss", func(t *testing.T) {
-		s, ok := fp.sku(agentconsul.Self{
-			"Config": {"Version": "v1.9.5"},
-		})
-		require.True(t, ok)
-		require.Equal(t, "oss", s)
-	})
-
-	t.Run("oss dev", func(t *testing.T) {
-		s, ok := fp.sku(agentconsul.Self{
-			"Config": {"Version": "v1.9.5-dev"},
-		})
-		require.True(t, ok)
-		require.Equal(t, "oss", s)
-	})
-
-	t.Run("ent", func(t *testing.T) {
-		s, ok := fp.sku(agentconsul.Self{
-			"Config": {"Version": "v1.9.5+ent"},
-		})
-		require.True(t, ok)
-		require.Equal(t, "ent", s)
-	})
-
-	t.Run("ent dev", func(t *testing.T) {
-		s, ok := fp.sku(agentconsul.Self{
-			"Config": {"Version": "v1.9.5+ent-dev"},
-		})
-		require.True(t, ok)
-		require.Equal(t, "ent", s)
-	})
-
-	t.Run("extra spaces", func(t *testing.T) {
-		v, ok := fp.sku(agentconsul.Self{
-			"Config": {"Version": "   v1.9.5\n"},
-		})
-		require.True(t, ok)
-		require.Equal(t, "oss", v)
-	})
-
-	t.Run("missing", func(t *testing.T) {
-		_, ok := fp.sku(agentconsul.Self{
-			"Config": {},
-		})
-		require.False(t, ok)
-	})
-
-	t.Run("malformed", func(t *testing.T) {
-		_, ok := fp.sku(agentconsul.Self{
-			"Config": {"Version": "***"},
-		})
-		require.False(t, ok)
-	})
-}
-
 func TestConsulFingerprint_revision(t *testing.T) {
 	ci.Parallel(t)
 
@@ -191,10 +131,10 @@ func TestConsulFingerprint_revision(t *testing.T) {
 
 	t.Run("ok", func(t *testing.T) {
 		r, ok := fp.revision(agentconsul.Self{
-			"Config": {"Revision": "3c1c22679"},
+			"Config": {"Revision": "36b2a151089c4cee12771dc163edc1433446b657"},
 		})
 		require.True(t, ok)
-		require.Equal(t, "3c1c22679", r)
+		require.Equal(t, "36b2a151089c4cee12771dc163edc1433446b657", r)
 	})
 
 	t.Run("malformed", func(t *testing.T) {
@@ -304,154 +244,28 @@ func TestConsulFingerprint_connect(t *testing.T) {
 	})
 }
 
+// TestConsulFingerprint_grpc checks the port without TLS and the port with TLS.
 func TestConsulFingerprint_grpc(t *testing.T) {
 	ci.Parallel(t)
 
 	fp := newConsulFingerPrint(t)
-
-	t.Run("grpc set pre-1.14 http", func(t *testing.T) {
-		s, ok := fp.grpc("http")(agentconsul.Self{
-			"Config":      {"Version": "1.13.3"},
-			"DebugConfig": {"GRPCPort": 8502.0}, // JSON numbers are floats
-		})
+	self := agentconsul.Self{"DebugConfig": {"GRPCPort": 8502.0, "GRPCTLSPort": -1.0}}
+	for scheme, expected := range map[string]string{"http": "8502", "https": "-1"} {
+		port, ok := fp.grpc(scheme)(self)
 		require.True(t, ok)
-		require.Equal(t, "8502", s)
-	})
+		require.Equal(t, expected, port)
 
-	t.Run("grpc disabled pre-1.14 http", func(t *testing.T) {
-		s, ok := fp.grpc("http")(agentconsul.Self{
-			"Config":      {"Version": "1.13.3"},
-			"DebugConfig": {"GRPCPort": -1.0}, // JSON numbers are floats
-		})
-		require.True(t, ok)
-		require.Equal(t, "-1", s)
-	})
-
-	t.Run("grpc set pre-1.14 https", func(t *testing.T) {
-		s, ok := fp.grpc("https")(agentconsul.Self{
-			"Config":      {"Version": "1.13.3"},
-			"DebugConfig": {"GRPCPort": 8502.0}, // JSON numbers are floats
-		})
-		require.True(t, ok)
-		require.Equal(t, "8502", s)
-	})
-
-	t.Run("grpc disabled pre-1.14 https", func(t *testing.T) {
-		s, ok := fp.grpc("https")(agentconsul.Self{
-			"Config":      {"Version": "1.13.3"},
-			"DebugConfig": {"GRPCPort": -1.0}, // JSON numbers are floats
-		})
-		require.True(t, ok)
-		require.Equal(t, "-1", s)
-	})
-
-	t.Run("grpc set post-1.14 http", func(t *testing.T) {
-		s, ok := fp.grpc("http")(agentconsul.Self{
-			"Config":      {"Version": "1.14.0"},
-			"DebugConfig": {"GRPCPort": 8502.0}, // JSON numbers are floats
-		})
-		require.True(t, ok)
-		require.Equal(t, "8502", s)
-	})
-
-	t.Run("grpc disabled post-1.14 http", func(t *testing.T) {
-		s, ok := fp.grpc("http")(agentconsul.Self{
-			"Config":      {"Version": "1.14.0"},
-			"DebugConfig": {"GRPCPort": -1.0}, // JSON numbers are floats
-		})
-		require.True(t, ok)
-		require.Equal(t, "-1", s)
-	})
-
-	t.Run("grpc disabled post-1.14 https", func(t *testing.T) {
-		s, ok := fp.grpc("https")(agentconsul.Self{
-			"Config":      {"Version": "1.14.0"},
-			"DebugConfig": {"GRPCTLSPort": -1.0}, // JSON numbers are floats
-		})
-		require.True(t, ok)
-		require.Equal(t, "-1", s)
-	})
-
-	t.Run("grpc set post-1.14 https", func(t *testing.T) {
-		s, ok := fp.grpc("https")(agentconsul.Self{
-			"Config":      {"Version": "1.14.0"},
-			"DebugConfig": {"GRPCTLSPort": 8503.0}, // JSON numbers are floats
-		})
-		require.True(t, ok)
-		require.Equal(t, "8503", s)
-	})
-
-	t.Run("version with extra spaces", func(t *testing.T) {
-		s, ok := fp.grpc("https")(agentconsul.Self{
-			"Config":      {"Version": "  1.14.0\n"},
-			"DebugConfig": {"GRPCTLSPort": 8503.0}, // JSON numbers are floats
-		})
-		require.True(t, ok)
-		require.Equal(t, "8503", s)
-	})
-
-	t.Run("grpc missing http", func(t *testing.T) {
-		_, ok := fp.grpc("http")(agentconsul.Self{
-			"DebugConfig": {},
-		})
+		_, ok = fp.grpc(scheme)(agentconsul.Self{"DebugConfig": {}})
 		require.False(t, ok)
-	})
-
-	t.Run("grpc missing https", func(t *testing.T) {
-		_, ok := fp.grpc("https")(agentconsul.Self{
-			"DebugConfig": {},
-		})
-		require.False(t, ok)
-	})
+	}
 }
 
-func TestConsulFingerprint_namespaces(t *testing.T) {
-	ci.Parallel(t)
-
-	fp := newConsulFingerPrint(t)
-
-	t.Run("supports namespaces", func(t *testing.T) {
-		value, ok := fp.namespaces(agentconsul.Self{
-			"Stats": {"license": map[string]interface{}{"features": "Automated Backups, Automated Upgrades, Enhanced Read Scalability, Network Segments, Redundancy Zone, Advanced Network Federation, Namespaces, SSO, Audit Logging"}},
-		})
-		require.True(t, ok)
-		require.Equal(t, "true", value)
-	})
-
-	t.Run("no namespaces", func(t *testing.T) {
-		value, ok := fp.namespaces(agentconsul.Self{
-			"Stats": {"license": map[string]interface{}{"features": "Automated Backups, Automated Upgrades, Enhanced Read Scalability, Network Segments, Redundancy Zone, Advanced Network Federation, SSO, Audit Logging"}},
-		})
-		require.True(t, ok)
-		require.Equal(t, "false", value)
-
-	})
-
-	t.Run("stats missing", func(t *testing.T) {
-		value, ok := fp.namespaces(agentconsul.Self{})
-		require.True(t, ok)
-		require.Equal(t, "false", value)
-	})
-
-	t.Run("license missing", func(t *testing.T) {
-		value, ok := fp.namespaces(agentconsul.Self{"Stats": {}})
-		require.True(t, ok)
-		require.Equal(t, "false", value)
-	})
-
-	t.Run("features missing", func(t *testing.T) {
-		value, ok := fp.namespaces(agentconsul.Self{"Stats": {"license": map[string]interface{}{}}})
-		require.True(t, ok)
-		require.Equal(t, "false", value)
-	})
-}
-
-func TestConsulFingerprint_Fingerprint_oss(t *testing.T) {
+func TestConsulFingerprint_Fingerprint(t *testing.T) {
 	ci.Parallel(t)
 
 	cf := newConsulFingerPrint(t)
 
-	ts, cfg := fakeConsul(fakeConsulPayload(t, "test_fixtures/consul/agent_self_oss.json"))
+	ts, cfg := fakeConsul(fakeConsulPayload(t, "test_fixtures/consul/agent_self.json"))
 	defer ts.Close()
 
 	node := &structs.Node{Attributes: make(map[string]string)}
@@ -464,16 +278,14 @@ func TestConsulFingerprint_Fingerprint_oss(t *testing.T) {
 	err := cf.Fingerprint(&FingerprintRequest{Config: cfg, Node: node}, &resp)
 	require.NoError(t, err)
 	require.Equal(t, map[string]string{
-		"consul.datacenter":    "dc1",
-		"consul.revision":      "3c1c22679",
-		"consul.segment":       "seg1",
-		"consul.server":        "true",
-		"consul.sku":           "oss",
-		"consul.version":       "1.9.5",
-		"consul.connect":       "true",
-		"consul.grpc":          "8502",
-		"consul.ft.namespaces": "false",
-		"unique.consul.name":   "HAL9000",
+		"consul.datacenter":  "dc1",
+		"consul.revision":    "36b2a151089c4cee12771dc163edc1433446b657",
+		"consul.segment":     "seg1",
+		"consul.server":      "true",
+		"consul.version":     "0.1.0",
+		"consul.connect":     "true",
+		"consul.grpc":        "8502",
+		"unique.consul.name": "HAL9000",
 	}, resp.Attributes)
 	require.True(t, resp.Detected)
 
@@ -487,7 +299,6 @@ func TestConsulFingerprint_Fingerprint_oss(t *testing.T) {
 	node.Attributes["consul.revision"] = "foo"
 	node.Attributes["consul.segment"] = "foo"
 	node.Attributes["consul.server"] = "foo"
-	node.Attributes["consul.sku"] = "foo"
 	node.Attributes["consul.version"] = "foo"
 	node.Attributes["consul.connect"] = "foo"
 	node.Attributes["connect.grpc"] = "foo"
@@ -507,95 +318,14 @@ func TestConsulFingerprint_Fingerprint_oss(t *testing.T) {
 	err3 := cf.Fingerprint(&FingerprintRequest{Config: cfg, Node: node}, &resp3)
 	require.NoError(t, err3)
 	require.Equal(t, map[string]string{
-		"consul.datacenter":    "dc1",
-		"consul.revision":      "3c1c22679",
-		"consul.segment":       "seg1",
-		"consul.server":        "true",
-		"consul.sku":           "oss",
-		"consul.version":       "1.9.5",
-		"consul.connect":       "true",
-		"consul.grpc":          "8502",
-		"consul.ft.namespaces": "false",
-		"unique.consul.name":   "HAL9000",
-	}, resp3.Attributes)
-
-	// consul now available again
-	require.Equal(t, consulAvailable, cf.lastState)
-	require.True(t, resp.Detected)
-}
-
-func TestConsulFingerprint_Fingerprint_ent(t *testing.T) {
-	ci.Parallel(t)
-
-	cf := newConsulFingerPrint(t)
-
-	ts, cfg := fakeConsul(fakeConsulPayload(t, "test_fixtures/consul/agent_self_ent.json"))
-	defer ts.Close()
-
-	node := &structs.Node{Attributes: make(map[string]string)}
-
-	// consul not available before first run
-	require.Equal(t, consulUnavailable, cf.lastState)
-
-	// execute first query with good response
-	var resp FingerprintResponse
-	err := cf.Fingerprint(&FingerprintRequest{Config: cfg, Node: node}, &resp)
-	require.NoError(t, err)
-	require.Equal(t, map[string]string{
-		"consul.datacenter":    "dc1",
-		"consul.revision":      "22ce6c6ad",
-		"consul.segment":       "seg1",
-		"consul.server":        "true",
-		"consul.sku":           "ent",
-		"consul.version":       "1.9.5+ent",
-		"consul.ft.namespaces": "true",
-		"consul.connect":       "true",
-		"consul.grpc":          "8502",
-		"unique.consul.name":   "HAL9000",
-	}, resp.Attributes)
-	require.True(t, resp.Detected)
-
-	// consul now available
-	require.Equal(t, consulAvailable, cf.lastState)
-
-	var resp2 FingerprintResponse
-
-	// pretend attributes set for failing request
-	node.Attributes["consul.datacenter"] = "foo"
-	node.Attributes["consul.revision"] = "foo"
-	node.Attributes["consul.segment"] = "foo"
-	node.Attributes["consul.server"] = "foo"
-	node.Attributes["consul.sku"] = "foo"
-	node.Attributes["consul.version"] = "foo"
-	node.Attributes["consul.ft.namespaces"] = "foo"
-	node.Attributes["consul.connect"] = "foo"
-	node.Attributes["connect.grpc"] = "foo"
-	node.Attributes["unique.consul.name"] = "foo"
-
-	// execute second query with error
-	err2 := cf.Fingerprint(&FingerprintRequest{Config: cfg, Node: node}, &resp2)
-	require.NoError(t, err2)         // does not return error
-	require.Nil(t, resp2.Attributes) // attributes unset so they don't change
-	require.True(t, resp.Detected)   // never downgrade
-
-	// consul no longer available
-	require.Equal(t, consulUnavailable, cf.lastState)
-
-	// execute third query no error
-	var resp3 FingerprintResponse
-	err3 := cf.Fingerprint(&FingerprintRequest{Config: cfg, Node: node}, &resp3)
-	require.NoError(t, err3)
-	require.Equal(t, map[string]string{
-		"consul.datacenter":    "dc1",
-		"consul.revision":      "22ce6c6ad",
-		"consul.segment":       "seg1",
-		"consul.server":        "true",
-		"consul.sku":           "ent",
-		"consul.version":       "1.9.5+ent",
-		"consul.ft.namespaces": "true",
-		"consul.connect":       "true",
-		"consul.grpc":          "8502",
-		"unique.consul.name":   "HAL9000",
+		"consul.datacenter":  "dc1",
+		"consul.revision":    "36b2a151089c4cee12771dc163edc1433446b657",
+		"consul.segment":     "seg1",
+		"consul.server":      "true",
+		"consul.version":     "0.1.0",
+		"consul.connect":     "true",
+		"consul.grpc":        "8502",
+		"unique.consul.name": "HAL9000",
 	}, resp3.Attributes)
 
 	// consul now available again

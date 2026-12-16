@@ -96,6 +96,7 @@ func environment() map[string]string {
 // also redacts these names.
 func DefaultEnvDenyList() []string {
 	return []string{
+		"MISO_HTTP_TOKEN", "MISO_HTTP_AUTH",
 		"CONSUL_TOKEN", "CONSUL_HTTP_TOKEN", "CONSUL_HTTP_AUTH",
 		"VAULT_TOKEN", "BAO_TOKEN",
 		"RONIN_TOKEN", "RONIN_LICENSE",

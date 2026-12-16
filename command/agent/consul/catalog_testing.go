@@ -11,7 +11,7 @@ import (
 	"sort"
 	"sync"
 
-	"github.com/hashicorp/consul/api"
+	"github.com/infrashift/openmiso/api"
 
 	"github.com/infrashift/openronin/helper/logging"
 )
@@ -19,6 +19,7 @@ import (
 // MockNamespaces is a mock implementation of NamespaceAPI.
 type MockNamespaces struct {
 	namespaces []*api.Namespace
+	err        error
 }
 
 var _ NamespaceAPI = (*MockNamespaces)(nil)
@@ -46,6 +47,9 @@ func NewMockNamespaces(namespaces []string) *MockNamespaces {
 
 // List implements NamespaceAPI
 func (m *MockNamespaces) List(*api.QueryOptions) ([]*api.Namespace, *api.QueryMeta, error) {
+	if m.err != nil {
+		return nil, nil, m.err
+	}
 	result := make([]*api.Namespace, len(m.namespaces))
 	copy(result, m.namespaces)
 	return result, new(api.QueryMeta), nil
@@ -85,13 +89,6 @@ type MockAgent struct {
 	// hits is the total number of times agent methods have been called
 	hits int
 
-	// ent indicates whether the agent is mocking an enterprise consul
-	ent bool
-
-	// namespaces indicates whether the agent is mocking consul with namespaces
-	// feature enabled
-	namespaces bool
-
 	// mu guards above fields
 	mu sync.Mutex
 
@@ -104,21 +101,13 @@ type MockAgent struct {
 
 var _ AgentAPI = (*MockAgent)(nil)
 
-type Features struct {
-	Enterprise bool
-	Namespaces bool
-}
-
 // NewMockAgent that returns all checks as passing.
-func NewMockAgent(f Features) *MockAgent {
+func NewMockAgent() *MockAgent {
 	return &MockAgent{
 		services:    make(map[string]map[string]*api.AgentServiceRegistration),
 		checks:      make(map[string]map[string]*api.AgentCheckRegistration),
 		checkTTLs:   make(map[string]map[string]int),
 		checkStatus: api.HealthPassing,
-
-		ent:        f.Enterprise,
-		namespaces: f.Namespaces,
 	}
 }
 
@@ -143,24 +132,6 @@ func (c *MockAgent) Self() (map[string]map[string]interface{}, error) {
 	defer c.mu.Unlock()
 	c.hits++
 
-	version := "1.9.5"
-	build := "1.9.5:22ce6c6a"
-	if c.ent {
-		version = "1.9.5+ent"
-		build = "1.9.5+ent:22ce6c6a"
-	}
-
-	stats := make(map[string]interface{})
-	if c.ent {
-		if c.namespaces {
-			stats = map[string]interface{}{
-				"license": map[string]interface{}{
-					"features": "Namespaces,",
-				},
-			}
-		}
-	}
-
 	return map[string]map[string]interface{}{
 		"Config": {
 			"Datacenter": "dc1",
@@ -168,9 +139,8 @@ func (c *MockAgent) Self() (map[string]map[string]interface{}, error) {
 			"NodeID":     "9e7bf42e-a0b4-61b7-24f9-66dead411f0f",
 			"Revision":   "22ce6c6ad",
 			"Server":     true,
-			"Version":    version,
+			"Version":    "0.1.0",
 		},
-		"Stats": stats,
 		"Member": {
 			"Addr":        "127.0.0.1",
 			"DelegateCur": 4,
@@ -183,16 +153,16 @@ func (c *MockAgent) Self() (map[string]map[string]interface{}, error) {
 			"ProtocolMin": 1,
 			"Status":      1,
 			"Tags": map[string]interface{}{
-				"build": build,
+				"build": "0.1.0:22ce6c6a",
 			},
 		},
 		"xDS": {
 			"SupportedProxies": map[string]interface{}{
 				"envoy": []interface{}{
-					"1.14.2",
-					"1.13.2",
-					"1.12.4",
-					"1.11.2",
+					"1.40.2",
+					"1.39.6",
+					"1.38.9",
+					"1.37.11",
 				},
 			},
 		},

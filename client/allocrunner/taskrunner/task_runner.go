@@ -191,11 +191,6 @@ type TaskRunner struct {
 	vaultToken     string
 	vaultTokenLock sync.Mutex
 
-	// nomadToken is the current Nomad workload identity token. It
-	// should be accessed with the getter.
-	nomadToken     string
-	nomadTokenLock sync.Mutex
-
 	// baseLabels are used when emitting tagged metrics. All task runner metrics
 	// will have these tags, and optionally more.
 	baseLabels []metrics.Label
@@ -410,10 +405,6 @@ func NewTaskRunner(config *Config) (*TaskRunner, error) {
 		tr.logger.Error("failed to create driver", "error", err)
 		return nil, err
 	}
-
-	// Use the client secret only as the initial value; the identity hook will
-	// update this with a workload identity if one is available
-	tr.setNomadToken(config.ClientConfig.Node.SecretID)
 
 	// Initialize the runners hooks. Must come after initDriver so hooks
 	// can use tr.driverCapabilities

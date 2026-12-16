@@ -9,12 +9,12 @@ tags:
   - "phase-6"
 x-okfw-created: "2026-12-14T10:04:04-06:00"
 x-okfw-timestamp: "2026-12-14T10:04:04-06:00"
-description: "OpenRonin requires the published OpenMiso API module and drops the Consul API client."
+description: "OpenRonin uses the OpenMiso modules and Miso Template, and drops the Consul API client and consul-template."
 ---
 
 # ADR-0040: OpenRonin uses OpenMiso in place of Consul
 
-**Status:** Proposed
+**Status:** Accepted (2026-12-16)
 **Date:** 2026-12-14
 
 ## Context
@@ -42,6 +42,23 @@ description: "OpenRonin requires the published OpenMiso API module and drops the
 5. The tests run a pinned `miso` binary in `.tools`, in place of Consul 1.14.4. Change the Connect test of the commit `38da51a` (`smoke/connect_test.go`) to OpenMiso. It then becomes one of the root checks of [ADR-0024](/decisions/adr-0024-rootful-podman-with-a-user-namespace-for-each-container--01a260e40d7b.md).
 6. Add the workload identity login to OpenMiso.
 
+## Result of step 1 (2026-12-16)
+
+This step did plan items 2 to 5, without the Connect test.
+
+- **Modules.** The modules have no tag yet. `go.mod` uses `replace` lines for the sibling directories `../consul` and `../consul-template`. `tools.lock` pins the commits `MISO_COMMIT` and `MISO_TEMPLATE_COMMIT`. The Consul modules, consul-template, and the Vault and Nomad API modules are not in `go.mod`.
+- **CI.** The workflow reads the two private repositories with read-only deploy keys. `scripts/setup-ci-access.sh` makes the keys.
+- **Versions.** OpenMiso starts again at version 0.1.0. A rule such as `consul.version >= 1.8.0` refuses each job. The rule now only wants a node with the attribute `consul.version`.
+- **gRPC port.** Each OpenMiso agent has one port without TLS and one with TLS. The scheme of the HTTP address selects the port.
+- **Namespaces.** Consul Enterprise shows a license. OpenMiso has no license, and each agent has namespaces. The agent lists them at each sync.
+- **Servers without an answer.** Only the servers have the list of the namespaces. When they do not answer, the agent uses the last known list, and the namespaces of its own services. So the sync with the local agent continues.
+- **Environment.** The clients of the agent and of the templates use `DisableEnvironment`. A task cannot get a token of the operator ([bug register](/bugs/bug-register--01a25e197e00.md)).
+- **Clean-up.** The agent still removes the `MISO_*` variables from its environment, for the `raw_exec` and `exec` tasks and for the Envoy bootstrap command ([ADR-0021](/decisions/adr-0021-agent-configuration-comes-only-from-cue-files--01a26080d68b.md)).
+
+## Connect check
+
+`smoke/connect_test.go` is back, with OpenMiso in place of Consul. `zmake podman-e2e-prepare` and `sudo scripts/podman-e2e-run.sh` run it with the other root checks. It uses Envoy 1.40.2. The operator must run it, because it needs root.
+
 ## Open questions
 
 - Does the agent block `Consul` keep its name, or does it become `Miso`?
@@ -49,4 +66,4 @@ description: "OpenRonin requires the published OpenMiso API module and drops the
 ## Consequences
 
 - OpenRonin does not work with HashiCorp Consul after this change.
-- The release of OpenRonin depends on a published release of the OpenMiso API module.
+- The release of OpenRonin depends on a published release of the OpenMiso API module and of Miso Template.

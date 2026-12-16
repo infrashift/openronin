@@ -5,9 +5,11 @@ package fingerprint
 
 import (
 	"log/slog"
+	"maps"
+	"slices"
 	"strings"
 
-	"github.com/hashicorp/consul-template/signals"
+	"github.com/infrashift/miso-template/signals"
 
 	"github.com/infrashift/openronin/helper/logging"
 )
@@ -25,11 +27,9 @@ func NewSignalFingerprint(logger *slog.Logger) Fingerprint {
 }
 
 func (f *SignalFingerprint) Fingerprint(req *FingerprintRequest, resp *FingerprintResponse) error {
-	// Build the list of available signals
-	sigs := make([]string, 0, len(signals.SignalLookup))
-	for signal := range signals.SignalLookup {
-		sigs = append(sigs, signal)
-	}
+	// Build the list of available signals. The order is always the same, so the
+	// attribute of the node does not change without a reason.
+	sigs := slices.Sorted(maps.Keys(signals.Lookup()))
 
 	resp.AddAttribute("os.signals", strings.Join(sigs, ","))
 	resp.Detected = true

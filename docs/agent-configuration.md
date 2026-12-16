@@ -11,7 +11,7 @@ No flag and no environment variable changes a setting.
 | `-config=<path>` | A CUE or JSON file, or a directory. You can give it more than one time. |
 | `-t <key>=<value>` | Sets a field that has the attribute `@tag(key)` in a file. |
 | `-dev` | Development mode: a server and a client on 127.0.0.1. |
-| `-dev-connect` | Development mode with Consul Connect. It needs root. |
+| `-dev-connect` | Development mode with the service mesh of OpenMiso. It needs root and the `miso` command. |
 | `-validate` | Prints the configuration as JSON, without the secrets, and stops. |
 
 `ronin config validate <path>...` does the same checks without an agent. It
@@ -261,15 +261,15 @@ settings `EnableRedundancyZones`, `DisableUpgradeMigration` and
 
 ## Environment
 
-The agent does not read `VAULT_TOKEN`, `VAULT_NAMESPACE`, or the `CONSUL_*`
-variables. At start, the agent removes each `CONSUL_*` variable from its
-environment and logs a warning with the names. The Consul API library fills
-an empty Consul token, TLS file, namespace or admin `Partition` from these
-variables. When the agent removes them, the library cannot read them.
+The agent does not read `VAULT_TOKEN`, `VAULT_NAMESPACE`, or the `MISO_*`
+variables. At start, the agent removes each `MISO_*` variable from its
+environment and logs a warning with the names. The templates of a task also do
+not read them, and do not read the `BAO_*` variables and the token file of the
+operator (`~/.vault-token`).
 
-As a result, the tasks do not get `CONSUL_*` from the agent. A `raw_exec` or `exec`
-task that needs a `CONSUL_*` variable must set it in its `Env` block. The
-Envoy bootstrap command gets its Consul settings only from the `Consul`
+As a result, the tasks do not get `MISO_*` from the agent. A `raw_exec` or `exec`
+task that needs a `MISO_*` variable must set it in its `Env` block. The
+Envoy bootstrap command gets its OpenMiso settings only from the `Consul`
 block of the agent files.
 
 ## Reload

@@ -19,9 +19,9 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/hashicorp/consul/api"
 	"github.com/hashicorp/go-metrics"
 	"github.com/hashicorp/go-set"
+	"github.com/infrashift/openmiso/api"
 	"github.com/infrashift/openronin/client/serviceregistration"
 	"github.com/infrashift/openronin/helper"
 	"github.com/infrashift/openronin/helper/envoy"
@@ -480,10 +480,7 @@ type checkStatusGetter struct {
 
 func (csg *checkStatusGetter) Get() (map[string]string, error) {
 	// Get the list of all namespaces so we can iterate them.
-	namespaces, err := csg.namespacesClient.List()
-	if err != nil {
-		return nil, err
-	}
+	namespaces := csg.namespacesClient.List()
 
 	results := make(map[string]string)
 	for _, namespace := range namespaces {
@@ -583,7 +580,7 @@ func (c *ServiceClient) Run() {
 
 	// init will be closed when Consul has been contacted
 	init := make(chan struct{})
-	go checkConsulTLSSkipVerify(ctx, c.logger, c.agentAPI, init)
+	go waitForConsul(ctx, c.agentAPI, init)
 
 	// Process operations while waiting for initial contact with Consul but
 	// do not sync until contact has been made.
@@ -744,12 +741,13 @@ func (c *ServiceClient) sync(reason syncReason) error {
 	sreg, creg, sdereg, cdereg := 0, 0, 0, 0
 	var err error
 
-	// Get the list of all namespaces created so we can iterate them.
-	namespaces, err := c.namespacesClient.List()
-	if err != nil {
-		metrics.IncrCounter([]string{"client", "consul", "sync_failure"}, 1)
-		return fmt.Errorf("failed to query Consul namespaces: %w", err)
+	// Get the list of all namespaces so we can iterate them. It must have the
+	// namespaces of our own services, or the sync registers them again.
+	known := make([]string, 0, len(c.services))
+	for _, service := range c.services {
+		known = append(known, service.Namespace)
 	}
+	namespaces := c.namespacesClient.List(known...)
 
 	// Accumulate all services in Consul across all namespaces.
 	servicesInConsul := make(map[string]*api.AgentService)
@@ -1452,10 +1450,7 @@ func (c *ServiceClient) AllocRegistrations(allocID string) (*serviceregistration
 	c.allocRegistrationsLock.RUnlock()
 
 	// Get the list of all namespaces created so we can iterate them.
-	namespaces, err := c.namespacesClient.List()
-	if err != nil {
-		return nil, fmt.Errorf("failed to retrieve namespaces from consul: %w", err)
-	}
+	namespaces := c.namespacesClient.List()
 
 	services := make(map[string]*api.AgentService)
 	checks := make(map[string]*api.AgentCheck)
@@ -1539,10 +1534,7 @@ func (c *ServiceClient) Shutdown() error {
 		}
 	}
 
-	namespaces, err := c.namespacesClient.List()
-	if err != nil {
-		c.logger.Error("failed to retrieve namespaces from consul", "error", err)
-	}
+	namespaces := c.namespacesClient.List()
 
 	remainingChecks := make(map[string]*api.AgentCheck)
 	for _, namespace := range namespaces {

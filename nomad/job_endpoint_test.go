@@ -5879,7 +5879,7 @@ func TestJobEndpoint_ImplicitConstraints_Vault(t *testing.T) {
 	// Check that there is an implicit Vault and Consul constraint.
 	require.Len(t, out.TaskGroups[0].Constraints, 2)
 	require.ElementsMatch(t, out.TaskGroups[0].Constraints, []*structs.Constraint{
-		consulServiceDiscoveryConstraint, vaultConstraint,
+		connectAgentConstraint(), vaultConstraint,
 	})
 }
 
@@ -6033,7 +6033,8 @@ func TestJobEndpoint_ImplicitConstraints_Signals(t *testing.T) {
 	// Check that there is an implicit signal and Consul constraint.
 	require.Len(t, out.TaskGroups[0].Constraints, 2)
 	require.ElementsMatch(t, out.TaskGroups[0].Constraints, []*structs.Constraint{
-		getSignalConstraint([]string{signal1, signal2}), consulServiceDiscoveryConstraint},
+		getSignalConstraint([]string{signal1, signal2}), connectAgentConstraint(),
+	},
 	)
 }
 

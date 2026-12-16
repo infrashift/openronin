@@ -77,3 +77,9 @@ allowlist: fingerprints: "whac1:46f0ecf019f2f8d299f90f2c851b484de44dffd8530f93cf
 allowlist: fingerprints: "whac1:3bdb9bc0b4987187d3100c2052329c92cbe0c21aeb520f6bd2dda4cf028815b9": "Function call, not a value, in client/fingerprint/ec2_metadata.go: m.token = strings.TrimSpace(token) keeps the IMDSv2 session token that the metadata service returns at run time."
 
 allowlist: fingerprints: "whac1:01feb250ac9247d77598ae7f37b771eecd8ae68bf267f480bad88e2bcc8a46a1": "Variable name, not a value, in nomad/node_endpoint_test.go (two tests): validDefaultToken gets the result of mock.CreatePolicyAndToken; it is not a secret."
+
+allowlist: fingerprints: "whac1:08d913e61f4d33f0cc16fe8e1e4e55462bee82fc723fa83ca7bb25fd42701d74": "Field name, not a value, in client/allocrunner/taskrunner/template/template.go: conf.Miso.Token gets the address of the Consul.Token setting at run time (ADR-0040)."
+
+allowlist: fingerprints: "whac1:0e733ad8c67165725501a9c5fb2410b92903a40e36dd218a6aa4345484d23aad": "Field name, not a value, in client/allocrunner/taskrunner/template/template.go: conf.Miso.Auth gets a struct for the Consul.Auth setting at run time (ADR-0040)."
+
+allowlist: fingerprints: "whac1:ef44b2dc3e00426ac7292f9b81e74bad32f9c0d26a377bf266cad1a832d95b90": "Field name, not a value, in client/allocrunner/taskrunner/template/template.go: conf.OpenBao.Token gets the address of the task token at run time (ADR-0040)."

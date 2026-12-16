@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	consulapi "github.com/hashicorp/consul/api"
+	consulapi "github.com/infrashift/openmiso/api"
 	"github.com/infrashift/openronin/ci"
 	"github.com/infrashift/openronin/client/serviceregistration"
 	regmock "github.com/infrashift/openronin/client/serviceregistration/mock"

@@ -99,31 +99,31 @@ Consul Options:
 
   -consul-http-addr=<addr>
     The address and port of the Consul HTTP agent. Overrides the
-    CONSUL_HTTP_ADDR environment variable.
+    MISO_HTTP_ADDR environment variable.
 
   -consul-token=<token>
-    Token used to query Consul. Overrides the CONSUL_HTTP_TOKEN environment
+    Token used to query Consul. Overrides the MISO_HTTP_TOKEN environment
     variable and the Consul token file.
 
   -consul-token-file=<path>
-    Path to the Consul token file. Overrides the CONSUL_HTTP_TOKEN_FILE
+    Path to the Consul token file. Overrides the MISO_HTTP_TOKEN_FILE
     environment variable.
 
   -consul-client-cert=<path>
-    Path to the Consul client cert file. Overrides the CONSUL_CLIENT_CERT
+    Path to the Consul client cert file. Overrides the MISO_CLIENT_CERT
     environment variable.
 
   -consul-client-key=<path>
-    Path to the Consul client key file. Overrides the CONSUL_CLIENT_KEY
+    Path to the Consul client key file. Overrides the MISO_CLIENT_KEY
     environment variable.
 
   -consul-ca-cert=<path>
-    Path to a CA file to use with Consul. Overrides the CONSUL_CACERT
+    Path to a CA file to use with Consul. Overrides the MISO_CACERT
     environment variable and the Consul CA path.
 
   -consul-ca-path=<path>
     Path to a directory of PEM encoded CA cert files to verify the Consul
-    certificate. Overrides the CONSUL_CAPATH environment variable.
+    certificate. Overrides the MISO_CAPATH environment variable.
 
 Vault Options:
 
@@ -369,16 +369,16 @@ func (c *OperatorDebugCommand) Run(args []string) int {
 	flags.BoolVar(&c.verbose, "verbose", false, "")
 
 	c.consul = &external{tls: &api.TLSConfig{}}
-	flags.StringVar(&c.consul.addrVal, "consul-http-addr", os.Getenv("CONSUL_HTTP_ADDR"), "")
-	ssl := os.Getenv("CONSUL_HTTP_SSL")
+	flags.StringVar(&c.consul.addrVal, "consul-http-addr", os.Getenv("MISO_HTTP_ADDR"), "")
+	ssl := os.Getenv("MISO_HTTP_SSL")
 	c.consul.ssl, _ = strconv.ParseBool(ssl)
-	flags.StringVar(&c.consul.auth, "consul-auth", os.Getenv("CONSUL_HTTP_AUTH"), "")
-	flags.StringVar(&c.consul.tokenVal, "consul-token", os.Getenv("CONSUL_HTTP_TOKEN"), "")
-	flags.StringVar(&c.consul.tokenFile, "consul-token-file", os.Getenv("CONSUL_HTTP_TOKEN_FILE"), "")
-	flags.StringVar(&c.consul.tls.ClientCert, "consul-client-cert", os.Getenv("CONSUL_CLIENT_CERT"), "")
-	flags.StringVar(&c.consul.tls.ClientKey, "consul-client-key", os.Getenv("CONSUL_CLIENT_KEY"), "")
-	flags.StringVar(&c.consul.tls.CACert, "consul-ca-cert", os.Getenv("CONSUL_CACERT"), "")
-	flags.StringVar(&c.consul.tls.CAPath, "consul-ca-path", os.Getenv("CONSUL_CAPATH"), "")
+	flags.StringVar(&c.consul.auth, "consul-auth", os.Getenv("MISO_HTTP_AUTH"), "")
+	flags.StringVar(&c.consul.tokenVal, "consul-token", os.Getenv("MISO_HTTP_TOKEN"), "")
+	flags.StringVar(&c.consul.tokenFile, "consul-token-file", os.Getenv("MISO_HTTP_TOKEN_FILE"), "")
+	flags.StringVar(&c.consul.tls.ClientCert, "consul-client-cert", os.Getenv("MISO_CLIENT_CERT"), "")
+	flags.StringVar(&c.consul.tls.ClientKey, "consul-client-key", os.Getenv("MISO_CLIENT_KEY"), "")
+	flags.StringVar(&c.consul.tls.CACert, "consul-ca-cert", os.Getenv("MISO_CACERT"), "")
+	flags.StringVar(&c.consul.tls.CAPath, "consul-ca-path", os.Getenv("MISO_CAPATH"), "")
 
 	c.vault = &external{tls: &api.TLSConfig{}}
 	flags.StringVar(&c.vault.addrVal, "vault-address", vaultapi.ReadBaoVariable(vaultapi.EnvVaultAddress), "")
@@ -1179,7 +1179,7 @@ func (c *OperatorDebugCommand) collectConsulAPIRequest(client *http.Client, urlP
 		return fmt.Errorf("failed to create HTTP request for Consul API URL=%q: %w", url, err)
 	}
 
-	req.Header.Add("X-Consul-Token", c.consul.token())
+	req.Header.Add("X-Miso-Token", c.consul.token())
 	req.Header.Add("User-Agent", userAgent)
 
 	resp, err := client.Do(req)

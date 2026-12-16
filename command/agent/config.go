@@ -978,9 +978,9 @@ func newDevModeConfig(devMode, connectMode bool) (*devModeConfig, error) {
 			return nil, fmt.Errorf(
 				"-dev-connect uses network namespaces and is only supported for root.")
 		}
-		// Ensure Consul is on PATH
-		if _, err := exec.LookPath("consul"); err != nil {
-			return nil, fmt.Errorf("-dev-connect requires a 'consul' binary in Nomad's $PATH")
+		// The agent runs the miso command from PATH.
+		if _, err := exec.LookPath("miso"); err != nil {
+			return nil, fmt.Errorf("-dev-connect requires a 'miso' binary in the $PATH of the agent")
 		}
 		mode.connectMode = true
 	}

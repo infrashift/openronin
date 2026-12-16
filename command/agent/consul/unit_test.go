@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/hashicorp/consul/api"
+	"github.com/infrashift/openmiso/api"
 	"github.com/infrashift/openronin/ci"
 	"github.com/infrashift/openronin/client/serviceregistration"
 	"github.com/infrashift/openronin/helper/testlog"
@@ -111,8 +111,8 @@ func (t *testFakeCtx) syncOnce(reason syncReason) error {
 // setupFake creates a testFakeCtx with a ServiceClient backed by a fakeConsul.
 // A test Workload is also provided.
 func setupFake(t *testing.T) *testFakeCtx {
-	agentClient := NewMockAgent(ossFeatures)
-	nsClient := NewNamespacesClient(NewMockNamespaces(nil), agentClient)
+	agentClient := NewMockAgent()
+	nsClient := NewNamespacesClient(NewMockNamespaces(nil), testlog.Logger(t))
 	workload := testWorkload()
 
 	// by default start fake client being out of probation

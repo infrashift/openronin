@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/hashicorp/consul-template/renderer"
+	"github.com/infrashift/miso-template/renderer"
 	"github.com/shoenig/test/must"
 
 	"github.com/infrashift/openronin/ci"
@@ -122,7 +122,7 @@ func TestSandboxFS_Render(t *testing.T) {
 		must.Eq(t, "one", string(raw))
 		info, err := os.Stat(path)
 		must.NoError(t, err)
-		must.Eq(t, renderer.DefaultFilePerms, info.Mode().Perm())
+		must.Eq(t, defaultTemplatePerms, info.Mode().Perm())
 
 		// The same contents again do not write the file.
 		result, err = sb.Render(in)

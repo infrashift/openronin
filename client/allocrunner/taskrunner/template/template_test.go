@@ -20,8 +20,8 @@ import (
 	"testing"
 	"time"
 
-	templateconfig "github.com/hashicorp/consul-template/config"
-	ctestutil "github.com/hashicorp/consul/sdk/testutil"
+	templateconfig "github.com/infrashift/miso-template/config"
+	ctestutil "github.com/infrashift/openmiso/sdk/testutil"
 	"github.com/infrashift/openronin/ci"
 	"github.com/infrashift/openronin/client/allocdir"
 	"github.com/infrashift/openronin/client/config"
@@ -138,18 +138,17 @@ func (m *mockExecutor) Exec(timeout time.Duration, cmd string, args []string) ([
 // testHarness is used to test the TaskTemplateManager by spinning up
 // Consul/Vault as needed
 type testHarness struct {
-	manager        *TaskTemplateManager
-	mockHooks      *MockTaskHooks
-	templates      []*structs.Template
-	envBuilder     *taskenv.Builder
-	node           *structs.Node
-	config         *config.Config
-	vaultToken     string
-	taskDir        string
-	vault          *testutil.TestVault
-	consul         *ctestutil.TestServer
-	emitRate       time.Duration
-	nomadNamespace string
+	manager    *TaskTemplateManager
+	mockHooks  *MockTaskHooks
+	templates  []*structs.Template
+	envBuilder *taskenv.Builder
+	node       *structs.Node
+	config     *config.Config
+	vaultToken string
+	taskDir    string
+	vault      *testutil.TestVault
+	consul     *ctestutil.TestServer
+	emitRate   time.Duration
 }
 
 // newTestHarness returns a harness starting a dev consul and vault server,
@@ -178,7 +177,6 @@ func newTestHarness(t *testing.T, templates []*structs.Template, consul, vault b
 	task := a.Job.TaskGroups[0].Tasks[0]
 	task.Name = TestTaskName
 	harness.envBuilder = taskenv.NewBuilder(harness.node, a, task, region)
-	harness.nomadNamespace = a.Namespace
 
 	// Make a tempdir
 	harness.taskDir = t.TempDir()
@@ -187,7 +185,6 @@ func newTestHarness(t *testing.T, templates []*structs.Template, consul, vault b
 	if consul {
 		var err error
 		harness.consul, err = ctestutil.NewTestServerConfigT(t, func(c *ctestutil.TestServerConfig) {
-			c.Peering = nil // fix for older versions of Consul (<1.13.0) that don't support peering
 		})
 		if err != nil {
 			t.Fatalf("error starting test Consul server: %v", err)
@@ -1799,8 +1796,8 @@ func TestTaskTemplateManager_Config_ServerName(t *testing.T) {
 		t.Fatalf("unexpected error: %v", err)
 	}
 
-	if *ctconf.Vault.SSL.ServerName != c.VaultConfig.TLSServerName {
-		t.Fatalf("expected %q but found %q", c.VaultConfig.TLSServerName, *ctconf.Vault.SSL.ServerName)
+	if *ctconf.OpenBao.SSL.ServerName != c.VaultConfig.TLSServerName {
+		t.Fatalf("expected %q but found %q", c.VaultConfig.TLSServerName, *ctconf.OpenBao.SSL.ServerName)
 	}
 }
 
@@ -1832,7 +1829,7 @@ func TestTaskTemplateManager_Config_VaultNamespace(t *testing.T) {
 
 	ctconf, err := newRunnerConfig(config, ctmplMapping)
 	assert.Nil(err, "Building Runner Config")
-	assert.Equal(testNS, *ctconf.Vault.Namespace, "Vault Namespace Value")
+	assert.Equal(testNS, *ctconf.OpenBao.Namespace, "Vault Namespace Value")
 }
 
 // TestTaskTemplateManager_Config_VaultNamespace asserts the Vault namespace setting is
@@ -1867,7 +1864,7 @@ func TestTaskTemplateManager_Config_VaultNamespace_TaskOverride(t *testing.T) {
 
 	ctconf, err := newRunnerConfig(config, ctmplMapping)
 	assert.Nil(err, "Building Runner Config")
-	assert.Equal(overriddenNS, *ctconf.Vault.Namespace, "Vault Namespace Value")
+	assert.Equal(overriddenNS, *ctconf.OpenBao.Namespace, "Vault Namespace Value")
 }
 
 // TestTaskTemplateManager_Escapes asserts that when sandboxing is enabled
@@ -2256,7 +2253,6 @@ func TestTaskTemplateManager_ClientTemplateConfig_Set(t *testing.T) {
 	clientConfig.TemplateConfig.Wait = waitConfig.Copy()
 	clientConfig.TemplateConfig.ConsulRetry = retryConfig.Copy()
 	clientConfig.TemplateConfig.VaultRetry = retryConfig.Copy()
-	clientConfig.TemplateConfig.NomadRetry = retryConfig.Copy()
 
 	alloc := mock.Alloc()
 	allocWithOverride := mock.Alloc()
@@ -2284,7 +2280,6 @@ func TestTaskTemplateManager_ClientTemplateConfig_Set(t *testing.T) {
 				Wait:               waitConfig.Copy(),
 				ConsulRetry:        retryConfig.Copy(),
 				VaultRetry:         retryConfig.Copy(),
-				NomadRetry:         retryConfig.Copy(),
 			},
 			&TaskTemplateManagerConfig{
 				ClientConfig: clientConfig,
@@ -2298,7 +2293,6 @@ func TestTaskTemplateManager_ClientTemplateConfig_Set(t *testing.T) {
 					Wait:               waitConfig.Copy(),
 					ConsulRetry:        retryConfig.Copy(),
 					VaultRetry:         retryConfig.Copy(),
-					NomadRetry:         retryConfig.Copy(),
 				},
 			},
 			&templateconfig.TemplateConfig{
@@ -2317,7 +2311,6 @@ func TestTaskTemplateManager_ClientTemplateConfig_Set(t *testing.T) {
 				Wait:               waitConfig.Copy(),
 				ConsulRetry:        retryConfig.Copy(),
 				VaultRetry:         retryConfig.Copy(),
-				NomadRetry:         retryConfig.Copy(),
 			},
 			&TaskTemplateManagerConfig{
 				ClientConfig: clientConfig,
@@ -2331,7 +2324,6 @@ func TestTaskTemplateManager_ClientTemplateConfig_Set(t *testing.T) {
 					Wait:               waitConfig.Copy(),
 					ConsulRetry:        retryConfig.Copy(),
 					VaultRetry:         retryConfig.Copy(),
-					NomadRetry:         retryConfig.Copy(),
 				},
 			},
 			&templateconfig.TemplateConfig{
@@ -2354,7 +2346,6 @@ func TestTaskTemplateManager_ClientTemplateConfig_Set(t *testing.T) {
 				},
 				ConsulRetry: retryConfig.Copy(),
 				VaultRetry:  retryConfig.Copy(),
-				NomadRetry:  retryConfig.Copy(),
 			},
 			&TaskTemplateManagerConfig{
 				ClientConfig: clientConfig,
@@ -2380,7 +2371,6 @@ func TestTaskTemplateManager_ClientTemplateConfig_Set(t *testing.T) {
 					},
 					ConsulRetry: retryConfig.Copy(),
 					VaultRetry:  retryConfig.Copy(),
-					NomadRetry:  retryConfig.Copy(),
 				},
 			},
 			&templateconfig.TemplateConfig{
@@ -2410,23 +2400,18 @@ func TestTaskTemplateManager_ClientTemplateConfig_Set(t *testing.T) {
 			require.Equal(t, *_case.ExpectedRunnerConfig.TemplateConfig.Wait.Min, *runnerConfig.Wait.Min)
 			require.Equal(t, *_case.ExpectedRunnerConfig.TemplateConfig.Wait.Max, *runnerConfig.Wait.Max)
 			// Consul Retry
-			require.NotNil(t, runnerConfig.Consul)
-			require.NotNil(t, runnerConfig.Consul.Retry)
-			require.Equal(t, *_case.ExpectedRunnerConfig.TemplateConfig.ConsulRetry.Attempts, *runnerConfig.Consul.Retry.Attempts)
-			require.Equal(t, *_case.ExpectedRunnerConfig.TemplateConfig.ConsulRetry.Backoff, *runnerConfig.Consul.Retry.Backoff)
-			require.Equal(t, *_case.ExpectedRunnerConfig.TemplateConfig.ConsulRetry.MaxBackoff, *runnerConfig.Consul.Retry.MaxBackoff)
+			require.NotNil(t, runnerConfig.Miso)
+			require.NotNil(t, runnerConfig.Miso.Retry)
+			require.Equal(t, *_case.ExpectedRunnerConfig.TemplateConfig.ConsulRetry.Attempts, *runnerConfig.Miso.Retry.Attempts)
+			require.Equal(t, *_case.ExpectedRunnerConfig.TemplateConfig.ConsulRetry.Backoff, *runnerConfig.Miso.Retry.Backoff)
+			require.Equal(t, *_case.ExpectedRunnerConfig.TemplateConfig.ConsulRetry.MaxBackoff, *runnerConfig.Miso.Retry.MaxBackoff)
 			// Vault Retry
-			require.NotNil(t, runnerConfig.Vault)
-			require.NotNil(t, runnerConfig.Vault.Retry)
-			require.Equal(t, *_case.ExpectedRunnerConfig.TemplateConfig.VaultRetry.Attempts, *runnerConfig.Vault.Retry.Attempts)
-			require.Equal(t, *_case.ExpectedRunnerConfig.TemplateConfig.VaultRetry.Backoff, *runnerConfig.Vault.Retry.Backoff)
-			require.Equal(t, *_case.ExpectedRunnerConfig.TemplateConfig.VaultRetry.MaxBackoff, *runnerConfig.Vault.Retry.MaxBackoff)
+			require.NotNil(t, runnerConfig.OpenBao)
+			require.NotNil(t, runnerConfig.OpenBao.Retry)
+			require.Equal(t, *_case.ExpectedRunnerConfig.TemplateConfig.VaultRetry.Attempts, *runnerConfig.OpenBao.Retry.Attempts)
+			require.Equal(t, *_case.ExpectedRunnerConfig.TemplateConfig.VaultRetry.Backoff, *runnerConfig.OpenBao.Retry.Backoff)
+			require.Equal(t, *_case.ExpectedRunnerConfig.TemplateConfig.VaultRetry.MaxBackoff, *runnerConfig.OpenBao.Retry.MaxBackoff)
 			// Nomad Retry
-			require.NotNil(t, runnerConfig.Nomad)
-			require.NotNil(t, runnerConfig.Nomad.Retry)
-			require.Equal(t, *_case.ExpectedRunnerConfig.TemplateConfig.NomadRetry.Attempts, *runnerConfig.Nomad.Retry.Attempts)
-			require.Equal(t, *_case.ExpectedRunnerConfig.TemplateConfig.NomadRetry.Backoff, *runnerConfig.Nomad.Retry.Backoff)
-			require.Equal(t, *_case.ExpectedRunnerConfig.TemplateConfig.NomadRetry.MaxBackoff, *runnerConfig.Nomad.Retry.MaxBackoff)
 
 			// Test that wait_bounds are enforced
 			for _, tmpl := range *runnerConfig.Templates {

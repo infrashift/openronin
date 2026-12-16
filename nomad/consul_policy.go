@@ -7,8 +7,8 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/hashicorp/consul/api"
 	"github.com/hashicorp/hcl"
+	"github.com/infrashift/openmiso/api"
 )
 
 const (

@@ -42,6 +42,7 @@ description: "Phase 4 replaces the Vault client module with the OpenBao client m
 Done in Phase 4:
 
 - All OpenRonin code imports `github.com/openbao/openbao/api/v2` v2.7.1. `github.com/hashicorp/vault/sdk` is not in `go.mod`. `github.com/hashicorp/vault/api` v1.23.0 stays as an indirect module of consul-template v0.43.1.
+- Phase 10 replaces consul-template with Miso Template, which uses the OpenBao client. `github.com/hashicorp/vault/api` is not in `go.mod` now ([ADR-0040](/decisions/adr-0040-openronin-uses-openmiso-in-place-of-consul--01a2754bfef4.md)).
 - `ApiConfig` uses `NewConfig` of the OpenBao client, which reads no environment variable. `TestVaultConfig_ApiConfigIgnoresEnvironment` checks this.
 - The test servers run `bao` v2.7.3 from `tools.lock`. `TestVaultClient_SecretsServers` makes and uses a task token with OpenBao and with Vault 1.12.2.
 - The task gets `BAO_TOKEN` and `BAO_NAMESPACE` (`TestEnvironment_BaoToken`). The CLI reads `BAO_TOKEN` first (`TestVaultTokenFromEnv`), and `operator debug` reads the `BAO_*` names first.

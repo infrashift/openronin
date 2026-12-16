@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/hashicorp/consul-template/config"
+	"github.com/infrashift/miso-template/config"
 	"github.com/infrashift/openronin/ci"
 	"github.com/infrashift/openronin/helper/pointer"
 	"github.com/stretchr/testify/require"
@@ -238,7 +238,7 @@ func TestWaitConfig_IsValid(t *testing.T) {
 	}
 }
 
-func TestWaitConfig_ToConsulTemplate(t *testing.T) {
+func TestWaitConfig_ToTemplateConfig(t *testing.T) {
 	ci.Parallel(t)
 
 	expected := config.WaitConfig{
@@ -252,7 +252,7 @@ func TestWaitConfig_ToConsulTemplate(t *testing.T) {
 		Max: pointer.Of(10 * time.Second),
 	}
 
-	actual, err := clientWaitConfig.ToConsulTemplate()
+	actual, err := clientWaitConfig.ToTemplateConfig()
 	require.NoError(t, err)
 	require.Equal(t, *expected.Min, *actual.Min)
 	require.Equal(t, *expected.Max, *actual.Max)
@@ -495,7 +495,7 @@ func TestRetryConfig_IsValid(t *testing.T) {
 	}
 }
 
-func TestRetryConfig_ToConsulTemplate(t *testing.T) {
+func TestRetryConfig_ToTemplateConfig(t *testing.T) {
 	ci.Parallel(t)
 
 	expected := config.RetryConfig{

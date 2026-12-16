@@ -18,6 +18,7 @@ import (
 // environment of the agent.
 func TestHostEnv_DefaultDenylist(t *testing.T) {
 	denied := []string{
+		"MISO_HTTP_TOKEN", "MISO_HTTP_AUTH",
 		"CONSUL_TOKEN", "CONSUL_HTTP_TOKEN", "CONSUL_HTTP_AUTH",
 		"VAULT_TOKEN", "BAO_TOKEN", "RONIN_TOKEN",
 		"AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY", "AWS_SESSION_TOKEN", "AWS_SECURITY_TOKEN",

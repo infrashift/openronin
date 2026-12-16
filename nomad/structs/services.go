@@ -19,9 +19,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/hashicorp/consul/api"
 	"github.com/hashicorp/go-multierror"
 	"github.com/hashicorp/go-set"
+	"github.com/infrashift/openmiso/api"
 	"github.com/infrashift/openronin/helper"
 	"github.com/infrashift/openronin/helper/args"
 	"github.com/infrashift/openronin/helper/pointer"
@@ -955,14 +955,6 @@ func (c *ConsulConnect) IsIngress() bool {
 // IsTerminating checks if the service is a terminating gateway.
 func (c *ConsulConnect) IsTerminating() bool {
 	return c.IsGateway() && c.Gateway.Terminating != nil
-}
-
-// IsCustomizedTLS checks if the service customizes ingress tls config.
-func (c *ConsulConnect) IsCustomizedTLS() bool {
-	return c.IsIngress() && c.Gateway.Ingress.TLS != nil &&
-		(c.Gateway.Ingress.TLS.TLSMinVersion != "" ||
-			c.Gateway.Ingress.TLS.TLSMaxVersion != "" ||
-			len(c.Gateway.Ingress.TLS.CipherSuites) != 0)
 }
 
 func (c *ConsulConnect) IsMesh() bool {

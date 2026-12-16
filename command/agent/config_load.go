@@ -256,9 +256,6 @@ func finalizeClientTemplateConfig(config *Config) {
 	if tc.VaultRetry.IsEmpty() {
 		tc.VaultRetry = nil
 	}
-	if tc.NomadRetry.IsEmpty() {
-		tc.NomadRetry = nil
-	}
 	if tc.IsEmpty() {
 		config.Client.TemplateConfig = nil
 	}

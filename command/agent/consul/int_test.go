@@ -10,8 +10,8 @@ import (
 	"testing"
 	"time"
 
-	consulapi "github.com/hashicorp/consul/api"
-	"github.com/hashicorp/consul/sdk/testutil"
+	consulapi "github.com/infrashift/openmiso/api"
+	"github.com/infrashift/openmiso/sdk/testutil"
 	"github.com/infrashift/openronin/ci"
 	"github.com/infrashift/openronin/client/allocdir"
 	"github.com/infrashift/openronin/client/allocrunner/taskrunner"
@@ -59,6 +59,7 @@ func TestConsul_Integration(t *testing.T) {
 		t.Fatalf("error starting test consul server: %v", err)
 	}
 	defer testconsul.Stop()
+	testconsul.WaitForLeader(t)
 
 	conf := config.DefaultConfig()
 	conf.Node = mock.Node()
@@ -142,7 +143,7 @@ func TestConsul_Integration(t *testing.T) {
 	consulClient, err := consulapi.NewClient(consulConfig)
 	r.Nil(err)
 
-	namespacesClient := consul.NewNamespacesClient(consulClient.Namespaces(), consulClient.Agent())
+	namespacesClient := consul.NewNamespacesClient(consulClient.Namespaces(), testlog.Logger(t))
 	serviceClient := consul.NewServiceClient(consulClient.Agent(), namespacesClient, testlog.Logger(t), true)
 	defer serviceClient.Shutdown() // just-in-case cleanup
 	consulRan := make(chan struct{})
@@ -272,5 +273,5 @@ func TestConsul_Integration(t *testing.T) {
 	services, _, err := catalog.Services(nil)
 	r.Nil(err)
 	r.Len(services, 1)
-	r.Contains(services, "consul")
+	r.Contains(services, "miso")
 }

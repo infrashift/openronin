@@ -6,7 +6,7 @@ package nomad
 import (
 	"testing"
 
-	"github.com/hashicorp/consul/api"
+	"github.com/infrashift/openmiso/api"
 	"github.com/infrashift/openronin/ci"
 	"github.com/infrashift/openronin/helper/uuid"
 	"github.com/stretchr/testify/require"

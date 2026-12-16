@@ -30,7 +30,7 @@ For example, the `jwt` auth method of Vault and OpenBao reads it from its
 
 A task can have named identities in the list `Identities`. A named identity
 gives a token for a service outside OpenRonin, for example Vault, OpenBao or
-Consul.
+OpenMiso.
 
 ```cue
 import "time"
