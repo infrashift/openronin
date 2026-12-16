@@ -42,7 +42,7 @@ change it.
 
 - `zmake podman-e2e-prepare` and `sudo scripts/podman-e2e-run.sh` run the
   root checks of the Podman driver: automatic user namespaces, ID-mapped
-  mounts and Connect sidecars (ADR-0024).
+  mounts and bridge networks (ADR-0024).
 - `docs/podman.md` tells you how to prepare a node for Podman tasks. The
   SELinux module `openronin-connect.cil` in the release archive lets Connect
   sidecars use the Consul socket of the agent.
