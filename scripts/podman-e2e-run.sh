@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Runs the root checks of ADR-0024: Podman tasks in automatic user namespaces
-# with ID-mapped binds, and Connect sidecars in the network namespace of their
+# with ID-mapped binds, and Podman tasks in the network namespace of their
 # group. Run scripts/podman-e2e-prepare.sh first, then run this script with
-# sudo.
+# sudo. There is no Connect check: that check waits for OpenMiso (ADR-0040).
 #
 # The script uses its own mount namespace and network namespace, its own
 # Podman service and its own Podman storage. It does not change /etc/subuid,
@@ -55,18 +55,13 @@ inside() {
     mount -t tmpfs -o mode=755 tmpfs "$d"
   done
   chmod 1777 /dev/shm
-  # The path of a Unix socket has a limit of 107 bytes, and the path of the
-  # Consul socket of an allocation is long. So the tests use a short TMPDIR.
+  # The path of a Unix socket has a limit of 107 bytes, and the paths of an
+  # allocation are long. So the tests use a short TMPDIR.
   mkdir /run/podman/t
   mount --bind "$E2E_WORK/tmp" /run/podman/t
 
-  # The agent needs an interface with a default route. No packet leaves this
-  # network namespace.
+  # No packet leaves this network namespace.
   ip link set lo up
-  ip link add e2e0 type dummy
-  ip addr add 10.123.0.1/24 dev e2e0
-  ip link set e2e0 up
-  ip route add default via 10.123.0.254
 
   # The CNI plugins add iptables rules with comments. On RHEL 10 and Rocky 10
   # the module xt_comment is in the package kernel-modules-extra.
@@ -94,17 +89,17 @@ inside() {
   export RONIN_BIN="$dir/bin/ronin" RONIN_E2E_CNI="$dir/cni" RONIN_E2E_BUSYBOX
   RONIN_E2E_BUSYBOX="$(cat "$dir/busybox-image")"
   cd "$TMPDIR"
-  local driver=0 connect=0
+  local driver=0 bridge=0
   echo "== driver: ID-mapped binds and separate ID ranges"
   "$dir/bin/driver.test" -test.run '^TestRootfulE2E' -test.v -test.timeout 10m || driver=$?
-  echo "== agent: Connect sidecars on a bridge network"
-  "$dir/bin/connect.test" -test.run '^TestConnectE2E$' -test.v -test.timeout 10m || connect=$?
+  echo "== agent: Podman tasks on a bridge network"
+  "$dir/bin/bridge.test" -test.run '^TestBridgeE2E$' -test.v -test.timeout 10m || bridge=$?
 
   (private_podman rm -f -a -t 0) >/dev/null || true
   kill "$service"
   wait "$service" || true
-  echo "== result: driver exit code $driver, Connect exit code $connect"
-  [[ "$driver" -eq 0 && "$connect" -eq 0 ]]
+  echo "== result: driver exit code $driver, bridge exit code $bridge"
+  [[ "$driver" -eq 0 && "$bridge" -eq 0 ]]
 }
 
 if [[ "$(id -u)" -ne 0 ]]; then
@@ -116,24 +111,12 @@ if [[ "${1:-}" == "--inside" ]]; then
   exit 0
 fi
 
-for f in bin/ronin bin/consul bin/driver.test bin/connect.test cni/bridge images.tar busybox-image; do
+for f in bin/ronin bin/driver.test bin/bridge.test cni/bridge images.tar busybox-image; do
   [[ -e "$dir/$f" ]] || { echo "missing $dir/$f: run 'zmake podman-e2e-prepare' first" >&2; exit 1; }
 done
 for c in podman crun ip iptables unshare; do
   command -v "$c" >/dev/null || { echo "$c is necessary" >&2; exit 1; }
 done
-
-# With SELinux, the checks run in the domain of an agent that systemd starts.
-# Only that domain is in the policy module for Connect.
-domain=()
-if [[ "$(getenforce 2>/dev/null || true)" == Enforcing ]]; then
-  if ! semodule -l | grep -q '^openronin-connect\b'; then
-    echo "SELinux needs the policy module: run 'semodule -i $dir/openronin-connect.cil' as root first" >&2
-    echo "To remove it later, run 'semodule -r openronin-connect'" >&2
-    exit 1
-  fi
-  domain=(runcon -u system_u -r system_r -t unconfined_service_t -l s0)
-fi
 
 log="$dir/run.log"
 : > "$log"
@@ -172,6 +155,6 @@ echo "== $(sed -n 's/^PRETTY_NAME=//p' /etc/os-release), Linux $(uname -r), $(po
 echo "== SELinux: $(getenforce 2>/dev/null || echo none)"
 modprobe bridge
 rc=0
-"${domain[@]}" unshare --mount --net --propagation private /bin/bash "$self" --inside || rc=$?
+unshare --mount --net --propagation private "$self" --inside || rc=$?
 if [[ "$rc" -eq 0 ]]; then echo "PASS"; else echo "FAILED (exit code $rc)"; fi
 exit "$rc"

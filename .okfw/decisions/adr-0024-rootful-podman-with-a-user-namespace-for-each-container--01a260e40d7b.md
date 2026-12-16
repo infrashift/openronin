@@ -76,6 +76,19 @@ The operator accepted these three fixes:
 
 `docs/podman.md` tells the operator how to prepare a node. On the Rocky Linux virtual machine with SELinux in the mode `Enforcing`, the root checks pass. An agent that systemd started, with the steps of that page, also passed. Without the sysctl setting the task failed with the new error. Without the module the sidecar did not get its configuration.
 
+## No Connect test until OpenMiso (2026-12-15)
+
+The operator decided that OpenRonin does not test against Consul. The Connect test comes back with OpenMiso, when OpenMiso has a release ([ADR-0040](/decisions/adr-0040-openronin-uses-openmiso-in-place-of-consul--01a2754bfef4.md)). The test with Consul 1.14.4 is in the commit `38da51a`, in `smoke/connect_test.go`. The fixes for Connect stay.
+
+The root checks now have `TestBridgeE2E` in its place. Two Podman tasks in one group get different user namespaces and the same network namespace. This check does not need Consul, Envoy or the SELinux module. It passes on these two systems:
+
+| System | Linux | Podman | crun | SELinux |
+|---|---|---|---|---|
+| Rocky Linux 10.2, virtual machine | 6.12 | 6.1.4 | 1.30.1 | `Enforcing` |
+| Pop!_OS 24.04, host | 6.17 | 4.9.3 | 1.14.1 | none |
+
+The two `TestRootfulE2E` tests also pass on the two systems. The Connect test with Consul did not start on the host. The hosts file had no line for `localhost`, so the agent did not find Consul.
+
 ## Not verified
 
-- The root checks on a host with Podman 4.9 and no SELinux.
+- Connect sidecars with OpenMiso.

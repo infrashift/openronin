@@ -39,7 +39,7 @@ description: "OpenRonin requires the published OpenMiso API module and drops the
 2. Replace the imports of the Consul API and SDK modules. Send `X-Miso-Token`.
 3. Use the new OpenMiso names: the Envoy bootstrap command, the domains, the metadata keys and the version attribute.
 4. Use the consul-template fork of the operator. The fork uses the OpenMiso API client.
-5. The tests run a pinned `miso` binary in `.tools`, in place of Consul 1.14.4.
+5. The tests run a pinned `miso` binary in `.tools`, in place of Consul 1.14.4. Change the Connect test of the commit `38da51a` (`smoke/connect_test.go`) to OpenMiso. It then becomes one of the root checks of [ADR-0024](/decisions/adr-0024-rootful-podman-with-a-user-namespace-for-each-container--01a260e40d7b.md).
 6. Add the workload identity login to OpenMiso.
 
 ## Open questions
