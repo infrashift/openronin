@@ -77,7 +77,7 @@ An old name in a file gives the error `unknown field`. The agent does not accept
 
 `smoke/connect_test.go` is back, with OpenMiso in place of Consul. `zmake podman-e2e-prepare` and `sudo scripts/podman-e2e-run.sh` run it with the other root checks. It uses Envoy 1.40.2. The operator must run it, because it needs root.
 
-The operator ran it on 2026-12-16 and it passed. [ADR-0024](/decisions/adr-0024-rootful-podman-with-a-user-namespace-for-each-container--01a260e40d7b.md) has the details of the system. That run came before the change of the names.
+The operator ran it on 2026-12-16 and it passed. [ADR-0024](/decisions/adr-0024-rootful-podman-with-a-user-namespace-for-each-container--01a260e40d7b.md) has the details of the system. That run came before the change of the names. The operator ran the checks again the same day with the new names (commit `0c84372`), and all four passed.
 
 ## Consequences
 
