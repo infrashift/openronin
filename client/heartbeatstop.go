@@ -89,7 +89,9 @@ func (h *heartbeatStop) watch() {
 		case alloc := <-h.allocHookCh:
 			tg := allocTaskGroup(alloc)
 			if tg.StopAfterClientDisconnect != nil {
+				h.lock.Lock()
 				h.allocInterval[alloc.ID] = *tg.StopAfterClientDisconnect
+				h.lock.Unlock()
 			}
 
 		case <-ticker.C:
@@ -131,8 +133,20 @@ func (h *heartbeatStop) stopExpired(now time.Time) {
 			h.logger.Warn("error stopping on heartbeat timeout", "alloc", allocID, "error", err)
 			continue
 		}
+		h.lock.Lock()
 		delete(h.allocInterval, allocID)
+		h.lock.Unlock()
 	}
+}
+
+// watches tells if the watch loop has the allocation. Only the watch loop
+// writes allocInterval, and it takes the lock for each write. So it can read
+// the map without the lock, but other goroutines must use this function.
+func (h *heartbeatStop) watches(allocID string) bool {
+	h.lock.RLock()
+	defer h.lock.RUnlock()
+	_, ok := h.allocInterval[allocID]
+	return ok
 }
 
 // setLastOk sets the last known good heartbeat time to the current time, and persists that time to disk

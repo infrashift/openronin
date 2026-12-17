@@ -46,16 +46,14 @@ func TestHeartbeatStop_allocHook(t *testing.T) {
 	err := client.addAlloc(alloc, "")
 	require.NoError(t, err)
 	testutil.WaitForResult(func() (bool, error) {
-		_, ok := client.heartbeatStop.allocInterval[alloc.ID]
-		return ok, nil
+		return client.heartbeatStop.watches(alloc.ID), nil
 	}, func(err error) {
 		require.NoError(t, err)
 	})
 
 	// the tiny lease causes the watch loop to destroy it
 	testutil.WaitForResult(func() (bool, error) {
-		_, ok := client.heartbeatStop.allocInterval[alloc.ID]
-		return !ok, nil
+		return !client.heartbeatStop.watches(alloc.ID), nil
 	}, func(err error) {
 		require.NoError(t, err)
 	})

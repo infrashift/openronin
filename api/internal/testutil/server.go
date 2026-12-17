@@ -29,7 +29,6 @@ import (
 	"github.com/infrashift/openronin/api/internal/testutil/discover"
 	testing "github.com/mitchellh/go-testing-interface"
 	"github.com/shoenig/test/must"
-	"github.com/shoenig/test/wait"
 )
 
 // TestServerConfig is the main server configuration struct.
@@ -141,14 +140,25 @@ func defaultServerConfig(t testing.T) *TestServerConfig {
 
 // TestServer is the main server wrapper struct.
 type TestServer struct {
-	cmd    *exec.Cmd
-	Config *TestServerConfig
-	t      testing.T
+	cmd     *exec.Cmd
+	exited  chan struct{} // closes when the agent process stops
+	exitErr error         // the result of Wait; read it only after exited closes
+	Config  *TestServerConfig
+	t       testing.T
 
 	HTTPAddr   string
 	SerfAddr   string
 	HTTPClient *http.Client
 }
+
+// startAttempts is the number of times NewTestServer starts the agent. The
+// port allocator gives free ports, but another process can take a port before
+// the agent binds it. Then the agent stops, and a new start with new ports
+// can work.
+const startAttempts = 3
+
+// readyTimeout is the time that the agent has to become ready.
+const readyTimeout = 10 * time.Second
 
 // NewTestServer creates a new TestServer, and makes a call to
 // an optional callback function to modify the configuration.
@@ -162,6 +172,22 @@ func NewTestServer(t testing.T, cb ServerConfigCallback) *TestServer {
 	_, err = exec.Command(path, "-version").CombinedOutput()
 	must.NoError(t, err)
 
+	for attempt := 1; attempt <= startAttempts; attempt++ {
+		server := startTestServer(t, path, cb)
+		err = server.waitReady()
+		if err == nil {
+			return server
+		}
+		server.Stop()
+		t.Logf("the test agent did not start (attempt %d of %d): %v", attempt, startAttempts, err)
+	}
+	t.Fatalf("the test agent did not start after %d attempts: %v", startAttempts, err)
+	return nil
+}
+
+// writeServerConfig makes a data directory and writes a configuration with new
+// ports into it. It gives the configuration and the path of its file.
+func writeServerConfig(t testing.T, cb ServerConfigCallback) (*TestServerConfig, string) {
 	dataDir, err := os.MkdirTemp("", "nomad")
 	must.NoError(t, err)
 
@@ -189,8 +215,14 @@ func NewTestServer(t testing.T, cb ServerConfigCallback) *TestServer {
 	must.NoError(t, err)
 	must.NoError(t, configFile.Sync())
 	must.NoError(t, configFile.Close())
+	return nomadConfig, configFile.Name()
+}
 
-	args := []string{"agent", "-config", configFile.Name()}
+// startTestServer writes a configuration with new ports and starts the agent.
+// It does not wait for the agent.
+func startTestServer(t testing.T, path string, cb ServerConfigCallback) *TestServer {
+	nomadConfig, configPath := writeServerConfig(t, cb)
+	args := []string{"agent", "-config", configPath}
 	if nomadConfig.DevMode {
 		args = append(args, "-dev")
 	}
@@ -221,25 +253,97 @@ func NewTestServer(t testing.T, cb ServerConfigCallback) *TestServer {
 	server := &TestServer{
 		Config: nomadConfig,
 		cmd:    cmd,
+		exited: make(chan struct{}),
 		t:      t,
 
 		HTTPAddr:   fmt.Sprintf("127.0.0.1:%d", nomadConfig.Ports.HTTP),
 		SerfAddr:   fmt.Sprintf("127.0.0.1:%d", nomadConfig.Ports.Serf),
 		HTTPClient: client,
 	}
-
-	// Wait for the server to be ready
-	if nomadConfig.Server.Enabled && nomadConfig.Server.BootstrapExpect != 0 {
-		server.waitForLeader()
-	} else {
-		server.waitForAPI()
-	}
-
-	// Wait for the client to be ready
-	if nomadConfig.DevMode {
-		server.waitForClient()
-	}
+	// Only this goroutine calls Wait. Stop and waitReady use the channel.
+	go func() {
+		defer close(server.exited)
+		server.exitErr = cmd.Wait()
+	}()
 	return server
+}
+
+// probe is a check that the agent is ready.
+type probe int
+
+const (
+	probeAPI    probe = iota // the HTTP API answers
+	probeLeader              // the server knows its leader
+	probeClient              // the client of a dev agent gives the nodes
+)
+
+// String gives the name of the probe for the error messages.
+func (p probe) String() string {
+	switch p {
+	case probeLeader:
+		return "leader"
+	case probeClient:
+		return "client (node)"
+	default:
+		return "api"
+	}
+}
+
+// ready runs the probe one time.
+func (s *TestServer) ready(p probe) error {
+	switch p {
+	case probeLeader:
+		return s.leaderReady()
+	case probeClient:
+		return s.clientReady()
+	default:
+		return s.apiReady()
+	}
+}
+
+// closeBody closes the body of a response, and logs an error.
+func (s *TestServer) closeBody(resp *http.Response) {
+	if err := resp.Body.Close(); err != nil {
+		s.t.Logf("failed to close the response body: %v", err)
+	}
+}
+
+// waitReady waits until the agent is ready. A server waits for a leader, and
+// a dev agent also waits for its client. The result is an error when the
+// agent stops or when the time ends.
+func (s *TestServer) waitReady() error {
+	var err error
+	if s.Config.Server.Enabled && s.Config.Server.BootstrapExpect != 0 {
+		err = s.waitFor(probeLeader)
+	} else {
+		err = s.waitFor(probeAPI)
+	}
+	if err == nil && s.Config.DevMode {
+		err = s.waitFor(probeClient)
+	}
+	return err
+}
+
+// waitFor runs the probe until it gives no error. It stops when the agent
+// process stops or when readyTimeout ends.
+func (s *TestServer) waitFor(p probe) error {
+	deadline := time.NewTimer(readyTimeout)
+	defer deadline.Stop()
+	gap := time.NewTicker(250 * time.Millisecond)
+	defer gap.Stop()
+
+	err := s.ready(p)
+	for err != nil {
+		select {
+		case <-s.exited:
+			return fmt.Errorf("the agent stopped (%v) while the test waited for %s: %w", s.exitErr, p, err)
+		case <-deadline.C:
+			return fmt.Errorf("failed to wait for %s: %w", p, err)
+		case <-gap.C:
+			err = s.ready(p)
+		}
+	}
+	return nil
 }
 
 // Stop stops the test Nomad server, and removes the Nomad data
@@ -247,119 +351,81 @@ func NewTestServer(t testing.T, cb ServerConfigCallback) *TestServer {
 func (s *TestServer) Stop() {
 	defer func() { _ = os.RemoveAll(s.Config.DataDir) }()
 
-	// wait for the process to exit to be sure that the data dir can be
-	// deleted on all platforms.
-	done := make(chan struct{})
-	go func() {
-		defer close(done)
-		_ = s.cmd.Wait()
-	}()
+	select {
+	case <-s.exited:
+		return
+	default:
+	}
 
 	// kill and wait gracefully
-	err := s.cmd.Process.Signal(os.Interrupt)
-	must.NoError(s.t, err)
+	if err := s.cmd.Process.Signal(os.Interrupt); err != nil {
+		s.t.Logf("failed to interrupt the process: %v", err)
+	}
 
 	select {
-	case <-done:
+	case <-s.exited:
 		return
 	case <-time.After(5 * time.Second):
 		s.t.Logf("timed out waiting for process to gracefully terminate")
 	}
 
-	err = s.cmd.Process.Kill()
-	must.NoError(s.t, err, must.Sprint("failed to kill process"))
+	if err := s.cmd.Process.Kill(); err != nil {
+		s.t.Logf("failed to kill process: %v", err)
+	}
 
 	select {
-	case <-done:
+	case <-s.exited:
 	case <-time.After(5 * time.Second):
 		s.t.Logf("timed out waiting for process to be killed")
 	}
 }
 
-// waitForAPI waits for only the agent HTTP endpoint to start
-// responding. This is an indication that the agent has started,
-// but will likely return before a leader is elected.
-func (s *TestServer) waitForAPI() {
-	f := func() error {
-		resp, err := s.HTTPClient.Get(s.url("/v1/metrics"))
-		if err != nil {
-			return fmt.Errorf("failed to get metrics: %w", err)
-		}
-		defer func() { _ = resp.Body.Close() }()
-		if err = s.requireOK(resp); err != nil {
-			return fmt.Errorf("metrics response is not ok: %w", err)
-		}
-		return nil
+// apiReady tells if the agent HTTP endpoint answers. Then the agent has
+// started, but it can have no leader yet.
+func (s *TestServer) apiReady() error {
+	resp, err := s.HTTPClient.Get(s.url("/v1/metrics"))
+	if err != nil {
+		return fmt.Errorf("failed to get metrics: %w", err)
 	}
-	must.Wait(s.t,
-		wait.InitialSuccess(
-			wait.ErrorFunc(f),
-			wait.Timeout(10*time.Second),
-			wait.Gap(1*time.Second),
-		),
-		must.Sprint("failed to wait for api"),
-	)
+	defer s.closeBody(resp)
+	if err = s.requireOK(resp); err != nil {
+		return fmt.Errorf("metrics response is not ok: %w", err)
+	}
+	return nil
 }
 
-// waitForLeader waits for the Nomad server's HTTP API to become
-// available, and then waits for a known leader and an index of
-// 1 or more to be observed to confirm leader election is done.
-func (s *TestServer) waitForLeader() {
-	f := func() error {
-		// Query the API and check the status code
-		// Using this endpoint as it is does not have restricted access
-		resp, err := s.HTTPClient.Get(s.url("/v1/status/leader"))
-		if err != nil {
-			return fmt.Errorf("failed to get leader: %w", err)
-		}
-		defer func() { _ = resp.Body.Close() }()
-		if err = s.requireOK(resp); err != nil {
-			return fmt.Errorf("leader response is not ok: %w", err)
-		}
-		return nil
+// leaderReady tells if the server knows its leader.
+func (s *TestServer) leaderReady() error {
+	// This endpoint does not have restricted access.
+	resp, err := s.HTTPClient.Get(s.url("/v1/status/leader"))
+	if err != nil {
+		return fmt.Errorf("failed to get leader: %w", err)
 	}
-	must.Wait(s.t,
-		wait.InitialSuccess(
-			wait.ErrorFunc(f),
-			wait.Timeout(10*time.Second),
-			wait.Gap(1*time.Second),
-		),
-		must.Sprint("failed to wait for leader"),
-	)
+	defer s.closeBody(resp)
+	if err = s.requireOK(resp); err != nil {
+		return fmt.Errorf("leader response is not ok: %w", err)
+	}
+	return nil
 }
 
-// waitForClient waits for the Nomad client to be ready. The function returns
-// immediately if the server is not in dev mode.
-func (s *TestServer) waitForClient() {
-	if !s.Config.DevMode {
-		return
+// clientReady tells if the client of a dev agent gives the list of nodes.
+func (s *TestServer) clientReady() error {
+	resp, err := s.HTTPClient.Get(s.url("/v1/nodes"))
+	if err != nil {
+		return fmt.Errorf("failed to get nodes: %w", err)
 	}
-	f := func() error {
-		resp, err := s.HTTPClient.Get(s.url("/v1/nodes"))
-		if err != nil {
-			return fmt.Errorf("failed to get nodes: %w", err)
-		}
-		defer func() { _ = resp.Body.Close() }()
-		if err = s.requireOK(resp); err != nil {
-			return fmt.Errorf("nodes response not ok: %w", err)
-		}
-		var decoded []struct {
-			ID     string
-			Status string
-		}
-		if err = json.NewDecoder(resp.Body).Decode(&decoded); err != nil {
-			return fmt.Errorf("failed to decode nodes response: %w", err)
-		}
-		return nil
+	defer s.closeBody(resp)
+	if err = s.requireOK(resp); err != nil {
+		return fmt.Errorf("nodes response not ok: %w", err)
 	}
-	must.Wait(s.t,
-		wait.InitialSuccess(
-			wait.ErrorFunc(f),
-			wait.Timeout(10*time.Second),
-			wait.Gap(1*time.Second),
-		),
-		must.Sprint("failed to wait for client (node)"),
-	)
+	var decoded []struct {
+		ID     string
+		Status string
+	}
+	if err = json.NewDecoder(resp.Body).Decode(&decoded); err != nil {
+		return fmt.Errorf("failed to decode nodes response: %w", err)
+	}
+	return nil
 }
 
 // url is a helper function which takes a relative URL and
