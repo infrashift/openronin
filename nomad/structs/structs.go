@@ -99,8 +99,8 @@ const (
 	SchedulerConfigRequestType                   MessageType = 30
 	NodeBatchDeregisterRequestType               MessageType = 31
 	ClusterMetadataRequestType                   MessageType = 32
-	ServiceIdentityAccessorRegisterRequestType   MessageType = 33
-	ServiceIdentityAccessorDeregisterRequestType MessageType = 34
+	ServiceIdentityAccessorRegisterRequestType   MessageType = 33 // Reserved: the OpenMiso token flow is gone (ADR-0046).
+	ServiceIdentityAccessorDeregisterRequestType MessageType = 34 // Reserved: the OpenMiso token flow is gone (ADR-0046).
 	// Numbers 35 to 37, 39 and 40 were the CSI types. Do not use them again.
 	ScalingEventRegisterRequestType MessageType = 38
 	// Numbers 41 to 43 were the event sink types of the Nomad 1.0 beta. Do

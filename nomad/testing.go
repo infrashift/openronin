@@ -123,7 +123,7 @@ func TestServerErr(t testing.T, cb func(*Config)) (*Server, func(), error) {
 
 	cCatalog := consul.NewMockCatalog(config.Logger)
 	cConfigs := consul.NewMockConfigsAPI(config.Logger)
-	cACLs := consul.NewMockACLsAPI(config.Logger)
+	cACLs := consul.NewMockACLsAPI()
 
 	var server *Server
 	var err error

@@ -10,7 +10,6 @@ import (
 
 	"github.com/infrashift/openronin/ci"
 	"github.com/infrashift/openronin/command/agent/consul"
-	"github.com/infrashift/openronin/helper/testlog"
 	"github.com/infrashift/openronin/nomad/structs"
 	"github.com/stretchr/testify/require"
 )
@@ -23,9 +22,8 @@ func TestConsulACLsAPI_CheckPermissions_oss(t *testing.T) {
 	// always contain one key - the empty string.
 
 	try := func(t *testing.T, namespace string, usage *structs.ConsulUsage, secretID string, exp error) {
-		logger := testlog.Logger(t)
-		aclAPI := consul.NewMockACLsAPI(logger)
-		cAPI := NewConsulACLsAPI(aclAPI, logger, nil)
+		aclAPI := consul.NewMockACLsAPI()
+		cAPI := NewConsulACLsAPI(aclAPI)
 
 		err := cAPI.CheckPermissions(context.Background(), namespace, usage, secretID)
 		if exp == nil {

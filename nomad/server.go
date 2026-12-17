@@ -240,7 +240,7 @@ type Server struct {
 	// consulConfigEntries is used for managing Consul Configuration Entries.
 	consulConfigEntries ConsulConfigsAPI
 
-	// consulACLs is used for managing Consul Service Identity tokens.
+	// consulACLs checks the OpenMiso token of the user that submits a job.
 	consulACLs ConsulACLsAPI
 
 	// Worker used for processing
@@ -659,9 +659,6 @@ func (s *Server) Shutdown() error {
 		s.fsm.Close()
 	}
 
-	// Stop the Consul ACLs token revocations
-	s.consulACLs.Stop()
-
 	// Stop being able to set Configuration Entries
 	s.consulConfigEntries.Stop()
 
@@ -1057,7 +1054,7 @@ func (s *Server) setupNodeDrainer() {
 // setupConsul is used to setup Server specific consul components.
 func (s *Server) setupConsul(consulConfigEntries consul.ConfigAPI, consulACLs consul.ACLsAPI) {
 	s.consulConfigEntries = NewConsulConfigsAPI(consulConfigEntries, s.logger)
-	s.consulACLs = NewConsulACLsAPI(consulACLs, s.logger, s.purgeSITokenAccessors)
+	s.consulACLs = NewConsulACLsAPI(consulACLs)
 }
 
 // setupRPC is used to setup the RPC listener

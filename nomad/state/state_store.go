@@ -3353,7 +3353,9 @@ func (s *StateStore) Allocs(ws memdb.WatchSet, sort SortOption) (memdb.ResultIte
 	return it, nil
 }
 
-func (s *StateStore) AllocsByNamespaceOrdered(ws memdb.WatchSet, namespace string, sort SortOption) (memdb.ResultIterator, error) {
+// AllocsByNamespaceOrdered returns the allocations of a namespace in the order
+// of their create index.
+func (s *StateStore) AllocsByNamespaceOrdered(ws memdb.WatchSet, namespace string, order SortOption) (memdb.ResultIterator, error) {
 	txn := s.db.ReadTxn()
 
 	var (
@@ -3362,7 +3364,7 @@ func (s *StateStore) AllocsByNamespaceOrdered(ws memdb.WatchSet, namespace strin
 		exact = terminate(namespace)
 	)
 
-	switch sort {
+	switch order {
 	case SortReverse:
 		it, err = txn.GetReverse("allocs", "namespace_create_prefix", exact)
 	default:
@@ -3397,135 +3399,6 @@ func (s *StateStore) allocsByNamespaceImpl(ws memdb.WatchSet, txn *txn, namespac
 	ws.Add(iter.WatchCh())
 
 	return iter, nil
-}
-
-func indexEntry(table string, index uint64) *IndexEntry {
-	return &IndexEntry{
-		Key:   table,
-		Value: index,
-	}
-}
-
-const siTokenAccessorTable = "si_token_accessors"
-
-// UpsertSITokenAccessors is used to register a set of Service Identity token accessors.
-func (s *StateStore) UpsertSITokenAccessors(index uint64, accessors []*structs.SITokenAccessor) error {
-	txn := s.db.WriteTxn(index)
-	defer txn.Abort()
-
-	for _, accessor := range accessors {
-		// set the create index
-		accessor.CreateIndex = index
-
-		// insert the accessor
-		if err := txn.Insert(siTokenAccessorTable, accessor); err != nil {
-			return fmt.Errorf("accessor insert failed: %w", err)
-		}
-	}
-
-	// update the index for this table
-	if err := txn.Insert("index", indexEntry(siTokenAccessorTable, index)); err != nil {
-		return fmt.Errorf("index update failed: %w", err)
-	}
-
-	return txn.Commit()
-}
-
-// DeleteSITokenAccessors is used to delete a set of Service Identity token accessors.
-func (s *StateStore) DeleteSITokenAccessors(index uint64, accessors []*structs.SITokenAccessor) error {
-	txn := s.db.WriteTxn(index)
-	defer txn.Abort()
-
-	// Lookup each accessor
-	for _, accessor := range accessors {
-		// Delete the accessor
-		if err := txn.Delete(siTokenAccessorTable, accessor); err != nil {
-			return fmt.Errorf("accessor delete failed: %w", err)
-		}
-	}
-
-	// update the index for this table
-	if err := txn.Insert("index", indexEntry(siTokenAccessorTable, index)); err != nil {
-		return fmt.Errorf("index update failed: %w", err)
-	}
-
-	return txn.Commit()
-}
-
-// SITokenAccessor returns the given Service Identity token accessor.
-func (s *StateStore) SITokenAccessor(ws memdb.WatchSet, accessorID string) (*structs.SITokenAccessor, error) {
-	txn := s.db.ReadTxn()
-	defer txn.Abort()
-
-	watchCh, existing, err := txn.FirstWatch(siTokenAccessorTable, "id", accessorID)
-	if err != nil {
-		return nil, fmt.Errorf("accessor lookup failed: %w", err)
-	}
-
-	ws.Add(watchCh)
-
-	if existing != nil {
-		return existing.(*structs.SITokenAccessor), nil
-	}
-
-	return nil, nil
-}
-
-// SITokenAccessors returns an iterator of Service Identity token accessors.
-func (s *StateStore) SITokenAccessors(ws memdb.WatchSet) (memdb.ResultIterator, error) {
-	txn := s.db.ReadTxn()
-	defer txn.Abort()
-
-	iter, err := txn.Get(siTokenAccessorTable, "id")
-	if err != nil {
-		return nil, err
-	}
-
-	ws.Add(iter.WatchCh())
-
-	return iter, nil
-}
-
-// SITokenAccessorsByAlloc returns all the Service Identity token accessors by alloc ID.
-func (s *StateStore) SITokenAccessorsByAlloc(ws memdb.WatchSet, allocID string) ([]*structs.SITokenAccessor, error) {
-	txn := s.db.ReadTxn()
-	defer txn.Abort()
-
-	// Get an iterator over the accessors
-	iter, err := txn.Get(siTokenAccessorTable, "alloc_id", allocID)
-	if err != nil {
-		return nil, err
-	}
-
-	ws.Add(iter.WatchCh())
-
-	var result []*structs.SITokenAccessor
-	for raw := iter.Next(); raw != nil; raw = iter.Next() {
-		result = append(result, raw.(*structs.SITokenAccessor))
-	}
-
-	return result, nil
-}
-
-// SITokenAccessorsByNode returns all the Service Identity token accessors by node ID.
-func (s *StateStore) SITokenAccessorsByNode(ws memdb.WatchSet, nodeID string) ([]*structs.SITokenAccessor, error) {
-	txn := s.db.ReadTxn()
-	defer txn.Abort()
-
-	// Get an iterator over the accessors
-	iter, err := txn.Get(siTokenAccessorTable, "node_id", nodeID)
-	if err != nil {
-		return nil, err
-	}
-
-	ws.Add(iter.WatchCh())
-
-	var result []*structs.SITokenAccessor
-	for raw := iter.Next(); raw != nil; raw = iter.Next() {
-		result = append(result, raw.(*structs.SITokenAccessor))
-	}
-
-	return result, nil
 }
 
 // UpdateDeploymentStatus is used to make deployment status updates and

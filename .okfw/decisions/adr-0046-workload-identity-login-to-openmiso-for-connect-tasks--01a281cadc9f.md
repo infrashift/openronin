@@ -56,6 +56,13 @@ description: "Connect tasks log in to OpenMiso with a workload identity JWT; ser
 
 1. The claims, the identity `miso_default` and the two settings. Done.
 2. The login, the logout and the new login in the client. Done, with the test of a Connect native task and a real server (`TestMiso_JWTLogin`).
-3. Remove the server token flow.
+3. Remove the server token flow. Done.
 4. A test with a real `miso` server with ACLs on, and a Connect root check with ACLs on.
 5. The documents and an example in `dev/miso`.
+
+## Results
+
+- The server code of the token flow is gone, about 1,900 lines with its tests. The table `si_token_accessors`, its FSM code and its snapshot code are also gone.
+- The Raft types 33 and 34 and the snapshot type 15 stay reserved. The other numbers do not change.
+- `consulACLsAPI` only checks the token of the user. It has no background work.
+- The servers do not delete the tokens that an older build made. Their descriptions start with `_nomad_si`.

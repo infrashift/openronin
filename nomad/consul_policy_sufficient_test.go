@@ -9,7 +9,6 @@ import (
 	"github.com/infrashift/openmiso/api"
 	"github.com/infrashift/openronin/ci"
 	"github.com/infrashift/openronin/command/agent/consul"
-	"github.com/infrashift/openronin/helper/testlog"
 	"github.com/shoenig/test/must"
 )
 
@@ -17,10 +16,8 @@ func TestConsulACLsAPI_hasSufficientPolicy_oss(t *testing.T) {
 	ci.Parallel(t)
 
 	try := func(t *testing.T, namespace, task string, token *api.ACLToken, exp bool) {
-		logger := testlog.Logger(t)
 		cAPI := &consulACLsAPI{
-			aclClient: consul.NewMockACLsAPI(logger),
-			logger:    logger,
+			aclClient: consul.NewMockACLsAPI(),
 		}
 		result, err := cAPI.canWriteService(namespace, task, token)
 		must.NoError(t, err)

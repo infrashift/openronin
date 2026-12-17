@@ -375,6 +375,11 @@ change it.
 
 ### Removed
 
+- The servers make no OpenMiso tokens for Connect tasks (ADR-0046). The RPC
+  `Node.DeriveSIToken` and the metrics of the service identity tokens are gone.
+  The OpenMiso token of a server does not need `acl: "write"` now. The servers
+  do not delete the tokens that they made before. Delete each OpenMiso token
+  with a description that starts with `_nomad_si`.
 - The node attributes `consul.sku` and `consul.ft.namespaces`. Each OpenMiso
   agent has namespaces.
 - The agent setting `Client.TemplateConfig.NomadRetry`, and the template

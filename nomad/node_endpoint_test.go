@@ -5,7 +5,6 @@ package nomad
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"net"
 	"net/rpc"
@@ -18,8 +17,6 @@ import (
 	msgpackrpc "github.com/hashicorp/net-rpc-msgpackrpc"
 	"github.com/infrashift/openronin/acl"
 	"github.com/infrashift/openronin/ci"
-	"github.com/infrashift/openronin/command/agent/consul"
-	"github.com/infrashift/openronin/helper"
 	"github.com/infrashift/openronin/helper/pointer"
 	"github.com/infrashift/openronin/helper/uuid"
 	"github.com/infrashift/openronin/nomad/mock"
@@ -3610,240 +3607,11 @@ func TestClientEndpoint_ListNodes_Blocking(t *testing.T) {
 	}
 }
 
-func TestClientEndpoint_taskUsesConnect(t *testing.T) {
-	ci.Parallel(t)
-
-	try := func(t *testing.T, task *structs.Task, exp bool) {
-		result := taskUsesConnect(task)
-		require.Equal(t, exp, result)
-	}
-
-	t.Run("task uses connect", func(t *testing.T) {
-		try(t, &structs.Task{
-			// see nomad.newConnectSidecarTask for how this works
-			Name: "connect-proxy-myservice",
-			Kind: "connect-proxy:myservice",
-		}, true)
-	})
-
-	t.Run("task does not use connect", func(t *testing.T) {
-		try(t, &structs.Task{
-			Name: "mytask",
-			Kind: "incorrect:mytask",
-		}, false)
-	})
-
-	t.Run("task does not exist", func(t *testing.T) {
-		try(t, nil, false)
-	})
-}
-
-func TestClientEndpoint_tasksNotUsingConnect(t *testing.T) {
-	ci.Parallel(t)
-
-	taskGroup := &structs.TaskGroup{
-		Name: "testgroup",
-		Tasks: []*structs.Task{{
-			Name: "connect-proxy-service1",
-			Kind: structs.NewTaskKind(structs.ConnectProxyPrefix, "service1"),
-		}, {
-			Name: "incorrect-task3",
-			Kind: "incorrect:task3",
-		}, {
-			Name: "connect-proxy-service4",
-			Kind: structs.NewTaskKind(structs.ConnectProxyPrefix, "service4"),
-		}, {
-			Name: "incorrect-task5",
-			Kind: "incorrect:task5",
-		}, {
-			Name: "task6",
-			Kind: structs.NewTaskKind(structs.ConnectNativePrefix, "service6"),
-		}},
-	}
-
-	requestingTasks := []string{
-		"connect-proxy-service1", // yes
-		"task2",                  // does not exist
-		"task3",                  // no
-		"connect-proxy-service4", // yes
-		"task5",                  // no
-		"task6",                  // yes, native
-	}
-
-	notConnect, usingConnect := connectTasks(taskGroup, requestingTasks)
-
-	notConnectExp := []string{"task2", "task3", "task5"}
-	usingConnectExp := []connectTask{
-		{TaskName: "connect-proxy-service1", TaskKind: "connect-proxy:service1"},
-		{TaskName: "connect-proxy-service4", TaskKind: "connect-proxy:service4"},
-		{TaskName: "task6", TaskKind: "connect-native:service6"},
-	}
-
-	require.Equal(t, notConnectExp, notConnect)
-	require.Equal(t, usingConnectExp, usingConnect)
-}
-
 func mutateConnectJob(t *testing.T, job *structs.Job) {
 	var jch jobConnectHook
 	_, warnings, err := jch.Mutate(job)
 	require.Empty(t, warnings)
 	require.NoError(t, err)
-}
-
-func TestClientEndpoint_DeriveSIToken(t *testing.T) {
-	ci.Parallel(t)
-	r := require.New(t)
-
-	s1, cleanupS1 := TestServer(t, nil) // already sets consul mocks
-	defer cleanupS1()
-
-	state := s1.fsm.State()
-	codec := rpcClient(t, s1)
-	testutil.WaitForLeader(t, s1.RPC)
-
-	// Set allow unauthenticated (no operator token required)
-	s1.config.ConsulConfig.AllowUnauthenticated = pointer.Of(true)
-
-	// Create the node
-	node := mock.Node()
-	err := state.UpsertNode(structs.MsgTypeTestSetup, 2, node)
-	r.NoError(err)
-
-	// Create an alloc with a typical connect service (sidecar) defined
-	alloc := mock.ConnectAlloc()
-	alloc.NodeID = node.ID
-	mutateConnectJob(t, alloc.Job) // appends sidecar task
-	sidecarTask := alloc.Job.TaskGroups[0].Tasks[1]
-
-	err = state.UpsertAllocs(structs.MsgTypeTestSetup, 3, []*structs.Allocation{alloc})
-	r.NoError(err)
-
-	request := &structs.DeriveSITokenRequest{
-		NodeID:       node.ID,
-		SecretID:     node.SecretID,
-		AllocID:      alloc.ID,
-		Tasks:        []string{sidecarTask.Name},
-		QueryOptions: structs.QueryOptions{Region: "global"},
-	}
-
-	var response structs.DeriveSITokenResponse
-	err = msgpackrpc.CallWithCodec(codec, "Node.DeriveSIToken", request, &response)
-	r.NoError(err)
-	r.Nil(response.Error)
-
-	// Check the state store and ensure we created a Consul SI Token Accessor
-	ws := memdb.NewWatchSet()
-	accessors, err := state.SITokenAccessorsByNode(ws, node.ID)
-	r.NoError(err)
-	r.Equal(1, len(accessors))                                  // only asked for one
-	r.Equal("connect-proxy-testconnect", accessors[0].TaskName) // set by the mock
-	r.Equal(node.ID, accessors[0].NodeID)                       // should match
-	r.Equal(alloc.ID, accessors[0].AllocID)                     // should match
-	r.True(helper.IsUUID(accessors[0].AccessorID))              // should be set
-	r.Greater(accessors[0].CreateIndex, uint64(3))              // more than 3rd
-}
-
-// TestClientEndpoint_DeriveSIToken_Tasks asks for the tokens of more than one
-// task. Each task gets its own token. A task without Connect gives an error,
-// and the server then makes no token.
-func TestClientEndpoint_DeriveSIToken_Tasks(t *testing.T) {
-	ci.Parallel(t)
-
-	s1, cleanupS1 := TestServer(t, nil)
-	defer cleanupS1()
-	store := s1.fsm.State()
-	codec := rpcClient(t, s1)
-	testutil.WaitForLeader(t, s1.RPC)
-	s1.config.ConsulConfig.AllowUnauthenticated = pointer.Of(true)
-
-	node := mock.Node()
-	require.NoError(t, store.UpsertNode(structs.MsgTypeTestSetup, 2, node))
-
-	alloc := mock.ConnectAlloc()
-	alloc.NodeID = node.ID
-	mutateConnectJob(t, alloc.Job)
-	group := alloc.Job.TaskGroups[0]
-	sidecar := group.Tasks[1]
-	names := []string{sidecar.Name}
-	for i := 0; i < 2*maxParallelRequestsPerDerive; i++ {
-		task := sidecar.Copy()
-		task.Name = fmt.Sprintf("%s-%d", sidecar.Name, i)
-		group.Tasks = append(group.Tasks, task)
-		names = append(names, task.Name)
-	}
-	require.NoError(t, store.UpsertAllocs(structs.MsgTypeTestSetup, 3, []*structs.Allocation{alloc}))
-
-	request := &structs.DeriveSITokenRequest{
-		NodeID:       node.ID,
-		SecretID:     node.SecretID,
-		AllocID:      alloc.ID,
-		Tasks:        append([]string{group.Tasks[0].Name}, names...),
-		QueryOptions: structs.QueryOptions{Region: "global"},
-	}
-	var denied structs.DeriveSITokenResponse
-	require.NoError(t, msgpackrpc.CallWithCodec(codec, "Node.DeriveSIToken", request, &denied))
-	require.NotNil(t, denied.Error)
-	require.Empty(t, denied.Tokens)
-	accessors, err := store.SITokenAccessorsByNode(nil, node.ID)
-	require.NoError(t, err)
-	require.Empty(t, accessors)
-
-	request.Tasks = names
-	var response structs.DeriveSITokenResponse
-	require.NoError(t, msgpackrpc.CallWithCodec(codec, "Node.DeriveSIToken", request, &response))
-	require.Nil(t, response.Error)
-	require.Len(t, response.Tokens, len(names))
-	for _, name := range names {
-		require.True(t, helper.IsUUID(response.Tokens[name]), name)
-	}
-}
-
-func TestClientEndpoint_DeriveSIToken_ConsulError(t *testing.T) {
-	ci.Parallel(t)
-	r := require.New(t)
-
-	s1, cleanupS1 := TestServer(t, nil)
-	defer cleanupS1()
-	state := s1.fsm.State()
-	codec := rpcClient(t, s1)
-	testutil.WaitForLeader(t, s1.RPC)
-
-	// Set allow unauthenticated (no operator token required)
-	s1.config.ConsulConfig.AllowUnauthenticated = pointer.Of(true)
-
-	// Create the node
-	node := mock.Node()
-	err := state.UpsertNode(structs.MsgTypeTestSetup, 2, node)
-	r.NoError(err)
-
-	// Create an alloc with a typical connect service (sidecar) defined
-	alloc := mock.ConnectAlloc()
-	alloc.NodeID = node.ID
-	mutateConnectJob(t, alloc.Job) // appends sidecar task
-	sidecarTask := alloc.Job.TaskGroups[0].Tasks[1]
-
-	// rejigger the server to use a broken mock consul
-	mockACLsAPI := consul.NewMockACLsAPI(s1.logger)
-	mockACLsAPI.SetError(structs.NewRecoverableError(errors.New("OpenMiso recoverable error"), true))
-	m := NewConsulACLsAPI(mockACLsAPI, s1.logger, nil)
-	s1.consulACLs = m
-
-	err = state.UpsertAllocs(structs.MsgTypeTestSetup, 3, []*structs.Allocation{alloc})
-	r.NoError(err)
-
-	request := &structs.DeriveSITokenRequest{
-		NodeID:       node.ID,
-		SecretID:     node.SecretID,
-		AllocID:      alloc.ID,
-		Tasks:        []string{sidecarTask.Name},
-		QueryOptions: structs.QueryOptions{Region: "global"},
-	}
-
-	var response structs.DeriveSITokenResponse
-	err = msgpackrpc.CallWithCodec(codec, "Node.DeriveSIToken", request, &response)
-	r.NoError(err)
-	r.NotNil(response.Error)               // error should be set
-	r.True(response.Error.IsRecoverable()) // and is recoverable
 }
 
 func TestClientEndpoint_EmitEvents(t *testing.T) {

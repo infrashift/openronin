@@ -194,6 +194,10 @@ Miso: {
 }
 ```
 
+The servers make no OpenMiso tokens, so their token does not need
+`acl: "write"`. With `AllowUnauthenticated: false`, the servers read the
+policies of the token of the user. For this, their token needs `acl: "read"`.
+
 A client logs in when it has an OpenMiso token, because that shows that
 OpenMiso uses ACLs. The login itself does not use this token.
 
