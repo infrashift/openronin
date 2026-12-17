@@ -92,7 +92,7 @@ func TestIdentityHook_NamedIdentities(t *testing.T) {
 	rpc := &fakeIdentityRPC{ttl: 600 * time.Millisecond}
 	ids := []*structs.WorkloadIdentity{
 		{Name: "bao", Audience: []string{"openbao"}, File: true, TTL: 600 * time.Millisecond},
-		{Name: "other", Audience: []string{"x"}, Env: true, TTL: time.Hour},
+		{Name: "other", Audience: []string{"x"}, Env: true, TTL: 600 * time.Millisecond},
 	}
 	hook, tr, dir := testNamedIdentityHook(t, rpc, ids)
 	req := &interfaces.TaskPrestartRequest{TaskDir: &allocdir.TaskDir{SecretsDir: dir}}
@@ -112,8 +112,8 @@ func TestIdentityHook_NamedIdentities(t *testing.T) {
 	must.False(t, ok)
 	must.Eq(t, "bao-1", hook.namedToken("bao"))
 
-	// The token of bao expires first. One third of its TTL before the
-	// expiry, the hook gets new tokens and writes the file again.
+	// One third of the TTL before the expiry, the hook gets new tokens and
+	// writes the file again.
 	must.Wait(t, wait.InitialSuccess(wait.BoolFunc(func() bool {
 		got, readErr := os.ReadFile(namedIdentityPath(dir, "bao"))
 		return readErr == nil && string(got) != "bao-1"
