@@ -48,7 +48,7 @@ GOTESTSUM_VERSION=v1.13.0
 # "vault" binary, to show that the agent works with Vault too.
 MISO_COMMIT=0d6670a0c7173feeecb1fc1e50ccad069ec74bb7
 # The commit of Miso Template in ../consul-template, for the CI workflow.
-MISO_TEMPLATE_COMMIT=318b420dea81ad3b72255c8c45362a99c5b290d1
+MISO_TEMPLATE_COMMIT=c65f3b7a6baac4363301316eb04c6f5e7ffdce25
 
 VAULT_VERSION=1.12.2
 VAULT_SHA256=116c143de377a77a7ea455a367d5e9fe5290458e8a941a6e2dd85d92aaedba67

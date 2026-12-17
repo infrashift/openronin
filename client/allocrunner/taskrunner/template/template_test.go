@@ -8,6 +8,7 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -149,6 +150,7 @@ type testHarness struct {
 	vault      *testutil.TestVault
 	consul     *ctestutil.TestServer
 	emitRate   time.Duration
+	logger     *slog.Logger
 }
 
 // newTestHarness returns a harness starting a dev consul and vault server,
@@ -221,6 +223,7 @@ func (h *testHarness) startWithErr() error {
 		TaskDir:              h.taskDir,
 		EnvBuilder:           h.envBuilder,
 		MaxTemplateEventRate: h.emitRate,
+		Logger:               h.logger,
 	})
 	return err
 }
@@ -510,6 +513,59 @@ func TestTaskTemplateManager_Unblock_Static(t *testing.T) {
 	if s := string(raw); s != content {
 		t.Fatalf("Unexpected template data; got %q, want %q", s, content)
 	}
+}
+
+// lockedBuffer is a buffer that more than one goroutine can write.
+type lockedBuffer struct {
+	mu  sync.Mutex
+	buf bytes.Buffer
+}
+
+func (b *lockedBuffer) Write(p []byte) (int, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.buf.Write(p)
+}
+
+func (b *lockedBuffer) String() string {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.buf.String()
+}
+
+// TestTaskTemplateManager_Logger verifies that the Miso Template runner writes
+// its records to the logger of the task.
+func TestTaskTemplateManager_Logger(t *testing.T) {
+	ci.Parallel(t)
+	template := &structs.Template{
+		EmbeddedTmpl: "hello, world!",
+		DestPath:     "my.tmpl",
+		ChangeMode:   structs.TemplateChangeModeNoop,
+	}
+
+	out := &lockedBuffer{}
+	harness := newTestHarness(t, []*structs.Template{template}, false, false)
+	harness.logger = slog.New(slog.NewTextHandler(out, &slog.HandlerOptions{Level: slog.LevelDebug}))
+	harness.start(t)
+	defer harness.stop()
+
+	select {
+	case <-harness.mockHooks.UnblockCh:
+	case <-time.After(time.Duration(5*testutil.TestMultiplier()) * time.Second):
+		t.Fatalf("Task unblock should have been called")
+	}
+
+	testutil.WaitForResult(func() (bool, error) {
+		text := out.String()
+		for _, want := range []string{"component=runner", "msg=rendered"} {
+			if !strings.Contains(text, want) {
+				return false, fmt.Errorf("the log does not contain %q:\n%s", want, text)
+			}
+		}
+		return true, nil
+	}, func(err error) {
+		t.Fatal(err)
+	})
 }
 
 func TestTaskTemplateManager_Permissions(t *testing.T) {

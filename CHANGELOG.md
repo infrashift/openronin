@@ -204,6 +204,10 @@ change it.
   read. Before, it did this only with a Consul Enterprise license.
 - Miso Template replaces consul-template. The templates of a task use OpenMiso
   and OpenBao.
+- The Miso Template runner of a task logs with the logger of the task, in the
+  `template_hook.miso_template` logger. Each record has a `component`
+  attribute, for example `runner` or `watcher`. Before, the records went to
+  the standard Go logger with a level prefix in the text.
 - The `MISO_*` environment of the agent does not change the OpenMiso defaults
   of the agent.
 - At start, the agent removes each `MISO_*` variable from its environment

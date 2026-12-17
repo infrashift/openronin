@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"math/rand"
 	"os"
 	"sort"
@@ -23,6 +24,7 @@ import (
 	"github.com/infrashift/openronin/client/allocrunner/taskrunner/interfaces"
 	"github.com/infrashift/openronin/client/config"
 	"github.com/infrashift/openronin/client/taskenv"
+	"github.com/infrashift/openronin/helper/logging"
 	"github.com/infrashift/openronin/helper/pointer"
 	"github.com/infrashift/openronin/nomad/structs"
 )
@@ -113,6 +115,10 @@ type TaskTemplateManagerConfig struct {
 
 	// MaxTemplateEventRate is the maximum rate at which we should emit events.
 	MaxTemplateEventRate time.Duration
+
+	// Logger receives the log records of the Miso Template runner. A nil
+	// logger discards the records.
+	Logger *slog.Logger
 }
 
 // Validate validates the configuration.
@@ -631,7 +637,11 @@ func templateRunner(config *TaskTemplateManagerConfig) (
 		return nil, nil, err
 	}
 
-	runner, err := manager.NewRunner(runnerConfig, false)
+	var logger *slog.Logger
+	if config.Logger != nil {
+		logger = logging.Named(config.Logger, "miso_template")
+	}
+	runner, err := manager.NewRunner(runnerConfig, false, logger)
 	if err != nil {
 		return nil, nil, err
 	}
