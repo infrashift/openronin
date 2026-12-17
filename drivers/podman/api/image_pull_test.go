@@ -13,6 +13,7 @@ import (
 )
 
 func TestApi_Image_Pull(t *testing.T) {
+	requirePodman(t)
 	api := newApi()
 	ctx, cancel := context.WithTimeout(context.Background(), 1*time.Minute)
 	defer cancel()
