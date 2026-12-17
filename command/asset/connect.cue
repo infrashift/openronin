@@ -1,10 +1,10 @@
-// This file is an example job for OpenRonin with Consul service mesh. The
-// "dashboard" group connects to the "count-api" service through an Envoy
+// This file is an example job for OpenRonin with the OpenMiso service mesh.
+// The "dashboard" group connects to the "count-api" service through an Envoy
 // sidecar proxy.
 //
 // The field names are the names of the API JSON of a job. Run
-// "ronin job run connect.cue" to submit the job. The node must have Consul
-// with service mesh, CNI plugins and Podman.
+// "ronin job run connect.cue" to submit the job. The node must have OpenMiso
+// with the service mesh, CNI plugins and Podman.
 import "time"
 
 Job: {
@@ -36,7 +36,7 @@ Job: {
 		// sidecar proxy and the task share it.
 		Networks: [{Mode: "bridge"}]
 
-		// The service registers in Consul. An empty SidecarService starts an
+		// The service registers in OpenMiso. An empty SidecarService starts an
 		// Envoy sidecar proxy with the default settings.
 		Services: [{
 			Name:      "count-api"

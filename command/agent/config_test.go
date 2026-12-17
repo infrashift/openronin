@@ -681,7 +681,7 @@ func TestConfig_LoadConsulTemplateConfig(t *testing.T) {
 	require.NotNil(t, templateConfig.MaxStale)
 	require.NotNil(t, templateConfig.Wait)
 	require.NotNil(t, templateConfig.WaitBounds)
-	require.NotNil(t, templateConfig.ConsulRetry)
+	require.NotNil(t, templateConfig.MisoRetry)
 	require.NotNil(t, templateConfig.VaultRetry)
 
 	// Direct properties
@@ -694,10 +694,10 @@ func TestConfig_LoadConsulTemplateConfig(t *testing.T) {
 	require.Equal(t, 2*time.Second, *templateConfig.WaitBounds.Min)
 	require.Equal(t, 60*time.Second, *templateConfig.WaitBounds.Max)
 	// Consul Retry
-	require.NotNil(t, templateConfig.ConsulRetry)
-	require.Equal(t, 5, *templateConfig.ConsulRetry.Attempts)
-	require.Equal(t, 5*time.Second, *templateConfig.ConsulRetry.Backoff)
-	require.Equal(t, 10*time.Second, *templateConfig.ConsulRetry.MaxBackoff)
+	require.NotNil(t, templateConfig.MisoRetry)
+	require.Equal(t, 5, *templateConfig.MisoRetry.Attempts)
+	require.Equal(t, 5*time.Second, *templateConfig.MisoRetry.Backoff)
+	require.Equal(t, 10*time.Second, *templateConfig.MisoRetry.MaxBackoff)
 	// Vault Retry
 	require.NotNil(t, templateConfig.VaultRetry)
 	require.Equal(t, 10, *templateConfig.VaultRetry.Attempts)

@@ -79,14 +79,14 @@ func connectGatewayDriverConfig(hostNetwork bool) map[string]interface{} {
 // version of OpenMiso has the features that a sidecar and a gateway need.
 func connectAgentConstraint() *structs.Constraint {
 	return &structs.Constraint{
-		LTarget: attrConsulVersion,
+		LTarget: attrMisoVersion,
 		Operand: structs.ConstraintAttributeIsSet,
 	}
 }
 
 func connectListenerConstraint() *structs.Constraint {
 	return &structs.Constraint{
-		LTarget: "${attr.consul.grpc}",
+		LTarget: "${attr.miso.grpc}",
 		RTarget: "0",
 		Operand: ">",
 	}
@@ -179,7 +179,7 @@ func getNamedTaskForNativeService(tg *structs.TaskGroup, serviceName, taskName s
 		if len(tg.Tasks) == 1 {
 			return tg.Tasks[0], nil
 		}
-		return nil, fmt.Errorf("task for Consul Connect Native service %s->%s is ambiguous and must be set", tg.Name, serviceName)
+		return nil, fmt.Errorf("task for OpenMiso Connect Native service %s->%s is ambiguous and must be set", tg.Name, serviceName)
 	}
 
 	for _, t := range tg.Tasks {
@@ -187,7 +187,7 @@ func getNamedTaskForNativeService(tg *structs.TaskGroup, serviceName, taskName s
 			return t, nil
 		}
 	}
-	return nil, fmt.Errorf("task %s named by Consul Connect Native service %s->%s does not exist", taskName, tg.Name, serviceName)
+	return nil, fmt.Errorf("task %s named by OpenMiso Connect Native service %s->%s does not exist", taskName, tg.Name, serviceName)
 }
 
 func injectPort(group *structs.TaskGroup, label string) {
@@ -523,7 +523,7 @@ func groupConnectUpstreamsValidate(group string, services []*structs.Service) er
 				listener := net.JoinHostPort(up.LocalBindAddress, strconv.Itoa(up.LocalBindPort))
 				if s, exists := listeners[listener]; exists {
 					return fmt.Errorf(
-						"Consul Connect services %q and %q in group %q using same address for upstreams (%s)",
+						"OpenMiso Connect services %q and %q in group %q using same address for upstreams (%s)",
 						service.Name, s, group, listener,
 					)
 				}
@@ -536,11 +536,11 @@ func groupConnectUpstreamsValidate(group string, services []*structs.Service) er
 
 func groupConnectSidecarValidate(g *structs.TaskGroup, s *structs.Service) error {
 	if n := len(g.Networks); n != 1 {
-		return fmt.Errorf("Consul Connect sidecars require exactly 1 network, found %d in group %q", n, g.Name)
+		return fmt.Errorf("OpenMiso Connect sidecars require exactly 1 network, found %d in group %q", n, g.Name)
 	}
 
 	if g.Networks[0].Mode != "bridge" {
-		return fmt.Errorf("Consul Connect sidecar requires bridge network, found %q in group %q", g.Networks[0].Mode, g.Name)
+		return fmt.Errorf("OpenMiso Connect sidecar requires bridge network, found %q in group %q", g.Networks[0].Mode, g.Name)
 	}
 
 	// We must enforce lowercase characters on group and service names for connect
@@ -548,11 +548,11 @@ func groupConnectSidecarValidate(g *structs.TaskGroup, s *structs.Service) error
 	// https://github.com/hashicorp/consul/blob/v1.9.5/command/connect/proxy/proxy.go#L235
 
 	if s.Name != strings.ToLower(s.Name) {
-		return fmt.Errorf("Consul Connect service name %q in group %q must not contain uppercase characters", s.Name, g.Name)
+		return fmt.Errorf("OpenMiso Connect service name %q in group %q must not contain uppercase characters", s.Name, g.Name)
 	}
 
 	if g.Name != strings.ToLower(g.Name) {
-		return fmt.Errorf("Consul Connect group %q with service %q must not contain uppercase characters", g.Name, s.Name)
+		return fmt.Errorf("OpenMiso Connect group %q with service %q must not contain uppercase characters", g.Name, s.Name)
 	}
 
 	return nil
@@ -572,12 +572,12 @@ func groupConnectGatewayValidate(g *structs.TaskGroup) error {
 	// the docker driver config
 
 	if n := len(g.Networks); n != 1 {
-		return fmt.Errorf("Consul Connect gateways require exactly 1 network, found %d in group %q", n, g.Name)
+		return fmt.Errorf("OpenMiso Connect gateways require exactly 1 network, found %d in group %q", n, g.Name)
 	}
 
 	modes := []string{"bridge", "host"}
 	if !slices.Contains(modes, g.Networks[0].Mode) {
-		return fmt.Errorf(`Consul Connect Gateway service requires Task Group with network mode of type "bridge" or "host"`)
+		return fmt.Errorf(`OpenMiso Connect Gateway service requires Task Group with network mode of type "bridge" or "host"`)
 	}
 
 	return nil

@@ -322,7 +322,7 @@ func (tg *TaskGroup) Diff(other *TaskGroup, contextual bool) (*TaskGroupDiff, er
 		diff.Objects = append(diff.Objects, diskDiff)
 	}
 
-	consulDiff := primitiveObjectDiff(tg.Consul, other.Consul, nil, "Consul", contextual)
+	consulDiff := primitiveObjectDiff(tg.Miso, other.Miso, nil, "Miso", contextual)
 	if consulDiff != nil {
 		diff.Objects = append(diff.Objects, consulDiff)
 	}
@@ -885,7 +885,7 @@ func checkRestartDiff(old, new *CheckRestart, contextual bool) *ObjectDiff {
 // connectDiffs returns the diff of two Consul connect objects. If contextual
 // diff is enabled, all fields will be returned, even if no diff occurred.
 func connectDiffs(old, new *ConsulConnect, contextual bool) *ObjectDiff {
-	diff := &ObjectDiff{Type: DiffTypeNone, Name: "ConsulConnect"}
+	diff := &ObjectDiff{Type: DiffTypeNone, Name: "MisoConnect"}
 	var oldPrimitiveFlat, newPrimitiveFlat map[string]string
 
 	if reflect.DeepEqual(old, new) {
@@ -1267,7 +1267,7 @@ func connectGatewayIngressServicesDiff(prev, next []*ConsulIngressService, conte
 }
 
 func connectGatewayIngressServiceDiff(prev, next *ConsulIngressService, contextual bool) *ObjectDiff {
-	diff := &ObjectDiff{Type: DiffTypeNone, Name: "ConsulIngressService"}
+	diff := &ObjectDiff{Type: DiffTypeNone, Name: "MisoIngressService"}
 	var oldPrimitiveFlat, newPrimitiveFlat map[string]string
 
 	if reflect.DeepEqual(prev, next) {
@@ -1460,7 +1460,7 @@ func sidecarTaskDiff(old, new *SidecarTask, contextual bool) *ObjectDiff {
 // consulProxyDiff returns the diff of two ConsulProxy objects.
 // If contextual diff is enabled, all fields will be returned, even if no diff occurred.
 func consulProxyDiff(old, new *ConsulProxy, contextual bool) *ObjectDiff {
-	diff := &ObjectDiff{Type: DiffTypeNone, Name: "ConsulProxy"}
+	diff := &ObjectDiff{Type: DiffTypeNone, Name: "MisoProxy"}
 	var oldPrimitiveFlat, newPrimitiveFlat map[string]string
 
 	if reflect.DeepEqual(old, new) {
@@ -1533,7 +1533,7 @@ func consulProxyUpstreamsDiff(old, new []ConsulUpstream, contextual bool) []*Obj
 }
 
 func consulProxyUpstreamDiff(prev, next ConsulUpstream, contextual bool) *ObjectDiff {
-	diff := &ObjectDiff{Type: DiffTypeNone, Name: "ConsulUpstreams"}
+	diff := &ObjectDiff{Type: DiffTypeNone, Name: "MisoUpstreams"}
 	var oldPrimFlat, newPrimFlat map[string]string
 
 	if reflect.DeepEqual(prev, next) {

@@ -69,14 +69,16 @@ var (
 
 	// TaskDirs is the set of directories created in each tasks directory.
 	TaskDirs = map[string]os.FileMode{TmpDirName: os.ModeSticky | 0777}
+)
 
-	// AllocGRPCSocket is the path relative to the task dir root for the
-	// unix socket connected to Consul's gRPC endpoint.
-	AllocGRPCSocket = filepath.Join(SharedAllocName, TmpDirName, "consul_grpc.sock")
+// The paths of the sockets in the allocation directory. The agent listens on
+// them for the tasks, and sends the requests to OpenMiso.
+const (
+	// AllocGRPCSocket is the socket of the gRPC endpoint.
+	AllocGRPCSocket = "alloc/tmp/miso_grpc.sock"
 
-	// AllocHTTPSocket is the path relative to the task dir root for the unix
-	// socket connected to Consul's HTTP endpoint.
-	AllocHTTPSocket = filepath.Join(SharedAllocName, TmpDirName, "consul_http.sock")
+	// AllocHTTPSocket is the socket of the HTTP endpoint.
+	AllocHTTPSocket = "alloc/tmp/miso_http.sock"
 )
 
 // AllocDir allows creating, destroying, and accessing an allocation's

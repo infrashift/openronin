@@ -3,6 +3,7 @@
 
 package structs
 
-func (c *Consul) GetNamespace() string {
+// GetNamespace returns the OpenMiso namespace of the task group.
+func (c *Miso) GetNamespace() string {
 	return ""
 }

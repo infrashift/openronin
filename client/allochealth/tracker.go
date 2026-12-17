@@ -441,7 +441,7 @@ func (t *Tracker) watchConsulEvents() {
 	var allocReg *serviceregistration.AllocRegistration
 
 OUTER:
-	for {
+	for t.ctx.Err() == nil {
 		select {
 
 		// we are shutting down
@@ -454,7 +454,7 @@ OUTER:
 			if err != nil {
 				if !consulChecksErr {
 					consulChecksErr = true
-					t.logger.Warn("error looking up Consul registrations for allocation", "error", err, "alloc_id", t.alloc.ID)
+					t.logger.Warn("error looking up OpenMiso registrations for allocation", "error", err, "alloc_id", t.alloc.ID)
 				}
 				continue OUTER
 			} else {

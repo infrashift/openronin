@@ -336,9 +336,9 @@ func nonNetworkResourcesUpdated(a, b *structs.Resources) comparison {
 // Forcing the task through a reschedule is a sure way of breaking no-longer valid
 // network connections.
 func consulNamespaceUpdated(tgA, tgB *structs.TaskGroup) comparison {
-	// job.ConsulNamespace is pushed down to the TGs, just check those
-	if a, b := tgA.Consul.GetNamespace(), tgB.Consul.GetNamespace(); a != b {
-		return difference("consul namespace", a, b)
+	// The task groups have the value of job.MisoNamespace.
+	if a, b := tgA.Miso.GetNamespace(), tgB.Miso.GetNamespace(); a != b {
+		return difference("OpenMiso namespace", a, b)
 	}
 	return same
 }

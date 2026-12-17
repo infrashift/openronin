@@ -286,8 +286,8 @@ func TestJobs_Canonicalize(t *testing.T) {
 				Priority:          pointerOf(JobDefaultPriority),
 				NodePool:          pointerOf(""),
 				AllAtOnce:         pointerOf(false),
-				ConsulToken:       pointerOf(""),
-				ConsulNamespace:   pointerOf(""),
+				MisoToken:         pointerOf(""),
+				MisoNamespace:     pointerOf(""),
 				VaultNamespace:    pointerOf(""),
 				NomadTokenID:      pointerOf(""),
 				Status:            pointerOf(""),
@@ -332,7 +332,7 @@ func TestJobs_Canonicalize(t *testing.T) {
 							MaxDelay:      pointerOf(1 * time.Hour),
 							Unlimited:     pointerOf(true),
 						},
-						Consul: &Consul{
+						Miso: &Miso{
 							Namespace: "",
 						},
 						Update: &UpdateStrategy{
@@ -381,8 +381,8 @@ func TestJobs_Canonicalize(t *testing.T) {
 				Priority:          pointerOf(JobDefaultPriority),
 				NodePool:          pointerOf(""),
 				AllAtOnce:         pointerOf(false),
-				ConsulToken:       pointerOf(""),
-				ConsulNamespace:   pointerOf(""),
+				MisoToken:         pointerOf(""),
+				MisoNamespace:     pointerOf(""),
 				VaultNamespace:    pointerOf(""),
 				NomadTokenID:      pointerOf(""),
 				Status:            pointerOf(""),
@@ -416,7 +416,7 @@ func TestJobs_Canonicalize(t *testing.T) {
 							MaxDelay:      pointerOf(time.Duration(0)),
 							Unlimited:     pointerOf(false),
 						},
-						Consul: &Consul{
+						Miso: &Miso{
 							Namespace: "",
 						},
 						Tasks: []*Task{
@@ -459,8 +459,8 @@ func TestJobs_Canonicalize(t *testing.T) {
 				Priority:          pointerOf(JobDefaultPriority),
 				NodePool:          pointerOf(""),
 				AllAtOnce:         pointerOf(false),
-				ConsulToken:       pointerOf(""),
-				ConsulNamespace:   pointerOf(""),
+				MisoToken:         pointerOf(""),
+				MisoNamespace:     pointerOf(""),
 				VaultNamespace:    pointerOf(""),
 				NomadTokenID:      pointerOf(""),
 				Stop:              pointerOf(false),
@@ -505,7 +505,7 @@ func TestJobs_Canonicalize(t *testing.T) {
 							MaxDelay:      pointerOf(1 * time.Hour),
 							Unlimited:     pointerOf(true),
 						},
-						Consul: &Consul{
+						Miso: &Miso{
 							Namespace: "",
 						},
 						Update: &UpdateStrategy{
@@ -630,8 +630,8 @@ func TestJobs_Canonicalize(t *testing.T) {
 				Region:            pointerOf("global"),
 				Type:              pointerOf("service"),
 				AllAtOnce:         pointerOf(false),
-				ConsulToken:       pointerOf(""),
-				ConsulNamespace:   pointerOf(""),
+				MisoToken:         pointerOf(""),
+				MisoNamespace:     pointerOf(""),
 				VaultNamespace:    pointerOf(""),
 				NomadTokenID:      pointerOf(""),
 				Stop:              pointerOf(false),
@@ -677,7 +677,7 @@ func TestJobs_Canonicalize(t *testing.T) {
 							Migrate: pointerOf(false),
 							SizeMB:  pointerOf(300),
 						},
-						Consul: &Consul{
+						Miso: &Miso{
 							Namespace: "",
 						},
 						Update: &UpdateStrategy{
@@ -731,7 +731,7 @@ func TestJobs_Canonicalize(t *testing.T) {
 										PortLabel:   "db",
 										AddressMode: "auto",
 										OnUpdate:    "require_healthy",
-										Provider:    "consul",
+										Provider:    "miso",
 										Checks: []ServiceCheck{
 											{
 												Name:     "alive",
@@ -796,8 +796,8 @@ func TestJobs_Canonicalize(t *testing.T) {
 				Priority:          pointerOf(JobDefaultPriority),
 				NodePool:          pointerOf(""),
 				AllAtOnce:         pointerOf(false),
-				ConsulToken:       pointerOf(""),
-				ConsulNamespace:   pointerOf(""),
+				MisoToken:         pointerOf(""),
+				MisoNamespace:     pointerOf(""),
 				VaultNamespace:    pointerOf(""),
 				NomadTokenID:      pointerOf(""),
 				Stop:              pointerOf(false),
@@ -849,7 +849,7 @@ func TestJobs_Canonicalize(t *testing.T) {
 				TaskGroups: []*TaskGroup{
 					{
 						Name: pointerOf("bar"),
-						Consul: &Consul{
+						Miso: &Miso{
 							Namespace: "",
 						},
 						Update: &UpdateStrategy{
@@ -887,8 +887,8 @@ func TestJobs_Canonicalize(t *testing.T) {
 				Priority:          pointerOf(JobDefaultPriority),
 				NodePool:          pointerOf(""),
 				AllAtOnce:         pointerOf(false),
-				ConsulToken:       pointerOf(""),
-				ConsulNamespace:   pointerOf(""),
+				MisoToken:         pointerOf(""),
+				MisoNamespace:     pointerOf(""),
 				VaultNamespace:    pointerOf(""),
 				NomadTokenID:      pointerOf(""),
 				Stop:              pointerOf(false),
@@ -933,7 +933,7 @@ func TestJobs_Canonicalize(t *testing.T) {
 							MaxDelay:      pointerOf(1 * time.Hour),
 							Unlimited:     pointerOf(true),
 						},
-						Consul: &Consul{
+						Miso: &Miso{
 							Namespace: "",
 						},
 						Update: &UpdateStrategy{
@@ -980,7 +980,7 @@ func TestJobs_Canonicalize(t *testing.T) {
 							MaxDelay:      pointerOf(1 * time.Hour),
 							Unlimited:     pointerOf(true),
 						},
-						Consul: &Consul{
+						Miso: &Miso{
 							Namespace: "",
 						},
 						Update: &UpdateStrategy{
@@ -1042,7 +1042,7 @@ func TestJobs_Canonicalize(t *testing.T) {
 							Interval: pointerOf(30 * time.Minute),
 							Mode:     pointerOf("fail"),
 						},
-						Consul: &Consul{
+						Miso: &Miso{
 							Namespace: "",
 						},
 						Tasks: []*Task{
@@ -1063,8 +1063,8 @@ func TestJobs_Canonicalize(t *testing.T) {
 				NodePool:          pointerOf(""),
 				Priority:          pointerOf(JobDefaultPriority),
 				AllAtOnce:         pointerOf(false),
-				ConsulToken:       pointerOf(""),
-				ConsulNamespace:   pointerOf(""),
+				MisoToken:         pointerOf(""),
+				MisoNamespace:     pointerOf(""),
 				VaultNamespace:    pointerOf(""),
 				NomadTokenID:      pointerOf(""),
 				Stop:              pointerOf(false),
@@ -1109,7 +1109,7 @@ func TestJobs_Canonicalize(t *testing.T) {
 							MaxDelay:      pointerOf(1 * time.Hour),
 							Unlimited:     pointerOf(true),
 						},
-						Consul: &Consul{
+						Miso: &Miso{
 							Namespace: "",
 						},
 						Update: &UpdateStrategy{
@@ -1161,7 +1161,7 @@ func TestJobs_Canonicalize(t *testing.T) {
 							MaxDelay:      pointerOf(1 * time.Hour),
 							Unlimited:     pointerOf(true),
 						},
-						Consul: &Consul{
+						Miso: &Miso{
 							Namespace: "",
 						},
 						Update: &UpdateStrategy{

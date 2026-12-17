@@ -30,7 +30,7 @@ func hostFingerprinters() map[string]Factory {
 		"ceph":        NewCephFingerprint,
 		"cgroup":      NewCGroupFingerprint,
 		"cni":         NewCNIFingerprint, // networks
-		"consul":      NewConsulFingerprint,
+		"miso":        NewConsulFingerprint,
 		"cpu":         NewCPUFingerprint,
 		"host":        NewHostFingerprint,
 		"landlock":    NewLandlockFingerprint,

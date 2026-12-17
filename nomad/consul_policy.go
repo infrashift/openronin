@@ -101,10 +101,10 @@ func namespaceCheck(namespace string, token *api.ACLToken) error {
 	case namespace == "" && token.Namespace != "default":
 		// ACLs enabled with non-default token, but namespace on job not set, so
 		// provide a more informative error message.
-		return fmt.Errorf("consul ACL token requires using namespace %q", token.Namespace)
+		return fmt.Errorf("OpenMiso ACL token requires using namespace %q", token.Namespace)
 
 	default:
-		return fmt.Errorf("consul ACL token cannot use namespace %q", namespace)
+		return fmt.Errorf("OpenMiso ACL token cannot use namespace %q", namespace)
 	}
 }
 

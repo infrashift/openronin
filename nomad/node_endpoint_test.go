@@ -3743,6 +3743,61 @@ func TestClientEndpoint_DeriveSIToken(t *testing.T) {
 	r.Greater(accessors[0].CreateIndex, uint64(3))              // more than 3rd
 }
 
+// TestClientEndpoint_DeriveSIToken_Tasks asks for the tokens of more than one
+// task. Each task gets its own token. A task without Connect gives an error,
+// and the server then makes no token.
+func TestClientEndpoint_DeriveSIToken_Tasks(t *testing.T) {
+	ci.Parallel(t)
+
+	s1, cleanupS1 := TestServer(t, nil)
+	defer cleanupS1()
+	store := s1.fsm.State()
+	codec := rpcClient(t, s1)
+	testutil.WaitForLeader(t, s1.RPC)
+	s1.config.ConsulConfig.AllowUnauthenticated = pointer.Of(true)
+
+	node := mock.Node()
+	require.NoError(t, store.UpsertNode(structs.MsgTypeTestSetup, 2, node))
+
+	alloc := mock.ConnectAlloc()
+	alloc.NodeID = node.ID
+	mutateConnectJob(t, alloc.Job)
+	group := alloc.Job.TaskGroups[0]
+	sidecar := group.Tasks[1]
+	names := []string{sidecar.Name}
+	for i := 0; i < 2*maxParallelRequestsPerDerive; i++ {
+		task := sidecar.Copy()
+		task.Name = fmt.Sprintf("%s-%d", sidecar.Name, i)
+		group.Tasks = append(group.Tasks, task)
+		names = append(names, task.Name)
+	}
+	require.NoError(t, store.UpsertAllocs(structs.MsgTypeTestSetup, 3, []*structs.Allocation{alloc}))
+
+	request := &structs.DeriveSITokenRequest{
+		NodeID:       node.ID,
+		SecretID:     node.SecretID,
+		AllocID:      alloc.ID,
+		Tasks:        append([]string{group.Tasks[0].Name}, names...),
+		QueryOptions: structs.QueryOptions{Region: "global"},
+	}
+	var denied structs.DeriveSITokenResponse
+	require.NoError(t, msgpackrpc.CallWithCodec(codec, "Node.DeriveSIToken", request, &denied))
+	require.NotNil(t, denied.Error)
+	require.Empty(t, denied.Tokens)
+	accessors, err := store.SITokenAccessorsByNode(nil, node.ID)
+	require.NoError(t, err)
+	require.Empty(t, accessors)
+
+	request.Tasks = names
+	var response structs.DeriveSITokenResponse
+	require.NoError(t, msgpackrpc.CallWithCodec(codec, "Node.DeriveSIToken", request, &response))
+	require.Nil(t, response.Error)
+	require.Len(t, response.Tokens, len(names))
+	for _, name := range names {
+		require.True(t, helper.IsUUID(response.Tokens[name]), name)
+	}
+}
+
 func TestClientEndpoint_DeriveSIToken_ConsulError(t *testing.T) {
 	ci.Parallel(t)
 	r := require.New(t)
@@ -3769,7 +3824,7 @@ func TestClientEndpoint_DeriveSIToken_ConsulError(t *testing.T) {
 
 	// rejigger the server to use a broken mock consul
 	mockACLsAPI := consul.NewMockACLsAPI(s1.logger)
-	mockACLsAPI.SetError(structs.NewRecoverableError(errors.New("consul recoverable error"), true))
+	mockACLsAPI.SetError(structs.NewRecoverableError(errors.New("OpenMiso recoverable error"), true))
 	m := NewConsulACLsAPI(mockACLsAPI, s1.logger, nil)
 	s1.consulACLs = m
 

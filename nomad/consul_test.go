@@ -56,7 +56,7 @@ func TestConsulConfigsAPI_SetCE(t *testing.T) {
 	})
 
 	t.Run("ingress fail", func(t *testing.T) {
-		try(t, errors.New("consul broke"), func(c ConsulConfigsAPI) error {
+		try(t, errors.New("OpenMiso broke"), func(c ConsulConfigsAPI) error {
 			return c.SetIngressCE(ctx, consulNamespace, "ig", ingressCE)
 		})
 	})
@@ -69,7 +69,7 @@ func TestConsulConfigsAPI_SetCE(t *testing.T) {
 	})
 
 	t.Run("terminating fail", func(t *testing.T) {
-		try(t, errors.New("consul broke"), func(c ConsulConfigsAPI) error {
+		try(t, errors.New("OpenMiso broke"), func(c ConsulConfigsAPI) error {
 			return c.SetTerminatingCE(ctx, consulNamespace, "tg", terminatingCE)
 		})
 	})
@@ -155,11 +155,11 @@ func TestConsulACLsAPI_CreateToken(t *testing.T) {
 
 		ctx := context.Background()
 		sii := ServiceIdentityRequest{
-			ConsulNamespace: "foo-namespace",
-			AllocID:         uuid.Generate(),
-			ClusterID:       uuid.Generate(),
-			TaskName:        "my-task1-sidecar-proxy",
-			TaskKind:        structs.NewTaskKind(structs.ConnectProxyPrefix, "my-service"),
+			MisoNamespace: "foo-namespace",
+			AllocID:       uuid.Generate(),
+			ClusterID:     uuid.Generate(),
+			TaskName:      "my-task1-sidecar-proxy",
+			TaskKind:      structs.NewTaskKind(structs.ConnectProxyPrefix, "my-service"),
 		}
 
 		token, err := c.CreateToken(ctx, sii)
@@ -169,7 +169,7 @@ func TestConsulACLsAPI_CreateToken(t *testing.T) {
 			require.Nil(t, token)
 		} else {
 			require.NoError(t, err)
-			require.Equal(t, "foo-namespace", token.ConsulNamespace)
+			require.Equal(t, "foo-namespace", token.MisoNamespace)
 			require.Equal(t, "my-task1-sidecar-proxy", token.TaskName)
 			require.True(t, helper.IsUUID(token.AccessorID))
 			require.True(t, helper.IsUUID(token.SecretID))
@@ -181,7 +181,7 @@ func TestConsulACLsAPI_CreateToken(t *testing.T) {
 	})
 
 	t.Run("create token error", func(t *testing.T) {
-		try(t, errors.New("consul broke"))
+		try(t, errors.New("OpenMiso broke"))
 	})
 }
 
@@ -196,11 +196,11 @@ func TestConsulACLsAPI_RevokeTokens(t *testing.T) {
 
 		ctx := context.Background()
 		generated, err := c.CreateToken(ctx, ServiceIdentityRequest{
-			ConsulNamespace: "foo-namespace",
-			ClusterID:       uuid.Generate(),
-			AllocID:         uuid.Generate(),
-			TaskName:        "task1-sidecar-proxy",
-			TaskKind:        structs.NewTaskKind(structs.ConnectProxyPrefix, "service1"),
+			MisoNamespace: "foo-namespace",
+			ClusterID:     uuid.Generate(),
+			AllocID:       uuid.Generate(),
+			TaskName:      "task1-sidecar-proxy",
+			TaskKind:      structs.NewTaskKind(structs.ConnectProxyPrefix, "service1"),
 		})
 		require.NoError(t, err)
 
@@ -213,8 +213,8 @@ func TestConsulACLsAPI_RevokeTokens(t *testing.T) {
 	accessors := func(ids ...string) (result []*structs.SITokenAccessor) {
 		for _, id := range ids {
 			result = append(result, &structs.SITokenAccessor{
-				AccessorID:      id,
-				ConsulNamespace: "foo-namespace",
+				AccessorID:    id,
+				MisoNamespace: "foo-namespace",
 			})
 		}
 		return
@@ -233,7 +233,7 @@ func TestConsulACLsAPI_RevokeTokens(t *testing.T) {
 	})
 
 	t.Run("revoke token error", func(t *testing.T) {
-		exp := errors.New("consul broke")
+		exp := errors.New("OpenMiso broke")
 		ctx, c, token := setup(t, exp)
 		retryLater := c.RevokeTokens(ctx, accessors(token.AccessorID), false)
 		require.True(t, retryLater)
@@ -249,11 +249,11 @@ func TestConsulACLsAPI_MarkForRevocation(t *testing.T) {
 	c := NewConsulACLsAPI(aclAPI, logger, nil)
 
 	generated, err := c.CreateToken(context.Background(), ServiceIdentityRequest{
-		ConsulNamespace: "foo-namespace",
-		ClusterID:       uuid.Generate(),
-		AllocID:         uuid.Generate(),
-		TaskName:        "task1-sidecar-proxy",
-		TaskKind:        structs.NewTaskKind(structs.ConnectProxyPrefix, "service1"),
+		MisoNamespace: "foo-namespace",
+		ClusterID:     uuid.Generate(),
+		AllocID:       uuid.Generate(),
+		TaskName:      "task1-sidecar-proxy",
+		TaskKind:      structs.NewTaskKind(structs.ConnectProxyPrefix, "service1"),
 	})
 	require.NoError(t, err)
 
@@ -261,8 +261,8 @@ func TestConsulACLsAPI_MarkForRevocation(t *testing.T) {
 	aclAPI.SetError(nil)
 
 	accessors := []*structs.SITokenAccessor{{
-		ConsulNamespace: "foo-namespace",
-		AccessorID:      generated.AccessorID,
+		MisoNamespace: "foo-namespace",
+		AccessorID:    generated.AccessorID,
 	}}
 	c.MarkForRevocation(accessors)
 	require.Len(t, c.bgRetryRevocation, 1)
@@ -299,11 +299,11 @@ func TestConsulACLsAPI_bgRetryRevoke(t *testing.T) {
 		c, server := setup(t)
 		accessorID := uuid.Generate()
 		c.bgRetryRevocation = append(c.bgRetryRevocation, &structs.SITokenAccessor{
-			ConsulNamespace: "foo-namespace",
-			NodeID:          uuid.Generate(),
-			AllocID:         uuid.Generate(),
-			AccessorID:      accessorID,
-			TaskName:        "task1",
+			MisoNamespace: "foo-namespace",
+			NodeID:        uuid.Generate(),
+			AllocID:       uuid.Generate(),
+			AccessorID:    accessorID,
+			TaskName:      "task1",
 		})
 		require.Empty(t, server.purgedAccessorIDs)
 		c.bgRetryRevoke()
@@ -317,11 +317,11 @@ func TestConsulACLsAPI_bgRetryRevoke(t *testing.T) {
 		server.failure = errors.New("revocation fail")
 		accessorID := uuid.Generate()
 		c.bgRetryRevocation = append(c.bgRetryRevocation, &structs.SITokenAccessor{
-			ConsulNamespace: "foo-namespace",
-			NodeID:          uuid.Generate(),
-			AllocID:         uuid.Generate(),
-			AccessorID:      accessorID,
-			TaskName:        "task1",
+			MisoNamespace: "foo-namespace",
+			NodeID:        uuid.Generate(),
+			AllocID:       uuid.Generate(),
+			AccessorID:    accessorID,
+			TaskName:      "task1",
 		})
 		require.Empty(t, server.purgedAccessorIDs)
 		c.bgRetryRevoke()

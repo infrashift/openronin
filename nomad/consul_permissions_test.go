@@ -43,17 +43,17 @@ func TestConsulACLsAPI_CheckPermissions_oss(t *testing.T) {
 
 		t.Run("uses kv without permission", func(t *testing.T) {
 			u := &structs.ConsulUsage{KV: true}
-			try(t, "", u, consul.ExampleOperatorTokenID1, errors.New("insufficient Consul ACL permissions to use template"))
+			try(t, "", u, consul.ExampleOperatorTokenID1, errors.New("insufficient OpenMiso ACL permissions to use template"))
 		})
 
 		t.Run("uses kv no token", func(t *testing.T) {
 			u := &structs.ConsulUsage{KV: true}
-			try(t, "", u, "", errors.New("missing consul token"))
+			try(t, "", u, "", errors.New("missing OpenMiso token"))
 		})
 
 		t.Run("uses kv nonsense token", func(t *testing.T) {
 			u := &structs.ConsulUsage{KV: true}
-			try(t, "", u, "47d33e22-720a-7fe6-7d7f-418bf844a0be", errors.New("unable to read consul token: no such token"))
+			try(t, "", u, "47d33e22-720a-7fe6-7d7f-418bf844a0be", errors.New("unable to read OpenMiso token: no such token"))
 		})
 
 		t.Run("no kv no token", func(t *testing.T) {
@@ -76,19 +76,19 @@ func TestConsulACLsAPI_CheckPermissions_oss(t *testing.T) {
 
 		t.Run("operator has service_prefix write wrong prefix", func(t *testing.T) {
 			u := &structs.ConsulUsage{Services: []string{"bar-service1"}}
-			try(t, "", u, consul.ExampleOperatorTokenID2, errors.New(`insufficient Consul ACL permissions to write service "bar-service1"`))
+			try(t, "", u, consul.ExampleOperatorTokenID2, errors.New(`insufficient OpenMiso ACL permissions to write service "bar-service1"`))
 		})
 
 		t.Run("operator permissions insufficient", func(t *testing.T) {
-			try(t, "", usage, consul.ExampleOperatorTokenID3, errors.New(`insufficient Consul ACL permissions to write service "service1"`))
+			try(t, "", usage, consul.ExampleOperatorTokenID3, errors.New(`insufficient OpenMiso ACL permissions to write service "service1"`))
 		})
 
 		t.Run("operator provided no token", func(t *testing.T) {
-			try(t, "", usage, "", errors.New("missing consul token"))
+			try(t, "", usage, "", errors.New("missing OpenMiso token"))
 		})
 
 		t.Run("operator provided nonsense token", func(t *testing.T) {
-			try(t, "", usage, "f1682bde-1e71-90b1-9204-85d35467ba61", errors.New("unable to read consul token: no such token"))
+			try(t, "", usage, "f1682bde-1e71-90b1-9204-85d35467ba61", errors.New("unable to read OpenMiso token: no such token"))
 		})
 	})
 }

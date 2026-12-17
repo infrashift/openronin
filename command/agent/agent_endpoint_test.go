@@ -64,15 +64,15 @@ func TestHTTP_AgentSelf(t *testing.T) {
 		require.Equal("<redacted>", self.Config.ACL.ReplicationToken)
 
 		// Check the Consul config
-		require.Empty(self.Config.Consul.Token)
+		require.Empty(self.Config.Miso.Token)
 
 		// Assign a Consul token and require it is redacted.
-		s.Config.Consul.Token = "badc0deb-adc0-deba-dc0d-ebadc0debadc"
+		s.Config.Miso.Token = "badc0deb-adc0-deba-dc0d-ebadc0debadc"
 		respW = httptest.NewRecorder()
 		obj, err = s.Server.AgentSelfRequest(respW, req)
 		require.NoError(err)
 		self = obj.(agentSelf)
-		require.Equal("<redacted>", self.Config.Consul.Token)
+		require.Equal("<redacted>", self.Config.Miso.Token)
 
 		// Check the Circonus config
 		require.Empty(self.Config.Telemetry.CirconusAPIToken)

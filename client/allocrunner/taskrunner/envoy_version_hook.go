@@ -84,7 +84,7 @@ func (h *envoyVersionHook) Prestart(ctx context.Context, request *ifs.TaskPresta
 	// to the legacy default. Query Consul and use the (possibly empty) result.
 	proxies, err := h.proxiesClient.Proxies()
 	if err != nil {
-		return fmt.Errorf("error retrieving supported Envoy versions from Consul: %w", err)
+		return fmt.Errorf("error retrieving supported Envoy versions from OpenMiso: %w", err)
 	}
 
 	// Second [pseudo] interpolation of task image. This determines the concrete
@@ -92,7 +92,7 @@ func (h *envoyVersionHook) Prestart(ctx context.Context, request *ifs.TaskPresta
 	// ${RONIN_envoy_version} acquired from Consul.
 	image, err := h.tweakImage(h.taskImage(request.Task.Config), proxies)
 	if err != nil {
-		return fmt.Errorf("error interpreting desired Envoy version from Consul: %w", err)
+		return fmt.Errorf("error interpreting desired Envoy version from OpenMiso: %w", err)
 	}
 
 	// Set the resulting image.
@@ -171,7 +171,7 @@ func (h *envoyVersionHook) needsVersion(config map[string]interface{}) bool {
 func (h *envoyVersionHook) tweakImage(configured string, supported map[string][]string) (string, error) {
 	versions := supported["envoy"]
 	if len(versions) == 0 {
-		return "", errors.New("Consul did not report any supported envoy versions")
+		return "", errors.New("OpenMiso did not report any supported envoy versions")
 	}
 
 	latest, err := semver(versions[0])

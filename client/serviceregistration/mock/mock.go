@@ -4,12 +4,13 @@
 package mock
 
 import (
-	"fmt"
 	"log/slog"
+	"slices"
 	"sync"
 	"time"
 
 	"github.com/infrashift/openronin/client/serviceregistration"
+	"github.com/infrashift/openronin/helper/assert"
 	"github.com/infrashift/openronin/helper/logging"
 )
 
@@ -114,12 +115,11 @@ type Operation struct {
 
 // newOperation generates a new Operation for the given parameters.
 func newOperation(op, allocID, name string) Operation {
-	switch op {
-	case "add", "remove", "update", "alloc_registrations",
-		"add_group", "remove_group", "update_group", "update_ttl":
-	default:
-		panic(fmt.Errorf("invalid consul op: %s", op))
+	known := []string{
+		"add", "remove", "update", "alloc_registrations",
+		"add_group", "remove_group", "update_group", "update_ttl",
 	}
+	assert.That(slices.Contains(known, op), "unknown operation "+op)
 	return Operation{
 		Op:         op,
 		AllocID:    allocID,

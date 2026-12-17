@@ -28,7 +28,7 @@ func TestTask_ValidateIdentities(t *testing.T) {
 		{name: "none", task: &Task{}},
 		{name: "default and named", task: &Task{
 			Identity:   &WorkloadIdentity{Env: true},
-			Identities: []*WorkloadIdentity{named("vault_default"), named("consul")},
+			Identities: []*WorkloadIdentity{named("vault_default"), named("miso")},
 		}},
 		{name: "default with audience", task: &Task{
 			Identity: &WorkloadIdentity{Audience: []string{"x"}},

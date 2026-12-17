@@ -35,7 +35,7 @@ type consulExtractor func(agentconsul.Self) (string, bool)
 // NewConsulFingerprint is used to create a Consul fingerprint
 func NewConsulFingerprint(logger *slog.Logger) Fingerprint {
 	return &ConsulFingerprint{
-		logger:    logging.Named(logger, "consul"),
+		logger:    logging.Named(logger, "miso"),
 		lastState: consulUnavailable,
 	}
 }
@@ -57,7 +57,7 @@ func (f *ConsulFingerprint) Fingerprint(req *FingerprintRequest, resp *Fingerpri
 	// apply the extractor for each attribute
 	for attr, extractor := range f.extractors {
 		if s, ok := extractor(info); !ok {
-			f.logger.Warn("unable to fingerprint consul", "attribute", attr)
+			f.logger.Warn("unable to fingerprint OpenMiso", "attribute", attr)
 		} else {
 			resp.AddAttribute(attr, s)
 		}
@@ -68,7 +68,7 @@ func (f *ConsulFingerprint) Fingerprint(req *FingerprintRequest, resp *Fingerpri
 
 	// indicate Consul is now available
 	if f.lastState == consulUnavailable {
-		f.logger.Info("consul agent is available")
+		f.logger.Info("OpenMiso agent is available")
 	}
 
 	f.lastState = consulAvailable
@@ -85,23 +85,23 @@ func (f *ConsulFingerprint) initialize(req *FingerprintRequest) error {
 	if f.client == nil {
 		consulConfig, err := req.Config.ConsulConfig.ApiConfig()
 		if err != nil {
-			return fmt.Errorf("failed to initialize Consul client config: %v", err)
+			return fmt.Errorf("failed to initialize OpenMiso client config: %w", err)
 		}
 
 		f.client, err = consulapi.NewClient(consulConfig)
 		if err != nil {
-			return fmt.Errorf("failed to initialize Consul client: %s", err)
+			return fmt.Errorf("failed to initialize OpenMiso client: %w", err)
 		}
 
 		f.extractors = map[string]consulExtractor{
-			"consul.server":      f.server,
-			"consul.version":     f.version,
-			"consul.revision":    f.revision,
-			"unique.consul.name": f.name,
-			"consul.datacenter":  f.dc,
-			"consul.segment":     f.segment,
-			"consul.connect":     f.connect,
-			"consul.grpc":        f.grpc(consulConfig.Scheme),
+			"miso.server":      f.server,
+			"miso.version":     f.version,
+			"miso.revision":    f.revision,
+			"unique.miso.name": f.name,
+			"miso.datacenter":  f.dc,
+			"miso.segment":     f.segment,
+			"miso.connect":     f.connect,
+			"miso.grpc":        f.grpc(consulConfig.Scheme),
 		}
 	}
 
@@ -115,7 +115,7 @@ func (f *ConsulFingerprint) query(resp *FingerprintResponse) agentconsul.Self {
 	if err != nil {
 		// indicate consul no longer available
 		if f.lastState == consulAvailable {
-			f.logger.Info("consul agent is unavailable")
+			f.logger.Info("OpenMiso agent is unavailable")
 		}
 		f.lastState = consulUnavailable
 		return nil
@@ -124,12 +124,12 @@ func (f *ConsulFingerprint) query(resp *FingerprintResponse) agentconsul.Self {
 }
 
 func (f *ConsulFingerprint) link(resp *FingerprintResponse) {
-	if dc, ok := resp.Attributes["consul.datacenter"]; ok {
-		if name, ok2 := resp.Attributes["unique.consul.name"]; ok2 {
-			resp.AddLink("consul", fmt.Sprintf("%s.%s", dc, name))
+	if dc, ok := resp.Attributes["miso.datacenter"]; ok {
+		if name, ok2 := resp.Attributes["unique.miso.name"]; ok2 {
+			resp.AddLink("miso", fmt.Sprintf("%s.%s", dc, name))
 		}
 	} else {
-		f.logger.Warn("malformed Consul response prevented linking")
+		f.logger.Warn("malformed OpenMiso response prevented linking")
 	}
 }
 

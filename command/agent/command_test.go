@@ -101,7 +101,7 @@ func TestCommand_Flags(t *testing.T) {
 
 	for _, flag := range []string{
 		"-server", "-client", "-data-dir=/tmp", "-bind=127.0.0.1",
-		"-log-level=debug", "-log-json", "-vault-token=x", "-consul-token=x",
+		"-log-level=debug", "-log-json", "-vault-token=x", "-miso-token=x",
 		"-acl-replication-token=x", "-encrypt=x", "-meta=a=b", "-servers=a",
 	} {
 		code, _, errOut := runAgent(t, "", flag)
@@ -127,7 +127,7 @@ func TestCommand_Validate(t *testing.T) {
 DataDir:  "/srv/ronin"
 NodeName: string @tag(node)
 Server: {Enabled: true, EncryptKey: "c2VjcmV0LWtleS0xNmJ5dA=="}
-Consul: Token: "consul-secret"
+Miso: Token: "miso-secret"
 ACL: ReplicationToken: "acl-secret"
 `
 	code, out, errOut := runAgent(t, text, "-validate", "-t", "node=n7")
@@ -137,7 +137,7 @@ ACL: ReplicationToken: "acl-secret"
 	must.Eq(t, "/srv/ronin", got["DataDir"])
 	must.Eq(t, "n7", got["NodeName"])
 	must.Eq(t, "global", got["Region"])
-	for _, secret := range []string{"c2VjcmV0", "consul-secret", "acl-secret"} {
+	for _, secret := range []string{"c2VjcmV0", "miso-secret", "acl-secret"} {
 		must.StrNotContains(t, out, secret)
 	}
 	must.StrContains(t, out, "<redacted>")

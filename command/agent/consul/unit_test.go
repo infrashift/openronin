@@ -154,7 +154,7 @@ func TestConsul_ChangeTags(t *testing.T) {
 
 	r.NoError(ctx.ServiceClient.RegisterWorkload(ctx.Workload))
 	r.NoError(ctx.syncOnce(syncNewOps))
-	r.Equal(1, len(ctx.FakeConsul.services), "Expected 1 service to be registered with Consul")
+	r.Equal(1, len(ctx.FakeConsul.services), "Expected 1 service to be registered with OpenMiso")
 
 	// Validate the alloc registration
 	reg1, err := ctx.ServiceClient.AllocRegistrations(ctx.Workload.AllocInfo.AllocID)
@@ -174,7 +174,7 @@ func TestConsul_ChangeTags(t *testing.T) {
 	// Register and sync the update
 	r.NoError(ctx.ServiceClient.UpdateWorkload(origWorkload, ctx.Workload))
 	r.NoError(ctx.syncOnce(syncNewOps))
-	r.Equal(1, len(ctx.FakeConsul.services), "Expected 1 service to be registered with Consul")
+	r.Equal(1, len(ctx.FakeConsul.services), "Expected 1 service to be registered with OpenMiso")
 
 	// Validate the consul service definition changed
 	serviceAfter := ctx.FakeConsul.lookupService("default", "taskname-service")[0]
@@ -451,7 +451,7 @@ func TestConsul_ShutdownBlocked(t *testing.T) {
 		ctx.FakeConsul.mu.Unlock()
 		require.NoError(<-result)
 	case <-result:
-		t.Fatal("should not have received result until Consul unblocked")
+		t.Fatal("should not have received result until OpenMiso unblocked")
 	}
 	shutdownTime := time.Now().Sub(preShutdown).Seconds()
 	require.Less(shutdownTime, time.Second.Seconds(),

@@ -5933,7 +5933,7 @@ func TestJobEndpoint_ValidateJob_ConsulConnect(t *testing.T) {
 		j := mock.Job()
 		require.NoError(t, validateJob(j))
 	})
-	t.Run("valid consul connect", func(t *testing.T) {
+	t.Run("valid OpenMiso connect", func(t *testing.T) {
 		j := mock.Job()
 
 		tg := j.TaskGroups[0]
@@ -5944,7 +5944,7 @@ func TestJobEndpoint_ValidateJob_ConsulConnect(t *testing.T) {
 		require.NoError(t, err)
 	})
 
-	t.Run("consul connect but missing network", func(t *testing.T) {
+	t.Run("OpenMiso connect but missing network", func(t *testing.T) {
 		j := mock.Job()
 
 		tg := j.TaskGroups[0]
@@ -5953,10 +5953,10 @@ func TestJobEndpoint_ValidateJob_ConsulConnect(t *testing.T) {
 
 		err := validateJob(j)
 		require.Error(t, err)
-		require.Contains(t, err.Error(), `Consul Connect sidecars require exactly 1 network`)
+		require.Contains(t, err.Error(), `OpenMiso Connect sidecars require exactly 1 network`)
 	})
 
-	t.Run("consul connect but non bridge network", func(t *testing.T) {
+	t.Run("OpenMiso connect but non bridge network", func(t *testing.T) {
 		j := mock.Job()
 
 		tg := j.TaskGroups[0]
@@ -5968,7 +5968,7 @@ func TestJobEndpoint_ValidateJob_ConsulConnect(t *testing.T) {
 
 		err := validateJob(j)
 		require.Error(t, err)
-		require.Contains(t, err.Error(), `Consul Connect sidecar requires bridge network, found "host" in group "web"`)
+		require.Contains(t, err.Error(), `OpenMiso Connect sidecar requires bridge network, found "host" in group "web"`)
 	})
 
 }

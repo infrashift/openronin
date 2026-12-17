@@ -45,7 +45,7 @@ change it.
   mounts, bridge networks and Connect sidecars with OpenMiso (ADR-0024).
 - `docs/podman.md` tells you how to prepare a node for Podman tasks. The
   SELinux module `openronin-connect.cil` in the release archive lets Connect
-  sidecars use the Consul socket of the agent.
+  sidecars use the OpenMiso socket of the agent.
 - `scripts/ceph-e2e-cluster.sh` starts a one-node Ceph test cluster in a
   rootless container. `sudo scripts/ceph-e2e-run.sh` runs the test of the
   kernel RBD client against it (ADR-0023, step 7).
@@ -161,13 +161,25 @@ change it.
   replaces the default value. The HCL merge ignored these values for most
   fields.
 - `ronin config validate` reads CUE or JSON files and accepts `-t`.
-- New agent fields `Consul.TokenFile` and
-  `ACL.ReplicationTokenFile`. The agent reads each token file at start and
-  at each reload.
+- New agent fields `Miso.TokenFile` and `ACL.ReplicationTokenFile`. The agent
+  reads each token file at start and at each reload.
 - OpenRonin works only with OpenMiso, and does not work with HashiCorp Consul
-  (ADR-0040). The agent block keeps the name `Consul`. The agent and the CLI use
-  the `X-Miso-*` headers, the `MISO_*` variables and the command
-  `miso connect envoy`.
+  (ADR-0040). The agent and the CLI use the `X-Miso-*` headers, the `MISO_*`
+  variables and the command `miso connect envoy`.
+- These names change from `Consul` to `Miso` (ADR-0040):
+  - The `Miso` block of the agent files and of a task group, and the job fields
+    `MisoToken` and `MisoNamespace`.
+  - The setting `Client.TemplateConfig.MisoRetry`.
+  - The service provider `miso`. It is the default.
+  - The node attributes `miso.*` and `unique.miso.name`, and the fingerprinter
+    `miso` in the allow and deny lists.
+  - The options `-miso-token`, `-miso-namespace` and the `-miso-*` options of
+    `ronin operator debug`, and the `miso-*.json` files of its archive.
+  - The metrics `ronin.client.miso.*` and `ronin.nomad.miso.*`.
+  - The sockets `alloc/tmp/miso_grpc.sock` and `alloc/tmp/miso_http.sock`, and
+    the TLS files `secrets/miso_*_file.pem`.
+  - The default `Vault.Addr` is `https://vault.service.miso:8200`, because the
+    DNS domain of OpenMiso is `miso`.
 - A job that uses OpenMiso runs on a node with an OpenMiso agent of any version.
   Before, the node needed Consul 1.7.0, 1.8.0 or 1.11.2.
 - The agent syncs its services in each OpenMiso namespace that its token can
@@ -179,7 +191,7 @@ change it.
 - At start, the agent removes each `MISO_*` variable from its environment
   and logs the names. `raw_exec` and `exec` tasks and the Envoy bootstrap
   command do not get these variables from the agent. Set them in the task
-  `Env` block or in the agent `Consul` block.
+  `Env` block or in the agent `Miso` block.
 - `/v1/agent/self` shows `Server.EncryptKey` as `<redacted>`, and shows
   `Client.TemplateConfig.Wait` and `WaitBounds`.
 - The bind name of an ACL binding rule takes only `${name}` values, for
@@ -281,7 +293,7 @@ change it.
   has no country and no address. The Nomad default named HashiCorp and its
   office address.
 - The default names that other systems show are now `ronin` (ADR-0028):
-  - Consul: the service names `ronin` and `ronin-client`, the check names
+  - OpenMiso: the service names `ronin` and `ronin-client`, the check names
     such as "OpenRonin Server HTTP Check", and the `external-source` meta.
   - Linux: the cgroup parents `ronin.slice` and `/ronin`, the bridge `ronin`,
     the CNI network `ronin` and the iptables chain `RONIN-ADMIN`.
@@ -320,7 +332,7 @@ change it.
   `allow_privileged = true`. The driver refuses `keep-id` and `nomap`, which
   work only with rootless Podman.
 - Podman driver: rootless Podman refuses a task in the network namespace of
-  its group (bridge network or Consul Connect). Use rootful Podman for them.
+  its group (bridge network or OpenMiso Connect). Use rootful Podman for them.
 
 - The agent copies the logs of each task with the small `ronin-logmon` helper
   program. Install `ronin-logmon` in the same directory as the agent binary.
@@ -332,7 +344,7 @@ change it.
   directory as the agent binary. Each helper uses about 4.3 MB of private
   memory, not about 16 MB. Without `ronin-executor`, the agent binary runs as
   the helper (ADR-0015).
-- Consul Connect: the default sidecar proxy and the gateway tasks use the
+- OpenMiso Connect: the default sidecar proxy and the gateway tasks use the
   Podman driver.
 - `job init` writes examples that use the Podman driver.
 - Podman driver: privileged containers, extra capabilities and host volumes
@@ -370,7 +382,7 @@ change it.
     role sets the policies.
 - The HCL agent configuration files, and the 58 agent flags that set
   configuration values, for example `-server`, `-data-dir`, `-bind`,
-  `-log-level`, `-vault-token` and `-consul-token` (ADR-0021).
+  `-log-level`, `-vault-token` and `-miso-token` (ADR-0021).
 - The `hcl` struct tags of the `api` Go module, and the field
   `api.VolumeRequest.ExtraKeysHCL` (ADR-0036).
 - HCL namespace and node pool specs, the `-json` flag of `ronin namespace
@@ -411,7 +423,7 @@ change it.
   files.
 - Nomad Variables: the `var` commands, `/v1/vars` and `/v1/var/`, the `vars`
   search context, and the `-template` and `-list-templates` options of
-  `job init`. Use Consul K/V for configuration data and Vault or OpenBao for
+  `job init`. Use OpenMiso K/V for configuration data and Vault or OpenBao for
   secrets. Templates cannot call `nomadVar`, `nomadVarList`,
   `nomadVarListSafe` or `nomadVarExists`.
 - The `-full` option of `operator root keyring rotate` and the key state
@@ -419,7 +431,7 @@ change it.
 - The `variables` block of ACL policies, and the read access that each
   workload had to the variables of its job. A policy with a `variables` block
   does not load.
-- Nomad native service discovery. Use Consul. These parts are gone:
+- Nomad native service discovery. Use OpenMiso. These parts are gone:
   - `provider = "nomad"` services and the client service checks
   - the `service` and `alloc checks` commands
   - `/v1/services`, `/v1/service/` and the `services` endpoints of jobs and
@@ -527,6 +539,9 @@ change it.
 
 - The agent continues to sync its services with the local OpenMiso agent when
   the OpenMiso servers do not answer.
+- The server makes no Service Identity token when it refuses the request of a
+  client. A request for the tokens of two or more tasks could also stop the
+  server.
 - Connect sidecars start in an automatic user namespace. Before, the Envoy
   image stopped when it changed the owner of its output (ADR-0024).
 - When `containers.conf` sets a network sysctl that stops a Podman task in a

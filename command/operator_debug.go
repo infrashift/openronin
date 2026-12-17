@@ -75,7 +75,7 @@ func (c *OperatorDebugCommand) Help() string {
 	helpText := `
 Usage: ronin operator debug [options]
 
-  Build an archive containing OpenRonin cluster configuration and state, and Consul
+  Build an archive containing OpenRonin cluster configuration and state, and OpenMiso
   and Vault status. Include logs and pprof profiles for selected servers and
   client nodes.
 
@@ -95,34 +95,34 @@ General Options:
 
   ` + generalOptionsUsage(usageOptsDefault|usageOptsNoNamespace) + `
 
-Consul Options:
+OpenMiso Options:
 
-  -consul-http-addr=<addr>
-    The address and port of the Consul HTTP agent. Overrides the
+  -miso-http-addr=<addr>
+    The address and port of the OpenMiso HTTP agent. Overrides the
     MISO_HTTP_ADDR environment variable.
 
-  -consul-token=<token>
-    Token used to query Consul. Overrides the MISO_HTTP_TOKEN environment
-    variable and the Consul token file.
+  -miso-token=<token>
+    Token used to query OpenMiso. Overrides the MISO_HTTP_TOKEN environment
+    variable and the OpenMiso token file.
 
-  -consul-token-file=<path>
-    Path to the Consul token file. Overrides the MISO_HTTP_TOKEN_FILE
+  -miso-token-file=<path>
+    Path to the OpenMiso token file. Overrides the MISO_HTTP_TOKEN_FILE
     environment variable.
 
-  -consul-client-cert=<path>
-    Path to the Consul client cert file. Overrides the MISO_CLIENT_CERT
+  -miso-client-cert=<path>
+    Path to the OpenMiso client cert file. Overrides the MISO_CLIENT_CERT
     environment variable.
 
-  -consul-client-key=<path>
-    Path to the Consul client key file. Overrides the MISO_CLIENT_KEY
+  -miso-client-key=<path>
+    Path to the OpenMiso client key file. Overrides the MISO_CLIENT_KEY
     environment variable.
 
-  -consul-ca-cert=<path>
-    Path to a CA file to use with Consul. Overrides the MISO_CACERT
-    environment variable and the Consul CA path.
+  -miso-ca-cert=<path>
+    Path to a CA file to use with OpenMiso. Overrides the MISO_CACERT
+    environment variable and the OpenMiso CA path.
 
-  -consul-ca-path=<path>
-    Path to a directory of PEM encoded CA cert files to verify the Consul
+  -miso-ca-path=<path>
+    Path to a directory of PEM encoded CA cert files to verify the OpenMiso
     certificate. Overrides the MISO_CAPATH environment variable.
 
 Vault Options:
@@ -236,7 +236,7 @@ func (c *OperatorDebugCommand) AutocompleteFlags() complete.Flags {
 			"-server-id":      ServerPredictor(c.Client),
 			"-output":         complete.PredictDirs("*"),
 			"-pprof-duration": complete.PredictAnything,
-			"-consul-token":   complete.PredictAnything,
+			"-miso-token":     complete.PredictAnything,
 			"-vault-token":    complete.PredictAnything,
 			"-verbose":        complete.PredictAnything,
 		})
@@ -369,16 +369,16 @@ func (c *OperatorDebugCommand) Run(args []string) int {
 	flags.BoolVar(&c.verbose, "verbose", false, "")
 
 	c.consul = &external{tls: &api.TLSConfig{}}
-	flags.StringVar(&c.consul.addrVal, "consul-http-addr", os.Getenv("MISO_HTTP_ADDR"), "")
+	flags.StringVar(&c.consul.addrVal, "miso-http-addr", os.Getenv("MISO_HTTP_ADDR"), "")
 	ssl := os.Getenv("MISO_HTTP_SSL")
 	c.consul.ssl, _ = strconv.ParseBool(ssl)
-	flags.StringVar(&c.consul.auth, "consul-auth", os.Getenv("MISO_HTTP_AUTH"), "")
-	flags.StringVar(&c.consul.tokenVal, "consul-token", os.Getenv("MISO_HTTP_TOKEN"), "")
-	flags.StringVar(&c.consul.tokenFile, "consul-token-file", os.Getenv("MISO_HTTP_TOKEN_FILE"), "")
-	flags.StringVar(&c.consul.tls.ClientCert, "consul-client-cert", os.Getenv("MISO_CLIENT_CERT"), "")
-	flags.StringVar(&c.consul.tls.ClientKey, "consul-client-key", os.Getenv("MISO_CLIENT_KEY"), "")
-	flags.StringVar(&c.consul.tls.CACert, "consul-ca-cert", os.Getenv("MISO_CACERT"), "")
-	flags.StringVar(&c.consul.tls.CAPath, "consul-ca-path", os.Getenv("MISO_CAPATH"), "")
+	flags.StringVar(&c.consul.auth, "miso-auth", os.Getenv("MISO_HTTP_AUTH"), "")
+	flags.StringVar(&c.consul.tokenVal, "miso-token", os.Getenv("MISO_HTTP_TOKEN"), "")
+	flags.StringVar(&c.consul.tokenFile, "miso-token-file", os.Getenv("MISO_HTTP_TOKEN_FILE"), "")
+	flags.StringVar(&c.consul.tls.ClientCert, "miso-client-cert", os.Getenv("MISO_CLIENT_CERT"), "")
+	flags.StringVar(&c.consul.tls.ClientKey, "miso-client-key", os.Getenv("MISO_CLIENT_KEY"), "")
+	flags.StringVar(&c.consul.tls.CACert, "miso-ca-cert", os.Getenv("MISO_CACERT"), "")
+	flags.StringVar(&c.consul.tls.CAPath, "miso-ca-path", os.Getenv("MISO_CAPATH"), "")
 
 	c.vault = &external{tls: &api.TLSConfig{}}
 	flags.StringVar(&c.vault.addrVal, "vault-address", vaultapi.ReadBaoVariable(vaultapi.EnvVaultAddress), "")
@@ -1128,29 +1128,29 @@ func (c *OperatorDebugCommand) collectNomad(dir string, client *api.Client) erro
 // collectConsul calls the Consul API to collect data
 func (c *OperatorDebugCommand) collectConsul(dir string) {
 	if c.consul.addrVal == "" {
-		c.Ui.Output("Consul - Skipping, no API address found")
+		c.Ui.Output("OpenMiso - Skipping, no API address found")
 		return
 	}
 
-	c.Ui.Info(fmt.Sprintf("Consul - Collecting Consul API data from: %s", c.consul.addrVal))
+	c.Ui.Info(fmt.Sprintf("OpenMiso - Collecting OpenMiso API data from: %s", c.consul.addrVal))
 
 	client, err := c.consulAPIClient()
 	if err != nil {
-		c.Ui.Error(fmt.Sprintf("failed to create Consul API client: %s", err))
+		c.Ui.Error(fmt.Sprintf("failed to create OpenMiso API client: %s", err))
 		return
 	}
 
 	// Exit if we are unable to retrieve the leader
-	err = c.collectConsulAPIRequest(client, "/v1/status/leader", dir, "consul-leader.json")
+	err = c.collectConsulAPIRequest(client, "/v1/status/leader", dir, "miso-leader.json")
 	if err != nil {
-		c.Ui.Output(fmt.Sprintf("Unable to contact Consul leader, skipping: %s", err))
+		c.Ui.Output(fmt.Sprintf("Unable to contact OpenMiso leader, skipping: %s", err))
 		return
 	}
 
-	c.collectConsulAPI(client, "/v1/agent/host", dir, "consul-agent-host.json")
-	c.collectConsulAPI(client, "/v1/agent/members", dir, "consul-agent-members.json")
-	c.collectConsulAPI(client, "/v1/agent/metrics", dir, "consul-agent-metrics.json")
-	c.collectConsulAPI(client, "/v1/agent/self", dir, "consul-agent-self.json")
+	c.collectConsulAPI(client, "/v1/agent/host", dir, "miso-agent-host.json")
+	c.collectConsulAPI(client, "/v1/agent/members", dir, "miso-agent-members.json")
+	c.collectConsulAPI(client, "/v1/agent/metrics", dir, "miso-agent-metrics.json")
+	c.collectConsulAPI(client, "/v1/agent/self", dir, "miso-agent-self.json")
 }
 
 func (c *OperatorDebugCommand) consulAPIClient() (*http.Client, error) {
@@ -1167,7 +1167,7 @@ func (c *OperatorDebugCommand) consulAPIClient() (*http.Client, error) {
 func (c *OperatorDebugCommand) collectConsulAPI(client *http.Client, urlPath string, dir string, file string) {
 	err := c.collectConsulAPIRequest(client, urlPath, dir, file)
 	if err != nil {
-		c.Ui.Error(fmt.Sprintf("Error collecting from Consul API: %s", err.Error()))
+		c.Ui.Error(fmt.Sprintf("Error collecting from OpenMiso API: %s", err.Error()))
 	}
 }
 
@@ -1176,7 +1176,7 @@ func (c *OperatorDebugCommand) collectConsulAPIRequest(client *http.Client, urlP
 
 	req, err := http.NewRequest("GET", url, nil)
 	if err != nil {
-		return fmt.Errorf("failed to create HTTP request for Consul API URL=%q: %w", url, err)
+		return fmt.Errorf("failed to create HTTP request for OpenMiso API URL=%q: %w", url, err)
 	}
 
 	req.Header.Add("X-Miso-Token", c.consul.token())
@@ -1471,7 +1471,7 @@ const redactedValue = "<redacted>"
 // (GH-28063).
 func isSecretFlag(name string) bool {
 	switch name {
-	case "token", "consul-token", "vault-token":
+	case "token", "miso-token", "vault-token":
 		return true
 	default:
 		return false
@@ -1857,7 +1857,7 @@ func (c *OperatorDebugCommand) getConsulAddrFromSelf(self *api.AgentSelf) string
 	}
 
 	var consulAddr string
-	r, ok := self.Config["Consul"]
+	r, ok := self.Config["Miso"]
 	if ok {
 		m, ok := r.(map[string]interface{})
 		if ok {

@@ -35,7 +35,7 @@ are:
 - **Drivers are part of the binary.** The agent does not load external
   plugins.
 - **Removed features:** the web UI, the HCL1 job parser, Variables, the
-  service discovery of Nomad (Consul does service discovery), CSI volumes and
+  service discovery of Nomad (OpenMiso does service discovery), CSI volumes and
   the Enterprise stubs.
 - **Small helper programs.** Each task has a small `ronin-logmon` helper for
   its logs. The `exec`, `raw_exec` and `qemu` tasks also have a small

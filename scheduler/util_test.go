@@ -1007,7 +1007,7 @@ func TestInplaceUpdate_Success(t *testing.T) {
 
 	for _, name := range []string{"dummy-service", "dummy-service2", "web-frontend"} {
 		if _, found := serviceNames[name]; !found {
-			t.Errorf("Expected consul service name missing: %v", name)
+			t.Errorf("Expected OpenMiso service name missing: %v", name)
 		}
 	}
 }

@@ -31,7 +31,7 @@ type MockACLsAPI struct {
 // NewMockACLsAPI returns a Consul ACL API in memory for tests.
 func NewMockACLsAPI(l *slog.Logger) *MockACLsAPI {
 	return &MockACLsAPI{
-		logger: logging.Named(l, "mock_consul"),
+		logger: logging.Named(l, "mock_miso"),
 		state: struct {
 			index  uint64
 			error  error

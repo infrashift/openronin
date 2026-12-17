@@ -265,7 +265,7 @@ func TestConsulFingerprint_Fingerprint(t *testing.T) {
 
 	cf := newConsulFingerPrint(t)
 
-	ts, cfg := fakeConsul(fakeConsulPayload(t, "test_fixtures/consul/agent_self.json"))
+	ts, cfg := fakeConsul(fakeConsulPayload(t, "test_fixtures/miso/agent_self.json"))
 	defer ts.Close()
 
 	node := &structs.Node{Attributes: make(map[string]string)}
@@ -278,14 +278,14 @@ func TestConsulFingerprint_Fingerprint(t *testing.T) {
 	err := cf.Fingerprint(&FingerprintRequest{Config: cfg, Node: node}, &resp)
 	require.NoError(t, err)
 	require.Equal(t, map[string]string{
-		"consul.datacenter":  "dc1",
-		"consul.revision":    "36b2a151089c4cee12771dc163edc1433446b657",
-		"consul.segment":     "seg1",
-		"consul.server":      "true",
-		"consul.version":     "0.1.0",
-		"consul.connect":     "true",
-		"consul.grpc":        "8502",
-		"unique.consul.name": "HAL9000",
+		"miso.datacenter":  "dc1",
+		"miso.revision":    "36b2a151089c4cee12771dc163edc1433446b657",
+		"miso.segment":     "seg1",
+		"miso.server":      "true",
+		"miso.version":     "0.1.0",
+		"miso.connect":     "true",
+		"miso.grpc":        "8502",
+		"unique.miso.name": "HAL9000",
 	}, resp.Attributes)
 	require.True(t, resp.Detected)
 
@@ -295,14 +295,14 @@ func TestConsulFingerprint_Fingerprint(t *testing.T) {
 	var resp2 FingerprintResponse
 
 	// pretend attributes set for failing request
-	node.Attributes["consul.datacenter"] = "foo"
-	node.Attributes["consul.revision"] = "foo"
-	node.Attributes["consul.segment"] = "foo"
-	node.Attributes["consul.server"] = "foo"
-	node.Attributes["consul.version"] = "foo"
-	node.Attributes["consul.connect"] = "foo"
+	node.Attributes["miso.datacenter"] = "foo"
+	node.Attributes["miso.revision"] = "foo"
+	node.Attributes["miso.segment"] = "foo"
+	node.Attributes["miso.server"] = "foo"
+	node.Attributes["miso.version"] = "foo"
+	node.Attributes["miso.connect"] = "foo"
 	node.Attributes["connect.grpc"] = "foo"
-	node.Attributes["unique.consul.name"] = "foo"
+	node.Attributes["unique.miso.name"] = "foo"
 
 	// execute second query with error
 	err2 := cf.Fingerprint(&FingerprintRequest{Config: cfg, Node: node}, &resp2)
@@ -318,14 +318,14 @@ func TestConsulFingerprint_Fingerprint(t *testing.T) {
 	err3 := cf.Fingerprint(&FingerprintRequest{Config: cfg, Node: node}, &resp3)
 	require.NoError(t, err3)
 	require.Equal(t, map[string]string{
-		"consul.datacenter":  "dc1",
-		"consul.revision":    "36b2a151089c4cee12771dc163edc1433446b657",
-		"consul.segment":     "seg1",
-		"consul.server":      "true",
-		"consul.version":     "0.1.0",
-		"consul.connect":     "true",
-		"consul.grpc":        "8502",
-		"unique.consul.name": "HAL9000",
+		"miso.datacenter":  "dc1",
+		"miso.revision":    "36b2a151089c4cee12771dc163edc1433446b657",
+		"miso.segment":     "seg1",
+		"miso.server":      "true",
+		"miso.version":     "0.1.0",
+		"miso.connect":     "true",
+		"miso.grpc":        "8502",
+		"unique.miso.name": "HAL9000",
 	}, resp3.Attributes)
 
 	// consul now available again

@@ -646,7 +646,7 @@ func testJob() *Job {
 					{
 						Name:      "${TASK}-frontend",
 						PortLabel: "http",
-						Provider:  "consul",
+						Provider:  "miso",
 					},
 				},
 				Tasks: []*Task{
@@ -1392,7 +1392,7 @@ func TestTaskGroup_Validate(t *testing.T) {
 				Services: []*Service{
 					{
 						Name:     "service-a",
-						Provider: "consul",
+						Provider: "miso",
 						Checks: []*ServiceCheck{
 							{
 								Name:      "check-a",
@@ -1904,7 +1904,7 @@ func TestTask_Validate_Services(t *testing.T) {
 
 	s1 := &Service{
 		Name:      "service-name",
-		Provider:  "consul",
+		Provider:  "miso",
 		PortLabel: "bar",
 		Checks: []*ServiceCheck{
 			{
@@ -1927,18 +1927,18 @@ func TestTask_Validate_Services(t *testing.T) {
 
 	s2 := &Service{
 		Name:      "service-name",
-		Provider:  "consul",
+		Provider:  "miso",
 		PortLabel: "bar",
 	}
 
 	s3 := &Service{
 		Name:      "service-A",
-		Provider:  "consul",
+		Provider:  "miso",
 		PortLabel: "a",
 	}
 	s4 := &Service{
 		Name:      "service-A",
-		Provider:  "consul",
+		Provider:  "miso",
 		PortLabel: "b",
 	}
 
@@ -2026,30 +2026,30 @@ func TestTask_Validate_Service_AddressMode_Ok(t *testing.T) {
 		{
 			// https://github.com/hashicorp/nomad/issues/3681#issuecomment-357274177
 			Name:        "DriverModeWithLabel",
-			Provider:    "consul",
+			Provider:    "miso",
 			PortLabel:   "http",
 			AddressMode: AddressModeDriver,
 		},
 		{
 			Name:        "DriverModeWithPort",
-			Provider:    "consul",
+			Provider:    "miso",
 			PortLabel:   "80",
 			AddressMode: AddressModeDriver,
 		},
 		{
 			Name:        "HostModeWithLabel",
-			Provider:    "consul",
+			Provider:    "miso",
 			PortLabel:   "http",
 			AddressMode: AddressModeHost,
 		},
 		{
 			Name:        "HostModeWithoutLabel",
-			Provider:    "consul",
+			Provider:    "miso",
 			AddressMode: AddressModeHost,
 		},
 		{
 			Name:        "DriverModeWithoutLabel",
-			Provider:    "consul",
+			Provider:    "miso",
 			AddressMode: AddressModeDriver,
 		},
 	}
@@ -2271,7 +2271,7 @@ func TestTask_Validate_Service_Check_AddressMode(t *testing.T) {
 		{
 			Service: &Service{
 				Name:        "invalid-driver",
-				Provider:    "consul",
+				Provider:    "miso",
 				PortLabel:   "80",
 				AddressMode: "host",
 			},
@@ -2296,7 +2296,7 @@ func TestTask_Validate_Service_Check_AddressMode(t *testing.T) {
 		{
 			Service: &Service{
 				Name:        "http-driver-fail-2",
-				Provider:    "consul",
+				Provider:    "miso",
 				PortLabel:   "80",
 				AddressMode: "driver",
 				Checks: []*ServiceCheck{
@@ -2314,7 +2314,7 @@ func TestTask_Validate_Service_Check_AddressMode(t *testing.T) {
 		{
 			Service: &Service{
 				Name:        "http-driver-fail-3",
-				Provider:    "consul",
+				Provider:    "miso",
 				PortLabel:   "80",
 				AddressMode: "driver",
 				Checks: []*ServiceCheck{
@@ -2332,7 +2332,7 @@ func TestTask_Validate_Service_Check_AddressMode(t *testing.T) {
 		{
 			Service: &Service{
 				Name:        "http-driver-passes",
-				Provider:    "consul",
+				Provider:    "miso",
 				PortLabel:   "80",
 				AddressMode: "driver",
 				Checks: []*ServiceCheck{
@@ -2363,7 +2363,7 @@ func TestTask_Validate_Service_Check_AddressMode(t *testing.T) {
 		{
 			Service: &Service{
 				Name:     "empty-address-3673-passes-1",
-				Provider: "consul",
+				Provider: "miso",
 				Checks: []*ServiceCheck{
 					{
 						Name:      "valid-port-label",
@@ -2390,7 +2390,7 @@ func TestTask_Validate_Service_Check_AddressMode(t *testing.T) {
 		{
 			Service: &Service{
 				Name:     "empty-address-3673-fails",
-				Provider: "consul",
+				Provider: "miso",
 				Checks: []*ServiceCheck{
 					{
 						Name:     "empty-is-not-ok",
@@ -2440,7 +2440,7 @@ func TestTask_Validate_Service_Check_GRPC(t *testing.T) {
 	}
 	service := &Service{
 		Name:     "test",
-		Provider: "consul",
+		Provider: "miso",
 		Checks:   []*ServiceCheck{invalidGRPC},
 	}
 
@@ -3354,7 +3354,7 @@ func TestInvalidServiceCheck(t *testing.T) {
 
 	s := Service{
 		Name:      "service-name",
-		Provider:  "consul",
+		Provider:  "miso",
 		PortLabel: "bar",
 		Checks: []*ServiceCheck{
 			{
@@ -3369,7 +3369,7 @@ func TestInvalidServiceCheck(t *testing.T) {
 
 	s = Service{
 		Name:      "service.name",
-		Provider:  "consul",
+		Provider:  "miso",
 		PortLabel: "bar",
 	}
 	if err := s.ValidateName(s.Name); err == nil {
@@ -3378,7 +3378,7 @@ func TestInvalidServiceCheck(t *testing.T) {
 
 	s = Service{
 		Name:      "-my-service",
-		Provider:  "consul",
+		Provider:  "miso",
 		PortLabel: "bar",
 	}
 	if err := s.Validate(); err == nil {
@@ -3387,7 +3387,7 @@ func TestInvalidServiceCheck(t *testing.T) {
 
 	s = Service{
 		Name:      "my-service-${RONIN_META_FOO}",
-		Provider:  "consul",
+		Provider:  "miso",
 		PortLabel: "bar",
 	}
 	if err := s.Validate(); err != nil {
@@ -3396,7 +3396,7 @@ func TestInvalidServiceCheck(t *testing.T) {
 
 	s = Service{
 		Name:      "my_service-${RONIN_META_FOO}",
-		Provider:  "consul",
+		Provider:  "miso",
 		PortLabel: "bar",
 	}
 	if err := s.Validate(); err == nil {
@@ -3405,7 +3405,7 @@ func TestInvalidServiceCheck(t *testing.T) {
 
 	s = Service{
 		Name:      "abcdef0123456789-abcdef0123456789-abcdef0123456789-abcdef0123456",
-		Provider:  "consul",
+		Provider:  "miso",
 		PortLabel: "bar",
 	}
 	if err := s.ValidateName(s.Name); err == nil {
@@ -3414,7 +3414,7 @@ func TestInvalidServiceCheck(t *testing.T) {
 
 	s = Service{
 		Name:     "service-name",
-		Provider: "consul",
+		Provider: "miso",
 		Checks: []*ServiceCheck{
 			{
 				Name:     "check-tcp",
@@ -3437,7 +3437,7 @@ func TestInvalidServiceCheck(t *testing.T) {
 
 	s = Service{
 		Name:     "service-name",
-		Provider: "consul",
+		Provider: "miso",
 		Checks: []*ServiceCheck{
 			{
 				Name:     "check-script",
@@ -3454,7 +3454,7 @@ func TestInvalidServiceCheck(t *testing.T) {
 
 	s = Service{
 		Name:     "service-name",
-		Provider: "consul",
+		Provider: "miso",
 		Checks: []*ServiceCheck{
 			{
 				Name:     "tcp-check",
@@ -3527,7 +3527,7 @@ func TestService_Canonicalize(t *testing.T) {
 			inputJobNamespace: "platform",
 			expectedOutputService: &Service{
 				Name:      "redis-db",
-				Provider:  "consul",
+				Provider:  "miso",
 				Namespace: "default",
 				TaskName:  "redis",
 			},
@@ -3543,7 +3543,7 @@ func TestService_Canonicalize(t *testing.T) {
 			inputJobNamespace: "platform",
 			expectedOutputService: &Service{
 				Name:      "db",
-				Provider:  "consul",
+				Provider:  "miso",
 				Namespace: "default",
 				TaskName:  "redis",
 			},
@@ -3559,7 +3559,7 @@ func TestService_Canonicalize(t *testing.T) {
 			inputJobNamespace: "platform",
 			expectedOutputService: &Service{
 				Name:      "example-cache-redis-db",
-				Provider:  "consul",
+				Provider:  "miso",
 				Namespace: "default",
 				TaskName:  "redis",
 			},
@@ -3575,7 +3575,7 @@ func TestService_Canonicalize(t *testing.T) {
 			inputJobNamespace: "platform",
 			expectedOutputService: &Service{
 				Name:      "example-cache-redis-db",
-				Provider:  "consul",
+				Provider:  "miso",
 				Namespace: "default",
 				TaskName:  "redis",
 			},
@@ -6395,7 +6395,7 @@ func TestNode_Copy(t *testing.T) {
 			},
 		},
 		Links: map[string]string{
-			"consul": "foobar.dc1",
+			"miso": "foobar.dc1",
 		},
 		Meta: map[string]string{
 			"pci-dss":  "true",

@@ -31,7 +31,7 @@ func TestConsul_Connect(t *testing.T) {
 		}
 	})
 	if err != nil {
-		t.Fatalf("error starting test consul server: %v", err)
+		t.Fatalf("error starting test OpenMiso server: %v", err)
 	}
 	defer testconsul.Stop()
 

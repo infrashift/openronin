@@ -167,7 +167,7 @@ func newTestHarness(t *testing.T, templates []*structs.Template, consul, vault b
 			TemplateConfig: &config.ClientTemplateConfig{
 				FunctionDenylist: config.DefaultTemplateFunctionDenylist(),
 				DisableSandbox:   false,
-				ConsulRetry:      &config.RetryConfig{Backoff: pointer.Of(10 * time.Millisecond)},
+				MisoRetry:        &config.RetryConfig{Backoff: pointer.Of(10 * time.Millisecond)},
 			}},
 		emitRate: DefaultMaxTemplateEventRate,
 	}
@@ -187,7 +187,7 @@ func newTestHarness(t *testing.T, templates []*structs.Template, consul, vault b
 		harness.consul, err = ctestutil.NewTestServerConfigT(t, func(c *ctestutil.TestServerConfig) {
 		})
 		if err != nil {
-			t.Fatalf("error starting test Consul server: %v", err)
+			t.Fatalf("error starting test OpenMiso server: %v", err)
 		}
 		harness.config.ConsulConfig = &sconfig.ConsulConfig{
 			Addr: harness.consul.HTTPAddr,
@@ -744,7 +744,7 @@ func TestTaskTemplateManager_Unblock_Multi_Template(t *testing.T) {
 	consulKey := "foo"
 	consulContent := "barbaz"
 	consulEmbedded := fmt.Sprintf(`{{key "%s"}}`, consulKey)
-	consulFile := "consul.tmpl"
+	consulFile := "miso.tmpl"
 	template2 := &structs.Template{
 		EmbeddedTmpl: consulEmbedded,
 		DestPath:     consulFile,
@@ -2251,7 +2251,7 @@ func TestTaskTemplateManager_ClientTemplateConfig_Set(t *testing.T) {
 	clientConfig.TemplateConfig.MaxStale = pointer.Of(5 * time.Second)
 	clientConfig.TemplateConfig.BlockQueryWaitTime = pointer.Of(60 * time.Second)
 	clientConfig.TemplateConfig.Wait = waitConfig.Copy()
-	clientConfig.TemplateConfig.ConsulRetry = retryConfig.Copy()
+	clientConfig.TemplateConfig.MisoRetry = retryConfig.Copy()
 	clientConfig.TemplateConfig.VaultRetry = retryConfig.Copy()
 
 	alloc := mock.Alloc()
@@ -2278,7 +2278,7 @@ func TestTaskTemplateManager_ClientTemplateConfig_Set(t *testing.T) {
 				MaxStale:           pointer.Of(5 * time.Second),
 				BlockQueryWaitTime: pointer.Of(60 * time.Second),
 				Wait:               waitConfig.Copy(),
-				ConsulRetry:        retryConfig.Copy(),
+				MisoRetry:          retryConfig.Copy(),
 				VaultRetry:         retryConfig.Copy(),
 			},
 			&TaskTemplateManagerConfig{
@@ -2291,7 +2291,7 @@ func TestTaskTemplateManager_ClientTemplateConfig_Set(t *testing.T) {
 					MaxStale:           pointer.Of(5 * time.Second),
 					BlockQueryWaitTime: pointer.Of(60 * time.Second),
 					Wait:               waitConfig.Copy(),
-					ConsulRetry:        retryConfig.Copy(),
+					MisoRetry:          retryConfig.Copy(),
 					VaultRetry:         retryConfig.Copy(),
 				},
 			},
@@ -2309,7 +2309,7 @@ func TestTaskTemplateManager_ClientTemplateConfig_Set(t *testing.T) {
 				MaxStale:           pointer.Of(5 * time.Second),
 				BlockQueryWaitTime: pointer.Of(60 * time.Second),
 				Wait:               waitConfig.Copy(),
-				ConsulRetry:        retryConfig.Copy(),
+				MisoRetry:          retryConfig.Copy(),
 				VaultRetry:         retryConfig.Copy(),
 			},
 			&TaskTemplateManagerConfig{
@@ -2322,7 +2322,7 @@ func TestTaskTemplateManager_ClientTemplateConfig_Set(t *testing.T) {
 					MaxStale:           pointer.Of(5 * time.Second),
 					BlockQueryWaitTime: pointer.Of(60 * time.Second),
 					Wait:               waitConfig.Copy(),
-					ConsulRetry:        retryConfig.Copy(),
+					MisoRetry:          retryConfig.Copy(),
 					VaultRetry:         retryConfig.Copy(),
 				},
 			},
@@ -2344,8 +2344,8 @@ func TestTaskTemplateManager_ClientTemplateConfig_Set(t *testing.T) {
 					Min: pointer.Of(3 * time.Second),
 					Max: pointer.Of(11 * time.Second),
 				},
-				ConsulRetry: retryConfig.Copy(),
-				VaultRetry:  retryConfig.Copy(),
+				MisoRetry:  retryConfig.Copy(),
+				VaultRetry: retryConfig.Copy(),
 			},
 			&TaskTemplateManagerConfig{
 				ClientConfig: clientConfig,
@@ -2369,8 +2369,8 @@ func TestTaskTemplateManager_ClientTemplateConfig_Set(t *testing.T) {
 						Min: pointer.Of(3 * time.Second),
 						Max: pointer.Of(11 * time.Second),
 					},
-					ConsulRetry: retryConfig.Copy(),
-					VaultRetry:  retryConfig.Copy(),
+					MisoRetry:  retryConfig.Copy(),
+					VaultRetry: retryConfig.Copy(),
 				},
 			},
 			&templateconfig.TemplateConfig{
@@ -2402,9 +2402,9 @@ func TestTaskTemplateManager_ClientTemplateConfig_Set(t *testing.T) {
 			// Consul Retry
 			require.NotNil(t, runnerConfig.Miso)
 			require.NotNil(t, runnerConfig.Miso.Retry)
-			require.Equal(t, *_case.ExpectedRunnerConfig.TemplateConfig.ConsulRetry.Attempts, *runnerConfig.Miso.Retry.Attempts)
-			require.Equal(t, *_case.ExpectedRunnerConfig.TemplateConfig.ConsulRetry.Backoff, *runnerConfig.Miso.Retry.Backoff)
-			require.Equal(t, *_case.ExpectedRunnerConfig.TemplateConfig.ConsulRetry.MaxBackoff, *runnerConfig.Miso.Retry.MaxBackoff)
+			require.Equal(t, *_case.ExpectedRunnerConfig.TemplateConfig.MisoRetry.Attempts, *runnerConfig.Miso.Retry.Attempts)
+			require.Equal(t, *_case.ExpectedRunnerConfig.TemplateConfig.MisoRetry.Backoff, *runnerConfig.Miso.Retry.Backoff)
+			require.Equal(t, *_case.ExpectedRunnerConfig.TemplateConfig.MisoRetry.MaxBackoff, *runnerConfig.Miso.Retry.MaxBackoff)
 			// Vault Retry
 			require.NotNil(t, runnerConfig.OpenBao)
 			require.NotNil(t, runnerConfig.OpenBao.Retry)

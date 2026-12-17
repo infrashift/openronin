@@ -51,7 +51,7 @@ func TestJobEndpoint_Register_Connect_AllowUnauthenticatedFalse_oss(t *testing.T
 
 		// If testing with a Consul namespace, set it on the group
 		if namespace != "" {
-			job.TaskGroups[0].Consul = &structs.Consul{
+			job.TaskGroups[0].Miso = &structs.Miso{
 				Namespace: namespace,
 			}
 		}
@@ -74,7 +74,7 @@ func TestJobEndpoint_Register_Connect_AllowUnauthenticatedFalse_oss(t *testing.T
 		storedJob, err := fsmState.JobByID(ws, job.Namespace, job.ID)
 		require.NoError(t, err)
 		require.NotNil(t, storedJob)
-		require.Empty(t, storedJob.ConsulToken)
+		require.Empty(t, storedJob.MisoToken)
 	}
 
 	// Non-sense Consul ACL tokens that should be rejected
@@ -93,7 +93,7 @@ func TestJobEndpoint_Register_Connect_AllowUnauthenticatedFalse_oss(t *testing.T
 	entTokenNoPolicyBananaNS := consul.ExampleOperatorTokenID10
 	entTokenBananaNS := consul.ExampleOperatorTokenID11
 
-	t.Run("group consul namespace unset", func(t *testing.T) {
+	t.Run("group OpenMiso namespace unset", func(t *testing.T) {
 		// When the group namespace is unset (which is always the case with
 		// Nomad OSS), Consul tokens with no namespace or are in the "default"
 		// namespace should be accepted (assuming a sufficient service policy).
@@ -101,32 +101,32 @@ func TestJobEndpoint_Register_Connect_AllowUnauthenticatedFalse_oss(t *testing.T
 
 		t.Run("no token provided", func(t *testing.T) {
 			request := newRequest(newJob(namespace))
-			request.Job.ConsulToken = missingToken
+			request.Job.MisoToken = missingToken
 			var response structs.JobRegisterResponse
 			err := msgpackrpc.CallWithCodec(codec, "Job.Register", request, &response)
-			require.EqualError(t, err, "job-submitter consul token denied: missing consul token")
+			require.EqualError(t, err, "job-submitter OpenMiso token denied: missing OpenMiso token")
 		})
 
 		t.Run("unknown token provided", func(t *testing.T) {
 			request := newRequest(newJob(namespace))
-			request.Job.ConsulToken = fakeToken
+			request.Job.MisoToken = fakeToken
 			var response structs.JobRegisterResponse
 			err := msgpackrpc.CallWithCodec(codec, "Job.Register", request, &response)
-			require.EqualError(t, err, "job-submitter consul token denied: unable to read consul token: no such token")
+			require.EqualError(t, err, "job-submitter OpenMiso token denied: unable to read OpenMiso token: no such token")
 		})
 
 		t.Run("unauthorized oss token provided", func(t *testing.T) {
 			request := newRequest(newJob(namespace))
-			request.Job.ConsulToken = ossTokenNoPolicyNoNS
+			request.Job.MisoToken = ossTokenNoPolicyNoNS
 			var response structs.JobRegisterResponse
 			err := msgpackrpc.CallWithCodec(codec, "Job.Register", request, &response)
-			require.EqualError(t, err, `job-submitter consul token denied: insufficient Consul ACL permissions to write service "service1"`)
+			require.EqualError(t, err, `job-submitter OpenMiso token denied: insufficient OpenMiso ACL permissions to write service "service1"`)
 		})
 
 		t.Run("authorized oss token provided", func(t *testing.T) {
 			job := newJob(namespace)
 			request := newRequest(job)
-			request.Job.ConsulToken = ossTokenNoNS
+			request.Job.MisoToken = ossTokenNoNS
 			var response structs.JobRegisterResponse
 			err := msgpackrpc.CallWithCodec(codec, "Job.Register", request, &response)
 			require.NoError(t, err)
@@ -136,16 +136,16 @@ func TestJobEndpoint_Register_Connect_AllowUnauthenticatedFalse_oss(t *testing.T
 		t.Run("unauthorized token in default namespace", func(t *testing.T) {
 			job := newJob(namespace)
 			request := newRequest(job)
-			request.Job.ConsulToken = entTokenNoPolicyDefaultNS
+			request.Job.MisoToken = entTokenNoPolicyDefaultNS
 			var response structs.JobRegisterResponse
 			err := msgpackrpc.CallWithCodec(codec, "Job.Register", request, &response)
-			require.EqualError(t, err, `job-submitter consul token denied: insufficient Consul ACL permissions to write service "service1"`)
+			require.EqualError(t, err, `job-submitter OpenMiso token denied: insufficient OpenMiso ACL permissions to write service "service1"`)
 		})
 
 		t.Run("authorized token in default namespace", func(t *testing.T) {
 			job := newJob(namespace)
 			request := newRequest(job)
-			request.Job.ConsulToken = entTokenDefaultNS
+			request.Job.MisoToken = entTokenDefaultNS
 			var response structs.JobRegisterResponse
 			err := msgpackrpc.CallWithCodec(codec, "Job.Register", request, &response)
 			require.NoError(t, err)
@@ -155,23 +155,23 @@ func TestJobEndpoint_Register_Connect_AllowUnauthenticatedFalse_oss(t *testing.T
 		t.Run("unauthorized token in banana namespace", func(t *testing.T) {
 			job := newJob(namespace)
 			request := newRequest(job)
-			request.Job.ConsulToken = entTokenNoPolicyBananaNS
+			request.Job.MisoToken = entTokenNoPolicyBananaNS
 			var response structs.JobRegisterResponse
 			err := msgpackrpc.CallWithCodec(codec, "Job.Register", request, &response)
-			require.EqualError(t, err, `job-submitter consul token denied: consul ACL token requires using namespace "banana"`)
+			require.EqualError(t, err, `job-submitter OpenMiso token denied: OpenMiso ACL token requires using namespace "banana"`)
 		})
 
 		t.Run("authorized token in banana namespace", func(t *testing.T) {
 			job := newJob(namespace)
 			request := newRequest(job)
-			request.Job.ConsulToken = entTokenBananaNS
+			request.Job.MisoToken = entTokenBananaNS
 			var response structs.JobRegisterResponse
 			err := msgpackrpc.CallWithCodec(codec, "Job.Register", request, &response)
-			require.EqualError(t, err, `job-submitter consul token denied: consul ACL token requires using namespace "banana"`)
+			require.EqualError(t, err, `job-submitter OpenMiso token denied: OpenMiso ACL token requires using namespace "banana"`)
 		})
 	})
 
-	t.Run("group consul namespace banana", func(t *testing.T) {
+	t.Run("group OpenMiso namespace banana", func(t *testing.T) {
 		// Nomad OSS does not respect setting the consul namespace field on the group,
 		// and for backwards compatibility accepts tokens in the "default" namespace
 		// for groups with no namespace set. The net result is setting the group namespace
@@ -184,32 +184,32 @@ func TestJobEndpoint_Register_Connect_AllowUnauthenticatedFalse_oss(t *testing.T
 
 		t.Run("no token provided", func(t *testing.T) {
 			request := newRequest(newJob(namespace))
-			request.Job.ConsulToken = missingToken
+			request.Job.MisoToken = missingToken
 			var response structs.JobRegisterResponse
 			err := msgpackrpc.CallWithCodec(codec, "Job.Register", request, &response)
-			require.EqualError(t, err, "job-submitter consul token denied: missing consul token")
+			require.EqualError(t, err, "job-submitter OpenMiso token denied: missing OpenMiso token")
 		})
 
 		t.Run("unknown token provided", func(t *testing.T) {
 			request := newRequest(newJob(namespace))
-			request.Job.ConsulToken = fakeToken
+			request.Job.MisoToken = fakeToken
 			var response structs.JobRegisterResponse
 			err := msgpackrpc.CallWithCodec(codec, "Job.Register", request, &response)
-			require.EqualError(t, err, "job-submitter consul token denied: unable to read consul token: no such token")
+			require.EqualError(t, err, "job-submitter OpenMiso token denied: unable to read OpenMiso token: no such token")
 		})
 
 		t.Run("unauthorized oss token provided", func(t *testing.T) {
 			request := newRequest(newJob(namespace))
-			request.Job.ConsulToken = ossTokenNoPolicyNoNS
+			request.Job.MisoToken = ossTokenNoPolicyNoNS
 			var response structs.JobRegisterResponse
 			err := msgpackrpc.CallWithCodec(codec, "Job.Register", request, &response)
-			require.EqualError(t, err, `job-submitter consul token denied: insufficient Consul ACL permissions to write service "service1"`)
+			require.EqualError(t, err, `job-submitter OpenMiso token denied: insufficient OpenMiso ACL permissions to write service "service1"`)
 		})
 
 		t.Run("authorized oss token provided", func(t *testing.T) {
 			job := newJob(namespace)
 			request := newRequest(job)
-			request.Job.ConsulToken = ossTokenNoNS
+			request.Job.MisoToken = ossTokenNoNS
 			var response structs.JobRegisterResponse
 			err := msgpackrpc.CallWithCodec(codec, "Job.Register", request, &response)
 			require.NoError(t, err)
@@ -219,16 +219,16 @@ func TestJobEndpoint_Register_Connect_AllowUnauthenticatedFalse_oss(t *testing.T
 		t.Run("unauthorized token in default namespace", func(t *testing.T) {
 			job := newJob(namespace)
 			request := newRequest(job)
-			request.Job.ConsulToken = entTokenNoPolicyDefaultNS
+			request.Job.MisoToken = entTokenNoPolicyDefaultNS
 			var response structs.JobRegisterResponse
 			err := msgpackrpc.CallWithCodec(codec, "Job.Register", request, &response)
-			require.EqualError(t, err, `job-submitter consul token denied: insufficient Consul ACL permissions to write service "service1"`)
+			require.EqualError(t, err, `job-submitter OpenMiso token denied: insufficient OpenMiso ACL permissions to write service "service1"`)
 		})
 
 		t.Run("authorized token in default namespace", func(t *testing.T) {
 			job := newJob(namespace)
 			request := newRequest(job)
-			request.Job.ConsulToken = entTokenDefaultNS
+			request.Job.MisoToken = entTokenDefaultNS
 			var response structs.JobRegisterResponse
 			err := msgpackrpc.CallWithCodec(codec, "Job.Register", request, &response)
 			require.NoError(t, err)
@@ -240,55 +240,55 @@ func TestJobEndpoint_Register_Connect_AllowUnauthenticatedFalse_oss(t *testing.T
 		t.Run("unauthorized token in banana namespace", func(t *testing.T) {
 			job := newJob(namespace)
 			request := newRequest(job)
-			request.Job.ConsulToken = entTokenNoPolicyBananaNS
+			request.Job.MisoToken = entTokenNoPolicyBananaNS
 			var response structs.JobRegisterResponse
 			err := msgpackrpc.CallWithCodec(codec, "Job.Register", request, &response)
-			require.EqualError(t, err, `job-submitter consul token denied: consul ACL token requires using namespace "banana"`)
+			require.EqualError(t, err, `job-submitter OpenMiso token denied: OpenMiso ACL token requires using namespace "banana"`)
 		})
 
 		t.Run("authorized token in banana namespace", func(t *testing.T) {
 			job := newJob(namespace)
 			request := newRequest(job)
-			request.Job.ConsulToken = entTokenBananaNS
+			request.Job.MisoToken = entTokenBananaNS
 			var response structs.JobRegisterResponse
 			err := msgpackrpc.CallWithCodec(codec, "Job.Register", request, &response)
-			require.EqualError(t, err, `job-submitter consul token denied: consul ACL token requires using namespace "banana"`)
+			require.EqualError(t, err, `job-submitter OpenMiso token denied: OpenMiso ACL token requires using namespace "banana"`)
 		})
 	})
 
-	t.Run("group consul namespace default", func(t *testing.T) {
+	t.Run("group OpenMiso namespace default", func(t *testing.T) {
 		// Nomad OSS ignores the group consul namespace, and setting it as default
 		// should effectively be the same as leaving it unset.
 		namespace := "default"
 
 		t.Run("no token provided", func(t *testing.T) {
 			request := newRequest(newJob(namespace))
-			request.Job.ConsulToken = missingToken
+			request.Job.MisoToken = missingToken
 			var response structs.JobRegisterResponse
 			err := msgpackrpc.CallWithCodec(codec, "Job.Register", request, &response)
-			require.EqualError(t, err, "job-submitter consul token denied: missing consul token")
+			require.EqualError(t, err, "job-submitter OpenMiso token denied: missing OpenMiso token")
 		})
 
 		t.Run("unknown token provided", func(t *testing.T) {
 			request := newRequest(newJob(namespace))
-			request.Job.ConsulToken = fakeToken
+			request.Job.MisoToken = fakeToken
 			var response structs.JobRegisterResponse
 			err := msgpackrpc.CallWithCodec(codec, "Job.Register", request, &response)
-			require.EqualError(t, err, "job-submitter consul token denied: unable to read consul token: no such token")
+			require.EqualError(t, err, "job-submitter OpenMiso token denied: unable to read OpenMiso token: no such token")
 		})
 
 		t.Run("unauthorized oss token provided", func(t *testing.T) {
 			request := newRequest(newJob(namespace))
-			request.Job.ConsulToken = ossTokenNoPolicyNoNS
+			request.Job.MisoToken = ossTokenNoPolicyNoNS
 			var response structs.JobRegisterResponse
 			err := msgpackrpc.CallWithCodec(codec, "Job.Register", request, &response)
-			require.EqualError(t, err, `job-submitter consul token denied: insufficient Consul ACL permissions to write service "service1"`)
+			require.EqualError(t, err, `job-submitter OpenMiso token denied: insufficient OpenMiso ACL permissions to write service "service1"`)
 		})
 
 		t.Run("authorized oss token provided", func(t *testing.T) {
 			job := newJob(namespace)
 			request := newRequest(job)
-			request.Job.ConsulToken = ossTokenNoNS
+			request.Job.MisoToken = ossTokenNoNS
 			var response structs.JobRegisterResponse
 			err := msgpackrpc.CallWithCodec(codec, "Job.Register", request, &response)
 			require.NoError(t, err)
@@ -298,16 +298,16 @@ func TestJobEndpoint_Register_Connect_AllowUnauthenticatedFalse_oss(t *testing.T
 		t.Run("unauthorized token in default namespace", func(t *testing.T) {
 			job := newJob(namespace)
 			request := newRequest(job)
-			request.Job.ConsulToken = entTokenNoPolicyDefaultNS
+			request.Job.MisoToken = entTokenNoPolicyDefaultNS
 			var response structs.JobRegisterResponse
 			err := msgpackrpc.CallWithCodec(codec, "Job.Register", request, &response)
-			require.EqualError(t, err, `job-submitter consul token denied: insufficient Consul ACL permissions to write service "service1"`)
+			require.EqualError(t, err, `job-submitter OpenMiso token denied: insufficient OpenMiso ACL permissions to write service "service1"`)
 		})
 
 		t.Run("authorized token in default namespace", func(t *testing.T) {
 			job := newJob(namespace)
 			request := newRequest(job)
-			request.Job.ConsulToken = entTokenDefaultNS
+			request.Job.MisoToken = entTokenDefaultNS
 			var response structs.JobRegisterResponse
 			err := msgpackrpc.CallWithCodec(codec, "Job.Register", request, &response)
 			require.NoError(t, err)
@@ -317,19 +317,19 @@ func TestJobEndpoint_Register_Connect_AllowUnauthenticatedFalse_oss(t *testing.T
 		t.Run("unauthorized token in banana namespace", func(t *testing.T) {
 			job := newJob(namespace)
 			request := newRequest(job)
-			request.Job.ConsulToken = entTokenNoPolicyBananaNS
+			request.Job.MisoToken = entTokenNoPolicyBananaNS
 			var response structs.JobRegisterResponse
 			err := msgpackrpc.CallWithCodec(codec, "Job.Register", request, &response)
-			require.EqualError(t, err, `job-submitter consul token denied: consul ACL token requires using namespace "banana"`)
+			require.EqualError(t, err, `job-submitter OpenMiso token denied: OpenMiso ACL token requires using namespace "banana"`)
 		})
 
 		t.Run("authorized token in banana namespace", func(t *testing.T) {
 			job := newJob(namespace)
 			request := newRequest(job)
-			request.Job.ConsulToken = entTokenBananaNS
+			request.Job.MisoToken = entTokenBananaNS
 			var response structs.JobRegisterResponse
 			err := msgpackrpc.CallWithCodec(codec, "Job.Register", request, &response)
-			require.EqualError(t, err, `job-submitter consul token denied: consul ACL token requires using namespace "banana"`)
+			require.EqualError(t, err, `job-submitter OpenMiso token denied: OpenMiso ACL token requires using namespace "banana"`)
 		})
 	})
 }

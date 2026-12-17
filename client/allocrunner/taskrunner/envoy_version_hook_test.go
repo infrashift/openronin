@@ -398,7 +398,7 @@ func TestTaskRunner_EnvoyVersionHook_Prestart_error(t *testing.T) {
 	// Setup a mock for Consul API
 	spAPI := consul.MockSupportedProxiesAPI{
 		Value: nil,
-		Error: errors.New("some consul error"),
+		Error: errors.New("some OpenMiso error"),
 	}
 
 	// Run envoy_version hook
@@ -417,7 +417,7 @@ func TestTaskRunner_EnvoyVersionHook_Prestart_error(t *testing.T) {
 
 	// Run the hook, error should be recoverable
 	err := h.Prestart(context.Background(), request, &response)
-	must.ErrorContains(t, err, "error retrieving supported Envoy versions from Consul: some consul error")
+	must.ErrorContains(t, err, "error retrieving supported Envoy versions from OpenMiso: some OpenMiso error")
 }
 
 func TestTaskRunner_EnvoyVersionHook_Prestart_restart(t *testing.T) {

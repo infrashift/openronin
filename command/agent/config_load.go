@@ -206,8 +206,8 @@ func secretFromFile(field string, secret *string, path string) error {
 // readSecretFiles reads the token files of Consul and ACL replication into
 // their token fields. The agent has no Vault token (ADR-0039).
 func (c *Config) readSecretFiles() error {
-	if c.Consul != nil {
-		if err := secretFromFile("Consul.TokenFile", &c.Consul.Token, c.Consul.TokenFile); err != nil {
+	if c.Miso != nil {
+		if err := secretFromFile("Miso.TokenFile", &c.Miso.Token, c.Miso.TokenFile); err != nil {
 			return err
 		}
 	}
@@ -250,8 +250,8 @@ func finalizeClientTemplateConfig(config *Config) {
 	if tc.WaitBounds.IsEmpty() {
 		tc.WaitBounds = nil
 	}
-	if tc.ConsulRetry.IsEmpty() {
-		tc.ConsulRetry = nil
+	if tc.MisoRetry.IsEmpty() {
+		tc.MisoRetry = nil
 	}
 	if tc.VaultRetry.IsEmpty() {
 		tc.VaultRetry = nil
@@ -271,8 +271,8 @@ func (c *Config) Redacted() *Config {
 	if r.ACL != nil && r.ACL.ReplicationToken != "" {
 		r.ACL.ReplicationToken = redacted
 	}
-	if r.Consul != nil && r.Consul.Token != "" {
-		r.Consul.Token = redacted
+	if r.Miso != nil && r.Miso.Token != "" {
+		r.Miso.Token = redacted
 	}
 	if r.Server != nil && r.Server.EncryptKey != "" {
 		r.Server.EncryptKey = redacted

@@ -257,7 +257,7 @@ type Config struct {
 	Logger       *slog.Logger
 
 	// Consul is the client to use for managing Consul service registrations
-	Consul serviceregistration.Handler
+	Miso serviceregistration.Handler
 
 	// ConsulProxies is the client to use for looking up supported envoy versions
 	// from Consul.
@@ -344,7 +344,7 @@ func NewTaskRunner(config *Config) (*TaskRunner, error) {
 		taskName:               config.Task.Name,
 		taskLeader:             config.Task.Leader,
 		envBuilder:             envBuilder,
-		consulServiceClient:    config.Consul,
+		consulServiceClient:    config.Miso,
 		consulProxiesClient:    config.ConsulProxies,
 		siClient:               config.ConsulSI,
 		vaultClient:            config.Vault,

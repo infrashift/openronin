@@ -9,14 +9,14 @@ import (
 )
 
 // Consul represents configuration related to consul.
-type Consul struct {
+type Miso struct {
 	// (Enterprise-only) Namespace represents a Consul namespace.
 	Namespace string `mapstructure:"namespace"`
 }
 
 // Canonicalize Consul into a canonical form. The Canonicalize structs containing
 // a Consul should ensure it is not nil.
-func (c *Consul) Canonicalize() {
+func (c *Miso) Canonicalize() {
 	// Nothing to do here.
 	//
 	// If Namespace is nil, that is a choice of the job submitter that
@@ -26,8 +26,8 @@ func (c *Consul) Canonicalize() {
 }
 
 // Copy creates a deep copy of c.
-func (c *Consul) Copy() *Consul {
-	return &Consul{
+func (c *Miso) Copy() *Miso {
+	return &Miso{
 		Namespace: c.Namespace,
 	}
 }
@@ -35,7 +35,7 @@ func (c *Consul) Copy() *Consul {
 // MergeNamespace sets Namespace to namespace if not already configured.
 // This is used to inherit the job-level consul_namespace if the group-level
 // namespace is not explicitly configured.
-func (c *Consul) MergeNamespace(namespace *string) {
+func (c *Miso) MergeNamespace(namespace *string) {
 	// only inherit namespace from above if not already set
 	if c.Namespace == "" && namespace != nil {
 		c.Namespace = *namespace

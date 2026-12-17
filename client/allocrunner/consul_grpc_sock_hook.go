@@ -24,7 +24,7 @@ import (
 )
 
 const (
-	consulGRPCSockHookName = "consul_grpc_socket"
+	consulGRPCSockHookName = "miso_grpc_socket"
 
 	// socketProxyStopWaitTime is the amount of time to wait for a socket proxy
 	// to stop before assuming something went awry and return a timeout error.
@@ -60,7 +60,7 @@ func newConsulGRPCSocketHook(
 
 	// Attempt to find the gRPC port via the node attributes, otherwise use the
 	// default fallback.
-	consulGRPCPort, ok := nodeAttrs["consul.grpc"]
+	consulGRPCPort, ok := nodeAttrs["miso.grpc"]
 	if !ok {
 		consulGRPCPort = consulGRPCFallbackPort
 	}
@@ -128,7 +128,7 @@ func (h *consulGRPCSocketHook) Postrun() error {
 	if err := h.proxy.stop(); err != nil {
 		// Only log failures to stop proxies. Worst case scenario is a
 		// small goroutine leak.
-		h.logger.Debug("error stopping Consul proxy", "error", err)
+		h.logger.Debug("error stopping OpenMiso proxy", "error", err)
 	}
 	return nil
 }
@@ -187,7 +187,7 @@ func (p *grpcSocketProxy) run(alloc *structs.Allocation) error {
 
 	// make sure either grpc or http consul address has been configured
 	if p.config.GRPCAddr == "" && p.config.Addr == "" {
-		return errors.New("consul address must be set on nomad client")
+		return errors.New("OpenMiso address must be set on nomad client")
 	}
 
 	destAddr := p.config.GRPCAddr
@@ -196,7 +196,7 @@ func (p *grpcSocketProxy) run(alloc *structs.Allocation) error {
 		// default of 8502.
 		host, _, err := net.SplitHostPort(p.config.Addr)
 		if err != nil {
-			return fmt.Errorf("error parsing Consul address %q: %v",
+			return fmt.Errorf("error parsing OpenMiso address %q: %w",
 				p.config.Addr, err)
 		}
 		destAddr = net.JoinHostPort(host, p.consulGRPCFallbackPort)
@@ -211,13 +211,13 @@ func (p *grpcSocketProxy) run(alloc *structs.Allocation) error {
 		err := os.Remove(hostGRPCSocketPath)
 		if err != nil {
 			return fmt.Errorf(
-				"unable to remove existing unix socket for Consul gRPC endpoint: %v", err)
+				"unable to remove existing unix socket for OpenMiso gRPC endpoint: %w", err)
 		}
 	}
 
 	listener, err := net.Listen("unix", hostGRPCSocketPath)
 	if err != nil {
-		return fmt.Errorf("unable to create unix socket for Consul gRPC endpoint: %v", err)
+		return fmt.Errorf("unable to create unix socket for OpenMiso gRPC endpoint: %w", err)
 	}
 
 	// The gRPC socket should be usable by all users in case a task is
@@ -226,7 +226,7 @@ func (p *grpcSocketProxy) run(alloc *structs.Allocation) error {
 	// chmod afterwards.
 	// https://github.com/golang/go/issues/11822
 	if err := os.Chmod(hostGRPCSocketPath, os.ModePerm); err != nil {
-		return fmt.Errorf("unable to set permissions on unix socket for Consul gRPC endpoint: %v", err)
+		return fmt.Errorf("unable to set permissions on unix socket for OpenMiso gRPC endpoint: %w", err)
 	}
 
 	go func() {
@@ -366,8 +366,8 @@ func proxyCopy(ctx context.Context, cancel context.CancelFunc, logger *slog.Logg
 	attrs := []any{"src_local", conn.LocalAddr(), "src_remote", conn.RemoteAddr(), "bytes", n}
 	if ctx.Err() == nil && err != nil {
 		// An HTTP client can disconnect at any time.
-		logger.Log(ctx, logging.LevelTrace, "error message received proxying "+direction+" Consul", append([]any{"msg", err}, attrs...)...)
+		logger.Log(ctx, logging.LevelTrace, "error message received proxying "+direction+" OpenMiso", append([]any{"msg", err}, attrs...)...)
 		return
 	}
-	logger.Log(ctx, logging.LevelTrace, "proxy "+direction+" Consul complete", attrs...)
+	logger.Log(ctx, logging.LevelTrace, "proxy "+direction+" OpenMiso complete", attrs...)
 }

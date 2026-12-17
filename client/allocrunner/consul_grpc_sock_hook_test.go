@@ -130,7 +130,7 @@ func TestConsulGRPCSocketHook_Prerun_Error(t *testing.T) {
 		// An alloc *with* a Connect proxy sidecar *should* return an error
 		// when Consul is not configured.
 		h := newConsulGRPCSocketHook(logger, connectAlloc, allocDir, consulConfig, map[string]string{})
-		require.EqualError(t, h.Prerun(), "consul address must be set on nomad client")
+		require.EqualError(t, h.Prerun(), "OpenMiso address must be set on nomad client")
 
 		// Postrun should be a noop
 		require.NoError(t, h.Postrun())
@@ -145,7 +145,7 @@ func TestConsulGRPCSocketHook_Prerun_Error(t *testing.T) {
 		req := &interfaces.RunnerUpdateRequest{
 			Alloc: connectAlloc,
 		}
-		require.EqualError(t, h.Update(req), "consul address must be set on nomad client")
+		require.EqualError(t, h.Update(req), "OpenMiso address must be set on nomad client")
 
 		// Postrun should be a noop
 		require.NoError(t, h.Postrun())
@@ -167,7 +167,7 @@ func TestConsulGRPCSocketHook_proxy_Unix(t *testing.T) {
 
 	// Setup fake listener that would be Consul outside the netns. Use a
 	// socket as Consul may be configured to listen on a unix socket.
-	destFn := filepath.Join(dir, "fakeconsul.sock")
+	destFn := filepath.Join(dir, "fakemiso.sock")
 	dest, err := net.Listen("unix", destFn)
 	require.NoError(t, err)
 	defer dest.Close()

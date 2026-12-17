@@ -78,8 +78,18 @@ allowlist: fingerprints: "whac1:3bdb9bc0b4987187d3100c2052329c92cbe0c21aeb520f6b
 
 allowlist: fingerprints: "whac1:01feb250ac9247d77598ae7f37b771eecd8ae68bf267f480bad88e2bcc8a46a1": "Variable name, not a value, in nomad/node_endpoint_test.go (two tests): validDefaultToken gets the result of mock.CreatePolicyAndToken; it is not a secret."
 
-allowlist: fingerprints: "whac1:08d913e61f4d33f0cc16fe8e1e4e55462bee82fc723fa83ca7bb25fd42701d74": "Field name, not a value, in client/allocrunner/taskrunner/template/template.go: conf.Miso.Token gets the address of the Consul.Token setting at run time (ADR-0040)."
+allowlist: fingerprints: "whac1:08d913e61f4d33f0cc16fe8e1e4e55462bee82fc723fa83ca7bb25fd42701d74": "Field name, not a value, in client/allocrunner/taskrunner/template/template.go: conf.Miso.Token gets the address of the Miso.Token setting at run time (ADR-0040)."
 
-allowlist: fingerprints: "whac1:0e733ad8c67165725501a9c5fb2410b92903a40e36dd218a6aa4345484d23aad": "Field name, not a value, in client/allocrunner/taskrunner/template/template.go: conf.Miso.Auth gets a struct for the Consul.Auth setting at run time (ADR-0040)."
+allowlist: fingerprints: "whac1:0e733ad8c67165725501a9c5fb2410b92903a40e36dd218a6aa4345484d23aad": "Field name, not a value, in client/allocrunner/taskrunner/template/template.go: conf.Miso.Auth gets a struct for the Miso.Auth setting at run time (ADR-0040)."
 
 allowlist: fingerprints: "whac1:ef44b2dc3e00426ac7292f9b81e74bad32f9c0d26a377bf266cad1a832d95b90": "Field name, not a value, in client/allocrunner/taskrunner/template/template.go: conf.OpenBao.Token gets the address of the task token at run time (ADR-0040)."
+
+allowlist: fingerprints: "whac1:4ff3b423cf5fa8e6c7ae1075ef2a53b9bc8c51466d5ffc18d8979f7179ab866c": "Constant name, not a value, in nomad/job_endpoint_register_test.go: request.Job.MisoToken gets the name of a mock token of the test. The Phase 10 rename changed the line."
+
+allowlist: fingerprints: "whac1:e9400417ce95dfc001d8588cd14c4b6c63690aaa36b1e8dfd79e16223a6aaa88": "Constant name, not a value, in nomad/job_endpoint_register_test.go: request.Job.MisoToken gets the name of a mock token of the test. The Phase 10 rename changed the line."
+
+allowlist: fingerprints: "whac1:784febd546a4ffff17e26c2bc28761906800a0031e7d7de5c17635af6ee327b1": "Constant name, not a value, in nomad/job_endpoint_register_test.go: request.Job.MisoToken gets the name of a mock token of the test. The Phase 10 rename changed the line."
+
+allowlist: fingerprints: "whac1:8a684c69a5bfa43b532b34b3a8181476ce38c070c5326ac3000bc66328785f45": "Constant name, not a value, in nomad/job_endpoint_register_test.go: request.Job.MisoToken gets the name of a mock token of the test. The Phase 10 rename changed the line."
+
+allowlist: fingerprints: "whac1:6d56ad8e3f24b6ab193abb060292f1bc5e746eedd58e36dec74589e44b7a9755": "Constant name, not a value, in nomad/job_endpoint_register_test.go: request.Job.MisoToken gets the name of a mock token of the test. The Phase 10 rename changed the line."

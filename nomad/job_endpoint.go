@@ -243,8 +243,8 @@ func (j *Job) Register(args *structs.JobRegisterRequest, reply *structs.JobRegis
 
 		ctx := context.Background()
 		for namespace, usage := range usages {
-			if err := j.srv.consulACLs.CheckPermissions(ctx, namespace, usage, args.Job.ConsulToken); err != nil {
-				return fmt.Errorf("job-submitter consul token denied: %w", err)
+			if permErr := j.srv.consulACLs.CheckPermissions(ctx, namespace, usage, args.Job.MisoToken); permErr != nil {
+				return fmt.Errorf("job-submitter OpenMiso token denied: %w", permErr)
 			}
 		}
 
@@ -297,7 +297,7 @@ func (j *Job) Register(args *structs.JobRegisterRequest, reply *structs.JobRegis
 	}
 
 	// Clear the Consul token
-	args.Job.ConsulToken = ""
+	args.Job.MisoToken = ""
 
 	// Preserve the existing task group counts, if so requested
 	if existingJob != nil && args.PreserveCounts {
@@ -598,7 +598,7 @@ func (j *Job) Revert(args *structs.JobRevertRequest, reply *structs.JobRegisterR
 
 	// Build the register request
 	revJob := jobV.Copy()
-	revJob.ConsulToken = args.ConsulToken // use consul token from revert to perform (re)registration
+	revJob.MisoToken = args.MisoToken // use consul token from revert to perform (re)registration
 	reg := &structs.JobRegisterRequest{
 		Job:          revJob,
 		WriteRequest: args.WriteRequest,

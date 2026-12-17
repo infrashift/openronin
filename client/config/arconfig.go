@@ -46,7 +46,7 @@ type AllocRunnerConfig struct {
 	StateDB cstate.StateDB
 
 	// Consul is the Consul client used to register task services and checks
-	Consul serviceregistration.Handler
+	Miso serviceregistration.Handler
 
 	// ConsulProxies is the Consul client used to lookup supported envoy versions
 	// of the Consul agent.

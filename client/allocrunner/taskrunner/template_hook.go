@@ -147,7 +147,7 @@ func (h *templateHook) newManager() (unblock chan struct{}, err error) {
 		Events:               h.config.events,
 		Templates:            h.config.templates,
 		ClientConfig:         h.config.clientConfig,
-		ConsulNamespace:      h.config.consulNamespace,
+		MisoNamespace:        h.config.consulNamespace,
 		VaultToken:           h.vaultToken,
 		VaultNamespace:       h.vaultNamespace,
 		TaskDir:              h.taskDir,

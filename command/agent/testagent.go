@@ -359,7 +359,7 @@ func (a *TestAgent) config() *Config {
 	// Bind and set ports
 	conf.BindAddr = "127.0.0.1"
 
-	conf.Consul = sconfig.DefaultConsulConfig()
+	conf.Miso = sconfig.DefaultConsulConfig()
 	conf.Vault.Enabled = new(bool)
 
 	// Tighten the Serf timing

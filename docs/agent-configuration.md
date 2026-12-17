@@ -84,13 +84,13 @@ For a number or a boolean, give the type: `@tag(port,type=int)`.
 Put each token in a file that only the agent can read, and give the path:
 
 ```cue
-Consul: TokenFile:        "/etc/ronin.d/consul-token"
+Miso: TokenFile:           "/etc/ronin.d/miso-token"
 ACL: ReplicationTokenFile: "/etc/ronin.d/replication-token"
 ```
 
 The agent reads each file at start and at each reload. It removes the white
 space at the start and at the end of the token. A file can also set the
-token itself, for example `Consul: Token: "..."`, but not both the token and
+token itself, for example `Miso: Token: "..."`, but not both the token and
 its file. The agent has no Vault token (ADR-0039). `-validate` and `/v1/agent/self` show `<redacted>` in place of a
 token.
 
@@ -269,7 +269,7 @@ operator (`~/.vault-token`).
 
 As a result, the tasks do not get `MISO_*` from the agent. A `raw_exec` or `exec`
 task that needs a `MISO_*` variable must set it in its `Env` block. The
-Envoy bootstrap command gets its OpenMiso settings only from the `Consul`
+Envoy bootstrap command gets its OpenMiso settings only from the `Miso`
 block of the agent files.
 
 ## Reload

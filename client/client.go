@@ -483,7 +483,7 @@ func NewClient(cfg *config.Config, consulCatalog consul.CatalogAPI, consulProxie
 	}
 
 	if err := c.setupConsulTokenClient(); err != nil {
-		return nil, fmt.Errorf("failed to setup consul tokens client: %w", err)
+		return nil, fmt.Errorf("failed to setup OpenMiso tokens client: %w", err)
 	}
 
 	// Setup the vault client for token and secret renewals
@@ -1144,7 +1144,7 @@ func (c *Client) restoreState() error {
 			StateDB:             c.stateDB,
 			StateUpdater:        c,
 			DeviceStatsReporter: c,
-			Consul:              c.consulService,
+			Miso:                c.consulService,
 			ConsulSI:            c.tokensClient,
 			ConsulProxies:       c.consulProxies,
 			Vault:               c.vaultClient,
@@ -2601,7 +2601,7 @@ func (c *Client) addAlloc(alloc *structs.Allocation, migrateToken string) error 
 		Logger:              c.logger,
 		ClientConfig:        c.GetConfig(),
 		StateDB:             c.stateDB,
-		Consul:              c.consulService,
+		Miso:                c.consulService,
 		ConsulProxies:       c.consulProxies,
 		ConsulSI:            c.tokensClient,
 		Vault:               c.vaultClient,
@@ -2777,11 +2777,11 @@ func (c *Client) consulDiscovery() {
 }
 
 func (c *Client) consulDiscoveryImpl() error {
-	consulLogger := logging.Named(c.logger, "consul")
+	consulLogger := logging.Named(c.logger, "miso")
 
 	dcs, err := c.consulCatalog.Datacenters()
 	if err != nil {
-		return fmt.Errorf("client.consul: unable to query Consul datacenters: %v", err)
+		return fmt.Errorf("client.miso: unable to query OpenMiso datacenters: %w", err)
 	}
 	if len(dcs) > 2 {
 		// Query the local DC first, then shuffle the
@@ -2798,7 +2798,7 @@ func (c *Client) consulDiscoveryImpl() error {
 	serviceName := c.GetConfig().ConsulConfig.ServerServiceName
 	var mErr multierror.Error
 	var nomadServers servers.Servers
-	consulLogger.Debug("bootstrap contacting Consul DCs", "consul_dcs", dcs)
+	consulLogger.Debug("bootstrap contacting OpenMiso DCs", "miso_dcs", dcs)
 DISCOLOOP:
 	for _, dc := range dcs {
 		consulOpts := &consulapi.QueryOptions{
@@ -2809,7 +2809,7 @@ DISCOLOOP:
 		}
 		consulServices, _, err := c.consulCatalog.Service(serviceName, consul.ServiceTagRPC, consulOpts)
 		if err != nil {
-			mErr.Errors = append(mErr.Errors, fmt.Errorf("unable to query service %+q from Consul datacenter %+q: %v", serviceName, dc, err))
+			mErr.Errors = append(mErr.Errors, fmt.Errorf("unable to query service %+q from OpenMiso datacenter %+q: %w", serviceName, dc, err))
 			continue
 		}
 
@@ -2838,7 +2838,7 @@ DISCOLOOP:
 		if len(mErr.Errors) > 0 {
 			return mErr.ErrorOrNil()
 		}
-		return fmt.Errorf("no Nomad Servers advertising service %q in Consul datacenters: %+q", serviceName, dcs)
+		return fmt.Errorf("no Nomad Servers advertising service %q in OpenMiso datacenters: %+q", serviceName, dcs)
 	}
 
 	consulLogger.Info("discovered following servers", "servers", nomadServers)

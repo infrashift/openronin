@@ -23,6 +23,9 @@ import (
 	"golang.org/x/time/rate"
 )
 
+// metricMiso is the second part of the name of each OpenMiso metric.
+const metricMiso = "miso"
+
 const (
 	// siTokenDescriptionFmt is the format for the .Description field of
 	// service identity tokens generated on behalf of Nomad.
@@ -74,11 +77,11 @@ const (
 )
 
 type ServiceIdentityRequest struct {
-	ConsulNamespace string
-	TaskKind        structs.TaskKind
-	TaskName        string
-	ClusterID       string
-	AllocID         string
+	MisoNamespace string
+	TaskKind      structs.TaskKind
+	TaskName      string
+	ClusterID     string
+	AllocID       string
 }
 
 func (sir ServiceIdentityRequest) Validate() error {
@@ -175,7 +178,7 @@ func NewConsulACLsAPI(aclClient consul.ACLsAPI, logger *slog.Logger, purgeFunc P
 		limiter:   rate.NewLimiter(siTokenRequestRateLimit, int(siTokenRequestRateLimit)),
 		stopC:     make(chan struct{}),
 		purgeFunc: purgeFunc,
-		logger:    logging.Named(logger, "consul_acl"),
+		logger:    logging.Named(logger, "miso_acl"),
 	}
 
 	go c.bgRetryRevokeDaemon()
@@ -194,15 +197,15 @@ func (c *consulACLsAPI) Stop() {
 }
 
 func (c *consulACLsAPI) readToken(ctx context.Context, secretID string) (*api.ACLToken, error) {
-	defer metrics.MeasureSince([]string{"nomad", "consul", "read_token"}, time.Now())
+	defer metrics.MeasureSince([]string{fsmMetricRoot, metricMiso, "read_token"}, time.Now())
 
 	if id := strings.TrimSpace(secretID); !helper.IsUUID(id) {
-		return nil, errors.New("missing consul token")
+		return nil, errors.New("missing OpenMiso token")
 	}
 
 	// Ensure we are under our rate limit.
 	if err := c.limiter.Wait(ctx); err != nil {
-		return nil, fmt.Errorf("unable to read consul token: %w", err)
+		return nil, fmt.Errorf("unable to read OpenMiso token: %w", err)
 	}
 
 	consulToken, _, err := c.aclClient.TokenReadSelf(&api.QueryOptions{
@@ -210,7 +213,7 @@ func (c *consulACLsAPI) readToken(ctx context.Context, secretID string) (*api.AC
 		Token:      secretID,
 	})
 	if err != nil {
-		return nil, fmt.Errorf("unable to read consul token: %w", err)
+		return nil, fmt.Errorf("unable to read OpenMiso token: %w", err)
 	}
 
 	return consulToken, nil
@@ -245,7 +248,7 @@ func (c *consulACLsAPI) CheckPermissions(ctx context.Context, namespace string, 
 		if err != nil {
 			return err
 		} else if !allowable {
-			return errors.New("insufficient Consul ACL permissions to use template")
+			return errors.New("insufficient OpenMiso ACL permissions to use template")
 		}
 	}
 
@@ -255,7 +258,7 @@ func (c *consulACLsAPI) CheckPermissions(ctx context.Context, namespace string, 
 		if err != nil {
 			return err
 		} else if !allowable {
-			return fmt.Errorf("insufficient Consul ACL permissions to write service %q", service)
+			return fmt.Errorf("insufficient OpenMiso ACL permissions to write service %q", service)
 		}
 	}
 
@@ -263,7 +266,7 @@ func (c *consulACLsAPI) CheckPermissions(ctx context.Context, namespace string, 
 }
 
 func (c *consulACLsAPI) CreateToken(ctx context.Context, sir ServiceIdentityRequest) (*structs.SIToken, error) {
-	defer metrics.MeasureSince([]string{"nomad", "consul", "create_token"}, time.Now())
+	defer metrics.MeasureSince([]string{fsmMetricRoot, metricMiso, "create_token"}, time.Now())
 
 	// make sure the background token revocations have not been stopped
 	c.bgRevokeLock.Lock()
@@ -285,7 +288,7 @@ func (c *consulACLsAPI) CreateToken(ctx context.Context, sir ServiceIdentityRequ
 	partial := &api.ACLToken{
 		Description:       sir.Description(),
 		ServiceIdentities: []*api.ACLServiceIdentity{{ServiceName: service}},
-		Namespace:         sir.ConsulNamespace,
+		Namespace:         sir.MisoNamespace,
 		Local:             true,
 	}
 
@@ -300,10 +303,10 @@ func (c *consulACLsAPI) CreateToken(ctx context.Context, sir ServiceIdentityRequ
 	}
 
 	return &structs.SIToken{
-		ConsulNamespace: token.Namespace,
-		AccessorID:      token.AccessorID,
-		SecretID:        token.SecretID,
-		TaskName:        sir.TaskName,
+		MisoNamespace: token.Namespace,
+		AccessorID:    token.AccessorID,
+		SecretID:      token.SecretID,
+		TaskName:      sir.TaskName,
 	}, nil
 }
 
@@ -317,7 +320,7 @@ func (c *consulACLsAPI) CreateToken(ctx context.Context, sir ServiceIdentityRequ
 // A return value of true indicates one or more accessors were stored for
 // a revocation retry attempt in the background (intended for tests).
 func (c *consulACLsAPI) RevokeTokens(ctx context.Context, accessors []*structs.SITokenAccessor, committed bool) bool {
-	defer metrics.MeasureSince([]string{"nomad", "consul", "revoke_tokens"}, time.Now())
+	defer metrics.MeasureSince([]string{fsmMetricRoot, metricMiso, "revoke_tokens"}, time.Now())
 
 	nTokens := float32(len(accessors))
 
@@ -327,7 +330,7 @@ func (c *consulACLsAPI) RevokeTokens(ctx context.Context, accessors []*structs.S
 		// track of them and will need to do a brute reconciliation later. This
 		// should happen rarely, and will be implemented soon.
 		if !committed {
-			metrics.IncrCounter([]string{"nomad", "consul", "undistributed_si_tokens_abandoned"}, nTokens)
+			metrics.IncrCounter([]string{fsmMetricRoot, metricMiso, "undistributed_si_tokens_abandoned"}, nTokens)
 		}
 
 		c.logger.Warn("failed to revoke tokens, will reattempt later", "error", err)
@@ -337,7 +340,7 @@ func (c *consulACLsAPI) RevokeTokens(ctx context.Context, accessors []*structs.S
 
 	if !committed {
 		// Un-committed tokens were revoked without incident (nothing to purge)
-		metrics.IncrCounter([]string{"nomad", "consul", "undistributed_si_tokens_revoked"}, nTokens)
+		metrics.IncrCounter([]string{fsmMetricRoot, metricMiso, "undistributed_si_tokens_revoked"}, nTokens)
 		return false
 	}
 
@@ -349,7 +352,7 @@ func (c *consulACLsAPI) RevokeTokens(ctx context.Context, accessors []*structs.S
 	}
 
 	// Track that the SI tokens were revoked and purged successfully
-	metrics.IncrCounter([]string{"nomad", "consul", "distributed_si_tokens_revoked"}, nTokens)
+	metrics.IncrCounter([]string{fsmMetricRoot, metricMiso, "distributed_si_tokens_revoked"}, nTokens)
 	return false
 }
 
@@ -422,7 +425,7 @@ func (c *consulACLsAPI) singleRevoke(ctx context.Context, accessor *structs.SITo
 		return err
 	}
 
-	_, err := c.aclClient.TokenDelete(accessor.AccessorID, &api.WriteOptions{Namespace: accessor.ConsulNamespace})
+	_, err := c.aclClient.TokenDelete(accessor.AccessorID, &api.WriteOptions{Namespace: accessor.MisoNamespace})
 	if err != nil && strings.Contains(err.Error(), "Cannot find token to delete") {
 		return nil // Consul will error when deleting a non-existent token
 	}
@@ -479,14 +482,13 @@ func (c *consulACLsAPI) bgRetryRevoke() {
 
 	// Track that the SI tokens were revoked successfully
 	nTokens := float32(len(toPurge))
-	metrics.IncrCounter([]string{"nomad", "consul", "distributed_tokens_revoked"}, nTokens)
+	metrics.IncrCounter([]string{fsmMetricRoot, metricMiso, "distributed_tokens_revoked"}, nTokens)
 
 	// Reset the list of accessors to retry, since we just removed them all.
 	c.bgRetryRevocation = nil
 }
 
 func (c *consulACLsAPI) ListTokens() ([]string, error) {
-	// defer metrics.MeasureSince([]string{"nomad", "consul", "list_tokens"}, time.Now())
 	return nil, errors.New("not yet implemented")
 }
 
@@ -566,7 +568,7 @@ func (c *consulConfigsAPI) SetTerminatingCE(ctx context.Context, namespace, serv
 
 // setCE will set the Configuration Entry of any type Consul supports.
 func (c *consulConfigsAPI) setCE(ctx context.Context, entry api.ConfigEntry) error {
-	defer metrics.MeasureSince([]string{"nomad", "consul", "create_config_entry"}, time.Now())
+	defer metrics.MeasureSince([]string{fsmMetricRoot, metricMiso, "create_config_entry"}, time.Now())
 
 	// make sure the background deletion goroutine has not been stopped
 	c.lock.Lock()

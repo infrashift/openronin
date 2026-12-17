@@ -144,8 +144,8 @@ func NewAgent(agentConfig *Config, logger *slog.Logger, logSinks *logging.Sinks,
 	}
 	a.auditor = a.auditLog
 
-	if err := a.setupConsul(agentConfig.Consul); err != nil {
-		return nil, fmt.Errorf("Failed to initialize Consul client: %v", err)
+	if err := a.setupConsul(agentConfig.Miso); err != nil {
+		return nil, fmt.Errorf("failed to initialize the OpenMiso client: %w", err)
 	}
 
 	if err := a.setupServer(); err != nil {
@@ -463,7 +463,7 @@ func convertServerConfig(agentConfig *Config) (*nomad.Config, error) {
 		conf.FailoverHeartbeatTTL = failoverTTL
 	}
 
-	if *agentConfig.Consul.AutoAdvertise && agentConfig.Consul.ServerServiceName == "" {
+	if *agentConfig.Miso.AutoAdvertise && agentConfig.Miso.ServerServiceName == "" {
 		return nil, fmt.Errorf("server_service_name must be set when auto_advertise is enabled")
 	}
 
@@ -473,7 +473,7 @@ func convertServerConfig(agentConfig *Config) (*nomad.Config, error) {
 	}
 
 	// Add the Consul and Vault configs
-	conf.ConsulConfig = agentConfig.Consul
+	conf.ConsulConfig = agentConfig.Miso
 	conf.VaultConfig = agentConfig.Vault
 
 	// Set the TLS config
@@ -623,21 +623,6 @@ func (a *Agent) finalizeClientConfig(c *clientconfig.Config) error {
 	c.PluginLoader = a.pluginLoader
 	c.PluginSingletonLoader = a.pluginSingletonLoader
 
-	// Log deprecation messages about Consul related configuration in client
-	// options
-	var invalidConsulKeys []string
-	for key := range c.Options {
-		if strings.HasPrefix(key, "consul") {
-			invalidConsulKeys = append(invalidConsulKeys, fmt.Sprintf("options.%s", key))
-		}
-	}
-	if len(invalidConsulKeys) > 0 {
-		a.logger.Warn("invalid consul keys", "keys", strings.Join(invalidConsulKeys, ","))
-		a.logger.Warn(`Nomad client ignores consul related configuration in client options.
-		Please refer to the guide https://www.nomadproject.io/docs/agent/configuration/consul.html
-		to configure Nomad to work with Consul.`)
-	}
-
 	return nil
 }
 
@@ -772,11 +757,11 @@ func convertClientConfig(agentConfig *Config) (*clientconfig.Config, error) {
 
 	conf.Version = agentConfig.Version
 
-	if *agentConfig.Consul.AutoAdvertise && agentConfig.Consul.ClientServiceName == "" {
+	if *agentConfig.Miso.AutoAdvertise && agentConfig.Miso.ClientServiceName == "" {
 		return nil, fmt.Errorf("client_service_name must be set when auto_advertise is enabled")
 	}
 
-	conf.ConsulConfig = agentConfig.Consul
+	conf.ConsulConfig = agentConfig.Miso
 	conf.VaultConfig = agentConfig.Vault
 
 	// Set up Telemetry configuration
@@ -877,29 +862,29 @@ func (a *Agent) setupServer() error {
 	// Consul check addresses default to bind but can be toggled to use advertise
 	rpcCheckAddr := a.config.normalizedAddrs.RPC
 	serfCheckAddr := a.config.normalizedAddrs.Serf
-	if *a.config.Consul.ChecksUseAdvertise {
+	if *a.config.Miso.ChecksUseAdvertise {
 		rpcCheckAddr = a.config.AdvertiseAddrs.RPC
 		serfCheckAddr = a.config.AdvertiseAddrs.Serf
 	}
 
 	// Create the Nomad Server services for Consul
-	if *a.config.Consul.AutoAdvertise {
+	if *a.config.Miso.AutoAdvertise {
 		httpServ := &structs.Service{
-			Name:      a.config.Consul.ServerServiceName,
+			Name:      a.config.Miso.ServerServiceName,
 			PortLabel: a.config.AdvertiseAddrs.HTTP,
-			Tags:      append([]string{consul.ServiceTagHTTP}, a.config.Consul.Tags...),
+			Tags:      append([]string{consul.ServiceTagHTTP}, a.config.Miso.Tags...),
 		}
 		const isServer = true
 		if check := a.agentHTTPCheck(isServer); check != nil {
 			httpServ.Checks = []*structs.ServiceCheck{check}
 		}
 		rpcServ := &structs.Service{
-			Name:      a.config.Consul.ServerServiceName,
+			Name:      a.config.Miso.ServerServiceName,
 			PortLabel: a.config.AdvertiseAddrs.RPC,
-			Tags:      append([]string{consul.ServiceTagRPC}, a.config.Consul.Tags...),
+			Tags:      append([]string{consul.ServiceTagRPC}, a.config.Miso.Tags...),
 			Checks: []*structs.ServiceCheck{
 				{
-					Name:      a.config.Consul.ServerRPCCheckName,
+					Name:      a.config.Miso.ServerRPCCheckName,
 					Type:      "tcp",
 					Interval:  serverRpcCheckInterval,
 					Timeout:   serverRpcCheckTimeout,
@@ -908,12 +893,12 @@ func (a *Agent) setupServer() error {
 			},
 		}
 		serfServ := &structs.Service{
-			Name:      a.config.Consul.ServerServiceName,
+			Name:      a.config.Miso.ServerServiceName,
 			PortLabel: a.config.AdvertiseAddrs.Serf,
-			Tags:      append([]string{consul.ServiceTagSerf}, a.config.Consul.Tags...),
+			Tags:      append([]string{consul.ServiceTagSerf}, a.config.Miso.Tags...),
 			Checks: []*structs.ServiceCheck{
 				{
-					Name:      a.config.Consul.ServerSerfCheckName,
+					Name:      a.config.Miso.ServerSerfCheckName,
 					Type:      "tcp",
 					Interval:  serverSerfCheckInterval,
 					Timeout:   serverSerfCheckTimeout,
@@ -1055,11 +1040,11 @@ func (a *Agent) setupClient() error {
 	a.client = nomadClient
 
 	// Create the Nomad Client  services for Consul
-	if *a.config.Consul.AutoAdvertise {
+	if *a.config.Miso.AutoAdvertise {
 		httpServ := &structs.Service{
-			Name:      a.config.Consul.ClientServiceName,
+			Name:      a.config.Miso.ClientServiceName,
 			PortLabel: a.config.AdvertiseAddrs.HTTP,
-			Tags:      append([]string{consul.ServiceTagHTTP}, a.config.Consul.Tags...),
+			Tags:      append([]string{consul.ServiceTagHTTP}, a.config.Miso.Tags...),
 		}
 		const isServer = false
 		if check := a.agentHTTPCheck(isServer); check != nil {
@@ -1078,11 +1063,11 @@ func (a *Agent) setupClient() error {
 func (a *Agent) agentHTTPCheck(server bool) *structs.ServiceCheck {
 	// Resolve the http check address
 	httpCheckAddr := a.config.normalizedAddrs.HTTP[0]
-	if *a.config.Consul.ChecksUseAdvertise {
+	if *a.config.Miso.ChecksUseAdvertise {
 		httpCheckAddr = a.config.AdvertiseAddrs.HTTP
 	}
 	check := structs.ServiceCheck{
-		Name:      a.config.Consul.ClientHTTPCheckName,
+		Name:      a.config.Miso.ClientHTTPCheckName,
 		Type:      "http",
 		Path:      "/v1/agent/health?type=client",
 		Protocol:  "http",
@@ -1092,7 +1077,7 @@ func (a *Agent) agentHTTPCheck(server bool) *structs.ServiceCheck {
 	}
 	// Switch to endpoint that doesn't require a leader for servers
 	if server {
-		check.Name = a.config.Consul.ServerHTTPCheckName
+		check.Name = a.config.Miso.ServerHTTPCheckName
 		check.Path = "/v1/agent/health?type=server"
 	}
 	if !a.config.TLSConfig.EnableHTTP {
@@ -1152,7 +1137,7 @@ func (a *Agent) Shutdown() error {
 	}
 
 	if err := a.consulService.Shutdown(); err != nil {
-		a.logger.Error("shutting down Consul client failed", "error", err)
+		a.logger.Error("shutting down OpenMiso client failed", "error", err)
 	}
 
 	if a.auditLog != nil {

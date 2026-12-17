@@ -96,8 +96,8 @@ type TaskTemplateManagerConfig struct {
 	// ClientConfig is the Nomad Client configuration
 	ClientConfig *config.Config
 
-	// ConsulNamespace is the Consul namespace for the task
-	ConsulNamespace string
+	// MisoNamespace is the OpenMiso namespace of the task.
+	MisoNamespace string
 
 	// VaultToken is the Vault token for the task.
 	VaultToken string
@@ -855,7 +855,7 @@ func newRunnerConfig(config *TaskTemplateManagerConfig,
 		if cc.ConsulConfig.Auth != "" {
 			parts := strings.SplitN(cc.ConsulConfig.Auth, ":", 2)
 			if len(parts) != 2 {
-				return nil, fmt.Errorf("Failed to parse Consul Auth config")
+				return nil, errors.New("failed to parse the Auth setting of OpenMiso")
 			}
 
 			conf.Miso.Auth = &ctconf.AuthConfig{
@@ -866,13 +866,13 @@ func newRunnerConfig(config *TaskTemplateManagerConfig,
 		}
 
 		// Set the user-specified Consul RetryConfig
-		if cc.TemplateConfig.ConsulRetry != nil {
+		if cc.TemplateConfig.MisoRetry != nil {
 			var err error
-			err = cc.TemplateConfig.ConsulRetry.Validate()
+			err = cc.TemplateConfig.MisoRetry.Validate()
 			if err != nil {
 				return nil, err
 			}
-			conf.Miso.Retry, err = cc.TemplateConfig.ConsulRetry.ToTemplateConfig()
+			conf.Miso.Retry, err = cc.TemplateConfig.MisoRetry.ToTemplateConfig()
 			if err != nil {
 				return nil, err
 			}
@@ -881,8 +881,8 @@ func newRunnerConfig(config *TaskTemplateManagerConfig,
 
 	// Get the Consul namespace from job/group config. This is the higher level
 	// of precedence if set (above agent config).
-	if config.ConsulNamespace != "" {
-		conf.Miso.Namespace = &config.ConsulNamespace
+	if config.MisoNamespace != "" {
+		conf.Miso.Namespace = &config.MisoNamespace
 	}
 
 	// Set up the Vault config

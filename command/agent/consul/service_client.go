@@ -501,7 +501,7 @@ func (csg *checkStatusGetter) Get() (map[string]string, error) {
 // When being used by a Nomad client, this Consul client reconciles all services and
 // checks created by Nomad on behalf of running tasks.
 func NewServiceClient(agentAPI AgentAPI, namespacesClient *NamespacesClient, logger *slog.Logger, isNomadClient bool) *ServiceClient {
-	logger = logging.ResetNamed(logger, "consul.sync")
+	logger = logging.ResetNamed(logger, "miso.sync")
 	return &ServiceClient{
 		agentAPI:                       agentAPI,
 		namespacesClient:               namespacesClient,
@@ -570,6 +570,20 @@ func (sr syncReason) String() string {
 	}
 }
 
+// The parts of the metric names of the service sync.
+const (
+	metricClient = "client"
+	metricMiso   = "miso"
+
+	// metricSyncFailure is the counter of the syncs that failed.
+	metricSyncFailure = "sync_failure"
+)
+
+// countSync adds 1 to a counter of the service sync.
+func countSync(name string) {
+	metrics.IncrCounter([]string{metricClient, metricMiso, name}, 1)
+}
+
 // Run the Consul main loop which retries operations against Consul. It should
 // be called exactly once.
 func (c *ServiceClient) Run() {
@@ -596,7 +610,7 @@ INIT:
 			c.merge(ops)
 		}
 	}
-	logging.Trace(c.logger, "able to contact Consul")
+	logging.Trace(c.logger, "able to contact OpenMiso")
 
 	// Block until contact with Consul has been established
 	// Start checkWatcher
@@ -606,7 +620,7 @@ INIT:
 	retryTimer := time.NewTimer(0)
 
 	failures := 0
-	for {
+	for running := true; running; {
 		// On every iteration take note of what the trigger for the next sync
 		// was, so that it may be referenced during the sync itself.
 		var reasonForSync syncReason
@@ -626,10 +640,10 @@ INIT:
 		if err := c.sync(reasonForSync); err != nil {
 			if failures == 0 {
 				// Log on the first failure
-				c.logger.Warn("failed to update services in Consul", "error", err)
+				c.logger.Warn("failed to update services in OpenMiso", "error", err)
 			} else if failures%10 == 0 {
 				// Log every 10th consecutive failure
-				c.logger.Error("still unable to update services in Consul", "failures", failures, "error", err)
+				c.logger.Error("still unable to update services in OpenMiso", "failures", failures, "error", err)
 			}
 
 			failures++
@@ -649,7 +663,7 @@ INIT:
 			retryTimer.Reset(backoff)
 		} else {
 			if failures > 0 {
-				c.logger.Info("successfully updated services in Consul")
+				c.logger.Info("successfully updated services in OpenMiso")
 				failures = 0
 			}
 
@@ -670,16 +684,12 @@ INIT:
 		select {
 		case <-c.shutdownCh:
 			// Exit only after sync'ing all outstanding operations
-			if len(c.opCh) > 0 {
-				for len(c.opCh) > 0 {
-					c.merge(<-c.opCh)
-				}
-				continue
+			running = len(c.opCh) > 0
+			for len(c.opCh) > 0 {
+				c.merge(<-c.opCh)
 			}
-			return
 		default:
 		}
-
 	}
 }
 
@@ -730,8 +740,8 @@ func (c *ServiceClient) merge(ops *operations) {
 		delete(c.checks, cid)
 		c.explicitlyDeregisteredChecks.Insert(cid)
 	}
-	metrics.SetGauge([]string{"client", "consul", "services"}, float32(len(c.services)))
-	metrics.SetGauge([]string{"client", "consul", "checks"}, float32(len(c.checks)))
+	metrics.SetGauge([]string{metricClient, metricMiso, "services"}, float32(len(c.services)))
+	metrics.SetGauge([]string{metricClient, metricMiso, "checks"}, float32(len(c.checks)))
 }
 
 // sync enqueued operations.
@@ -753,8 +763,8 @@ func (c *ServiceClient) sync(reason syncReason) error {
 	servicesInConsul := make(map[string]*api.AgentService)
 	for _, namespace := range namespaces {
 		if nsServices, err := c.agentAPI.ServicesWithFilterOpts("", &api.QueryOptions{Namespace: normalizeNamespace(namespace)}); err != nil {
-			metrics.IncrCounter([]string{"client", "consul", "sync_failure"}, 1)
-			return fmt.Errorf("failed to query Consul services: %w", err)
+			countSync(metricSyncFailure)
+			return fmt.Errorf("failed to query OpenMiso services: %w", err)
 		} else {
 			for k, v := range nsServices {
 				servicesInConsul[k] = v
@@ -803,7 +813,7 @@ func (c *ServiceClient) sync(reason syncReason) error {
 		// implicitly through the parent service.
 		if sidecar := getNomadSidecar(id, servicesInConsul); sidecar != nil {
 			if err := c.agentAPI.ServiceDeregisterOpts(sidecar.ID, &api.QueryOptions{Namespace: ns}); err != nil {
-				metrics.IncrCounter([]string{"client", "consul", "sync_failure"}, 1)
+				countSync(metricSyncFailure)
 				return err
 			}
 		}
@@ -815,11 +825,11 @@ func (c *ServiceClient) sync(reason syncReason) error {
 				continue
 			}
 
-			metrics.IncrCounter([]string{"client", "consul", "sync_failure"}, 1)
+			countSync(metricSyncFailure)
 			return err
 		}
 		sdereg++
-		metrics.IncrCounter([]string{"client", "consul", "service_deregistrations"}, 1)
+		countSync("service_deregistrations")
 	}
 
 	// Add Nomad managed services missing in Consul, or updated via Nomad.
@@ -830,11 +840,11 @@ func (c *ServiceClient) sync(reason syncReason) error {
 		if !exists || c.agentServiceUpdateRequired(reason, serviceInNomad, serviceInConsul, sidecarInConsul) {
 			logging.Trace(c.logger, "must register service", "id", id, "exists", exists, "reason", reason)
 			if err = c.agentAPI.ServiceRegister(serviceInNomad); err != nil {
-				metrics.IncrCounter([]string{"client", "consul", "sync_failure"}, 1)
+				countSync(metricSyncFailure)
 				return err
 			}
 			sreg++
-			metrics.IncrCounter([]string{"client", "consul", "service_registrations"}, 1)
+			countSync("service_registrations")
 		}
 
 	}
@@ -843,8 +853,8 @@ func (c *ServiceClient) sync(reason syncReason) error {
 	for _, namespace := range namespaces {
 		nsChecks, err := c.agentAPI.ChecksWithFilterOpts("", &api.QueryOptions{Namespace: normalizeNamespace(namespace)})
 		if err != nil {
-			metrics.IncrCounter([]string{"client", "consul", "sync_failure"}, 1)
-			return fmt.Errorf("failed to query Consul checks: %w", err)
+			countSync(metricSyncFailure)
+			return fmt.Errorf("failed to query OpenMiso checks: %w", err)
 		}
 		for k, v := range nsChecks {
 			checksInConsul[k] = v
@@ -884,11 +894,11 @@ func (c *ServiceClient) sync(reason syncReason) error {
 				continue
 			}
 
-			metrics.IncrCounter([]string{"client", "consul", "sync_failure"}, 1)
+			countSync(metricSyncFailure)
 			return err
 		}
 		cdereg++
-		metrics.IncrCounter([]string{"client", "consul", "check_deregistrations"}, 1)
+		countSync("check_deregistrations")
 	}
 
 	// Add Nomad checks missing from Consul
@@ -898,11 +908,11 @@ func (c *ServiceClient) sync(reason syncReason) error {
 			continue
 		}
 		if err := c.agentAPI.CheckRegister(check); err != nil {
-			metrics.IncrCounter([]string{"client", "consul", "sync_failure"}, 1)
+			countSync(metricSyncFailure)
 			return err
 		}
 		creg++
-		metrics.IncrCounter([]string{"client", "consul", "check_registrations"}, 1)
+		countSync("check_registrations")
 	}
 
 	// Only log if something was actually synced
@@ -1044,7 +1054,7 @@ func (c *ServiceClient) serviceRegs(
 	// newConnect returns (nil, nil) if there's no Connect-enabled service.
 	connect, err := newConnect(id, workload.AllocInfo, service.Name, service.Connect, workload.Networks, workload.Ports)
 	if err != nil {
-		return nil, fmt.Errorf("invalid Consul Connect configuration for service %q: %v", service.Name, err)
+		return nil, fmt.Errorf("invalid OpenMiso Connect configuration for service %q: %w", service.Name, err)
 	}
 
 	// newConnectGateway returns nil if there's no Connect gateway.
@@ -1459,7 +1469,7 @@ func (c *ServiceClient) AllocRegistrations(allocID string) (*serviceregistration
 	for _, namespace := range namespaces {
 		nsServices, err := c.agentAPI.ServicesWithFilterOpts("", &api.QueryOptions{Namespace: normalizeNamespace(namespace)})
 		if err != nil {
-			return nil, fmt.Errorf("failed to retrieve services from consul: %w", err)
+			return nil, fmt.Errorf("failed to retrieve services from OpenMiso: %w", err)
 		}
 		for k, v := range nsServices {
 			services[k] = v
@@ -1467,7 +1477,7 @@ func (c *ServiceClient) AllocRegistrations(allocID string) (*serviceregistration
 
 		nsChecks, err := c.agentAPI.ChecksWithFilterOpts("", &api.QueryOptions{Namespace: normalizeNamespace(namespace)})
 		if err != nil {
-			return nil, fmt.Errorf("failed to retrieve checks from consul: %w", err)
+			return nil, fmt.Errorf("failed to retrieve checks from OpenMiso: %w", err)
 		}
 		for k, v := range nsChecks {
 			checks[k] = v
@@ -1540,7 +1550,7 @@ func (c *ServiceClient) Shutdown() error {
 	for _, namespace := range namespaces {
 		nsChecks, err := c.agentAPI.ChecksWithFilterOpts("", &api.QueryOptions{Namespace: normalizeNamespace(namespace)})
 		if err != nil {
-			c.logger.Error("failed to retrieve checks from consul", "error", err)
+			c.logger.Error("failed to retrieve checks from OpenMiso", "error", err)
 		}
 		for k, v := range nsChecks {
 			remainingChecks[k] = v

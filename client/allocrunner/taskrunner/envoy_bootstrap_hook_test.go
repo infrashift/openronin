@@ -227,7 +227,7 @@ func TestEnvoyBootstrapHook_envoyBootstrapEnv(t *testing.T) {
 
 	environment := []string{"foo=bar", "baz=1"}
 
-	t.Run("plain consul config", func(t *testing.T) {
+	t.Run("plain OpenMiso config", func(t *testing.T) {
 		require.Equal(t, []string{
 			"foo=bar", "baz=1",
 		}, envoyBootstrapArgs{
@@ -238,7 +238,7 @@ func TestEnvoyBootstrapHook_envoyBootstrapEnv(t *testing.T) {
 		}.env(environment))
 	})
 
-	t.Run("tls consul config", func(t *testing.T) {
+	t.Run("tls OpenMiso config", func(t *testing.T) {
 		require.Equal(t, []string{
 			"foo=bar", "baz=1",
 			"MISO_HTTP_AUTH=user:password",
@@ -833,7 +833,7 @@ func TestTaskRunner_EnvoyBootstrapHook_grpcAddress(t *testing.T) {
 	})
 
 	t.Run("defaults", func(t *testing.T) {
-		require.Equal(t, "unix://alloc/tmp/consul_grpc.sock", bridgeH.grpcAddress(nil))
+		require.Equal(t, "unix://alloc/tmp/miso_grpc.sock", bridgeH.grpcAddress(nil))
 		require.Equal(t, "127.0.0.1:8502", hostH.grpcAddress(nil))
 	})
 }

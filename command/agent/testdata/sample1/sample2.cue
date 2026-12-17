@@ -8,7 +8,7 @@ AdvertiseAddrs: {
 	RPC:  "host.example.com"
 	Serf: "host.example.com"
 }
-Consul: {
+Miso: {
 	Token:          "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"
 	ServerAutoJoin: false
 	ClientAutoJoin: false

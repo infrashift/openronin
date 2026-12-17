@@ -226,7 +226,7 @@ func (c *vaultClient) GetConsulACL(token, path string) (*vaultapi.Secret, error)
 		return nil, fmt.Errorf("missing token")
 	}
 	if path == "" {
-		return nil, fmt.Errorf("missing consul ACL token vault path")
+		return nil, fmt.Errorf("missing OpenMiso ACL token vault path")
 	}
 
 	c.lock.Lock()

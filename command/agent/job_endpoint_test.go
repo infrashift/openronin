@@ -2195,7 +2195,7 @@ func TestJobs_ApiJobToStructsJob(t *testing.T) {
 				Meta: map[string]string{
 					"key": "value",
 				},
-				Consul: &api.Consul{
+				Miso: &api.Miso{
 					Namespace: "team-foo",
 				},
 				Services: []*api.Service{
@@ -2435,7 +2435,7 @@ func TestJobs_ApiJobToStructsJob(t *testing.T) {
 				},
 			},
 		},
-		ConsulToken:       pointer.Of("abc123"),
+		MisoToken:         pointer.Of("abc123"),
 		VaultNamespace:    pointer.Of("ghi789"),
 		Status:            pointer.Of("status"),
 		StatusDescription: pointer.Of("status_desc"),
@@ -2574,13 +2574,13 @@ func TestJobs_ApiJobToStructsJob(t *testing.T) {
 				Meta: map[string]string{
 					"key": "value",
 				},
-				Consul: &structs.Consul{
+				Miso: &structs.Miso{
 					Namespace: "team-foo",
 				},
 				Services: []*structs.Service{
 					{
 						Name:              "groupserviceA",
-						Provider:          "consul",
+						Provider:          "miso",
 						Tags:              []string{"a", "b"},
 						CanaryTags:        []string{"d", "e"},
 						EnableTagOverride: true,
@@ -2680,7 +2680,7 @@ func TestJobs_ApiJobToStructsJob(t *testing.T) {
 						Services: []*structs.Service{
 							{
 								Name:              "serviceA",
-								Provider:          "consul",
+								Provider:          "miso",
 								Tags:              []string{"1", "2"},
 								CanaryTags:        []string{"3", "4"},
 								EnableTagOverride: true,
@@ -2822,7 +2822,7 @@ func TestJobs_ApiJobToStructsJob(t *testing.T) {
 			},
 		},
 
-		ConsulToken: "abc123",
+		MisoToken: "abc123",
 	}
 
 	structsJob := ApiJobToStructJob(apiJob)
@@ -2873,7 +2873,7 @@ func TestJobs_ApiJobToStructsJob(t *testing.T) {
 				Meta: map[string]string{
 					"key": "value",
 				},
-				Consul: &api.Consul{
+				Miso: &api.Miso{
 					Namespace: "foo",
 				},
 				Tasks: []*api.Task{
@@ -2976,7 +2976,7 @@ func TestJobs_ApiJobToStructsJob(t *testing.T) {
 				Meta: map[string]string{
 					"key": "value",
 				},
-				Consul: &structs.Consul{
+				Miso: &structs.Miso{
 					Namespace: "foo",
 				},
 				Tasks: []*structs.Task{
@@ -3542,7 +3542,7 @@ func TestConversion_ApiConsulConnectToStructs(t *testing.T) {
 						CAFile:   "ca.pem",
 						CertFile: "cert.pem",
 						KeyFile:  "key.pem",
-						SNI:      "linked.consul",
+						SNI:      "linked.miso",
 					}},
 				},
 			},
@@ -3554,7 +3554,7 @@ func TestConversion_ApiConsulConnectToStructs(t *testing.T) {
 						CAFile:   "ca.pem",
 						CertFile: "cert.pem",
 						KeyFile:  "key.pem",
-						SNI:      "linked.consul",
+						SNI:      "linked.miso",
 					}},
 				},
 			},

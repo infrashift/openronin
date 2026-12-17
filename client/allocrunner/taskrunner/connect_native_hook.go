@@ -102,7 +102,7 @@ func (h *connectNativeHook) Prestart(
 	if h.consulShareTLS {
 		// copy TLS certificates
 		if err := h.copyCertificates(h.consulConfig, request.TaskDir.SecretsDir); err != nil {
-			h.logger.Error("failed to copy Consul TLS certificates", "error", err)
+			h.logger.Error("failed to copy OpenMiso TLS certificates", "error", err)
 			return err
 		}
 
@@ -112,7 +112,7 @@ func (h *connectNativeHook) Prestart(
 	}
 
 	if err := h.maybeSetSITokenEnv(request.TaskDir.SecretsDir, request.Task.Name, environment); err != nil {
-		h.logger.Error("failed to load Consul Service Identity Token", "error", err, "task", request.Task.Name)
+		h.logger.Error("failed to load OpenMiso Service Identity Token", "error", err, "task", request.Task.Name)
 		return err
 	}
 
@@ -126,19 +126,19 @@ func (h *connectNativeHook) Prestart(
 }
 
 const (
-	secretCAFilename       = "consul_ca_file.pem"
-	secretCertfileFilename = "consul_cert_file.pem"
-	secretKeyfileFilename  = "consul_key_file.pem"
+	taskCAFilename   = "miso_ca_file.pem"
+	taskCertFilename = "miso_cert_file.pem"
+	taskKeyFilename  = "miso_key_file.pem"
 )
 
 func (h *connectNativeHook) copyCertificates(consulConfig consulTransportConfig, dir string) error {
-	if err := h.copyCertificate(consulConfig.CAFile, dir, secretCAFilename); err != nil {
+	if err := h.copyCertificate(consulConfig.CAFile, dir, taskCAFilename); err != nil {
 		return err
 	}
-	if err := h.copyCertificate(consulConfig.CertFile, dir, secretCertfileFilename); err != nil {
+	if err := h.copyCertificate(consulConfig.CertFile, dir, taskCertFilename); err != nil {
 		return err
 	}
-	if err := h.copyCertificate(consulConfig.KeyFile, dir, secretKeyfileFilename); err != nil {
+	if err := h.copyCertificate(consulConfig.KeyFile, dir, taskKeyFilename); err != nil {
 		return err
 	}
 	return nil
@@ -151,7 +151,7 @@ func (connectNativeHook) copyCertificate(source, dir, name string) error {
 
 	original, err := os.Open(source)
 	if err != nil {
-		return fmt.Errorf("failed to open consul TLS certificate: %w", err)
+		return fmt.Errorf("failed to open OpenMiso TLS certificate: %w", err)
 	}
 	defer original.Close()
 
@@ -183,15 +183,15 @@ func (h *connectNativeHook) tlsEnv(env map[string]string) map[string]string {
 	m := make(map[string]string)
 
 	if _, exists := env["MISO_CACERT"]; !exists && h.consulConfig.CAFile != "" {
-		m["MISO_CACERT"] = "/secrets/" + secretCAFilename
+		m["MISO_CACERT"] = "/secrets/" + taskCAFilename
 	}
 
 	if _, exists := env["MISO_CLIENT_CERT"]; !exists && h.consulConfig.CertFile != "" {
-		m["MISO_CLIENT_CERT"] = "/secrets/" + secretCertfileFilename
+		m["MISO_CLIENT_CERT"] = "/secrets/" + taskCertFilename
 	}
 
 	if _, exists := env["MISO_CLIENT_KEY"]; !exists && h.consulConfig.KeyFile != "" {
-		m["MISO_CLIENT_KEY"] = "/secrets/" + secretKeyfileFilename
+		m["MISO_CLIENT_KEY"] = "/secrets/" + taskKeyFilename
 	}
 
 	if _, exists := env["MISO_HTTP_SSL"]; !exists {

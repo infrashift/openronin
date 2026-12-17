@@ -480,9 +480,8 @@ const (
 	AddressModeDriver = "driver"
 	AddressModeAlloc  = "alloc"
 
-	// ServiceProviderConsul is the default service provider and the way Nomad
-	// worked before native service discovery.
-	ServiceProviderConsul = "consul"
+	// ServiceProviderMiso is the OpenMiso service discovery. It is the default.
+	ServiceProviderMiso = "miso"
 )
 
 // Service represents a Consul service definition
@@ -542,7 +541,7 @@ type Service struct {
 	OnUpdate string
 
 	// Provider is the service discovery provider. It must be
-	// ServiceProviderConsul, the default when it is empty (ADR-0007).
+	// ServiceProviderMiso, the default when it is empty (ADR-0007).
 	Provider string
 }
 
@@ -611,13 +610,13 @@ func (s *Service) Canonicalize(job, taskGroup, task, jobNamespace string) {
 	// new feature and parameter behaves in the same manner a previous versions
 	// which did not include this.
 	if s.Provider == "" {
-		s.Provider = ServiceProviderConsul
+		s.Provider = ServiceProviderMiso
 	}
 
 	// Consul API returns "default" whether the namespace is empty or set as
 	// such, so we coerce our copy of the service to be the same if using the
 	// consul provider.
-	if s.Namespace == "" && s.Provider == ServiceProviderConsul {
+	if s.Namespace == "" && s.Provider == ServiceProviderMiso {
 		s.Namespace = "default"
 	}
 }
@@ -657,12 +656,12 @@ func (s *Service) Validate() error {
 	// provider. From this point on, we have different validation paths. We can
 	// also catch an incorrect provider parameter.
 	switch s.Provider {
-	case ServiceProviderConsul:
+	case ServiceProviderMiso:
 		s.validateConsulService(&mErr)
 	default:
 		// OpenRonin has no Nomad service provider (ADR-0007).
 		mErr.Errors = append(mErr.Errors, fmt.Errorf("Service provider must be %q; not %q",
-			ServiceProviderConsul, s.Provider))
+			ServiceProviderMiso, s.Provider))
 	}
 
 	return mErr.ErrorOrNil()
@@ -987,7 +986,7 @@ func (c *ConsulConnect) Validate() error {
 	}
 
 	if count != 1 {
-		return fmt.Errorf("Consul Connect must be exclusively native, make use of a sidecar, or represent a Gateway")
+		return fmt.Errorf("OpenMiso Connect must be exclusively native, make use of a sidecar, or represent a Gateway")
 	}
 
 	if c.IsGateway() {
@@ -1574,7 +1573,7 @@ func (g *ConsulGateway) Validate() error {
 		count++
 	}
 	if count != 1 {
-		return fmt.Errorf("One Consul Gateway Configuration must be set")
+		return fmt.Errorf("one OpenMiso Gateway Configuration must be set")
 	}
 	return nil
 }
@@ -1620,11 +1619,11 @@ func (a *ConsulGatewayBindAddress) Validate() error {
 	}
 
 	if a.Address == "" {
-		return fmt.Errorf("Consul Gateway Bind Address must be set")
+		return fmt.Errorf("OpenMiso Gateway Bind Address must be set")
 	}
 
 	if a.Port <= 0 && a.Port != -1 { // port -1 => nomad autofill
-		return fmt.Errorf("Consul Gateway Bind Address must set valid Port")
+		return fmt.Errorf("OpenMiso Gateway Bind Address must set valid Port")
 	}
 
 	return nil
@@ -1729,7 +1728,7 @@ func (p *ConsulGatewayProxy) Validate() error {
 	}
 
 	if p.ConnectTimeout == nil {
-		return fmt.Errorf("Consul Gateway Proxy connection_timeout must be set")
+		return fmt.Errorf("OpenMiso Gateway Proxy connection_timeout must be set")
 	}
 
 	switch p.EnvoyDNSDiscoveryType {
@@ -1737,7 +1736,7 @@ func (p *ConsulGatewayProxy) Validate() error {
 		// Consul defaults to logical DNS, suitable for large scale workloads.
 		// https://www.envoyproxy.io/docs/envoy/v1.16.1/intro/arch_overview/upstream/service_discovery
 	default:
-		return fmt.Errorf("Consul Gateway Proxy Envoy DNS Discovery type must be %s or %s", strictDNS, logicalDNS)
+		return fmt.Errorf("OpenMiso Gateway Proxy Envoy DNS Discovery type must be %s or %s", strictDNS, logicalDNS)
 	}
 
 	for _, bindAddr := range p.EnvoyGatewayBindAddresses {
@@ -1825,21 +1824,21 @@ func (s *ConsulIngressService) Validate(protocol string) error {
 	// https://developer.hashicorp.com/consul/docs/connect/config-entries/ingress-gateway#services
 
 	if s.Name == "" {
-		return errors.New("Consul Ingress Service requires a name")
+		return errors.New("OpenMiso Ingress Service requires a name")
 	}
 
 	switch protocol {
 	case "tcp":
 		if s.Name == "*" {
-			return errors.New(`Consul Ingress Service doesn't support wildcard name for "tcp" protocol`)
+			return errors.New(`OpenMiso Ingress Service doesn't support wildcard name for "tcp" protocol`)
 		}
 
 		if len(s.Hosts) != 0 {
-			return errors.New(`Consul Ingress Service doesn't support associating hosts to a service for the "tcp" protocol`)
+			return errors.New(`OpenMiso Ingress Service doesn't support associating hosts to a service for the "tcp" protocol`)
 		}
 	default:
 		if s.Name == "*" && len(s.Hosts) != 0 {
-			return errors.New(`Consul Ingress Service with a wildcard "*" service name can not also specify hosts`)
+			return errors.New(`OpenMiso Ingress Service with a wildcard "*" service name can not also specify hosts`)
 		}
 	}
 
@@ -1896,16 +1895,16 @@ func (l *ConsulIngressListener) Validate() error {
 	}
 
 	if l.Port <= 0 {
-		return fmt.Errorf("Consul Ingress Listener requires valid Port")
+		return fmt.Errorf("OpenMiso Ingress Listener requires valid Port")
 	}
 
 	protocols := []string{"tcp", "http", "http2", "grpc"}
 	if !slices.Contains(protocols, l.Protocol) {
-		return fmt.Errorf(`Consul Ingress Listener requires protocol of %s, got %q`, strings.Join(protocols, ", "), l.Protocol)
+		return fmt.Errorf(`OpenMiso Ingress Listener requires protocol of %s, got %q`, strings.Join(protocols, ", "), l.Protocol)
 	}
 
 	if len(l.Services) == 0 {
-		return fmt.Errorf("Consul Ingress Listener requires one or more services")
+		return fmt.Errorf("OpenMiso Ingress Listener requires one or more services")
 	}
 
 	for _, service := range l.Services {
@@ -1967,7 +1966,7 @@ func (e *ConsulIngressConfigEntry) Validate() error {
 	}
 
 	if len(e.Listeners) == 0 {
-		return fmt.Errorf("Consul Ingress Gateway requires at least one listener")
+		return fmt.Errorf("OpenMiso Ingress Gateway requires at least one listener")
 	}
 
 	for _, listener := range e.Listeners {
@@ -2032,7 +2031,7 @@ func (s *ConsulLinkedService) Validate() error {
 	}
 
 	if s.Name == "" {
-		return fmt.Errorf("Consul Linked Service requires Name")
+		return fmt.Errorf("OpenMiso Linked Service requires Name")
 	}
 
 	caSet := s.CAFile != ""
@@ -2041,15 +2040,15 @@ func (s *ConsulLinkedService) Validate() error {
 	sniSet := s.SNI != ""
 
 	if (certSet || keySet) && !caSet {
-		return fmt.Errorf("Consul Linked Service TLS requires CAFile")
+		return fmt.Errorf("OpenMiso Linked Service TLS requires CAFile")
 	}
 
 	if certSet != keySet {
-		return fmt.Errorf("Consul Linked Service TLS Cert and Key must both be set")
+		return fmt.Errorf("OpenMiso Linked Service TLS Cert and Key must both be set")
 	}
 
 	if sniSet && !caSet {
-		return fmt.Errorf("Consul Linked Service TLS SNI requires CAFile")
+		return fmt.Errorf("OpenMiso Linked Service TLS SNI requires CAFile")
 	}
 
 	return nil
@@ -2095,7 +2094,7 @@ func (e *ConsulTerminatingConfigEntry) Validate() error {
 	}
 
 	if len(e.Services) == 0 {
-		return fmt.Errorf("Consul Terminating Gateway requires at least one service")
+		return fmt.Errorf("OpenMiso Terminating Gateway requires at least one service")
 	}
 
 	for _, service := range e.Services {

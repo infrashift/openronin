@@ -140,7 +140,7 @@ func testTaskRunnerConfig(t *testing.T, alloc *structs.Allocation, taskName stri
 		Task:                  thisTask,
 		TaskDir:               taskDir,
 		Logger:                clientConf.Logger,
-		Consul:                consulRegMock,
+		Miso:                  consulRegMock,
 		ConsulSI:              consulapi.NewMockServiceIdentitiesClient(),
 		Vault:                 vaultclient.NewMockVaultClient(),
 		StateDB:               cstate.NoopDB{},
@@ -1086,7 +1086,8 @@ func TestTaskRunner_ShutdownDelay(t *testing.T) {
 	tr, conf, cleanup := runTestTaskRunner(t, alloc, task.Name)
 	defer cleanup()
 
-	mockConsul := conf.Consul.(*regMock.ServiceRegistrationHandler)
+	mockConsul, ok := conf.Miso.(*regMock.ServiceRegistrationHandler)
+	require.True(t, ok)
 
 	// Wait for the task to start
 	testWaitForTaskToStart(t, tr)
@@ -1094,9 +1095,9 @@ func TestTaskRunner_ShutdownDelay(t *testing.T) {
 	testutil.WaitForResult(func() (bool, error) {
 		ops := mockConsul.GetOps()
 		if n := len(ops); n != 1 {
-			return false, fmt.Errorf("expected 1 consul operation. Found %d", n)
+			return false, fmt.Errorf("expected 1 miso operation. Found %d", n)
 		}
-		return ops[0].Op == "add", fmt.Errorf("consul operation was not a registration: %#v", ops[0])
+		return ops[0].Op == "add", fmt.Errorf("OpenMiso operation was not a registration: %#v", ops[0])
 	}, func(err error) {
 		t.Fatalf("err: %v", err)
 	})
@@ -1122,7 +1123,7 @@ WAIT:
 			break WAIT
 		default:
 			// ?!
-			t.Fatalf("unexpected number of consul operations: %d\n%s", n, pretty.Sprint(ops))
+			t.Fatalf("unexpected number of OpenMiso operations: %d\n%s", n, pretty.Sprint(ops))
 
 		}
 
@@ -1174,16 +1175,17 @@ func TestTaskRunner_NoShutdownDelay(t *testing.T) {
 	tr, conf, cleanup := runTestTaskRunner(t, alloc, task.Name)
 	defer cleanup()
 
-	mockConsul := conf.Consul.(*regMock.ServiceRegistrationHandler)
+	mockConsul, ok := conf.Miso.(*regMock.ServiceRegistrationHandler)
+	require.True(t, ok)
 
 	testWaitForTaskToStart(t, tr)
 
 	testutil.WaitForResult(func() (bool, error) {
 		ops := mockConsul.GetOps()
 		if n := len(ops); n != 1 {
-			return false, fmt.Errorf("expected 1 consul operation. Found %d", n)
+			return false, fmt.Errorf("expected 1 miso operation. Found %d", n)
 		}
-		return ops[0].Op == "add", fmt.Errorf("consul operation was not a registration: %#v", ops[0])
+		return ops[0].Op == "add", fmt.Errorf("OpenMiso operation was not a registration: %#v", ops[0])
 	}, func(err error) {
 		t.Fatalf("err: %v", err)
 	})
@@ -1205,10 +1207,10 @@ func TestTaskRunner_NoShutdownDelay(t *testing.T) {
 	testutil.WaitForResult(func() (bool, error) {
 		ops := mockConsul.GetOps()
 		if n := len(ops); n < 2 {
-			return false, fmt.Errorf("expected at least 2 consul operations.")
+			return false, errors.New("expected at least 2 OpenMiso operations")
 		}
 		return ops[1].Op == "remove", fmt.Errorf(
-			"consul operation was not a deregistration: %#v", ops[1])
+			"OpenMiso operation was not a deregistration: %#v", ops[1])
 	}, func(err error) {
 		t.Fatalf("err: %v", err)
 	})
@@ -1385,7 +1387,7 @@ func TestTaskRunner_CheckWatcher_Restart(t *testing.T) {
 			Grace: 100 * time.Millisecond,
 		},
 	}
-	task.Services[0].Provider = structs.ServiceProviderConsul
+	task.Services[0].Provider = structs.ServiceProviderMiso
 
 	conf, cleanup := testTaskRunnerConfig(t, alloc, task.Name)
 	defer cleanup()
@@ -1399,7 +1401,7 @@ func TestTaskRunner_CheckWatcher_Restart(t *testing.T) {
 	go consulClient.Run()
 	defer consulClient.Shutdown()
 
-	conf.Consul = consulClient
+	conf.Miso = consulClient
 	conf.ServiceRegHandler = consulClient
 
 	tr, err := NewTaskRunner(conf)
@@ -2037,7 +2039,7 @@ func TestTaskRunner_DriverNetwork(t *testing.T) {
 			Name:        "host-service",
 			PortLabel:   "http",
 			AddressMode: "host",
-			Provider:    structs.ServiceProviderConsul,
+			Provider:    structs.ServiceProviderMiso,
 			Checks: []*structs.ServiceCheck{
 				{
 					Name:        "driver-check",
@@ -2051,7 +2053,7 @@ func TestTaskRunner_DriverNetwork(t *testing.T) {
 			Name:        "driver-service",
 			PortLabel:   "5678",
 			AddressMode: "driver",
-			Provider:    structs.ServiceProviderConsul,
+			Provider:    structs.ServiceProviderMiso,
 			Checks: []*structs.ServiceCheck{
 				{
 					Name:      "host-check",
@@ -2078,7 +2080,7 @@ func TestTaskRunner_DriverNetwork(t *testing.T) {
 	defer consulClient.Shutdown()
 	go consulClient.Run()
 
-	conf.Consul = consulClient
+	conf.Miso = consulClient
 	conf.ServiceRegHandler = consulClient
 
 	tr, err := NewTaskRunner(conf)
@@ -2621,7 +2623,8 @@ func TestTaskRunner_UnregisterConsul_Retries(t *testing.T) {
 	state := tr.TaskState()
 	require.Equal(t, structs.TaskStateDead, state.State)
 
-	consul := conf.Consul.(*regMock.ServiceRegistrationHandler)
+	consul, ok := conf.Miso.(*regMock.ServiceRegistrationHandler)
+	require.True(t, ok)
 	consulOps := consul.GetOps()
 	require.Len(t, consulOps, 4)
 

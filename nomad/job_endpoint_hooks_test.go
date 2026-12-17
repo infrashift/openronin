@@ -452,7 +452,7 @@ func Test_jobImpliedConstraints_Mutate(t *testing.T) {
 						Services: []*structs.Service{
 							{
 								Name:     "example-group-service-1",
-								Provider: structs.ServiceProviderConsul,
+								Provider: structs.ServiceProviderMiso,
 							},
 						},
 					},
@@ -466,7 +466,7 @@ func Test_jobImpliedConstraints_Mutate(t *testing.T) {
 						Services: []*structs.Service{
 							{
 								Name:     "example-group-service-1",
-								Provider: structs.ServiceProviderConsul,
+								Provider: structs.ServiceProviderMiso,
 							},
 						},
 						Constraints: []*structs.Constraint{connectAgentConstraint()},
@@ -475,7 +475,7 @@ func Test_jobImpliedConstraints_Mutate(t *testing.T) {
 			},
 			expectedOutputWarnings: nil,
 			expectedOutputError:    nil,
-			name:                   "task group Consul discovery",
+			name:                   "task group OpenMiso discovery",
 		},
 		{
 			inputJob: &structs.Job{
@@ -486,7 +486,7 @@ func Test_jobImpliedConstraints_Mutate(t *testing.T) {
 						Services: []*structs.Service{
 							{
 								Name:     "example-group-service-1",
-								Provider: structs.ServiceProviderConsul,
+								Provider: structs.ServiceProviderMiso,
 							},
 						},
 						Constraints: []*structs.Constraint{connectAgentConstraint()},
@@ -501,7 +501,7 @@ func Test_jobImpliedConstraints_Mutate(t *testing.T) {
 						Services: []*structs.Service{
 							{
 								Name:     "example-group-service-1",
-								Provider: structs.ServiceProviderConsul,
+								Provider: structs.ServiceProviderMiso,
 							},
 						},
 						Constraints: []*structs.Constraint{connectAgentConstraint()},
@@ -510,7 +510,7 @@ func Test_jobImpliedConstraints_Mutate(t *testing.T) {
 			},
 			expectedOutputWarnings: nil,
 			expectedOutputError:    nil,
-			name:                   "task group Consul discovery constraint found",
+			name:                   "task group OpenMiso discovery constraint found",
 		},
 		{
 			inputJob: &structs.Job{
@@ -521,7 +521,7 @@ func Test_jobImpliedConstraints_Mutate(t *testing.T) {
 						Services: []*structs.Service{
 							{
 								Name:     "example-group-service-1",
-								Provider: structs.ServiceProviderConsul,
+								Provider: structs.ServiceProviderMiso,
 							},
 						},
 						Constraints: []*structs.Constraint{
@@ -542,7 +542,7 @@ func Test_jobImpliedConstraints_Mutate(t *testing.T) {
 						Services: []*structs.Service{
 							{
 								Name:     "example-group-service-1",
-								Provider: structs.ServiceProviderConsul,
+								Provider: structs.ServiceProviderMiso,
 							},
 						},
 						Constraints: []*structs.Constraint{
@@ -558,7 +558,7 @@ func Test_jobImpliedConstraints_Mutate(t *testing.T) {
 			},
 			expectedOutputWarnings: nil,
 			expectedOutputError:    nil,
-			name:                   "task group Consul discovery other constraints",
+			name:                   "task group OpenMiso discovery other constraints",
 		},
 		{
 			inputJob: &structs.Job{

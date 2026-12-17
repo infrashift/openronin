@@ -1579,10 +1579,10 @@ func TestTaskGroupDiff(t *testing.T) {
 			},
 		},
 		{
-			TestCase: "Consul added",
+			TestCase: "OpenMiso added",
 			Old:      &TaskGroup{},
 			New: &TaskGroup{
-				Consul: &Consul{
+				Miso: &Miso{
 					Namespace: "team1",
 				},
 			},
@@ -1591,7 +1591,7 @@ func TestTaskGroupDiff(t *testing.T) {
 				Objects: []*ObjectDiff{
 					{
 						Type: DiffTypeAdded,
-						Name: "Consul",
+						Name: "Miso",
 						Fields: []*FieldDiff{
 							{
 								Type: DiffTypeAdded,
@@ -1605,9 +1605,9 @@ func TestTaskGroupDiff(t *testing.T) {
 			},
 		},
 		{
-			TestCase: "Consul deleted",
+			TestCase: "OpenMiso deleted",
 			Old: &TaskGroup{
-				Consul: &Consul{
+				Miso: &Miso{
 					Namespace: "team1",
 				},
 			},
@@ -1617,7 +1617,7 @@ func TestTaskGroupDiff(t *testing.T) {
 				Objects: []*ObjectDiff{
 					{
 						Type: DiffTypeDeleted,
-						Name: "Consul",
+						Name: "Miso",
 						Fields: []*FieldDiff{
 							{
 								Type: DiffTypeDeleted,
@@ -1631,14 +1631,14 @@ func TestTaskGroupDiff(t *testing.T) {
 			},
 		},
 		{
-			TestCase: "Consul updated",
+			TestCase: "OpenMiso updated",
 			Old: &TaskGroup{
-				Consul: &Consul{
+				Miso: &Miso{
 					Namespace: "team1",
 				},
 			},
 			New: &TaskGroup{
-				Consul: &Consul{
+				Miso: &Miso{
 					Namespace: "team2",
 				},
 			},
@@ -1647,7 +1647,7 @@ func TestTaskGroupDiff(t *testing.T) {
 				Objects: []*ObjectDiff{
 					{
 						Type: DiffTypeEdited,
-						Name: "Consul",
+						Name: "Miso",
 						Fields: []*FieldDiff{
 							{
 								Type: DiffTypeEdited,
@@ -2656,7 +2656,7 @@ func TestTaskGroupDiff(t *testing.T) {
 										CAFile:   "ca1.pem",
 										CertFile: "cert1.pem",
 										KeyFile:  "key1.pem",
-										SNI:      "linked1.consul",
+										SNI:      "linked1.miso",
 									}},
 								},
 								Mesh: &ConsulMeshConfigEntry{
@@ -2751,7 +2751,7 @@ func TestTaskGroupDiff(t *testing.T) {
 										CAFile:   "ca2.pem",
 										CertFile: "cert2.pem",
 										KeyFile:  "key2.pem",
-										SNI:      "linked2.consul",
+										SNI:      "linked2.miso",
 									}},
 								},
 								Mesh: &ConsulMeshConfigEntry{
@@ -2974,7 +2974,7 @@ func TestTaskGroupDiff(t *testing.T) {
 							},
 							{
 								Type: DiffTypeEdited,
-								Name: "ConsulConnect",
+								Name: "MisoConnect",
 								Fields: []*FieldDiff{
 									{
 										Type: DiffTypeEdited,
@@ -3005,7 +3005,7 @@ func TestTaskGroupDiff(t *testing.T) {
 										Objects: []*ObjectDiff{
 											{
 												Type: DiffTypeAdded,
-												Name: "ConsulProxy",
+												Name: "MisoProxy",
 												Fields: []*FieldDiff{
 													{
 														Type: DiffTypeAdded,
@@ -3022,7 +3022,7 @@ func TestTaskGroupDiff(t *testing.T) {
 												Objects: []*ObjectDiff{
 													{
 														Type: DiffTypeAdded,
-														Name: "ConsulUpstreams",
+														Name: "MisoUpstreams",
 														Fields: []*FieldDiff{
 															{
 																Type: DiffTypeAdded,
@@ -3233,7 +3233,7 @@ func TestTaskGroupDiff(t *testing.T) {
 														Objects: []*ObjectDiff{
 															{
 																Type: DiffTypeAdded,
-																Name: "ConsulIngressService",
+																Name: "MisoIngressService",
 																Fields: []*FieldDiff{
 																	{
 																		Type: DiffTypeAdded,
@@ -3285,7 +3285,7 @@ func TestTaskGroupDiff(t *testing.T) {
 														Objects: []*ObjectDiff{
 															{
 																Type: DiffTypeDeleted,
-																Name: "ConsulIngressService",
+																Name: "MisoIngressService",
 																Fields: []*FieldDiff{
 																	{
 																		Type: DiffTypeDeleted,
@@ -3335,7 +3335,7 @@ func TestTaskGroupDiff(t *testing.T) {
 																Type: DiffTypeAdded,
 																Name: "SNI",
 																Old:  "",
-																New:  "linked2.consul",
+																New:  "linked2.miso",
 															},
 														},
 													},
@@ -3370,7 +3370,7 @@ func TestTaskGroupDiff(t *testing.T) {
 															{
 																Type: DiffTypeDeleted,
 																Name: "SNI",
-																Old:  "linked1.consul",
+																Old:  "linked1.miso",
 																New:  "",
 															},
 														},
@@ -5653,7 +5653,7 @@ func TestTaskDiff(t *testing.T) {
 						Objects: []*ObjectDiff{
 							{
 								Type: DiffTypeAdded,
-								Name: "ConsulConnect",
+								Name: "MisoConnect",
 								Fields: []*FieldDiff{
 									{
 										Type: DiffTypeAdded,
@@ -5720,7 +5720,7 @@ func TestTaskDiff(t *testing.T) {
 						Objects: []*ObjectDiff{
 							{
 								Type: DiffTypeAdded,
-								Name: "ConsulConnect",
+								Name: "MisoConnect",
 								Fields: []*FieldDiff{
 									{
 										Type: DiffTypeAdded,
@@ -7863,7 +7863,7 @@ func TestServicesDiff(t *testing.T) {
 			Old: []*Service{
 				{
 					Name:      "webapp",
-					Provider:  "consul",
+					Provider:  "miso",
 					PortLabel: "http",
 					Connect: &ConsulConnect{
 						Gateway: &ConsulGateway{
@@ -7875,7 +7875,7 @@ func TestServicesDiff(t *testing.T) {
 			New: []*Service{
 				{
 					Name:      "webapp",
-					Provider:  "consul",
+					Provider:  "miso",
 					PortLabel: "http",
 					Connect: &ConsulConnect{
 						Gateway: &ConsulGateway{
@@ -7897,7 +7897,7 @@ func TestServicesDiff(t *testing.T) {
 					Objects: []*ObjectDiff{
 						{
 							Type: DiffTypeEdited,
-							Name: "ConsulConnect",
+							Name: "MisoConnect",
 							Objects: []*ObjectDiff{
 								{
 									Type: DiffTypeEdited,
@@ -7956,7 +7956,7 @@ func TestServicesDiff(t *testing.T) {
 			Old: []*Service{
 				{
 					Name:      "webapp",
-					Provider:  "consul",
+					Provider:  "miso",
 					PortLabel: "http",
 					Connect: &ConsulConnect{
 						SidecarService: &ConsulSidecarService{
@@ -7975,7 +7975,7 @@ func TestServicesDiff(t *testing.T) {
 			New: []*Service{
 				{
 					Name:      "webapp",
-					Provider:  "consul",
+					Provider:  "miso",
 					PortLabel: "http",
 					Connect: &ConsulConnect{
 						SidecarService: &ConsulSidecarService{
@@ -7999,7 +7999,7 @@ func TestServicesDiff(t *testing.T) {
 					Objects: []*ObjectDiff{
 						{
 							Type:   "Edited",
-							Name:   "ConsulConnect",
+							Name:   "MisoConnect",
 							Fields: nil,
 							Objects: []*ObjectDiff{
 								{

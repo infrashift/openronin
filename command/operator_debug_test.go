@@ -665,7 +665,7 @@ func TestDebug_CollectConsul(t *testing.T) {
 	})
 	require.NoError(t, err)
 	if err != nil {
-		t.Fatalf("error starting test consul server: %v", err)
+		t.Fatalf("error starting test OpenMiso server: %v", err)
 	}
 	defer testconsul.Stop()
 
@@ -695,10 +695,10 @@ func TestDebug_CollectConsul(t *testing.T) {
 	c.collectConsul("test")
 
 	require.Empty(t, ui.ErrorWriter.String())
-	require.FileExists(t, filepath.Join(testDir, "test", "consul-agent-host.json"))
-	require.FileExists(t, filepath.Join(testDir, "test", "consul-agent-members.json"))
-	require.FileExists(t, filepath.Join(testDir, "test", "consul-agent-metrics.json"))
-	require.FileExists(t, filepath.Join(testDir, "test", "consul-leader.json"))
+	require.FileExists(t, filepath.Join(testDir, "test", "miso-agent-host.json"))
+	require.FileExists(t, filepath.Join(testDir, "test", "miso-agent-members.json"))
+	require.FileExists(t, filepath.Join(testDir, "test", "miso-agent-metrics.json"))
+	require.FileExists(t, filepath.Join(testDir, "test", "miso-leader.json"))
 }
 
 func TestDebug_CollectVault(t *testing.T) {

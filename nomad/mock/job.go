@@ -35,7 +35,7 @@ func Job() *structs.Job {
 				Count: 10,
 				Constraints: []*structs.Constraint{
 					{
-						LTarget: "${attr.consul.version}",
+						LTarget: "${attr.miso.version}",
 						Operand: structs.ConstraintAttributeIsSet,
 					},
 				},

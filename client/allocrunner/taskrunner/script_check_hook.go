@@ -65,7 +65,7 @@ type scriptCheckHook struct {
 func newScriptCheckHook(c scriptCheckHookConfig) *scriptCheckHook {
 	h := &scriptCheckHook{
 		consul:          c.consul,
-		consulNamespace: c.alloc.Job.LookupTaskGroup(c.alloc.TaskGroup).Consul.GetNamespace(),
+		consulNamespace: c.alloc.Job.LookupTaskGroup(c.alloc.TaskGroup).Miso.GetNamespace(),
 		alloc:           c.alloc,
 		task:            c.task,
 		scripts:         make(map[string]*scriptCheck),

@@ -415,12 +415,12 @@ func TestConsulPolicy_namespaceCheck(t *testing.T) {
 
 	t.Run("acl:disable ns:default", func(t *testing.T) {
 		err := namespaceCheck("default", withoutNS)
-		require.EqualError(t, err, `consul ACL token cannot use namespace "default"`)
+		require.EqualError(t, err, `OpenMiso ACL token cannot use namespace "default"`)
 	})
 
 	t.Run("acl:disable ns:other", func(t *testing.T) {
 		err := namespaceCheck("other", withoutNS)
-		require.EqualError(t, err, `consul ACL token cannot use namespace "other"`)
+		require.EqualError(t, err, `OpenMiso ACL token cannot use namespace "other"`)
 	})
 
 	// ACLs with "default" token
@@ -448,12 +448,12 @@ func TestConsulPolicy_namespaceCheck(t *testing.T) {
 
 	t.Run("acl:enable token:other ns:unset", func(t *testing.T) {
 		err := namespaceCheck("", withOther)
-		require.EqualError(t, err, `consul ACL token requires using namespace "other"`)
+		require.EqualError(t, err, `OpenMiso ACL token requires using namespace "other"`)
 	})
 
 	t.Run("acl:enable token:other ns:default", func(t *testing.T) {
 		err := namespaceCheck("default", withOther)
-		require.EqualError(t, err, `consul ACL token cannot use namespace "default"`)
+		require.EqualError(t, err, `OpenMiso ACL token cannot use namespace "default"`)
 	})
 
 	t.Run("acl:enable token:other ns:other", func(t *testing.T) {

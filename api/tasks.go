@@ -455,7 +455,7 @@ type TaskGroup struct {
 	StopAfterClientDisconnect *time.Duration `mapstructure:"stop_after_client_disconnect"`
 	MaxClientDisconnect       *time.Duration `mapstructure:"max_client_disconnect"`
 	Scaling                   *ScalingPolicy
-	Consul                    *Consul
+	Miso                      *Miso
 }
 
 // NewTaskGroup creates a new TaskGroup.
@@ -489,11 +489,11 @@ func (g *TaskGroup) Canonicalize(job *Job) {
 	}
 
 	// Merge job.consul onto group.consul
-	if g.Consul == nil {
-		g.Consul = new(Consul)
+	if g.Miso == nil {
+		g.Miso = new(Miso)
 	}
-	g.Consul.MergeNamespace(job.ConsulNamespace)
-	g.Consul.Canonicalize()
+	g.Miso.MergeNamespace(job.MisoNamespace)
+	g.Miso.Canonicalize()
 
 	// Merge the update policy from the job
 	if ju, tu := job.Update != nil, g.Update != nil; ju && tu {

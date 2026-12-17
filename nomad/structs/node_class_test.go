@@ -46,7 +46,7 @@ func testNode() *Node {
 			},
 		},
 		Links: map[string]string{
-			"consul": "foobar.dc1",
+			"miso": "foobar.dc1",
 		},
 		Meta: map[string]string{
 			"pci-dss": "true",

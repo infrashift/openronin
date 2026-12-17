@@ -55,13 +55,29 @@ This step did plan items 2 to 5, without the Connect test.
 - **Environment.** The clients of the agent and of the templates use `DisableEnvironment`. A task cannot get a token of the operator ([bug register](/bugs/bug-register--01a25e197e00.md)).
 - **Clean-up.** The agent still removes the `MISO_*` variables from its environment, for the `raw_exec` and `exec` tasks and for the Envoy bootstrap command ([ADR-0021](/decisions/adr-0021-agent-configuration-comes-only-from-cue-files--01a26080d68b.md)).
 
+## Names (2026-12-16)
+
+The operator decided that each name that a user can see becomes `Miso`. The rule is the rule of [ADR-0028](/decisions/adr-0028-scope-of-the-rename-to-openronin--01a26847cee3.md): the Go package directories and the internal identifiers do not change.
+
+| Old | New |
+|---|---|
+| Agent block and task group block `Consul` | `Miso` |
+| Job fields `ConsulToken` and `ConsulNamespace` | `MisoToken` and `MisoNamespace` |
+| `Client.TemplateConfig.ConsulRetry` | `MisoRetry` |
+| Service provider `consul` | `miso` |
+| Node attributes `consul.*`, `unique.consul.name` | `miso.*`, `unique.miso.name` |
+| Options `-consul-*` | `-miso-*` |
+| Metrics `ronin.client.consul.*`, `ronin.nomad.consul.*` | `ronin.client.miso.*`, `ronin.nomad.miso.*` |
+| Sockets `consul_grpc.sock`, `consul_http.sock` | `miso_grpc.sock`, `miso_http.sock` |
+| Default Vault address `https://vault.service.consul:8200` | `https://vault.service.miso:8200` |
+
+An old name in a file gives the error `unknown field`. The agent does not accept the two names, because OpenRonin has no release yet.
+
 ## Connect check
 
 `smoke/connect_test.go` is back, with OpenMiso in place of Consul. `zmake podman-e2e-prepare` and `sudo scripts/podman-e2e-run.sh` run it with the other root checks. It uses Envoy 1.40.2. The operator must run it, because it needs root.
 
-## Open questions
-
-- Does the agent block `Consul` keep its name, or does it become `Miso`?
+The operator ran it on 2026-12-16 and it passed. [ADR-0024](/decisions/adr-0024-rootful-podman-with-a-user-namespace-for-each-container--01a260e40d7b.md) has the details of the system. That run came before the change of the names.
 
 ## Consequences
 

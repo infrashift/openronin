@@ -120,7 +120,7 @@ func TestConnectE2E(t *testing.T) {
 	}
 	a := startAgentWith(t, agentOptions{
 		devFlag: "-dev-connect",
-		config: fmt.Sprintf("Client: CNIPath: %q\nConsul: Addr: \"127.0.0.1:8500\"\nPlugins: [{Name: \"podman\", Config: volumes: {enabled: true, selinuxlabel: %q}}]",
+		config: fmt.Sprintf("Client: CNIPath: %q\nMiso: Addr: \"127.0.0.1:8500\"\nPlugins: [{Name: \"podman\", Config: volumes: {enabled: true, selinuxlabel: %q}}]",
 			cni, label),
 		driver: "podman",
 	})

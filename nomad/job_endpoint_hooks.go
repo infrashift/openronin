@@ -14,8 +14,8 @@ import (
 )
 
 const (
-	attrVaultVersion  = `${attr.vault.version}`
-	attrConsulVersion = `${attr.consul.version}`
+	attrVaultVersion = `${attr.vault.version}`
+	attrMisoVersion  = `${attr.miso.version}`
 )
 
 var (

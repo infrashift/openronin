@@ -752,7 +752,7 @@ func (s *Server) revokeSITokenAccessorsOnRestore() error {
 	}
 
 	if len(toRevoke) > 0 {
-		s.logger.Info("revoking consul accessors after becoming leader", "accessors", len(toRevoke))
+		s.logger.Info("revoking OpenMiso accessors after becoming leader", "accessors", len(toRevoke))
 		s.consulACLs.MarkForRevocation(toRevoke)
 	}
 

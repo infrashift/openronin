@@ -29,7 +29,7 @@ type NamespacesClient struct {
 func NewNamespacesClient(namespacesAPI NamespaceAPI, logger *slog.Logger) *NamespacesClient {
 	return &NamespacesClient{
 		namespacesAPI: namespacesAPI,
-		logger:        logging.ResetNamed(logger, "consul.namespaces"),
+		logger:        logging.ResetNamed(logger, "miso.namespaces"),
 	}
 }
 

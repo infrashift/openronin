@@ -1818,83 +1818,48 @@ func (n *Node) DeriveSIToken(args *structs.DeriveSITokenRequest, reply *structs.
 	notConnect, tasks := connectTasks(tg, args.Tasks)
 	if len(notConnect) > 0 {
 		setError(fmt.Errorf(
-			"Requested Consul Service Identity tokens for tasks that are not Connect enabled: %v",
+			"Requested OpenMiso Service Identity tokens for tasks that are not Connect enabled: %v",
 			strings.Join(notConnect, ", "),
 		), false)
+		return nil
 	}
 
 	// At this point the request is valid and we should contact Consul for tokens.
 
-	// A lot of the following is copied from DeriveVaultToken which has been
-	// working fine for years.
-
-	// Create an error group where we will spin up a fixed set of goroutines to
-	// handle deriving tokens but where if any fails the whole group is
-	// canceled.
+	// Ask for the tokens in parallel. The first error stops the group. Each
+	// goroutine writes only its own element of secrets.
 	g, ctx := errgroup.WithContext(context.Background())
-
-	// Cap the worker threads
-	numWorkers := len(args.Tasks)
-	if numWorkers > maxParallelRequestsPerDerive {
-		numWorkers = maxParallelRequestsPerDerive
-	}
-
-	// would like to pull some of this out...
-
-	// Create the SI tokens from a slice of task name + connect service
-	input := make(chan connectTask, numWorkers)
-	results := make(map[string]*structs.SIToken, numWorkers)
-	for i := 0; i < numWorkers; i++ {
+	g.SetLimit(maxParallelRequestsPerDerive)
+	secrets := make([]*structs.SIToken, len(tasks))
+	for i, task := range tasks {
 		g.Go(func() error {
-			for {
-				select {
-				case task, ok := <-input:
-					if !ok {
-						return nil
-					}
-					secret, err := n.srv.consulACLs.CreateToken(ctx, ServiceIdentityRequest{
-						ConsulNamespace: tg.Consul.GetNamespace(),
-						TaskKind:        task.TaskKind,
-						TaskName:        task.TaskName,
-						ClusterID:       clusterID,
-						AllocID:         alloc.ID,
-					})
-					if err != nil {
-						return err
-					}
-					results[task.TaskName] = secret
-				case <-ctx.Done():
-					return nil
-				}
-			}
+			secret, createErr := n.srv.consulACLs.CreateToken(ctx, ServiceIdentityRequest{
+				MisoNamespace: tg.Miso.GetNamespace(),
+				TaskKind:      task.TaskKind,
+				TaskName:      task.TaskName,
+				ClusterID:     clusterID,
+				AllocID:       alloc.ID,
+			})
+			secrets[i] = secret
+			return createErr
 		})
 	}
-
-	// Send the input
-	go func() {
-		defer close(input)
-		for _, connectTask := range tasks {
-			select {
-			case <-ctx.Done():
-				return
-			case input <- connectTask:
-			}
-		}
-	}()
-
-	// Wait for everything to complete or for an error
 	createErr := g.Wait()
 
-	accessors := make([]*structs.SITokenAccessor, 0, len(results))
-	tokens := make(map[string]string, len(results))
-	for task, secret := range results {
+	accessors := make([]*structs.SITokenAccessor, 0, len(secrets))
+	tokens := make(map[string]string, len(secrets))
+	for i, secret := range secrets {
+		if secret == nil {
+			continue // OpenMiso did not make this token
+		}
+		task := tasks[i].TaskName
 		tokens[task] = secret.SecretID
 		accessor := &structs.SITokenAccessor{
-			ConsulNamespace: tg.Consul.GetNamespace(),
-			NodeID:          alloc.NodeID,
-			AllocID:         alloc.ID,
-			TaskName:        task,
-			AccessorID:      secret.AccessorID,
+			MisoNamespace: tg.Miso.GetNamespace(),
+			NodeID:        alloc.NodeID,
+			AllocID:       alloc.ID,
+			TaskName:      task,
+			AccessorID:    secret.AccessorID,
 		}
 		accessors = append(accessors, accessor)
 	}
@@ -1902,7 +1867,7 @@ func (n *Node) DeriveSIToken(args *structs.DeriveSITokenRequest, reply *structs.
 	// If there was an error, revoke all created tokens. These tokens have not
 	// yet been committed to the persistent store.
 	if createErr != nil {
-		n.logger.Error("Consul Service Identity token creation for alloc failed", "alloc_id", alloc.ID, "error", createErr)
+		n.logger.Error("OpenMiso Service Identity token creation for alloc failed", "alloc_id", alloc.ID, "error", createErr)
 		_ = n.srv.consulACLs.RevokeTokens(context.Background(), accessors, false)
 
 		if recoverable, ok := createErr.(*structs.RecoverableError); ok {

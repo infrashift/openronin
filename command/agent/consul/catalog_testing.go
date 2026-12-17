@@ -64,7 +64,7 @@ var _ CatalogAPI = (*MockCatalog)(nil)
 
 // NewMockCatalog returns a Consul catalog API in memory for tests.
 func NewMockCatalog(l *slog.Logger) *MockCatalog {
-	return &MockCatalog{logger: logging.Named(l, "mock_consul")}
+	return &MockCatalog{logger: logging.Named(l, "mock_miso")}
 }
 
 func (m *MockCatalog) Datacenters() ([]string, error) {

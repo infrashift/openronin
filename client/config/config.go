@@ -390,7 +390,7 @@ type ClientTemplateConfig struct {
 	// face of failure. Instead, it uses exponential back-off and retry functions
 	// to wait for the cluster to become available, as is customary in distributed
 	// systems.
-	ConsulRetry *RetryConfig
+	MisoRetry *RetryConfig
 
 	// This controls the retry behavior when an error is returned from Vault.
 	// Consul Template is highly fault tolerant, meaning it does not exit in the
@@ -428,8 +428,8 @@ func (c *ClientTemplateConfig) Copy() *ClientTemplateConfig {
 		nc.Wait = c.Wait.Copy()
 	}
 
-	if c.ConsulRetry != nil {
-		nc.ConsulRetry = c.ConsulRetry.Copy()
+	if c.MisoRetry != nil {
+		nc.MisoRetry = c.MisoRetry.Copy()
 	}
 
 	if c.VaultRetry != nil {
@@ -449,7 +449,7 @@ func (c *ClientTemplateConfig) IsEmpty() bool {
 		c.BlockQueryWaitTime == nil &&
 		c.MaxStale == nil &&
 		c.Wait.IsEmpty() &&
-		c.ConsulRetry.IsEmpty() &&
+		c.MisoRetry.IsEmpty() &&
 		c.VaultRetry.IsEmpty()
 }
 
@@ -695,7 +695,7 @@ func DefaultConfig() *Config {
 				Min: pointer.Of(5 * time.Second),
 				Max: pointer.Of(4 * time.Minute),
 			},
-			ConsulRetry: &RetryConfig{
+			MisoRetry: &RetryConfig{
 				Attempts: pointer.Of(0), // unlimited
 			},
 			VaultRetry: &RetryConfig{

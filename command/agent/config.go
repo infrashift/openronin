@@ -113,7 +113,7 @@ type Config struct {
 	// Consul contains the configuration for the Consul Agent and
 	// parameters necessary to register services, their checks, and
 	// discover the current Nomad servers.
-	Consul *config.ConsulConfig
+	Miso *config.ConsulConfig
 
 	// Vault contains the configuration for the Vault Agent and
 	// parameters necessary to derive tokens.
@@ -1028,7 +1028,7 @@ func DevConfig(mode *devModeConfig) *Config {
 	conf.DevMode = true
 	conf.Server.BootstrapExpect = 1
 	conf.EnableDebug = true
-	conf.Consul.AutoAdvertise = pointer.Of(true)
+	conf.Miso.AutoAdvertise = pointer.Of(true)
 	conf.Client.NetworkInterface = mode.iface
 	conf.Client.Options = map[string]string{
 		"driver.raw_exec.enable": "true",
@@ -1065,7 +1065,7 @@ func DefaultConfig() *Config {
 		},
 		Addresses:      &Addresses{},
 		AdvertiseAddrs: &AdvertiseAddrs{},
-		Consul:         config.DefaultConsulConfig(),
+		Miso:           config.DefaultConsulConfig(),
 		Vault:          config.DefaultVaultConfig(),
 		Client: &ClientConfig{
 			Enabled:               false,
@@ -1180,7 +1180,7 @@ func (c *Config) Copy() *Config {
 	nc.Server = c.Server.Copy()
 	nc.ACL = c.ACL.Copy()
 	nc.Telemetry = c.Telemetry.Copy()
-	nc.Consul = c.Consul.Copy()
+	nc.Miso = c.Miso.Copy()
 	nc.Vault = c.Vault.Copy()
 
 	nc.NomadConfig = c.NomadConfig.Copy()

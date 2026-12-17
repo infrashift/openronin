@@ -863,7 +863,7 @@ func ApiJobToStructJob(job *api.Job) *structs.Job {
 		NodePool:       *job.NodePool,
 		Payload:        job.Payload,
 		Meta:           job.Meta,
-		ConsulToken:    *job.ConsulToken,
+		MisoToken:      *job.MisoToken,
 		VaultNamespace: *job.VaultNamespace,
 		Constraints:    ApiConstraintsToStructs(job.Constraints),
 		Affinities:     ApiAffinitiesToStructs(job.Affinities),
@@ -931,7 +931,7 @@ func ApiTgToStructsTG(job *structs.Job, taskGroup *api.TaskGroup, tg *structs.Ta
 	tg.Affinities = ApiAffinitiesToStructs(taskGroup.Affinities)
 	tg.Networks = ApiNetworkResourceToStructs(taskGroup.Networks)
 	tg.Services = ApiServicesToStructs(taskGroup.Services, true)
-	tg.Consul = apiConsulToStructs(taskGroup.Consul)
+	tg.Miso = apiConsulToStructs(taskGroup.Miso)
 
 	tg.RestartPolicy = &structs.RestartPolicy{
 		Attempts: *taskGroup.RestartPolicy.Attempts,
@@ -1642,11 +1642,11 @@ func apiConnectSidecarTaskToStructs(in *api.SidecarTask) *structs.SidecarTask {
 	}
 }
 
-func apiConsulToStructs(in *api.Consul) *structs.Consul {
+func apiConsulToStructs(in *api.Miso) *structs.Miso {
 	if in == nil {
 		return nil
 	}
-	return &structs.Consul{
+	return &structs.Miso{
 		Namespace: in.Namespace,
 	}
 }

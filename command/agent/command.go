@@ -1032,8 +1032,8 @@ Options:
     of development mode.
 
   -dev-connect
-    Starts the agent in development mode with Consul Connect. It needs
-    root and a consul binary in the PATH.
+    Starts the agent in development mode with OpenMiso Connect. It needs
+    root and an OpenMiso binary in the PATH.
 
   -validate
     Prints the configuration as JSON, without the secrets, and stops.

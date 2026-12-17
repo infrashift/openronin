@@ -29,7 +29,7 @@ func tgFirstNetworkIsBridge(tg *structs.TaskGroup) bool {
 }
 
 const (
-	consulHTTPSocketHookName = "consul_http_socket"
+	consulHTTPSocketHookName = "miso_http_socket"
 )
 
 type consulHTTPSockHook struct {
@@ -104,7 +104,7 @@ func (h *consulHTTPSockHook) Postrun() error {
 
 	if err := h.proxy.stop(); err != nil {
 		// Only log a failure to stop, worst case is the proxy leaks a goroutine.
-		h.logger.Warn("error stopping Consul HTTP proxy", "error", err)
+		h.logger.Warn("error stopping OpenMiso HTTP proxy", "error", err)
 	}
 
 	return nil
@@ -145,10 +145,10 @@ func (p *httpSocketProxy) run(alloc *structs.Allocation) error {
 	// Never restart.
 	select {
 	case <-p.doneCh:
-		logging.Trace(p.logger, "consul http socket proxy already shutdown; exiting")
+		logging.Trace(p.logger, "OpenMiso http socket proxy already shutdown; exiting")
 		return nil
 	case <-p.ctx.Done():
-		logging.Trace(p.logger, "consul http socket proxy already done; exiting")
+		logging.Trace(p.logger, "OpenMiso http socket proxy already done; exiting")
 		return nil
 	default:
 	}
@@ -156,7 +156,7 @@ func (p *httpSocketProxy) run(alloc *structs.Allocation) error {
 	// consul http dest addr
 	destAddr := p.config.Addr
 	if destAddr == "" {
-		return errors.New("consul address must be set on nomad client")
+		return errors.New("OpenMiso address must be set on nomad client")
 	}
 
 	hostHTTPSockPath := filepath.Join(p.allocDir.AllocDir, allocdir.AllocHTTPSocket)
@@ -166,7 +166,7 @@ func (p *httpSocketProxy) run(alloc *structs.Allocation) error {
 
 	listener, err := net.Listen("unix", hostHTTPSockPath)
 	if err != nil {
-		return fmt.Errorf("unable to create unix socket for Consul HTTP endpoint: %w", err)
+		return fmt.Errorf("unable to create unix socket for OpenMiso HTTP endpoint: %w", err)
 	}
 
 	// The Consul HTTP socket should be usable by all users in case a task is
