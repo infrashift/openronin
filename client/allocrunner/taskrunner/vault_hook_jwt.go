@@ -13,11 +13,11 @@ type identitySource interface {
 	Sign(names []string) (map[string]*structs.SignedWorkloadIdentity, error)
 }
 
-// vaultIdentitySource returns the signer of the task when the task has the
-// identity vault_default, or nil. The servers add this identity to each task
-// with a vault block when Vault is on.
-func (tr *TaskRunner) vaultIdentitySource() identitySource {
-	if tr.task.IdentityByName(structs.WorkloadIdentityVaultName) == nil {
+// identitySourceFor returns the signer of the task when the task has the
+// named identity, or nil. The servers add vault_default to each task with a
+// vault block when Vault is on, and miso_default to each Connect task.
+func (tr *TaskRunner) identitySourceFor(name string) identitySource {
+	if tr.task.IdentityByName(name) == nil {
 		return nil
 	}
 	signer := newIdentitySigner(tr.rpcClient, tr.clientConfig, tr.allocID, tr.taskName)

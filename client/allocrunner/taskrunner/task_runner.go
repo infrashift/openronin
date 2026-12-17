@@ -181,7 +181,7 @@ type TaskRunner struct {
 
 	// sidsClient is the client used by the service identity hook for managing
 	// service identity tokens
-	siClient consul.ServiceIdentityAPI
+	siClient consul.LoginAPI
 
 	// vaultClient is the client to use to derive and renew Vault tokens
 	vaultClient vaultclient.VaultClient
@@ -263,8 +263,8 @@ type Config struct {
 	// from Consul.
 	ConsulProxies consul.SupportedProxiesAPI
 
-	// ConsulSI is the client to use for managing Consul SI tokens
-	ConsulSI consul.ServiceIdentityAPI
+	// ConsulSI logs in to OpenMiso with the identity of a Connect task.
+	ConsulSI consul.LoginAPI
 
 	// Vault is the client to use to derive and renew Vault tokens
 	Vault vaultclient.VaultClient

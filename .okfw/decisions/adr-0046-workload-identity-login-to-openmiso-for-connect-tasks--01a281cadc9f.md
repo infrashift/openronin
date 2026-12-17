@@ -34,9 +34,10 @@ description: "Connect tasks log in to OpenMiso with a workload identity JWT; ser
 - The server setting `Miso.DefaultIdentity` has `Audience` and `TTL`. The defaults are the audience `openmiso` and 1 hour.
 - The token of a named identity of a Connect task has two new claims: `miso_service` and `miso_namespace`. The servers take them from the job in the state store, so a task cannot change them.
 - The client logs in with `POST /v1/acl/login` when it has an OpenMiso token, as now. The client setting `Miso.JWTAuthMethod` has the default `jwt-ronin`.
-- The client writes the token to `secrets/si_token`, as now. The Envoy bootstrap hook and the Connect native hook do not change.
+- The client writes the token to `secrets/si_token`, as now. The Envoy bootstrap hook and the Connect native hook run only before the first start of a task. So with each new token, the client makes them run again at the next start. A usual restart does not need OpenMiso, as now.
+- The client logs in at the OpenMiso namespace `default`. A namespace rule of the auth method (`${value.miso_namespace}`) puts the token in the namespace of the group.
 - When the task stops, the client logs out, and OpenMiso deletes the token.
-- When the token has an expiry time, the client logs in again before that time, and restarts the task. Envoy reads its token only at the start.
+- When the token has an expiry time, the client logs in again. It does this one third of the lifetime before that time, but not more than 24 hours before. Then it restarts the task and deletes the old token. During a failure of OpenMiso, the task keeps the old token. Envoy reads its token only at the start.
 - The documents and the example use a `MaxTokenTTL` of 30 days (`720h`). The operator accepted the restart of the task and the tokens of lost nodes (2026-12-16).
 - Remove `Node.DeriveSIToken`, the table `si_token_accessors`, the code that makes and revokes service identity tokens, and the metrics of this code. The Raft message types and the snapshot type stay reserved.
 - Keep `MisoToken`, `-miso-token` and `AllowUnauthenticated` until the service registration and the templates also use an identity. That is a later step.
@@ -48,11 +49,13 @@ description: "Connect tasks log in to OpenMiso with a workload identity JWT; ser
 - The binding rule decides which jobs can use which service. A selector can compare `nomad_namespace` and `nomad_job_id`.
 - When a node stops for good, nothing logs out. `MaxTokenTTL` then limits the life of its tokens, 30 days in the example. Without `MaxTokenTTL`, the operator must delete them. Before, the servers revoked them.
 - OpenMiso must have the fix for `JWTSupportedAlgs` before a method can name `EdDSA`. Without the list, the login works.
+- OpenMiso must have the fix for the login with a namespace rule. Without it, each login for another namespace fails. The test with a real server found this (2026-12-16).
+- A Connect job from before this change has no identity, and its tasks do not start. The user must register it again.
 
 ## Plan
 
-1. The claims, the identity `miso_default` and the two settings.
-2. The login, the logout and the new login in the client.
+1. The claims, the identity `miso_default` and the two settings. Done.
+2. The login, the logout and the new login in the client. Done, with the test of a Connect native task and a real server (`TestMiso_JWTLogin`).
 3. Remove the server token flow.
 4. A test with a real `miso` server with ACLs on, and a Connect root check with ACLs on.
 5. The documents and an example in `dev/miso`.

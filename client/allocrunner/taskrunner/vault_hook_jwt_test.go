@@ -80,9 +80,9 @@ func TestVaultHook_DeriveOnceNoIdentity(t *testing.T) {
 	must.SliceEmpty(t, client.Logins())
 }
 
-// TestTaskRunner_VaultIdentitySource checks that only a task with the
-// identity vault_default gets a signer.
-func TestTaskRunner_VaultIdentitySource(t *testing.T) {
+// TestTaskRunner_IdentitySourceFor checks that only a task with the named
+// identity gets a signer.
+func TestTaskRunner_IdentitySourceFor(t *testing.T) {
 	ci.Parallel(t)
 
 	alloc := mock.Alloc()
@@ -92,9 +92,9 @@ func TestTaskRunner_VaultIdentitySource(t *testing.T) {
 		clientConfig: &config.Config{Node: mock.Node(), Region: "global"},
 		rpcClient:    &fakeIdentityRPC{},
 	}
-	must.Nil(t, tr.vaultIdentitySource())
+	must.Nil(t, tr.identitySourceFor(structs.WorkloadIdentityVaultName))
 	task.Identities = []*structs.WorkloadIdentity{{Name: structs.WorkloadIdentityVaultName, Audience: []string{"a"}, TTL: time.Hour}}
-	must.NotNil(t, tr.vaultIdentitySource())
+	must.NotNil(t, tr.identitySourceFor(structs.WorkloadIdentityVaultName))
 	tr.rpcClient = nil
-	must.Nil(t, tr.vaultIdentitySource())
+	must.Nil(t, tr.identitySourceFor(structs.WorkloadIdentityVaultName))
 }

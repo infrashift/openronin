@@ -85,6 +85,14 @@ change it.
   stage and method. With `Enabled` and no sink, the agent writes
   `<DataDir>/audit/audit.log`. The agent checks the block at start and at
   each reload.
+- A Connect task logs in to OpenMiso with the JWT of a workload identity
+  (ADR-0046). The client gets the OpenMiso token, not the servers. The token
+  goes to the OpenMiso namespace of the group. OpenMiso deletes it when the task
+  stops. Before a token expires, the client gets a new token and restarts the
+  task. The optional server setting `Miso.DefaultIdentity` sets the audience
+  (default `openmiso`) and the TTL (default 1 hour) of the identity
+  `miso_default`. The client setting `Miso.JWTAuthMethod` (default `jwt-ronin`)
+  names the auth method. See `docs/agent-configuration.md`.
 - A task logs in to Vault or OpenBao with the JWT of a workload identity
   (ADR-0038). Give the role of the `jwt` auth method in `Vault.Role` of the
   job. The optional server setting `Vault.DefaultIdentity` sets the
@@ -180,6 +188,9 @@ change it.
     the TLS files `secrets/miso_*_file.pem`.
   - The default `Vault.Addr` is `https://vault.service.miso:8200`, because the
     DNS domain of OpenMiso is `miso`.
+- When OpenMiso uses ACLs, make a `jwt` auth method and a binding rule for the
+  Connect tasks, and then register each Connect job again (ADR-0046). Without
+  this, the Connect tasks do not start.
 - A job that uses OpenMiso runs on a node with an OpenMiso agent of any version.
   Before, the node needed Consul 1.7.0, 1.8.0 or 1.11.2.
 - The agent syncs its services in each OpenMiso namespace that its token can

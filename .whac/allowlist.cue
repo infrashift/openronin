@@ -93,3 +93,5 @@ allowlist: fingerprints: "whac1:784febd546a4ffff17e26c2bc28761906800a0031e7d7de5
 allowlist: fingerprints: "whac1:8a684c69a5bfa43b532b34b3a8181476ce38c070c5326ac3000bc66328785f45": "Constant name, not a value, in nomad/job_endpoint_register_test.go: request.Job.MisoToken gets the name of a mock token of the test. The Phase 10 rename changed the line."
 
 allowlist: fingerprints: "whac1:6d56ad8e3f24b6ab193abb060292f1bc5e746eedd58e36dec74589e44b7a9755": "Constant name, not a value, in nomad/job_endpoint_register_test.go: request.Job.MisoToken gets the name of a mock token of the test. The Phase 10 rename changed the line."
+
+allowlist: fingerprints: "whac1:5e916f4d591493ed1dbaa2a7ac9013dc889ae4da6349297eccceae2e3234a93d": "Constant name, not a value, in command/agent/miso_jwt_test.go:162: the name of the jwt auth method in OpenMiso."

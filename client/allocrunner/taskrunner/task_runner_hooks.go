@@ -109,7 +109,7 @@ func (tr *TaskRunner) initHooks() {
 			logger:     hookLogger,
 			alloc:      tr.Alloc(),
 			task:       tr.taskName,
-			identities: tr.vaultIdentitySource(),
+			identities: tr.identitySourceFor(structs.WorkloadIdentityVaultName),
 		}))
 	}
 
@@ -145,16 +145,18 @@ func (tr *TaskRunner) initHooks() {
 	}))
 
 	// If this is a Connect sidecar proxy (or a Connect Native) service,
-	// add the sidsHook for requesting a Service Identity token (if ACLs).
+	// add the sidsHook, which logs in to OpenMiso for a token (if ACLs).
 	if task.UsesConnect() {
 		// Enable the Service Identity hook only if the Nomad client is configured
 		// with a consul token, indicating that Consul ACLs are enabled
 		if tr.clientConfig.ConsulConfig.Token != "" {
 			tr.runnerHooks = append(tr.runnerHooks, newSIDSHook(sidsHookConfig{
-				alloc:      tr.Alloc(),
+				allocID:    tr.allocID,
 				task:       tr.Task(),
-				sidsClient: tr.siClient,
+				client:     tr.siClient,
+				identities: tr.identitySourceFor(structs.WorkloadIdentityMisoName),
 				lifecycle:  tr,
+				resetter:   tr,
 				logger:     hookLogger,
 			}))
 		}

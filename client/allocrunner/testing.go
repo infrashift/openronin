@@ -80,7 +80,7 @@ func testAllocRunnerConfig(t *testing.T, alloc *structs.Allocation) (*config.All
 		ClientConfig:       clientConf,
 		StateDB:            stateDB,
 		Miso:               consulRegMock,
-		ConsulSI:           consul.NewMockServiceIdentitiesClient(),
+		ConsulSI:           consul.NewMockLoginClient(0),
 		Vault:              vaultclient.NewMockVaultClient(),
 		StateUpdater:       &MockStateUpdater{},
 		PrevAllocWatcher:   allocwatcher.NoopPrevAlloc{},

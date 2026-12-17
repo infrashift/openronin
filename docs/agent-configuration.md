@@ -172,6 +172,75 @@ bao write auth/jwt-ronin/role/web role_type=jwt \
 Vault and OpenBao must reach the key set URL of an agent. See
 `docs/workload-identity.md`.
 
+## OpenMiso login with a workload identity
+
+A Connect task logs in to OpenMiso with the JWT of a workload identity
+(ADR-0046).
+
+```cue
+import "time"
+
+Miso: {
+	Addr:      "127.0.0.1:8500"
+	TokenFile: "/etc/ronin/miso-token"
+	// Optional, for the servers. The defaults are the audience "openmiso"
+	// and 1 hour.
+	DefaultIdentity: {
+		Audience: ["openmiso"]
+		TTL:      30 * time.Minute
+	}
+	// Optional, for the clients. The default:
+	// JWTAuthMethod: "jwt-ronin"
+}
+```
+
+A client logs in when it has an OpenMiso token, because that shows that
+OpenMiso uses ACLs. The login itself does not use this token.
+
+Put the auth method in `auth-method.json`:
+
+```json
+{
+  "Name": "jwt-ronin",
+  "Type": "jwt",
+  "MaxTokenTTL": "720h",
+  "Config": {
+    "JWKSURL": "https://ronin.example.com:4646/.well-known/jwks.json",
+    "JWTSupportedAlgs": ["EdDSA"],
+    "BoundAudiences": ["openmiso"],
+    "ClaimMappings": {
+      "miso_service": "miso_service",
+      "miso_namespace": "miso_namespace",
+      "nomad_namespace": "nomad_namespace"
+    }
+  },
+  "NamespaceRules": [{"BindNamespace": "${value.miso_namespace}"}]
+}
+```
+
+Then make the auth method and a binding rule:
+
+```
+curl -X PUT -H "X-Miso-Token: $MISO_HTTP_TOKEN" --data @auth-method.json \
+    https://miso.example.com:8501/v1/acl/auth-method
+miso acl binding-rule create -method=jwt-ronin -bind-type=service \
+    -bind-name='${value.miso_service}' \
+    -selector='value.nomad_namespace == "default"'
+```
+
+- Make the auth method in the OpenMiso namespace `default`. Only such a method
+  can have `NamespaceRules`. The rule puts the token in the OpenMiso namespace
+  of the task group.
+- OpenMiso reads the key set URL when you make the method. So an OpenRonin
+  agent must run, and OpenMiso must reach it.
+- The selector limits the jobs that can use the rule. Without a selector, each
+  job can get a token for each service name.
+- `MaxTokenTTL` is the maximum life of a token. A Connect task restarts before
+  its token expires. When a node stops for good, its tokens stay valid until
+  this time. Without `MaxTokenTTL`, they do not expire.
+- The `miso` command has no option for `NamespaceRules`, so this example uses
+  the HTTP API.
+
 ## Audit log
 
 The `Audit` block writes a JSON line for each stage of each HTTP request

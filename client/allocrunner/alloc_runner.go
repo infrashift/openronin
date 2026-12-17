@@ -75,7 +75,7 @@ type allocRunner struct {
 
 	// sidsClient is the client used by the service identity hook for
 	// managing SI tokens
-	sidsClient consul.ServiceIdentityAPI
+	sidsClient consul.LoginAPI
 
 	// vaultClient is the used to manage Vault tokens
 	vaultClient vaultclient.VaultClient

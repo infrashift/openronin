@@ -52,8 +52,8 @@ type AllocRunnerConfig struct {
 	// of the Consul agent.
 	ConsulProxies consul.SupportedProxiesAPI
 
-	// ConsulSI is the Consul client used to manage service identity tokens.
-	ConsulSI consul.ServiceIdentityAPI
+	// ConsulSI logs in to OpenMiso with the identity of a Connect task.
+	ConsulSI consul.LoginAPI
 
 	// Vault is the Vault client to use to retrieve Vault tokens
 	Vault vaultclient.VaultClient
