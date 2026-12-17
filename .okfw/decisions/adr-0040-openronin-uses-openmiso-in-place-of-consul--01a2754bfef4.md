@@ -79,6 +79,12 @@ An old name in a file gives the error `unknown field`. The agent does not accept
 
 The operator ran it on 2026-12-16 and it passed. [ADR-0024](/decisions/adr-0024-rootful-podman-with-a-user-namespace-for-each-container--01a260e40d7b.md) has the details of the system. That run came before the change of the names. The operator ran the checks again the same day with the new names (commit `0c84372`), and all four passed.
 
+## Result (2026-12-16)
+
+- Each step of the plan has its result. Step 6 is [ADR-0046](/decisions/adr-0046-workload-identity-login-to-openmiso-for-connect-tasks--01a281cadc9f.md).
+- The tests use the pinned OpenMiso commit `0d6670a0c`. The root checks pass with OpenMiso, without ACLs and with ACLs.
+- Phase 10 removed about 800 lines of handwritten Go. Most of them were the server token flow of OpenMiso.
+
 ## Consequences
 
 - OpenRonin does not work with HashiCorp Consul after this change.
