@@ -49,4 +49,5 @@
 * [ADR-0043: Resource quotas for each namespace](adr-0043-resource-quotas-for-each-namespace--01a277cfdc04.md) - A quota spec limits the CPU, the cores and the memory of the allocations of its namespaces.
 * [ADR-0044: CUE admission policies at job submission](adr-0044-cue-admission-policies-at-job-submission--01a277ddee4b.md) - When a user registers or plans a job, the job JSON must unify with each CUE admission policy.
 * [ADR-0045: Fence of orphaned RBD claims](adr-0045-fence-of-orphaned-rbd-claims--01a2782d0479.md) - An operator marks an orphaned RBD claim lost, and the next allocation fences the old client.
+* [ADR-0046: Workload identity login to OpenMiso for Connect tasks](adr-0046-workload-identity-login-to-openmiso-for-connect-tasks--01a281cadc9f.md) - Connect tasks log in to OpenMiso with a workload identity JWT; servers make no tokens.
 
