@@ -216,49 +216,45 @@ Use OpenMiso commit `0d6670a` or later. In older builds, the top-level
 `node_prefix` rule did not apply to a service in another namespace. Then the
 health results of the service were empty, and its sidecars got no endpoints.
 
-Put the auth method in `auth-method.json`:
+Put the configuration of the auth method in `jwt-config.json`:
 
 ```json
 {
-  "Name": "jwt-ronin",
-  "Type": "jwt",
-  "MaxTokenTTL": "720h",
-  "Config": {
-    "JWKSURL": "https://ronin.example.com:4646/.well-known/jwks.json",
-    "JWTSupportedAlgs": ["EdDSA"],
-    "BoundAudiences": ["openmiso"],
-    "ClaimMappings": {
-      "miso_service": "miso_service",
-      "miso_namespace": "miso_namespace",
-      "nomad_namespace": "nomad_namespace"
-    }
-  },
-  "NamespaceRules": [{"BindNamespace": "${value.miso_namespace}"}]
+  "JWKSURL": "https://ronin.example.com:4646/.well-known/jwks.json",
+  "JWTSupportedAlgs": ["EdDSA"],
+  "BoundAudiences": ["openmiso"],
+  "ClaimMappings": {
+    "miso_service": "miso_service",
+    "miso_namespace": "miso_namespace",
+    "nomad_namespace": "nomad_namespace"
+  }
 }
 ```
 
 Then make the auth method and a binding rule:
 
 ```
-curl -X PUT -H "X-Miso-Token: $MISO_HTTP_TOKEN" --data @auth-method.json \
-    https://miso.example.com:8501/v1/acl/auth-method
+miso acl auth-method create -type=jwt -name=jwt-ronin \
+    -max-token-ttl=720h -config=@jwt-config.json \
+    -namespace-rule-selector='' \
+    -namespace-rule-bind-namespace='${value.miso_namespace}'
 miso acl binding-rule create -method=jwt-ronin -bind-type=service \
     -bind-name='${value.miso_service}' \
     -selector='value.nomad_namespace == "default"'
 ```
 
 - Make the auth method in the OpenMiso namespace `default`. Only such a method
-  can have `NamespaceRules`. The rule puts the token in the OpenMiso namespace
+  can have namespace rules. The rule puts the token in the OpenMiso namespace
   of the task group.
 - OpenMiso reads the key set URL when you make the method. So an OpenRonin
   agent must run, and OpenMiso must reach it.
 - The selector limits the jobs that can use the rule. Without a selector, each
   job can get a token for each service name.
-- `MaxTokenTTL` is the maximum life of a token. A Connect task restarts before
-  its token expires. When a node stops for good, its tokens stay valid until
-  this time. Without `MaxTokenTTL`, they do not expire.
-- The `miso` command has no option for `NamespaceRules`, so this example uses
-  the HTTP API.
+- `-max-token-ttl` gives the maximum life of a token. A Connect task restarts
+  before its token expires. When a node stops for good, its tokens stay valid
+  until this time. Without the flag, they do not expire.
+- The two `-namespace-rule` flags make one namespace rule. The empty selector
+  matches each login. Use OpenMiso commit `8c4a44d` or later for these flags.
 - `dev/miso` has a dev configuration with these files.
 
 ## Audit log

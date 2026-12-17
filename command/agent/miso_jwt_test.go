@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"io"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"testing"
 	"time"
@@ -60,7 +61,7 @@ func TestMiso_JWTLogin(t *testing.T) {
 	})
 	t.Cleanup(s.Shutdown)
 	testutil.WaitForLeader(t, s.RPC)
-	configureMisoJWT(t, miso, s.HTTPAddr())
+	configureMisoJWT(t, miso, server.HTTPAddr, management, s.HTTPAddr())
 
 	job := mock.ConnectNativeJob("host")
 	job.Constraints = nil
@@ -159,24 +160,50 @@ func misoClient(t *testing.T, addr, token string) *misoapi.Client {
 	return client
 }
 
+// misoCLI runs the miso command with args against the OpenMiso server at addr,
+// with token.
+func misoCLI(t *testing.T, addr, token string, args ...string) {
+	t.Helper()
+	misoBin, err := exec.LookPath("miso")
+	must.NoError(t, err)
+	cmd := exec.CommandContext(t.Context(), misoBin, args...) //nolint:gosec // G204: the test gives the arguments.
+	cmd.Env = append(os.Environ(),
+		"MISO_HTTP_ADDR="+addr, "MISO_HTTP_TOKEN="+token)
+	out, err := cmd.CombinedOutput()
+	must.NoError(t, err, must.Sprintf("miso %v: %s", args, out))
+}
+
 // configureMisoJWT makes the namespace team-a, and the jwt auth method and
 // the binding rule of the example in dev/miso. The auth method uses the key
 // set of the agent. A token gets the service and the namespace of the Connect
 // task.
-func configureMisoJWT(t *testing.T, client *misoapi.Client, agentAddr string) {
+func configureMisoJWT(t *testing.T, client *misoapi.Client, misoAddr, misoToken, agentAddr string) {
 	t.Helper()
 	_, _, err := client.Namespaces().Create(&misoapi.Namespace{Name: "team-a"}, nil)
 	must.NoError(t, err)
-	body, err := os.ReadFile(filepath.Join("..", "..", "dev", "miso", "auth-method.json"))
+	body, err := os.ReadFile(filepath.Join("..", "..", "dev", "miso", "jwt-config.json"))
 	must.NoError(t, err)
-	var method misoapi.ACLAuthMethod
-	must.NoError(t, json.Unmarshal(body, &method))
-	must.Eq(t, config.DefaultMisoJWTAuthMethod, method.Name)
+	var jwtConfig map[string]any
+	must.NoError(t, json.Unmarshal(body, &jwtConfig))
+	must.Eq[any](t, []any{config.DefaultMisoAudience}, jwtConfig["BoundAudiences"])
+	jwtConfig["JWKSURL"] = agentAddr + "/.well-known/jwks.json"
+	body, err = json.Marshal(jwtConfig)
+	must.NoError(t, err)
+	configFile := filepath.Join(t.TempDir(), "jwt-config.json")
+	must.NoError(t, os.WriteFile(configFile, body, 0o600))
+
+	// The arguments of the command in dev/miso/README.md.
+	misoCLI(t, misoAddr, misoToken, "acl", "auth-method", "create", "-type=jwt",
+		"-name="+config.DefaultMisoJWTAuthMethod,
+		"-description=The workload identities of the OpenRonin Connect tasks",
+		"-max-token-ttl=720h", "-config=@"+configFile,
+		"-namespace-rule-selector=",
+		"-namespace-rule-bind-namespace=${value.miso_namespace}")
+	method, _, err := client.ACL().AuthMethodRead(config.DefaultMisoJWTAuthMethod, nil)
+	must.NoError(t, err)
 	must.Eq(t, misoTokenTTL, method.MaxTokenTTL)
-	must.Eq[any](t, []any{config.DefaultMisoAudience}, method.Config["BoundAudiences"])
-	method.Config["JWKSURL"] = agentAddr + "/.well-known/jwks.json"
-	_, _, err = client.ACL().AuthMethodCreate(&method, nil)
-	must.NoError(t, err)
+	must.Eq(t, []*misoapi.ACLAuthMethodNamespaceRule{{BindNamespace: "${value.miso_namespace}"}},
+		method.NamespaceRules)
 	_, _, err = client.ACL().BindingRuleCreate(&misoapi.ACLBindingRule{
 		AuthMethod: config.DefaultMisoJWTAuthMethod,
 		BindType:   misoapi.BindingRuleBindTypeService,

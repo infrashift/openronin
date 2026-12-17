@@ -27,8 +27,11 @@ of the OpenRonin agent when you make the auth method, so the agent must run.
 
 ```shell
 export MISO_HTTP_TOKEN="$(cat management-token)"
-curl -sS -X PUT -H "X-Miso-Token: $MISO_HTTP_TOKEN" --data @auth-method.json \
-    http://127.0.0.1:8500/v1/acl/auth-method
+miso acl auth-method create -type=jwt -name=jwt-ronin \
+    -description='The workload identities of the OpenRonin Connect tasks' \
+    -max-token-ttl=720h -config=@jwt-config.json \
+    -namespace-rule-selector='' \
+    -namespace-rule-bind-namespace='${value.miso_namespace}'
 miso acl binding-rule create -method=jwt-ronin -bind-type=service \
     -bind-name='${value.miso_service}' \
     -selector='value.nomad_namespace == "default"'
@@ -47,7 +50,7 @@ intention:
 miso intention create -allow api web
 ```
 
-`MaxTokenTTL` is 30 days. A Connect task restarts with a new token before its
+`-max-token-ttl` is 30 days. A Connect task restarts with a new token before its
 token expires.
 
 The agent above uses the management token. On a real cluster, give the

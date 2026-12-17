@@ -204,6 +204,9 @@ change it.
   read. Before, it did this only with a Consul Enterprise license.
 - Miso Template replaces consul-template. The templates of a task use OpenMiso
   and OpenBao.
+- The OpenMiso login example uses `miso acl auth-method create` with the
+  `-namespace-rule` flags of OpenMiso commit `8c4a44d`, in place of the HTTP
+  API. `dev/miso/jwt-config.json` replaces `dev/miso/auth-method.json`.
 - The Miso Template runner of a task logs with the logger of the task, in the
   `template_hook.miso_template` logger. Each record has a `component`
   attribute, for example `runner` or `watcher`. Before, the records went to
