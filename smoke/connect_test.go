@@ -231,12 +231,20 @@ func TestConnectACLE2E(t *testing.T) {
 		}
 		return nil
 	})
+	// The client logs out the old token when the restart starts. The server
+	// gets the count of the restart a short time later.
 	for group, task := range map[string]string{"server": "connect-proxy-e2e-web", "client": "connect-proxy-e2e-client"} {
-		alloc, _, err := a.client.Allocations().Info(ids[group], nil)
-		must.NoError(t, err)
-		state := alloc.TaskStates[task]
-		must.NotNil(t, state)
-		must.Positive(t, state.Restarts, must.Sprintf("%s did not restart", task))
+		waitFor(t, "restart of "+task, func() error {
+			alloc, _, err := a.client.Allocations().Info(ids[group], nil)
+			if err != nil {
+				return err
+			}
+			state := alloc.TaskStates[task]
+			if state == nil || state.Restarts == 0 || state.State != "running" {
+				return fmt.Errorf("%s: %+v", task, state)
+			}
+			return nil
+		})
 	}
 	waitFor(t, "page through the sidecars after the new login", func() error { return a.meshPage(t, ids["client"]) })
 
