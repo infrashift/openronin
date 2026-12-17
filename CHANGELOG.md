@@ -582,6 +582,12 @@ change it.
 
 ### Fixed
 
+- A Raft snapshot now holds the autopilot configuration (snapshot type 33).
+  Before, a server that restored a snapshot had no configuration, and the
+  leader wrote the values of its agent file again. So a change of
+  `ronin operator autopilot set-config` could go back to the file value. An
+  older OpenRonin server cannot read the new snapshot type, so upgrade all
+  servers together. The code was from Nomad 1.6.1.
 - OpenRonin refuses a job with a Connect native service in a group without a
   `network` block. Before, the job ran, and the task got no Connect settings
   and no message.

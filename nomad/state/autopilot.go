@@ -47,6 +47,15 @@ func (s *StateStore) AutopilotConfig() (uint64, *structs.AutopilotConfig, error)
 	return config.ModifyIndex, config, nil
 }
 
+// AutopilotConfigRestore puts the autopilot configuration of a snapshot into
+// the store. It keeps the indexes of the snapshot.
+func (r *StateRestore) AutopilotConfigRestore(config *structs.AutopilotConfig) error {
+	if err := r.txn.Insert("autopilot-config", config); err != nil {
+		return fmt.Errorf("inserting autopilot config failed: %w", err)
+	}
+	return nil
+}
+
 // AutopilotSetConfig is used to set the current Autopilot configuration.
 func (s *StateStore) AutopilotSetConfig(index uint64, config *structs.AutopilotConfig) error {
 	tx := s.db.WriteTxn(index)

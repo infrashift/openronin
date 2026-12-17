@@ -2577,6 +2577,40 @@ func TestFSM_SnapshotRestore_SchedulerConfiguration(t *testing.T) {
 	require.Equal(schedConfig, out)
 }
 
+// TestFSM_SnapshotRestore_AutopilotConfig checks that a snapshot keeps the
+// autopilot configuration. Before snapshot type 33, a restore lost it.
+func TestFSM_SnapshotRestore_AutopilotConfig(t *testing.T) {
+	ci.Parallel(t)
+	fsm := testFSM(t)
+	config := &structs.AutopilotConfig{
+		CleanupDeadServers:      false,
+		ServerStabilizationTime: 21 * time.Second,
+		LastContactThreshold:    700 * time.Millisecond,
+		MaxTrailingLogs:         321,
+		MinQuorum:               5,
+	}
+	must.NoError(t, fsm.State().AutopilotSetConfig(1000, config))
+	must.NoError(t, fsm.State().AutopilotSetConfig(1001, config))
+
+	fsm2 := testSnapshotRestore(t, fsm)
+	index, out, err := fsm2.State().AutopilotConfig()
+	must.NoError(t, err)
+	must.NotNil(t, out)
+	must.Eq(t, uint64(1001), index)
+	must.Eq(t, config, out)
+	must.Eq(t, uint64(1000), out.CreateIndex)
+}
+
+// TestFSM_SnapshotRestore_NoAutopilotConfig checks that a snapshot of a store
+// without an autopilot configuration restores without one.
+func TestFSM_SnapshotRestore_NoAutopilotConfig(t *testing.T) {
+	ci.Parallel(t)
+	fsm2 := testSnapshotRestore(t, testFSM(t))
+	_, out, err := fsm2.State().AutopilotConfig()
+	must.NoError(t, err)
+	must.Nil(t, out)
+}
+
 func TestFSM_SnapshotRestore_ClusterMetadata(t *testing.T) {
 	ci.Parallel(t)
 

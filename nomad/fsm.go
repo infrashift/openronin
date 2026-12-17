@@ -83,6 +83,10 @@ const (
 	// AdmissionPolicySnapshot holds the admission policies (ADR-0044).
 	AdmissionPolicySnapshot SnapshotType = 32
 
+	// AutopilotConfigSnapshot holds the autopilot configuration. Nomad 1.6.1
+	// did not write the autopilot-config table to the snapshot.
+	AutopilotConfigSnapshot SnapshotType = 33
+
 	// NamespaceSnapshot starts at 64, because HashiCorp moved the namespace
 	// types from Nomad Enterprise.
 	NamespaceSnapshot SnapshotType = 64
@@ -1576,6 +1580,15 @@ func (n *nomadFSM) restoreImpl(old io.ReadCloser, filter *FSMFilter) error {
 				return err
 			}
 
+		case AutopilotConfigSnapshot:
+			config := new(structs.AutopilotConfig)
+			if err := dec.Decode(config); err != nil {
+				return err
+			}
+			if err := restore.AutopilotConfigRestore(config); err != nil {
+				return err
+			}
+
 		default:
 			return fmt.Errorf("unrecognized snapshot type: %v", msgType)
 		}
@@ -1939,6 +1952,10 @@ func (s *nomadSnapshot) Persist(sink raft.SnapshotSink) error {
 		return err
 	}
 	if err := s.persistAdmissionPolicies(sink, encoder); err != nil {
+		sink.Cancel()
+		return err
+	}
+	if err := s.persistAutopilotConfig(sink, encoder); err != nil {
 		sink.Cancel()
 		return err
 	}
