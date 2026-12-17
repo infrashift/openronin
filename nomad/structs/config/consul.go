@@ -135,6 +135,16 @@ type ConsulConfig struct {
 	// Namespace sets the Consul namespace used for all calls against the
 	// Consul API. If this is unset, then Nomad does not specify a consul namespace.
 	Namespace string
+
+	// DefaultIdentity is the audience and the TTL of the identity
+	// miso_default. The servers add this identity to each Connect task
+	// (ADR-0046).
+	DefaultIdentity *MisoIdentityConfig
+
+	// JWTAuthMethod is the name of the jwt auth method in OpenMiso. A client
+	// logs in to it for a Connect task. The default is
+	// DefaultMisoJWTAuthMethod.
+	JWTAuthMethod string
 }
 
 // consulAPIBase returns the defaults of the OpenMiso API client. The client does
@@ -276,6 +286,7 @@ func (c *ConsulConfig) Copy() *ConsulConfig {
 	if nc.AllowUnauthenticated != nil {
 		nc.AllowUnauthenticated = pointer.Of(*nc.AllowUnauthenticated)
 	}
+	nc.DefaultIdentity = c.DefaultIdentity.Copy()
 
 	return nc
 }

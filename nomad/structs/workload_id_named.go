@@ -41,6 +41,10 @@ const (
 	// WorkloadIdentityVaultName is the name of the identity that logs in to
 	// Vault (ADR-0038).
 	WorkloadIdentityVaultName = "vault_default"
+
+	// WorkloadIdentityMisoName is the name of the identity that logs in to
+	// OpenMiso (ADR-0046).
+	WorkloadIdentityMisoName = "miso_default"
 )
 
 // Canonicalize sets the default TTL of a named identity.
@@ -162,9 +166,29 @@ func (a *Allocation) ToNamedIdentityClaims(job *Job, taskName string, wi *Worklo
 	claims.Subject = fmt.Sprintf("%s:%s:%s:%s:%s:%s",
 		region, a.Namespace, claims.JobID, a.TaskGroup, taskName, wi.Name)
 	claims.Audience = jwt.ClaimStrings(slices.Clone(wi.Audience))
+	claims.setConnect(job, a.TaskGroup, taskName)
 	start := jwt.NewNumericDate(now.UTC())
 	claims.IssuedAt = start
 	claims.NotBefore = start
 	claims.ExpiresAt = jwt.NewNumericDate(now.Add(wi.TTL).UTC())
 	return claims
+}
+
+// setConnect sets the claims of a Connect task: its service and the OpenMiso
+// namespace of its group. It does nothing for other tasks. The values come
+// from the job in the state store, so a task cannot change them.
+func (c *IdentityClaims) setConnect(job *Job, group, taskName string) {
+	if job == nil {
+		return
+	}
+	tg := job.LookupTaskGroup(group)
+	if tg == nil {
+		return
+	}
+	task := tg.LookupTask(taskName)
+	if task == nil || !task.UsesConnect() {
+		return
+	}
+	c.MisoService = task.Kind.Value()
+	c.MisoNamespace = tg.Miso.GetNamespace()
 }

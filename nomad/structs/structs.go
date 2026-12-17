@@ -10573,6 +10573,12 @@ type IdentityClaims struct {
 	AllocationID string `json:"nomad_allocation_id"`
 	TaskName     string `json:"nomad_task"`
 
+	// MisoService is the Connect service of the task, and MisoNamespace is the
+	// OpenMiso namespace of its group. Only the token of a named identity of a
+	// Connect task has them (ADR-0046).
+	MisoService   string `json:"miso_service,omitempty"`
+	MisoNamespace string `json:"miso_namespace,omitempty"`
+
 	jwt.RegisteredClaims
 }
 
