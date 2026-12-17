@@ -40,6 +40,11 @@ change it.
 
 ### Added
 
+- `dev/miso` has an OpenMiso dev configuration with ACLs (ADR-0046). It
+  also has the `jwt` auth method for the login of the Connect tasks, and the
+  policy of the OpenMiso token of an agent. `sudo scripts/podman-e2e-run.sh` also runs
+  the Connect check with the ACLs of OpenMiso on. It checks the login, the
+  intentions, the new login before the token expires, and the logout.
 - `zmake podman-e2e-prepare` and `sudo scripts/podman-e2e-run.sh` run the
   root checks of the Podman driver: automatic user namespaces, ID-mapped
   mounts, bridge networks and Connect sidecars with OpenMiso (ADR-0024).
@@ -92,7 +97,9 @@ change it.
   task. The optional server setting `Miso.DefaultIdentity` sets the audience
   (default `openmiso`) and the TTL (default 1 hour) of the identity
   `miso_default`. The client setting `Miso.JWTAuthMethod` (default `jwt-ronin`)
-  names the auth method. See `docs/agent-configuration.md`.
+  names the auth method. See `docs/agent-configuration.md`. The login needs
+  OpenMiso commit `0d6670a` or later. With an older OpenMiso, the sidecars
+  in a namespace other than `default` get no endpoints.
 - A task logs in to Vault or OpenBao with the JWT of a workload identity
   (ADR-0038). Give the role of the `jwt` auth method in `Vault.Role` of the
   job. The optional server setting `Vault.DefaultIdentity` sets the

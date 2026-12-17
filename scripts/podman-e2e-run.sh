@@ -99,8 +99,8 @@ inside() {
   "$dir/bin/driver.test" -test.run '^TestRootfulE2E' -test.v -test.timeout 10m || driver=$?
   echo "== agent: Podman tasks on a bridge network"
   "$dir/bin/smoke.test" -test.run '^TestBridgeE2E$' -test.v -test.timeout 10m || bridge=$?
-  echo "== agent: Connect sidecars with OpenMiso"
-  "$dir/bin/smoke.test" -test.run '^TestConnectE2E$' -test.v -test.timeout 10m || connect=$?
+  echo "== agent: Connect sidecars with OpenMiso, without and with ACLs"
+  "$dir/bin/smoke.test" -test.run '^TestConnect(ACL)?E2E$' -test.v -test.timeout 15m || connect=$?
 
   (private_podman rm -f -a -t 0) >/dev/null || true
   kill "$service"

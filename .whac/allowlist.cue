@@ -95,3 +95,7 @@ allowlist: fingerprints: "whac1:8a684c69a5bfa43b532b34b3a8181476ce38c070c5326ac3
 allowlist: fingerprints: "whac1:6d56ad8e3f24b6ab193abb060292f1bc5e746eedd58e36dec74589e44b7a9755": "Constant name, not a value, in nomad/job_endpoint_register_test.go: request.Job.MisoToken gets the name of a mock token of the test. The Phase 10 rename changed the line."
 
 allowlist: fingerprints: "whac1:5e916f4d591493ed1dbaa2a7ac9013dc889ae4da6349297eccceae2e3234a93d": "Constant name, not a value, in command/agent/miso_jwt_test.go:162: the name of the jwt auth method in OpenMiso."
+
+allowlist: fingerprints: "whac1:b9c522ec10fe99bce7f4c5318aacdcdb229af390ecadaa4e14bde3be556f1149": "Shell expansion, not a value, in dev/miso/README.md: MISO_HTTP_TOKEN gets the content of the file management-token that the user makes with uuidgen (ADR-0046)."
+
+allowlist: fingerprints: "whac1:72271b6feadb77f1deab2c0a147171f69fb1b7e3183c60be99e920f1db239bb3": "File path, not a value, in dev/miso/agent.cue: TokenFile names the file management-token that the user makes with uuidgen. dev/miso/.gitignore keeps the file out of git (ADR-0046)."

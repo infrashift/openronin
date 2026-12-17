@@ -57,8 +57,8 @@ description: "Connect tasks log in to OpenMiso with a workload identity JWT; ser
 1. The claims, the identity `miso_default` and the two settings. Done.
 2. The login, the logout and the new login in the client. Done, with the test of a Connect native task and a real server (`TestMiso_JWTLogin`).
 3. Remove the server token flow. Done.
-4. A test with a real `miso` server with ACLs on, and a Connect root check with ACLs on.
-5. The documents and an example in `dev/miso`.
+4. A test with a real `miso` server with ACLs on, and a Connect root check with ACLs on. Done: `TestConnectACLE2E` in `sudo scripts/podman-e2e-run.sh`.
+5. The documents and an example in `dev/miso`. Done.
 
 ## Results
 
@@ -66,3 +66,6 @@ description: "Connect tasks log in to OpenMiso with a workload identity JWT; ser
 - The Raft types 33 and 34 and the snapshot type 15 stay reserved. The other numbers do not change.
 - `consulACLsAPI` only checks the token of the user. It has no background work.
 - The servers do not delete the tokens that an older build made. Their descriptions start with `_nomad_si`.
+- A dry run of the Connect check with real Envoy proxies found a fault in OpenMiso. The top-level node rules did not apply to a service in another namespace. So a health query in that namespace was empty for an agent token, also for a management token, and the sidecars got no endpoints. OpenMiso commit `0d6670a` fixes it, and `tools.lock` pins it.
+- `TestMiso_JWTLogin` uses the files in `dev/miso`: the auth method and the policy of the agent token. With the old OpenMiso, it fails.
+- `TestConnectACLE2E` runs the two sidecars in the OpenMiso namespace `team-a` with the default policy `deny`. The `MaxTokenTTL` is 1 minute, so the sidecars get new tokens and restart in the test. A deny intention then stops the traffic, and a stop of the job deletes the tokens.

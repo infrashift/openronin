@@ -46,7 +46,7 @@ GOTESTSUM_VERSION=v1.13.0
 # used. This release comes before the BUSL license change. OpenBao (MPL-2.0) is
 # the default secrets server of the tests (ADR-0026). One test also runs the
 # "vault" binary, to show that the agent works with Vault too.
-MISO_COMMIT=043619fc40b17b766fb475860b8dae44f5e497f6
+MISO_COMMIT=0d6670a0c7173feeecb1fc1e50ccad069ec74bb7
 # The commit of Miso Template in ../consul-template, for the CI workflow.
 MISO_TEMPLATE_COMMIT=318b420dea81ad3b72255c8c45362a99c5b290d1
 

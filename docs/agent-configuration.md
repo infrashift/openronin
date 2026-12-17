@@ -201,6 +201,21 @@ policies of the token of the user. For this, their token needs `acl: "read"`.
 A client logs in when it has an OpenMiso token, because that shows that
 OpenMiso uses ACLs. The login itself does not use this token.
 
+The agent registers the services of the jobs and their checks with its own
+token, in each OpenMiso namespace. Give the token this policy
+(`dev/miso/agent-policy.cue`):
+
+```cue
+agent_prefix: "": policy: "read"
+node_prefix: "": policy: "read"
+service_prefix: "": policy: "write"
+namespace_prefix: "": service_prefix: "": policy: "write"
+```
+
+Use OpenMiso commit `0d6670a` or later. In older builds, the top-level
+`node_prefix` rule did not apply to a service in another namespace. Then the
+health results of the service were empty, and its sidecars got no endpoints.
+
 Put the auth method in `auth-method.json`:
 
 ```json
@@ -244,6 +259,7 @@ miso acl binding-rule create -method=jwt-ronin -bind-type=service \
   this time. Without `MaxTokenTTL`, they do not expire.
 - The `miso` command has no option for `NamespaceRules`, so this example uses
   the HTTP API.
+- `dev/miso` has a dev configuration with these files.
 
 ## Audit log
 
