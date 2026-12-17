@@ -567,6 +567,8 @@ change it.
 
 ### Fixed
 
+- `alloc status` shows `no` in the `Dynamic` column of a static port. Before,
+  it showed `yes` for each port.
 - The OpenMiso namespace of a job now has an effect. Before, the agent
   ignored `Miso: Namespace` of a group and the option `-miso-namespace`. The
   services, the Connect sidecars and the templates of a group now use this

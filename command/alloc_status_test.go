@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/infrashift/openronin/api"
 	"github.com/infrashift/openronin/ci"
 	"github.com/infrashift/openronin/command/agent"
 	"github.com/infrashift/openronin/helper/uuid"
@@ -370,4 +371,35 @@ func TestAllocStatusCommand_HostVolumes(t *testing.T) {
 	must.StrContains(t, out, "Host Volumes")
 	must.StrContains(t, out, fmt.Sprintf("%s  true", vol0))
 	must.StrNotContains(t, out, "CSI Volumes")
+}
+
+// TestAllocStatusCommand_NetworkInfoDynamic verifies the Dynamic column of the
+// allocation addresses. A static port shows "no", and a dynamic port shows
+// "yes".
+func TestAllocStatusCommand_NetworkInfoDynamic(t *testing.T) {
+	ci.Parallel(t)
+
+	nw := &api.NetworkResource{
+		IP:            "10.0.0.1",
+		ReservedPorts: []api.Port{{Label: "static", Value: 25000}},
+		DynamicPorts:  []api.Port{{Label: "dyn", Value: 23456, To: 8080}},
+	}
+	shared := &api.Allocation{AllocatedResources: &api.AllocatedResources{Shared: api.AllocatedSharedResources{
+		Networks: []*api.NetworkResource{nw},
+		Ports: []api.PortMapping{
+			{Label: "static", Value: 25000, HostIP: "10.0.0.1"},
+			{Label: "dyn", Value: 23456, To: 8080, HostIP: "10.0.0.1"},
+		},
+	}}}
+	out := formatAllocNetworkInfo(shared)
+	must.RegexMatch(t, regexp.MustCompile(`\*static\s+no\s+10\.0\.0\.1:25000`), out)
+	must.RegexMatch(t, regexp.MustCompile(`\*dyn\s+yes\s+10\.0\.0\.1:23456 -> 8080`), out)
+
+	// An allocation without shared ports uses the ports of the network.
+	legacy := &api.Allocation{AllocatedResources: &api.AllocatedResources{Shared: api.AllocatedSharedResources{
+		Networks: []*api.NetworkResource{nw},
+	}}}
+	out = formatAllocNetworkInfo(legacy)
+	must.RegexMatch(t, regexp.MustCompile(`static\s+no\s+10\.0\.0\.1:25000`), out)
+	must.RegexMatch(t, regexp.MustCompile(`dyn\s+yes\s+10\.0\.0\.1:23456`), out)
 }

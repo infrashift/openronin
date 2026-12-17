@@ -331,6 +331,12 @@ func formatAllocBasicInfo(alloc *api.Allocation, client *api.Client, uuidLength 
 	return formatKV(basic), nil
 }
 
+// The values of the Dynamic column of the allocation addresses.
+const (
+	portDynamic = "yes"
+	portStatic  = "no"
+)
+
 func formatAllocNetworkInfo(alloc *api.Allocation) string {
 	nw := alloc.AllocatedResources.Shared.Networks[0]
 	addrs := []string{"Label|Dynamic|Address"}
@@ -342,15 +348,25 @@ func formatAllocNetworkInfo(alloc *api.Allocation) string {
 		return s
 	}
 	if len(alloc.AllocatedResources.Shared.Ports) > 0 {
+		// The group network lists the static ports of the group as reserved
+		// ports. Each other port has a dynamic value.
+		static := make(map[string]bool, len(nw.ReservedPorts))
+		for _, port := range nw.ReservedPorts {
+			static[port.Label] = true
+		}
 		for _, port := range alloc.AllocatedResources.Shared.Ports {
-			addrs = append(addrs, portFmt("*"+port.Label, port.Value, port.To, port.HostIP, "yes"))
+			dyn := portDynamic
+			if static[port.Label] {
+				dyn = portStatic
+			}
+			addrs = append(addrs, portFmt("*"+port.Label, port.Value, port.To, port.HostIP, dyn))
 		}
 	} else {
 		for _, port := range nw.DynamicPorts {
-			addrs = append(addrs, portFmt(port.Label, port.Value, port.To, nw.IP, "yes"))
+			addrs = append(addrs, portFmt(port.Label, port.Value, port.To, nw.IP, portDynamic))
 		}
 		for _, port := range nw.ReservedPorts {
-			addrs = append(addrs, portFmt(port.Label, port.Value, port.To, nw.IP, "yes"))
+			addrs = append(addrs, portFmt(port.Label, port.Value, port.To, nw.IP, portStatic))
 		}
 	}
 
