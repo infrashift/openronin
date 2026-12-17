@@ -561,6 +561,12 @@ func groupConnectSidecarValidate(g *structs.TaskGroup, s *structs.Service) error
 func groupConnectNativeValidate(g *structs.TaskGroup, s *structs.Service) error {
 	// note that network mode is not enforced for connect native services
 
+	// The Connect hook changes only a group with a network. Without one, the
+	// native task gets no Connect settings and cannot work, so refuse the job.
+	if len(g.Networks) == 0 {
+		return fmt.Errorf("OpenMiso Connect Native service %q in group %q requires a network block in the group", s.Name, g.Name)
+	}
+
 	if _, err := getNamedTaskForNativeService(g, s.Name, s.TaskName); err != nil {
 		return err
 	}

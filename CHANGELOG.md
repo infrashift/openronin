@@ -567,6 +567,9 @@ change it.
 
 ### Fixed
 
+- OpenRonin refuses a job with a Connect native service in a group without a
+  `network` block. Before, the job ran, and the task got no Connect settings
+  and no message.
 - `alloc status` shows `no` in the `Dynamic` column of a static port. Before,
   it showed `yes` for each port.
 - The OpenMiso namespace of a job now has an effect. Before, the agent

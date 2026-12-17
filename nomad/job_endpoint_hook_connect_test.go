@@ -1057,3 +1057,27 @@ func TestJobEndpointConnect_gatewayProxy(t *testing.T) {
 		}, result)
 	})
 }
+
+// TestJobEndpointConnect_groupConnectNativeValidate verifies that a Connect
+// native service needs a network in its group. Without one, the Connect hook
+// does not change the group, and the native task cannot work. Before, OpenRonin
+// accepted the job, and the user got no message.
+func TestJobEndpointConnect_groupConnectNativeValidate(t *testing.T) {
+	ci.Parallel(t)
+
+	service := &structs.Service{
+		Name:    "web",
+		Connect: &structs.ConsulConnect{Native: true},
+	}
+	group := &structs.TaskGroup{
+		Name:     "g1",
+		Services: []*structs.Service{service},
+		Tasks:    []*structs.Task{{Name: "web"}},
+	}
+
+	err := groupConnectValidate(group)
+	require.EqualError(t, err, `OpenMiso Connect Native service "web" in group "g1" requires a network block in the group`)
+
+	group.Networks = structs.Networks{{Mode: "host"}}
+	require.NoError(t, groupConnectValidate(group))
+}

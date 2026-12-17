@@ -129,4 +129,4 @@ identity (ADR-0046). It writes the OpenMiso token to `secrets/si_token`. See
 - A job from before this change has no `miso_default` identity, and its Connect
   tasks do not start. Register the job again.
 - A Connect native service needs a `Networks` block in its group. Without it,
-  the task gets no Connect settings.
+  OpenRonin refuses the job, because the task cannot get Connect settings.
