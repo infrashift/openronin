@@ -308,30 +308,6 @@ func TestStateStore_RestoreAlloc(t *testing.T) {
 	}
 }
 
-func TestStateStore_RestoreSITokenAccessor(t *testing.T) {
-	ci.Parallel(t)
-	r := require.New(t)
-
-	state := testStateStore(t)
-	a1 := mock.SITokenAccessor()
-
-	restore, err := state.Restore()
-	r.NoError(err)
-
-	err = restore.SITokenAccessorRestore(a1)
-	r.NoError(err)
-
-	require.NoError(t, restore.Commit())
-
-	ws := memdb.NewWatchSet()
-	result, err := state.SITokenAccessor(ws, a1.AccessorID)
-	r.NoError(err)
-	r.Equal(a1, result)
-
-	wsFired := watchFired(ws)
-	r.False(wsFired)
-}
-
 func TestStateStore_RestoreACLPolicy(t *testing.T) {
 	ci.Parallel(t)
 

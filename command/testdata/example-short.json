@@ -93,7 +93,7 @@
                 "StopAfterClientDisconnect": null,
                 "MaxClientDisconnect": null,
                 "Scaling": null,
-                "Consul": null
+                "Miso": null
             }
         ],
         "Update": null,
@@ -103,13 +103,13 @@
         "Reschedule": null,
         "Migrate": null,
         "Meta": null,
-        "ConsulToken": null,
+        "MisoToken": null,
         "Stop": null,
         "ParentID": null,
         "Dispatched": false,
         "DispatchIdempotencyToken": null,
         "Payload": null,
-        "ConsulNamespace": null,
+        "MisoNamespace": null,
         "VaultNamespace": null,
         "NomadTokenID": null,
         "Status": null,

@@ -109,12 +109,12 @@ func (tr *TaskRunner) initHooks() {
 			logger:     hookLogger,
 			alloc:      tr.Alloc(),
 			task:       tr.taskName,
-			identities: tr.vaultIdentitySource(),
+			identities: tr.identitySourceFor(structs.WorkloadIdentityVaultName),
 		}))
 	}
 
 	// Get the consul namespace for the TG of the allocation.
-	consulNamespace := tr.alloc.ConsulNamespace()
+	consulNamespace := tr.alloc.MisoNamespace()
 
 	// Identify the service registration provider, which can differ from the
 	// Consul namespace depending on which provider is used.
@@ -130,7 +130,6 @@ func (tr *TaskRunner) initHooks() {
 			clientConfig:    tr.clientConfig,
 			envBuilder:      tr.envBuilder,
 			consulNamespace: consulNamespace,
-			nomadNamespace:  tr.alloc.Job.Namespace,
 		}))
 	}
 
@@ -146,16 +145,18 @@ func (tr *TaskRunner) initHooks() {
 	}))
 
 	// If this is a Connect sidecar proxy (or a Connect Native) service,
-	// add the sidsHook for requesting a Service Identity token (if ACLs).
+	// add the sidsHook, which logs in to OpenMiso for a token (if ACLs).
 	if task.UsesConnect() {
 		// Enable the Service Identity hook only if the Nomad client is configured
 		// with a consul token, indicating that Consul ACLs are enabled
 		if tr.clientConfig.ConsulConfig.Token != "" {
 			tr.runnerHooks = append(tr.runnerHooks, newSIDSHook(sidsHookConfig{
-				alloc:      tr.Alloc(),
+				allocID:    tr.allocID,
 				task:       tr.Task(),
-				sidsClient: tr.siClient,
+				client:     tr.siClient,
+				identities: tr.identitySourceFor(structs.WorkloadIdentityMisoName),
 				lifecycle:  tr,
+				resetter:   tr,
 				logger:     hookLogger,
 			}))
 		}
@@ -270,7 +271,6 @@ func (tr *TaskRunner) prestart() error {
 		}
 
 		req.VaultToken = tr.getVaultToken()
-		req.NomadToken = tr.getNomadToken()
 
 		// Time the prestart hook
 		var start time.Time
@@ -509,7 +509,6 @@ func (tr *TaskRunner) updateHooks() {
 
 		// Build the request
 		req := interfaces.TaskUpdateRequest{
-			NomadToken: tr.getNomadToken(),
 			VaultToken: tr.getVaultToken(),
 			Alloc:      alloc,
 			TaskEnv:    tr.envBuilder.Build(),

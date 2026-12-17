@@ -147,7 +147,7 @@ LeaveOnInt:     true
 LeaveOnTerm:    true
 EnableSyslog:   true
 SyslogFacility: "LOCAL1"
-Consul: {
+Miso: {
 	ServerServiceName:    "nomad"
 	ServerHTTPCheckName:  "nomad-server-http-health-check"
 	ServerSerfCheckName:  "nomad-server-serf-health-check"

@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	consulapi "github.com/hashicorp/consul/api"
+	consulapi "github.com/infrashift/openmiso/api"
 	"github.com/infrashift/openronin/ci"
 	"github.com/infrashift/openronin/client/allocrunner/interfaces"
 	"github.com/infrashift/openronin/client/serviceregistration"

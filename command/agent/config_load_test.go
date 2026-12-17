@@ -187,7 +187,7 @@ var basicConfig = &Config{
 	LeaveOnTerm:    true,
 	EnableSyslog:   true,
 	SyslogFacility: "LOCAL1",
-	Consul: &config.ConsulConfig{
+	Miso: &config.ConsulConfig{
 		ServerServiceName:    "nomad",
 		ServerHTTPCheckName:  "nomad-server-http-health-check",
 		ServerSerfCheckName:  "nomad-server-serf-health-check",
@@ -308,7 +308,7 @@ var pluginConfig = &Config{
 	LeaveOnTerm:    false,
 	EnableSyslog:   false,
 	SyslogFacility: "",
-	Consul:         nil,
+	Miso:           nil,
 	Vault:          nil,
 	TLSConfig:      nil,
 	Plugins: []*config.PluginConfig{
@@ -388,7 +388,7 @@ var sample0 = &Config{
 	LeaveOnTerm:    true,
 	EnableSyslog:   true,
 	SyslogFacility: "LOCAL0",
-	Consul: &config.ConsulConfig{
+	Miso: &config.ConsulConfig{
 		Token:          "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
 		ServerAutoJoin: pointer.Of(false),
 		ClientAutoJoin: pointer.Of(false),
@@ -472,7 +472,7 @@ var sample1 = &Config{
 	LeaveOnTerm:    true,
 	EnableSyslog:   true,
 	SyslogFacility: "LOCAL0",
-	Consul: &config.ConsulConfig{
+	Miso: &config.ConsulConfig{
 		EnableSSL:      pointer.Of(true),
 		Token:          "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
 		ServerAutoJoin: pointer.Of(false),
@@ -504,7 +504,7 @@ func loadFiles(t *testing.T, defaults bool, files ...string) *Config {
 	base := &Config{}
 	if defaults {
 		base = &Config{
-			Consul:    config.DefaultConsulConfig(),
+			Miso:      config.DefaultConsulConfig(),
 			Vault:     config.DefaultVaultConfig(),
 			Autopilot: config.DefaultAutopilotConfig(),
 		}
@@ -718,36 +718,36 @@ func TestLoadConfig_TokenFiles(t *testing.T) {
 	ci.Parallel(t)
 
 	dir := t.TempDir()
-	consul := filepath.Join(dir, "consul-token")
+	consul := filepath.Join(dir, "miso-token")
 	acl := filepath.Join(dir, "acl-token")
-	must.NoError(t, os.WriteFile(consul, []byte("  consul-1\n"), 0o600))
+	must.NoError(t, os.WriteFile(consul, []byte("  miso-1\n"), 0o600))
 	must.NoError(t, os.WriteFile(acl, []byte("acl-1\n"), 0o600))
 	path := writeConfig(t, "agent.cue", `
-Consul: TokenFile: "`+consul+`"
+Miso: TokenFile: "`+consul+`"
 ACL: ReplicationTokenFile: "`+acl+`"
 `)
 	c, err := LoadConfig([]string{path}, nil, DefaultConfig())
 	must.NoError(t, err)
-	must.Eq(t, "consul-1", c.Consul.Token)
+	must.Eq(t, "miso-1", c.Miso.Token)
 	must.Eq(t, "acl-1", c.ACL.ReplicationToken)
 
 	// A reload reads the files again.
-	must.NoError(t, os.WriteFile(consul, []byte("consul-2"), 0o600))
+	must.NoError(t, os.WriteFile(consul, []byte("miso-2"), 0o600))
 	c, err = LoadConfig([]string{path}, nil, DefaultConfig())
 	must.NoError(t, err)
-	must.Eq(t, "consul-2", c.Consul.Token)
-	must.Eq(t, "<redacted>", c.Redacted().Consul.Token)
-	must.Eq(t, consul, c.Redacted().Consul.TokenFile)
+	must.Eq(t, "miso-2", c.Miso.Token)
+	must.Eq(t, "<redacted>", c.Redacted().Miso.Token)
+	must.Eq(t, consul, c.Redacted().Miso.TokenFile)
 
 	empty := filepath.Join(dir, "empty")
 	must.NoError(t, os.WriteFile(empty, []byte(" \n"), 0o600))
 	cases := []struct {
 		name, text, want string
 	}{
-		{"both", fmt.Sprintf("Consul: {Token: %q, TokenFile: %q}", "x", consul), "not both"},
-		{"missing", fmt.Sprintf("Consul: TokenFile: %q", filepath.Join(dir, "none")), "Consul.TokenFile"},
+		{"both", fmt.Sprintf("Miso: {Token: %q, TokenFile: %q}", "x", consul), "not both"},
+		{"missing", fmt.Sprintf("Miso: TokenFile: %q", filepath.Join(dir, "none")), "Miso.TokenFile"},
 		{"empty", fmt.Sprintf("ACL: ReplicationTokenFile: %q", empty), "is empty"},
-		{"directory", fmt.Sprintf("Consul: TokenFile: %q", dir), "regular file"},
+		{"directory", fmt.Sprintf("Miso: TokenFile: %q", dir), "regular file"},
 		{"removed", `Vault: Token: "x"`, "Token"},
 	}
 	for _, tc := range cases {

@@ -4,23 +4,23 @@
 package structs
 
 // Consul represents optional per-group consul configuration.
-type Consul struct {
+type Miso struct {
 	// Namespace in which to operate in Consul.
 	Namespace string
 }
 
 // Copy the Consul block.
-func (c *Consul) Copy() *Consul {
+func (c *Miso) Copy() *Miso {
 	if c == nil {
 		return nil
 	}
-	return &Consul{
+	return &Miso{
 		Namespace: c.Namespace,
 	}
 }
 
 // Equal returns whether c and o are the same.
-func (c *Consul) Equal(o *Consul) bool {
+func (c *Miso) Equal(o *Miso) bool {
 	if c == nil || o == nil {
 		return c == o
 	}
@@ -28,7 +28,7 @@ func (c *Consul) Equal(o *Consul) bool {
 }
 
 // Validate returns whether c is valid.
-func (c *Consul) Validate() error {
+func (c *Miso) Validate() error {
 	// nothing to do here
 	return nil
 }
@@ -60,8 +60,8 @@ func (j *Job) ConsulUsages() map[string]*ConsulUsage {
 	m := make(map[string]*ConsulUsage)
 
 	for _, tg := range j.TaskGroups {
-		namespace := j.ConsulNamespace
-		if tgNamespace := tg.Consul.GetNamespace(); tgNamespace != "" {
+		namespace := j.MisoNamespace
+		if tgNamespace := tg.Miso.GetNamespace(); tgNamespace != "" {
 			namespace = tgNamespace
 		}
 		if _, exists := m[namespace]; !exists {
@@ -70,7 +70,7 @@ func (j *Job) ConsulUsages() map[string]*ConsulUsage {
 
 		// Gather group services
 		for _, service := range tg.Services {
-			if service.Provider == ServiceProviderConsul {
+			if service.Provider == ServiceProviderMiso {
 				m[namespace].Services = append(m[namespace].Services, service.Name)
 			}
 		}
@@ -78,7 +78,7 @@ func (j *Job) ConsulUsages() map[string]*ConsulUsage {
 		// Gather task services and KV usage
 		for _, task := range tg.Tasks {
 			for _, service := range task.Services {
-				if service.Provider == ServiceProviderConsul {
+				if service.Provider == ServiceProviderMiso {
 					m[namespace].Services = append(m[namespace].Services, service.Name)
 				}
 			}

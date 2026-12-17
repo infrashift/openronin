@@ -9,9 +9,8 @@ import (
 	"strings"
 	"time"
 
-	consul "github.com/hashicorp/consul/api"
-	"github.com/hashicorp/go-cleanhttp"
 	"github.com/hashicorp/go-secure-stdlib/listenerutil"
+	consul "github.com/infrashift/openmiso/api"
 	"github.com/infrashift/openronin/helper/pointer"
 )
 
@@ -136,21 +135,29 @@ type ConsulConfig struct {
 	// Namespace sets the Consul namespace used for all calls against the
 	// Consul API. If this is unset, then Nomad does not specify a consul namespace.
 	Namespace string
+
+	// DefaultIdentity is the audience and the TTL of the identity
+	// miso_default. The servers add this identity to each Connect task
+	// (ADR-0046).
+	DefaultIdentity *MisoIdentityConfig
+
+	// JWTAuthMethod is the name of the jwt auth method in OpenMiso. A client
+	// logs in to it for a Connect task. The default is
+	// DefaultMisoJWTAuthMethod.
+	JWTAuthMethod string
 }
 
-// consulAPIBase returns the defaults of the Consul API client. It is
-// consul.DefaultConfig without the CONSUL_* environment variables: the
-// agent takes its settings only from its files (ADR-0021).
+// consulAPIBase returns the defaults of the OpenMiso API client. The client does
+// not read the MISO_* environment variables: the agent takes its settings only
+// from its files (ADR-0021).
 func consulAPIBase() *consul.Config {
-	return &consul.Config{
-		Address:   "localhost:8500",
-		Scheme:    "http",
-		Transport: cleanhttp.DefaultPooledTransport(),
-	}
+	base := consul.NewConfig()
+	base.Address = "localhost:8500"
+	return base
 }
 
 // DefaultConsulConfig returns the defaults of the agent `Consul`
-// configuration. It does not read the CONSUL_* environment variables.
+// configuration. It does not read the MISO_* environment variables.
 func DefaultConsulConfig() *ConsulConfig {
 	def := consulAPIBase()
 	return &ConsulConfig{
@@ -180,7 +187,7 @@ func DefaultConsulConfig() *ConsulConfig {
 // creation of Consul Service Identity tokens for Consul Connect enabled Tasks.
 //
 // If allow_unauthenticated is false, the operator must provide a token on
-// job submission (i.e. -consul-token or $CONSUL_HTTP_TOKEN).
+// job submission (i.e. -miso-token or $MISO_HTTP_TOKEN).
 func (c *ConsulConfig) AllowsUnauthenticated() bool {
 	return c.AllowUnauthenticated != nil && *c.AllowUnauthenticated
 }
@@ -279,6 +286,7 @@ func (c *ConsulConfig) Copy() *ConsulConfig {
 	if nc.AllowUnauthenticated != nil {
 		nc.AllowUnauthenticated = pointer.Of(*nc.AllowUnauthenticated)
 	}
+	nc.DefaultIdentity = c.DefaultIdentity.Copy()
 
 	return nc
 }

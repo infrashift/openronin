@@ -4,118 +4,50 @@
 package consul
 
 import (
-	"fmt"
+	"errors"
 	"testing"
-	"time"
 
+	"github.com/infrashift/openmiso/api"
 	"github.com/infrashift/openronin/ci"
-	"github.com/stretchr/testify/require"
+	"github.com/infrashift/openronin/helper/testlog"
+	"github.com/shoenig/test/must"
 )
 
 func TestNamespacesClient_List(t *testing.T) {
 	ci.Parallel(t)
 
-	t.Run("oss", func(t *testing.T) {
-		c := NewNamespacesClient(NewMockNamespaces(nil), NewMockAgent(Features{
-			Enterprise: false,
-			Namespaces: false,
-		}))
-		list, err := c.List()
-		require.NoError(t, err)
-		require.Equal(t, []string{"default"}, list) // todo(shoenig): change in followup PR
-	})
+	mock := NewMockNamespaces([]string{"banana", "apple"})
+	client := NewNamespacesClient(mock, testlog.Logger(t))
+	must.Eq(t, []string{"apple", "banana", "default"}, client.List())
+	must.Eq(t, []string{"apple", "banana", "cherry", "default"}, client.List("cherry", "", "apple"))
 
-	t.Run("ent without namespaces", func(t *testing.T) {
-		c := NewNamespacesClient(NewMockNamespaces(nil), NewMockAgent(Features{
-			Enterprise: true,
-			Namespaces: false,
-		}))
-		list, err := c.List()
-		require.NoError(t, err)
-		require.Equal(t, []string{"default"}, list) // todo(shoenig): change in followup PR
-	})
+	// The last good answer applies while the servers do not answer.
+	mock.err = errors.New("No cluster leader")
+	must.Eq(t, []string{"apple", "banana", "default"}, client.List())
 
-	t.Run("ent with namespaces", func(t *testing.T) {
-		c := NewNamespacesClient(NewMockNamespaces([]string{"banana", "apple", "cherry"}), NewMockAgent(Features{
-			Enterprise: true,
-			Namespaces: true,
-		}))
-		list, err := c.List()
-		require.NoError(t, err)
-
-		// remember default always exists... if enterprise and namespaces are enabled
-		require.Equal(t, []string{"apple", "banana", "cherry", "default"}, list)
-	})
+	// A token that cannot read the namespaces gets an empty list.
+	mock.err, mock.namespaces = nil, nil
+	must.Eq(t, []string{"default"}, client.List())
 }
 
-func TestNewNamespacesClient_stale(t *testing.T) {
+// TestServiceClient_syncWithoutServers checks that the local agent gets the
+// services and that they stay there when the OpenMiso servers do not answer.
+func TestServiceClient_syncWithoutServers(t *testing.T) {
 	ci.Parallel(t)
 
-	t.Run("ok", func(t *testing.T) {
-		now := time.Now()
-		updated := now.Add(-59 * time.Second)
-		result := stale(updated, now)
-		require.False(t, result)
-	})
+	logger := testlog.Logger(t)
+	agent := NewMockAgent()
+	namespaces := NewNamespacesClient(&MockNamespaces{err: errors.New("No cluster leader")}, logger)
+	client := NewServiceClient(agent, namespaces, logger, true)
 
-	t.Run("stale", func(t *testing.T) {
-		now := time.Now()
-		updated := now.Add(-61 * time.Second)
-		result := stale(updated, now)
-		require.True(t, result)
-	})
-}
+	id := nomadTaskPrefix + "web"
+	client.services[id] = &api.AgentServiceRegistration{ID: id, Name: "web", Namespace: "apple"}
+	must.NoError(t, client.sync(syncNewOps))
+	must.MapContainsKey(t, agent.services["apple"], id)
 
-func TestNewNamespacesClient_allowable(t *testing.T) {
-	ci.Parallel(t)
-
-	try := func(ent, feature, enabled, exp bool, updated, now time.Time) {
-		expired := now.After(updated.Add(namespaceEnabledCacheTTL))
-		name := fmt.Sprintf("ent:%t_feature:%t_enabled:%t_exp:%t_expired:%t", ent, feature, enabled, exp, expired)
-		t.Run(name, func(t *testing.T) {
-			c := NewNamespacesClient(NewMockNamespaces([]string{"a", "b"}), NewMockAgent(Features{
-				Enterprise: ent,
-				Namespaces: feature,
-			}))
-
-			// put the client into the state we want
-			c.enabled = enabled
-			c.updated = updated
-
-			result := c.allowable(now)
-			require.Equal(t, exp, result)
-			require.Equal(t, exp, c.enabled) // cached value should match result
-		})
-	}
-
-	previous := time.Now()
-	over := previous.Add(namespaceEnabledCacheTTL + 1)
-	under := previous.Add(namespaceEnabledCacheTTL - 1)
-
-	// oss, no refresh, no state change
-	try(false, false, false, false, previous, under)
-
-	// oss, refresh, no state change
-	try(false, false, false, false, previous, over)
-
-	// ent->oss, refresh, state change
-	try(false, false, true, false, previous, over)
-
-	// ent, disabled, no refresh, no state change
-	try(true, false, false, false, previous, under)
-
-	// ent, disabled, refresh, no state change
-	try(true, false, false, false, previous, over)
-
-	// ent, enabled, no refresh, no state change
-	try(true, true, true, true, previous, under)
-
-	// ent, enabled, refresh, no state change
-	try(true, true, true, true, previous, over)
-
-	// ent, disabled, refresh, state change (i.e. new license with namespaces)
-	try(true, true, false, true, previous, over) // ???
-
-	// ent, disabled, refresh, no state change yet (i.e. new license with namespaces, still cached without)
-	try(true, true, false, false, previous, under)
+	// The service is not new for the second sync: it calls the agent for the
+	// services and the checks of two namespaces, and registers nothing.
+	before := agent.getHits()
+	must.NoError(t, client.sync(syncPeriodic))
+	must.Eq(t, before+4, agent.getHits())
 }

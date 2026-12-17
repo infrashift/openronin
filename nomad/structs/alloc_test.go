@@ -23,7 +23,7 @@ func Test_Allocation_ServiceProviderNamespace(t *testing.T) {
 							Name: "test-group",
 							Services: []*Service{
 								{
-									Provider: ServiceProviderConsul,
+									Provider: ServiceProviderMiso,
 								},
 							},
 						},
@@ -32,7 +32,7 @@ func Test_Allocation_ServiceProviderNamespace(t *testing.T) {
 				TaskGroup: "test-group",
 			},
 			expectedOutput: "",
-			name:           "consul task group service",
+			name:           "OpenMiso task group service",
 		},
 		{
 			inputAllocation: &Allocation{
@@ -44,7 +44,7 @@ func Test_Allocation_ServiceProviderNamespace(t *testing.T) {
 								{
 									Services: []*Service{
 										{
-											Provider: ServiceProviderConsul,
+											Provider: ServiceProviderMiso,
 										},
 									},
 								},
@@ -55,7 +55,7 @@ func Test_Allocation_ServiceProviderNamespace(t *testing.T) {
 				TaskGroup: "test-group",
 			},
 			expectedOutput: "",
-			name:           "consul task service",
+			name:           "OpenMiso task service",
 		},
 	}
 

@@ -21,21 +21,21 @@ func TestJob_RequiredConsulServiceDiscovery(t *testing.T) {
 					{
 						Name: "group1",
 						Services: []*Service{
-							{Provider: "consul"},
-							{Provider: "consul"},
+							{Provider: "miso"},
+							{Provider: "miso"},
 						},
 					},
 					{
 						Name: "group2",
 						Services: []*Service{
-							{Provider: "consul"},
-							{Provider: "consul"},
+							{Provider: "miso"},
+							{Provider: "miso"},
 						},
 					},
 				},
 			},
 			expectedOutput: map[string]bool{"group1": true, "group2": true},
-			name:           "multiple group services with Consul provider",
+			name:           "multiple group services with OpenMiso provider",
 		},
 		{
 			inputJob: &Job{
@@ -45,14 +45,14 @@ func TestJob_RequiredConsulServiceDiscovery(t *testing.T) {
 						Tasks: []*Task{
 							{
 								Services: []*Service{
-									{Provider: "consul"},
-									{Provider: "consul"},
+									{Provider: "miso"},
+									{Provider: "miso"},
 								},
 							},
 							{
 								Services: []*Service{
-									{Provider: "consul"},
-									{Provider: "consul"},
+									{Provider: "miso"},
+									{Provider: "miso"},
 								},
 							},
 						},
@@ -62,14 +62,14 @@ func TestJob_RequiredConsulServiceDiscovery(t *testing.T) {
 						Tasks: []*Task{
 							{
 								Services: []*Service{
-									{Provider: "consul"},
-									{Provider: "consul"},
+									{Provider: "miso"},
+									{Provider: "miso"},
 								},
 							},
 							{
 								Services: []*Service{
-									{Provider: "consul"},
-									{Provider: "consul"},
+									{Provider: "miso"},
+									{Provider: "miso"},
 								},
 							},
 						},
@@ -77,7 +77,7 @@ func TestJob_RequiredConsulServiceDiscovery(t *testing.T) {
 				},
 			},
 			expectedOutput: map[string]bool{"group1": true, "group2": true},
-			name:           "multiple task services with Consul provider",
+			name:           "multiple task services with OpenMiso provider",
 		},
 	}
 

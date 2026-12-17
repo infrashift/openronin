@@ -39,7 +39,7 @@
   "LeaveOnTerm": true,
   "EnableSyslog": true,
   "SyslogFacility": "LOCAL0",
-  "Consul": {
+  "Miso": {
     "Token": "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
     "ServerAutoJoin": false,
     "ClientAutoJoin": false

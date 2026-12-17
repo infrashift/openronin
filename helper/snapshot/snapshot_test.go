@@ -15,9 +15,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/hashicorp/consul/sdk/testutil"
 	"github.com/hashicorp/go-msgpack/codec"
 	"github.com/hashicorp/raft"
+	"github.com/infrashift/openmiso/sdk/testutil"
 	"github.com/infrashift/openronin/helper/testlog"
 	"github.com/infrashift/openronin/nomad/structs"
 	"github.com/stretchr/testify/require"

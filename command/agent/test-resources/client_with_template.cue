@@ -16,7 +16,7 @@ Client: {
 			Min: 2 * time.Second
 			Max: 1 * time.Minute
 		}
-		ConsulRetry: {
+		MisoRetry: {
 			Attempts:   5
 			Backoff:    5 * time.Second
 			MaxBackoff: 10 * time.Second
@@ -25,11 +25,6 @@ Client: {
 			Attempts:   10
 			Backoff:    15 * time.Second
 			MaxBackoff: 20 * time.Second
-		}
-		NomadRetry: {
-			Attempts:   15
-			Backoff:    20 * time.Second
-			MaxBackoff: 25 * time.Second
 		}
 	}
 }

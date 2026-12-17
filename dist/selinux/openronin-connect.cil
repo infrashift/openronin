@@ -1,9 +1,9 @@
 ; SPDX-License-Identifier: MPL-2.0
 ;
-; SELinux policy for Consul Connect with the Podman driver (ADR-0024).
+; SELinux policy for OpenMiso Connect with the Podman driver (ADR-0024).
 ;
 ; The agent listens on a Unix socket in the directory of the allocation, and
-; the sidecar connects to it to get its configuration from Consul. This module
+; the sidecar connects to it to get its configuration from OpenMiso. This module
 ; permits only that connection: from a container to a Unix stream socket of a
 ; service without its own SELinux domain. An agent that systemd starts is such
 ; a service.

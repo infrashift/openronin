@@ -15,13 +15,13 @@ func TestConsul_Canonicalize(t *testing.T) {
 	testutil.Parallel(t)
 
 	t.Run("missing ns", func(t *testing.T) {
-		c := new(Consul)
+		c := new(Miso)
 		c.Canonicalize()
 		must.Eq(t, "", c.Namespace)
 	})
 
 	t.Run("complete", func(t *testing.T) {
-		c := &Consul{Namespace: "foo"}
+		c := &Miso{Namespace: "foo"}
 		c.Canonicalize()
 		must.Eq(t, "foo", c.Namespace)
 	})
@@ -31,10 +31,10 @@ func TestConsul_Copy(t *testing.T) {
 	testutil.Parallel(t)
 
 	t.Run("complete", func(t *testing.T) {
-		result := (&Consul{
+		result := (&Miso{
 			Namespace: "foo",
 		}).Copy()
-		must.Eq(t, &Consul{
+		must.Eq(t, &Miso{
 			Namespace: "foo",
 		}, result)
 	})
@@ -44,7 +44,7 @@ func TestConsul_MergeNamespace(t *testing.T) {
 	testutil.Parallel(t)
 
 	t.Run("already set", func(t *testing.T) {
-		a := &Consul{Namespace: "foo"}
+		a := &Miso{Namespace: "foo"}
 		ns := pointerOf("bar")
 		a.MergeNamespace(ns)
 		must.Eq(t, "foo", a.Namespace)
@@ -52,7 +52,7 @@ func TestConsul_MergeNamespace(t *testing.T) {
 	})
 
 	t.Run("inherit", func(t *testing.T) {
-		a := &Consul{Namespace: ""}
+		a := &Miso{Namespace: ""}
 		ns := pointerOf("bar")
 		a.MergeNamespace(ns)
 		must.Eq(t, "bar", a.Namespace)
@@ -60,7 +60,7 @@ func TestConsul_MergeNamespace(t *testing.T) {
 	})
 
 	t.Run("parent is nil", func(t *testing.T) {
-		a := &Consul{Namespace: "foo"}
+		a := &Miso{Namespace: "foo"}
 		ns := (*string)(nil)
 		a.MergeNamespace(ns)
 		must.Eq(t, "foo", a.Namespace)
@@ -450,7 +450,7 @@ func TestConsulTerminatingConfigEntry_Copy(t *testing.T) {
 			CAFile:   "ca_file.pem",
 			CertFile: "cert_file.pem",
 			KeyFile:  "key_file.pem",
-			SNI:      "sni.terminating.consul",
+			SNI:      "sni.terminating.miso",
 		}},
 	}
 

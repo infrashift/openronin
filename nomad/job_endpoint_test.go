@@ -5879,7 +5879,7 @@ func TestJobEndpoint_ImplicitConstraints_Vault(t *testing.T) {
 	// Check that there is an implicit Vault and Consul constraint.
 	require.Len(t, out.TaskGroups[0].Constraints, 2)
 	require.ElementsMatch(t, out.TaskGroups[0].Constraints, []*structs.Constraint{
-		consulServiceDiscoveryConstraint, vaultConstraint,
+		connectAgentConstraint(), vaultConstraint,
 	})
 }
 
@@ -5933,7 +5933,7 @@ func TestJobEndpoint_ValidateJob_ConsulConnect(t *testing.T) {
 		j := mock.Job()
 		require.NoError(t, validateJob(j))
 	})
-	t.Run("valid consul connect", func(t *testing.T) {
+	t.Run("valid OpenMiso connect", func(t *testing.T) {
 		j := mock.Job()
 
 		tg := j.TaskGroups[0]
@@ -5944,7 +5944,7 @@ func TestJobEndpoint_ValidateJob_ConsulConnect(t *testing.T) {
 		require.NoError(t, err)
 	})
 
-	t.Run("consul connect but missing network", func(t *testing.T) {
+	t.Run("OpenMiso connect but missing network", func(t *testing.T) {
 		j := mock.Job()
 
 		tg := j.TaskGroups[0]
@@ -5953,10 +5953,10 @@ func TestJobEndpoint_ValidateJob_ConsulConnect(t *testing.T) {
 
 		err := validateJob(j)
 		require.Error(t, err)
-		require.Contains(t, err.Error(), `Consul Connect sidecars require exactly 1 network`)
+		require.Contains(t, err.Error(), `OpenMiso Connect sidecars require exactly 1 network`)
 	})
 
-	t.Run("consul connect but non bridge network", func(t *testing.T) {
+	t.Run("OpenMiso connect but non bridge network", func(t *testing.T) {
 		j := mock.Job()
 
 		tg := j.TaskGroups[0]
@@ -5968,7 +5968,7 @@ func TestJobEndpoint_ValidateJob_ConsulConnect(t *testing.T) {
 
 		err := validateJob(j)
 		require.Error(t, err)
-		require.Contains(t, err.Error(), `Consul Connect sidecar requires bridge network, found "host" in group "web"`)
+		require.Contains(t, err.Error(), `OpenMiso Connect sidecar requires bridge network, found "host" in group "web"`)
 	})
 
 }
@@ -6033,7 +6033,8 @@ func TestJobEndpoint_ImplicitConstraints_Signals(t *testing.T) {
 	// Check that there is an implicit signal and Consul constraint.
 	require.Len(t, out.TaskGroups[0].Constraints, 2)
 	require.ElementsMatch(t, out.TaskGroups[0].Constraints, []*structs.Constraint{
-		getSignalConstraint([]string{signal1, signal2}), consulServiceDiscoveryConstraint},
+		getSignalConstraint([]string{signal1, signal2}), connectAgentConstraint(),
+	},
 	)
 }
 

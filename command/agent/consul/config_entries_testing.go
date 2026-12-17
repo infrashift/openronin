@@ -7,7 +7,7 @@ import (
 	"log/slog"
 	"sync"
 
-	"github.com/hashicorp/consul/api"
+	"github.com/infrashift/openmiso/api"
 
 	"github.com/infrashift/openronin/helper/logging"
 )
@@ -28,7 +28,7 @@ type MockConfigsAPI struct {
 // tests.
 func NewMockConfigsAPI(l *slog.Logger) *MockConfigsAPI {
 	return &MockConfigsAPI{
-		logger: logging.Named(l, "mock_consul"),
+		logger: logging.Named(l, "mock_miso"),
 		state: struct {
 			error   error
 			entries map[string]api.ConfigEntry

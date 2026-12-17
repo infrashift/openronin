@@ -463,7 +463,7 @@ func (j *Jobs) Revert(jobID string, version uint64, enforcePriorVersion *uint64,
 		JobID:               jobID,
 		JobVersion:          version,
 		EnforcePriorVersion: enforcePriorVersion,
-		ConsulToken:         consulToken,
+		MisoToken:           consulToken,
 	}
 	wm, err := j.client.put("/v1/job/"+url.PathEscape(jobID)+"/revert", req, &resp, q)
 	if err != nil {
@@ -831,7 +831,7 @@ type Job struct {
 	Reschedule       *ReschedulePolicy
 	Migrate          *MigrateStrategy
 	Meta             map[string]string
-	ConsulToken      *string `mapstructure:"consul_token"`
+	MisoToken        *string `mapstructure:"miso_token"`
 
 	/* Fields set by server, not sourced from job config file */
 
@@ -840,7 +840,7 @@ type Job struct {
 	Dispatched               bool
 	DispatchIdempotencyToken *string
 	Payload                  []byte
-	ConsulNamespace          *string `mapstructure:"consul_namespace"`
+	MisoNamespace            *string `mapstructure:"miso_namespace"`
 	VaultNamespace           *string `mapstructure:"vault_namespace"`
 	NomadTokenID             *string `mapstructure:"nomad_token_id"`
 	Status                   *string
@@ -894,11 +894,11 @@ func (j *Job) Canonicalize() {
 	if j.AllAtOnce == nil {
 		j.AllAtOnce = pointerOf(false)
 	}
-	if j.ConsulToken == nil {
-		j.ConsulToken = pointerOf("")
+	if j.MisoToken == nil {
+		j.MisoToken = pointerOf("")
 	}
-	if j.ConsulNamespace == nil {
-		j.ConsulNamespace = pointerOf("")
+	if j.MisoNamespace == nil {
+		j.MisoNamespace = pointerOf("")
 	}
 	if j.VaultNamespace == nil {
 		j.VaultNamespace = pointerOf("")
@@ -1164,11 +1164,10 @@ type JobRevertRequest struct {
 	// version before reverting.
 	EnforcePriorVersion *uint64
 
-	// ConsulToken is the Consul token that proves the submitter of the job revert
-	// has access to the Service Identity policies associated with the job's
-	// Consul Connect enabled services. This field is only used to transfer the
-	// token and is not stored after the Job revert.
-	ConsulToken string `json:",omitempty"`
+	// MisoToken is the OpenMiso token of the user that reverts the job. It must
+	// give access to the Service Identity policies of the Connect services of
+	// the job. The servers do not store it.
+	MisoToken string `json:",omitempty"`
 
 	WriteRequest
 }

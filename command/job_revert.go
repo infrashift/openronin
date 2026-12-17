@@ -41,8 +41,8 @@ Revert Options:
     the evaluation ID will be printed to the screen, which can be used to
     examine the evaluation using the eval-status command.
 
-  -consul-token
-   The Consul token used to verify that the caller has access to the Service
+  -miso-token
+   The OpenMiso token used to verify that the caller has access to the Service
    Identity policies associated in the targeted version of the job.
 
   -verbose
@@ -88,7 +88,7 @@ func (c *JobRevertCommand) Run(args []string) int {
 	flags.Usage = func() { c.Ui.Output(c.Help()) }
 	flags.BoolVar(&detach, "detach", false, "")
 	flags.BoolVar(&verbose, "verbose", false, "")
-	flags.StringVar(&consulToken, "consul-token", "", "")
+	flags.StringVar(&consulToken, "miso-token", "", "")
 
 	if err := flags.Parse(args); err != nil {
 		return 1
@@ -118,7 +118,7 @@ func (c *JobRevertCommand) Run(args []string) int {
 	// Parse the Consul token
 	if consulToken == "" {
 		// Check the environment variable
-		consulToken = os.Getenv("CONSUL_HTTP_TOKEN")
+		consulToken = os.Getenv("MISO_HTTP_TOKEN")
 	}
 
 	// Parse the job version

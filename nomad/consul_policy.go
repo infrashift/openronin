@@ -7,8 +7,8 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/hashicorp/consul/api"
 	"github.com/hashicorp/hcl"
+	"github.com/infrashift/openmiso/api"
 )
 
 const (
@@ -70,41 +70,33 @@ func (c *consulACLsAPI) isManagementToken(token *api.ACLToken) bool {
 	return false
 }
 
-// namespaceCheck is used to fail the request if the namespace of the object does
-// not match the namespace of the ACL token provided.
-//
-// *exception*: if token is in the default namespace, it may contain policies
-// that extend into other namespaces using namespace_prefix, which must bypass
-// this early check and validate in the service/keystore helpers
-//
-// *exception*: if token is not in a namespace, consul namespaces are not enabled
-// and there is nothing to validate
-//
-// If the namespaces match, whether the token is allowed to perform an operation
-// is checked later.
+// misoDefaultNamespace is the namespace that each OpenMiso cluster has.
+const misoDefaultNamespace = "default"
+
+// misoNamespace gives the full name of an OpenMiso namespace. OpenMiso leaves
+// the namespace out for a token in "default". A job without a namespace also
+// uses "default".
+func misoNamespace(namespace string) string {
+	if namespace == "" {
+		return misoDefaultNamespace
+	}
+	return namespace
+}
+
+// namespaceCheck refuses a token that can have no access to the namespace of
+// the job. Only the policies of a token in the namespace "default" can have
+// rules for other namespaces. So the callers must check the rules of that
+// token.
 func namespaceCheck(namespace string, token *api.ACLToken) error {
-
+	tokenNamespace := misoNamespace(token.Namespace)
 	switch {
-	case namespace == token.Namespace:
-		// ACLs enabled, namespaces are the same
+	case misoNamespace(namespace) == tokenNamespace, tokenNamespace == misoDefaultNamespace:
 		return nil
-
-	case token.Namespace == "default":
-		// ACLs enabled, must defer to per-object checking, since the token could
-		// have namespace or namespace_prefix blocks with extended policies that
-		// allow an operation. Using namespace or namespace_prefix blocks is only
-		// applicable to tokens in the "default" namespace.
-		//
-		// https://www.consul.io/docs/security/acl/acl-rules#namespace-rules
-		return nil
-
-	case namespace == "" && token.Namespace != "default":
-		// ACLs enabled with non-default token, but namespace on job not set, so
-		// provide a more informative error message.
-		return fmt.Errorf("consul ACL token requires using namespace %q", token.Namespace)
-
+	case namespace == "":
+		// The job has no namespace, so tell the user which one the token needs.
+		return fmt.Errorf("OpenMiso ACL token requires using namespace %q", tokenNamespace)
 	default:
-		return fmt.Errorf("consul ACL token cannot use namespace %q", namespace)
+		return fmt.Errorf("OpenMiso ACL token cannot use namespace %q", namespace)
 	}
 }
 
@@ -114,11 +106,9 @@ func (c *consulACLsAPI) canReadKeystore(namespace string, token *api.ACLToken) (
 		return false, nil
 	}
 
-	// determines whether a top-level ACL policy will be applicable
-	//
-	// if the namespace is not set in the job and the token is in the default namespace,
-	// treat that like an exact match to preserve backwards compatibility
-	matches := (namespace == token.Namespace) || (namespace == "" && token.Namespace == "default")
+	// The top-level rules of a policy apply only in the namespace of the token.
+	namespace = misoNamespace(namespace)
+	matches := namespace == misoNamespace(token.Namespace)
 
 	// check each policy directly attached to the token
 	for _, policyRef := range token.Policies {
@@ -157,16 +147,15 @@ func (c *consulACLsAPI) canWriteService(namespace, service string, token *api.AC
 		return false, nil
 	}
 
-	// determines whether a top-level ACL policy will be applicable
-	//
-	// if the namespace is not set in the job and the token is in the default namespace,
-	// treat that like an exact match to preserve backwards compatibility
-	matches := (namespace == token.Namespace) || (namespace == "" && token.Namespace == "default")
+	// The top-level rules of a policy apply only in the namespace of the token.
+	namespace = misoNamespace(namespace)
+	matches := namespace == misoNamespace(token.Namespace)
 
 	// check each service identity attached to the token -
-	// the virtual policy for service identities enables service:write
+	// the virtual policy for service identities enables service:write. It
+	// applies only in the namespace of the token.
 	for _, si := range token.ServiceIdentities {
-		if si.ServiceName == service {
+		if matches && si.ServiceName == service {
 			return true, nil
 		}
 	}

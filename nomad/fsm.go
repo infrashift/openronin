@@ -36,24 +36,25 @@ const (
 // so that we can determine the type for restore
 type SnapshotType byte
 
+// The numbers are in the snapshot files. Do not change them.
 const (
-	NodeSnapshot                         SnapshotType = 0
-	JobSnapshot                          SnapshotType = 1
-	IndexSnapshot                        SnapshotType = 2
-	EvalSnapshot                         SnapshotType = 3
-	AllocSnapshot                        SnapshotType = 4
-	TimeTableSnapshot                    SnapshotType = 5
-	PeriodicLaunchSnapshot               SnapshotType = 6
-	JobSummarySnapshot                   SnapshotType = 7
-	_                                    SnapshotType = 8 // Reserved: the Vault accessors of the token flow (ADR-0039).
-	JobVersionSnapshot                   SnapshotType = 9
-	DeploymentSnapshot                   SnapshotType = 10
-	ACLPolicySnapshot                    SnapshotType = 11
-	ACLTokenSnapshot                     SnapshotType = 12
-	SchedulerConfigSnapshot              SnapshotType = 13
-	ClusterMetadataSnapshot              SnapshotType = 14
-	ServiceIdentityTokenAccessorSnapshot SnapshotType = 15
-	ScalingPolicySnapshot                SnapshotType = 16
+	NodeSnapshot            SnapshotType = 0
+	JobSnapshot             SnapshotType = 1
+	IndexSnapshot           SnapshotType = 2
+	EvalSnapshot            SnapshotType = 3
+	AllocSnapshot           SnapshotType = 4
+	TimeTableSnapshot       SnapshotType = 5
+	PeriodicLaunchSnapshot  SnapshotType = 6
+	JobSummarySnapshot      SnapshotType = 7
+	_                       SnapshotType = 8 // Reserved: the Vault accessors of the token flow (ADR-0039).
+	JobVersionSnapshot      SnapshotType = 9
+	DeploymentSnapshot      SnapshotType = 10
+	ACLPolicySnapshot       SnapshotType = 11
+	ACLTokenSnapshot        SnapshotType = 12
+	SchedulerConfigSnapshot SnapshotType = 13
+	ClusterMetadataSnapshot SnapshotType = 14
+	_                       SnapshotType = 15 // Reserved: the OpenMiso accessors of the token flow (ADR-0046).
+	ScalingPolicySnapshot   SnapshotType = 16
 	// Numbers 17 and 18 were the CSI types. Do not use them again.
 
 	ScalingEventsSnapshot SnapshotType = 19
@@ -287,10 +288,6 @@ func (n *nomadFSM) Apply(log *raft.Log) interface{} {
 		return n.applyDeregisterNodeBatch(msgType, buf[1:], log.Index)
 	case structs.ClusterMetadataRequestType:
 		return n.applyClusterMetadata(buf[1:], log.Index)
-	case structs.ServiceIdentityAccessorRegisterRequestType:
-		return n.applyUpsertSIAccessor(buf[1:], log.Index)
-	case structs.ServiceIdentityAccessorDeregisterRequestType:
-		return n.applyDeregisterSIAccessor(buf[1:], log.Index)
 	case structs.ScalingEventRegisterRequestType:
 		return n.applyUpsertScalingEvent(buf[1:], log.Index)
 	case structs.NamespaceUpsertRequestType:
@@ -956,36 +953,6 @@ func (n *nomadFSM) applyUpsertNodeEvent(msgType structs.MessageType, buf []byte,
 	return nil
 }
 
-func (n *nomadFSM) applyUpsertSIAccessor(buf []byte, index uint64) interface{} {
-	defer metrics.MeasureSince([]string{"nomad", "fsm", "upsert_si_accessor"}, time.Now())
-	var request structs.SITokenAccessorsRequest
-	if err := structs.Decode(buf, &request); err != nil {
-		panic(fmt.Errorf("failed to decode request: %w", err))
-	}
-
-	if err := n.state.UpsertSITokenAccessors(index, request.Accessors); err != nil {
-		n.logger.Error("UpsertSITokenAccessors failed", "error", err)
-		return err
-	}
-
-	return nil
-}
-
-func (n *nomadFSM) applyDeregisterSIAccessor(buf []byte, index uint64) interface{} {
-	defer metrics.MeasureSince([]string{"nomad", "fsm", "deregister_si_accessor"}, time.Now())
-	var request structs.SITokenAccessorsRequest
-	if err := structs.Decode(buf, &request); err != nil {
-		panic(fmt.Errorf("failed to decode request: %w", err))
-	}
-
-	if err := n.state.DeleteSITokenAccessors(index, request.Accessors); err != nil {
-		n.logger.Error("DeregisterSITokenAccessor failed", "error", err)
-		return err
-	}
-
-	return nil
-}
-
 // applyPlanApply applies the results of a plan application
 func (n *nomadFSM) applyPlanResults(msgType structs.MessageType, buf []byte, index uint64) interface{} {
 	defer metrics.MeasureSince([]string{"nomad", "fsm", "apply_plan_results"}, time.Now())
@@ -1413,17 +1380,6 @@ func (n *nomadFSM) restoreImpl(old io.ReadCloser, filter *FSMFilter) error {
 			}
 			if filter.Include(summary) {
 				if err := restore.JobSummaryRestore(summary); err != nil {
-					return err
-				}
-			}
-
-		case ServiceIdentityTokenAccessorSnapshot:
-			accessor := new(structs.SITokenAccessor)
-			if err := dec.Decode(accessor); err != nil {
-				return err
-			}
-			if filter.Include(accessor) {
-				if err := restore.SITokenAccessorRestore(accessor); err != nil {
 					return err
 				}
 			}
@@ -1966,10 +1922,6 @@ func (s *nomadSnapshot) Persist(sink raft.SnapshotSink) error {
 		sink.Cancel()
 		return err
 	}
-	if err := s.persistSITokenAccessors(sink, encoder); err != nil {
-		sink.Cancel()
-		return err
-	}
 	if err := s.persistJobVersions(sink, encoder); err != nil {
 		sink.Cancel()
 		return err
@@ -2270,23 +2222,6 @@ func (s *nomadSnapshot) persistJobSummaries(sink raft.SnapshotSink,
 
 		sink.Write([]byte{byte(JobSummarySnapshot)})
 		if err := encoder.Encode(jobSummary); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-func (s *nomadSnapshot) persistSITokenAccessors(sink raft.SnapshotSink, encoder *codec.Encoder) error {
-	ws := memdb.NewWatchSet()
-	accessors, err := s.snap.SITokenAccessors(ws)
-	if err != nil {
-		return err
-	}
-
-	for raw := accessors.Next(); raw != nil; raw = accessors.Next() {
-		accessor := raw.(*structs.SITokenAccessor)
-		sink.Write([]byte{byte(ServiceIdentityTokenAccessorSnapshot)})
-		if err := encoder.Encode(accessor); err != nil {
 			return err
 		}
 	}

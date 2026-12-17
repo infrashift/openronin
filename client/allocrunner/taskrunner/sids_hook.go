@@ -22,20 +22,26 @@ import (
 
 const (
 	// the name of this hook, used in logs
-	sidsHookName = "consul_si_token"
+	sidsHookName = "miso_si_token"
 
-	// sidsBackoffBaseline is the baseline time for exponential backoff when
-	// attempting to retrieve a Consul SI token
+	// sidsBackoffBaseline is the baseline time for the backoff between two
+	// tries to log in to OpenMiso.
 	sidsBackoffBaseline = 5 * time.Second
 
-	// sidsBackoffLimit is the limit of the exponential backoff when attempting
-	// to retrieve a Consul SI token
+	// sidsBackoffLimit is the limit of the backoff between two tries to log
+	// in to OpenMiso.
 	sidsBackoffLimit = 3 * time.Minute
 
-	// sidsDerivationTimeout limits the amount of time we may spend trying to
-	// derive a SI token. If the hook does not get a token within this amount of
-	// time, the result is a failure.
-	sidsDerivationTimeout = 5 * time.Minute
+	// sidsLoginTimeout limits the time to get a token before the task
+	// starts. Without a token in this time, the start of the task fails.
+	sidsLoginTimeout = 5 * time.Minute
+
+	// sidsLogoutTimeout limits the time to delete the token of a task.
+	sidsLogoutTimeout = 10 * time.Second
+
+	// sidsRenewMargin is the maximum time between a new login and the expiry
+	// of the old token.
+	sidsRenewMargin = 24 * time.Hour
 
 	// sidsTokenFile is the name of the file holding the Consul SI token inside
 	// the task's secret directory
@@ -43,55 +49,115 @@ const (
 
 	// sidsTokenFilePerms is the level of file permissions granted on the file
 	// in the secrets directory for the task
-	sidsTokenFilePerms = 0440
+	sidsTokenFilePerms = 0o440
+
+	// sidsStateRenew and sidsStateExpiry are the keys of the times of the
+	// token in the state of the hook.
+	sidsStateRenew  = "renew_at"
+	sidsStateExpiry = "expires_at"
 )
 
 type sidsHookConfig struct {
-	alloc      *structs.Allocation
+	allocID    string
 	task       *structs.Task
-	sidsClient consul.ServiceIdentityAPI
+	client     consul.LoginAPI
+	identities identitySource
 	lifecycle  ti.TaskLifecycle
 	logger     *slog.Logger
+
+	resetter connectHookResetter
 }
 
-// Service Identities hook for managing SI tokens of connect enabled tasks.
+// connectHookResetter makes the hooks that read the token file run again at
+// the next start of the task.
+type connectHookResetter interface {
+	resetConnectHooks() error
+}
+
+// siToken is an OpenMiso token of a task. The times are zero when the token
+// does not expire.
+type siToken struct {
+	secret    string
+	renewAt   time.Time
+	expiresAt time.Time
+}
+
+// newSIToken returns the token with its times. The new login is one third of
+// the TTL before the expiry, but not more than sidsRenewMargin.
+func newSIToken(login *consul.LoginToken, now time.Time) siToken {
+	token := siToken{secret: login.SecretID}
+	if login.TTL > 0 {
+		token.expiresAt = now.Add(login.TTL)
+		token.renewAt = token.expiresAt.Add(-min(login.TTL/3, sidsRenewMargin))
+	}
+	return token
+}
+
+// expired tells if the token is not valid after the time now.
+func (t siToken) expired(now time.Time) bool {
+	return !t.expiresAt.IsZero() && !now.Before(t.expiresAt)
+}
+
+// state returns the times of the token for the state of the hook.
+func (t siToken) state() map[string]string {
+	if t.expiresAt.IsZero() {
+		return nil
+	}
+	return map[string]string{
+		sidsStateRenew:  t.renewAt.Format(time.RFC3339Nano),
+		sidsStateExpiry: t.expiresAt.Format(time.RFC3339Nano),
+	}
+}
+
+// sidsHook gets the OpenMiso token of a Connect task. It logs in with the
+// identity miso_default, and logs out when the task stops (ADR-0046). A
+// token has no renewal in OpenMiso. So before a token expires, the hook logs
+// in again and restarts the task.
 type sidsHook struct {
-	// alloc is the allocation
-	alloc *structs.Allocation
+	allocID    string
+	task       *structs.Task
+	client     consul.LoginAPI
+	identities identitySource
+	lifecycle  ti.TaskLifecycle
+	resetter   connectHookResetter
+	logger     *slog.Logger
 
-	// taskName is the name of the task
-	task *structs.Task
+	// loginTimeout is sidsLoginTimeout. A test can make it shorter.
+	loginTimeout time.Duration
 
-	// sidsClient is the Consul client [proxy] for requesting SI tokens
-	sidsClient consul.ServiceIdentityAPI
+	// ctx ends the renewal of the token.
+	ctx    context.Context
+	cancel context.CancelFunc
 
-	// lifecycle is used to signal, restart, and kill a task
-	lifecycle ti.TaskLifecycle
-
-	// derivationTimeout is the amount of time we may wait for Consul to successfully
-	// provide a SI token. Making this configurable for testing, otherwise
-	// default to sidsDerivationTimeout
-	derivationTimeout time.Duration
-
-	// logger is used to log
-	logger *slog.Logger
-
-	// lock variables that can be manipulated after hook creation
+	// lock guards the fields below.
 	lock sync.Mutex
-	// firstRun keeps track of whether the hook is being called for the first
-	// time (for this task) during the lifespan of the Nomad Client process.
-	firstRun bool
+
+	// current is the token in the token file.
+	current siToken
+
+	// previous is the token that current replaces, until the logout.
+	previous siToken
+
+	// started is the secret of the token at the last start of the task.
+	started string
+
+	// renewStarted tells that the renewal runs.
+	renewStarted bool
 }
 
 func newSIDSHook(c sidsHookConfig) *sidsHook {
+	ctx, cancel := context.WithCancel(context.Background())
 	return &sidsHook{
-		alloc:             c.alloc,
-		task:              c.task,
-		sidsClient:        c.sidsClient,
-		lifecycle:         c.lifecycle,
-		derivationTimeout: sidsDerivationTimeout,
-		logger:            logging.Named(c.logger, sidsHookName),
-		firstRun:          true,
+		allocID:      c.allocID,
+		task:         c.task,
+		client:       c.client,
+		identities:   c.identities,
+		lifecycle:    c.lifecycle,
+		resetter:     c.resetter,
+		loginTimeout: sidsLoginTimeout,
+		logger:       logging.Named(c.logger, sidsHookName),
+		ctx:          ctx,
+		cancel:       cancel,
 	}
 }
 
@@ -99,114 +165,168 @@ func (h *sidsHook) Name() string {
 	return sidsHookName
 }
 
+// Prestart writes the token file. It runs at each start of the task and after
+// a restart of the agent, so it does not set Done.
 func (h *sidsHook) Prestart(
 	ctx context.Context,
 	req *interfaces.TaskPrestartRequest,
-	resp *interfaces.TaskPrestartResponse) error {
-
+	resp *interfaces.TaskPrestartResponse,
+) error {
 	h.lock.Lock()
 	defer h.lock.Unlock()
 
-	// do nothing if we have already done things
-	if h.earlyExit() {
-		resp.Done = true
-		return nil
+	dir := req.TaskDir.SecretsDir
+	if h.current.secret == "" {
+		token, err := h.recoverToken(dir, req.PreviousState)
+		if err != nil {
+			return err
+		}
+		h.current = token
 	}
 
-	// optimistically try to recover token from disk
-	token, err := h.recoverToken(req.TaskDir.SecretsDir)
-	if err != nil {
+	// The renewal replaces the token of a task that runs.
+	if h.current.secret == "" || (h.current.expired(time.Now()) && !h.lifecycle.IsRunning()) {
+		token, err := h.loginBeforeStart(ctx)
+		if err != nil {
+			return err
+		}
+		if err := h.storeToken(dir, token); err != nil {
+			h.logout(ctx, token)
+			return err
+		}
+		h.logger.Info("got an OpenMiso token", "task", h.task.Name, "service", h.task.Kind.Value())
+	}
+
+	h.started = h.current.secret
+	resp.State = h.current.state()
+	if !h.renewStarted && !h.current.renewAt.IsZero() {
+		h.renewStarted = true
+		go h.renew(dir)
+	}
+	return nil
+}
+
+// Stop logs out, and OpenMiso deletes the token. When the logout fails, the
+// token stays until it expires.
+func (h *sidsHook) Stop(ctx context.Context, req *interfaces.TaskStopRequest, _ *interfaces.TaskStopResponse) error {
+	h.cancel()
+	h.lock.Lock()
+	defer h.lock.Unlock()
+
+	dir := req.TaskDir.SecretsDir
+	if h.current.secret == "" {
+		token, err := h.recoverToken(dir, req.ExistingState)
+		if err != nil {
+			return err
+		}
+		h.current = token
+	}
+	h.logout(ctx, h.previous)
+	h.logout(ctx, h.current)
+	h.previous, h.current = siToken{}, siToken{}
+	if err := os.Remove(filepath.Join(dir, sidsTokenFile)); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return fmt.Errorf("failed to remove the SI token: %w", err)
+	}
+	return nil
+}
+
+// Shutdown stops the renewal when the agent stops. The task keeps its token.
+func (h *sidsHook) Shutdown() {
+	h.cancel()
+}
+
+// storeToken writes the token file and makes the token the current token. The
+// caller holds the lock.
+func (h *sidsHook) storeToken(dir string, token siToken) error {
+	if err := h.resetter.resetConnectHooks(); err != nil {
+		return fmt.Errorf("failed to reset the Connect hooks: %w", err)
+	}
+	if err := writeSIToken(dir, token.secret); err != nil {
 		return err
 	}
-
-	// need to ask for a new SI token & persist it to disk
-	if token == "" {
-		if token, err = h.deriveSIToken(ctx); err != nil {
-			return err
-		}
-		if err := h.writeToken(req.TaskDir.SecretsDir, token); err != nil {
-			return err
-		}
-	}
-
-	h.logger.Info("derived SI token", "task", h.task.Name, "si_task", h.task.Kind.Value())
-
-	resp.Done = true
+	h.previous, h.current = h.current, token
 	return nil
 }
 
-// earlyExit returns true if the Prestart hook has already been executed during
-// the instantiation of this task runner.
-//
-// assumes h is locked
-func (h *sidsHook) earlyExit() bool {
-	if h.firstRun {
-		h.firstRun = false
-		return false
-	}
-	return true
-}
-
-// writeToken writes token into the secrets directory for the task.
-func (h *sidsHook) writeToken(dir string, token string) error {
-	tokenPath := filepath.Join(dir, sidsTokenFile)
-	if err := os.WriteFile(tokenPath, []byte(token), sidsTokenFilePerms); err != nil {
+// writeSIToken replaces the token file in the secrets directory of the task.
+func writeSIToken(dir, token string) error {
+	path := filepath.Join(dir, sidsTokenFile)
+	next := path + ".new"
+	if err := os.WriteFile(next, []byte(token), sidsTokenFilePerms); err != nil { //nolint:gosec // G306: the mode is the same as in Nomad 1.6.1. Only the user and the group of the agent can read the file.
 		return fmt.Errorf("failed to write SI token: %w", err)
 	}
+	if err := os.Rename(next, path); err != nil {
+		return fmt.Errorf("failed to write SI token: %w", errors.Join(err, os.Remove(next)))
+	}
 	return nil
 }
 
-// recoverToken returns the token saved to disk in the secrets directory for the
-// task if it exists, or the empty string if the file does not exist. an error
-// is returned only for some other (e.g. disk IO) error.
-func (h *sidsHook) recoverToken(dir string) (string, error) {
-	tokenPath := filepath.Join(dir, sidsTokenFile)
-	token, err := os.ReadFile(tokenPath)
+// recoverToken returns the token in the secrets directory of the task, with
+// its times from the state of the hook. The token is empty when there is no
+// file.
+func (h *sidsHook) recoverToken(dir string, state map[string]string) (siToken, error) {
+	body, err := os.ReadFile(filepath.Join(dir, sidsTokenFile)) //nolint:gosec // G304: the path is in the secrets directory of the task.
+	if errors.Is(err, os.ErrNotExist) {
+		return siToken{}, nil
+	}
 	if err != nil {
-		if !os.IsNotExist(err) {
-			h.logger.Error("failed to recover SI token", "error", err)
-			return "", fmt.Errorf("failed to recover SI token: %w", err)
-		}
-		logging.Trace(h.logger, "no pre-existing SI token to recover", "task", h.task.Name)
-		return "", nil // token file does not exist yet
+		return siToken{}, fmt.Errorf("failed to recover SI token: %w", err)
 	}
-	logging.Trace(h.logger, "recovered pre-existing SI token", "task", h.task.Name)
-	return string(token), nil
+	token := siToken{secret: string(body)}
+	if state[sidsStateExpiry] == "" {
+		return token, nil
+	}
+	var renewErr, expiryErr error
+	token.renewAt, renewErr = time.Parse(time.RFC3339Nano, state[sidsStateRenew])
+	token.expiresAt, expiryErr = time.Parse(time.RFC3339Nano, state[sidsStateExpiry])
+	if err := errors.Join(renewErr, expiryErr); err != nil {
+		return siToken{}, fmt.Errorf("failed to recover the times of the SI token: %w", err)
+	}
+	return token, nil
 }
 
-// siDerivationResult is used to pass along the result of attempting to derive
-// an SI token between the goroutine doing the derivation and its caller
-type siDerivationResult struct {
-	token string
-	err   error
+// loginOnce gets a new JWT of the identity miso_default and logs in to
+// OpenMiso with it.
+func (h *sidsHook) loginOnce(ctx context.Context) (siToken, error) {
+	if h.identities == nil {
+		err := errors.New("the task has no identity miso_default: the servers add it when a user registers the job")
+		return siToken{}, structs.NewRecoverableError(err, false)
+	}
+	signed, err := h.identities.Sign([]string{structs.WorkloadIdentityMisoName})
+	if err != nil {
+		return siToken{}, structs.NewRecoverableError(err, !isIdentityRejected(err))
+	}
+	jwt := signed[structs.WorkloadIdentityMisoName]
+	if jwt == nil {
+		return siToken{}, structs.NewRecoverableError(errors.New("the servers returned no miso_default identity"), true)
+	}
+	meta := map[string]string{"alloc_id": h.allocID, "task": h.task.Name}
+	login, err := h.client.Login(ctx, jwt.JWT, meta)
+	if err != nil {
+		return siToken{}, err
+	}
+	return newSIToken(login, time.Now()), nil
 }
 
-// deriveSIToken spawns and waits on a goroutine which will make attempts to
-// derive an SI token until a token is successfully created, or ctx is signaled
-// done.
-func (h *sidsHook) deriveSIToken(ctx context.Context) (string, error) {
-	ctx, cancel := context.WithTimeout(ctx, h.derivationTimeout)
+// loginBeforeStart logs in, and tries again after a recoverable error until
+// the timeout. Another error fails the task.
+func (h *sidsHook) loginBeforeStart(ctx context.Context) (siToken, error) {
+	ctx, cancel := context.WithTimeout(ctx, h.loginTimeout)
 	defer cancel()
-
-	resultCh := make(chan siDerivationResult)
-
-	// keep trying to get the token in the background
-	go h.tryDerive(ctx, resultCh)
-
-	// wait until we get a token, or we get a signal to quit
-	for {
-		select {
-		case result := <-resultCh:
-			if result.err != nil {
-				h.logger.Error("failed to derive SI token", "error", result.err)
-				h.kill(ctx, fmt.Errorf("failed to derive SI token: %w", result.err))
-				return "", result.err
-			}
-			return result.token, nil
-		case <-ctx.Done():
-			return "", ctx.Err()
+	var last error
+	for attempt := 0; backoff(ctx, attempt); attempt++ {
+		token, err := h.loginOnce(ctx)
+		if err == nil {
+			return token, nil
 		}
+		last = err
+		if !structs.IsRecoverable(err) {
+			h.kill(ctx, fmt.Errorf("failed to derive SI token: %w", err))
+			return siToken{}, err
+		}
+		h.logger.Warn("failed to get an OpenMiso token", "error", err, "task", h.task.Name)
 	}
+	return siToken{}, errors.Join(last, ctx.Err())
 }
 
 func (h *sidsHook) kill(ctx context.Context, reason error) {
@@ -219,39 +339,130 @@ func (h *sidsHook) kill(ctx context.Context, reason error) {
 	}
 }
 
-// tryDerive loops forever until a token is created, or ctx is done.
-func (h *sidsHook) tryDerive(ctx context.Context, ch chan<- siDerivationResult) {
-	for attempt := 0; backoff(ctx, attempt); attempt++ {
-
-		tokens, err := h.sidsClient.DeriveSITokens(h.alloc, []string{h.task.Name})
-
-		switch {
-		case err == nil:
-			token, exists := tokens[h.task.Name]
-			if !exists {
-				err := errors.New("response does not include token for task")
-				h.logger.Error("derive SI token is missing token for task", "error", err, "task", h.task.Name)
-				ch <- siDerivationResult{token: "", err: err}
+// renew replaces the token before it expires, until the hook stops.
+func (h *sidsHook) renew(dir string) {
+	for h.ctx.Err() == nil {
+		h.lock.Lock()
+		at := h.current.renewAt
+		h.lock.Unlock()
+		if at.IsZero() || !sleepContext(h.ctx, time.Until(at)) {
+			return
+		}
+		token, ok := h.loginAgain()
+		if !ok {
+			return
+		}
+		if err := h.replaceToken(dir, token); err != nil {
+			h.logger.Error("failed to replace the OpenMiso token", "error", err, "task", h.task.Name)
+			h.logout(h.ctx, token)
+			if !sleepContext(h.ctx, identityRetryWait) {
 				return
 			}
-			ch <- siDerivationResult{token: token, err: nil}
-			return
-		case structs.IsServerSide(err):
-			// the error is known to be a server problem, just die
-			h.logger.Error("failed to derive SI token", "error", err, "task", h.task.Name, "server_side", true)
-			ch <- siDerivationResult{token: "", err: err}
-			return
-		case !structs.IsRecoverable(err):
-			// the error is known not to be recoverable, just die
-			h.logger.Error("failed to derive SI token", "error", err, "task", h.task.Name, "recoverable", false)
-			ch <- siDerivationResult{token: "", err: err}
-			return
-
-		default:
-			// the error is marked recoverable, retry after some backoff
-			h.logger.Error("failed attempt to derive SI token", "error", err, "recoverable", true)
+			continue
+		}
+		if h.restartTask() {
+			h.lock.Lock()
+			h.logout(h.ctx, h.previous)
+			h.previous = siToken{}
+			h.lock.Unlock()
 		}
 	}
+}
+
+// loginAgain logs in until it has a token. The task keeps its old token in
+// that time. It returns false when the hook stops, or when the servers do not
+// sign the identity.
+func (h *sidsHook) loginAgain() (siToken, bool) {
+	for attempt := 0; backoff(h.ctx, attempt); attempt++ {
+		token, err := h.loginOnce(h.ctx)
+		if err == nil {
+			return token, true
+		}
+		if isIdentityRejected(err) {
+			h.logger.Info("stopped the renewal of the OpenMiso token", "reason", err)
+			return siToken{}, false
+		}
+		h.logger.Warn("failed to replace the OpenMiso token before its expiry", "error", err, "task", h.task.Name)
+	}
+	return siToken{}, false
+}
+
+// replaceToken stores the token, unless the hook stopped.
+func (h *sidsHook) replaceToken(dir string, token siToken) error {
+	h.lock.Lock()
+	defer h.lock.Unlock()
+	if err := h.ctx.Err(); err != nil {
+		return err
+	}
+	return h.storeToken(dir, token)
+}
+
+// restartTask restarts the task, because the task reads the token only at its
+// start. It returns true when no process uses the old token. When the task is
+// between two starts, it waits for a start with the new token.
+func (h *sidsHook) restartTask() bool {
+	for h.ctx.Err() == nil {
+		h.lock.Lock()
+		started := h.started == h.current.secret
+		h.lock.Unlock()
+		if started {
+			return true
+		}
+		event := structs.NewTaskEvent(structs.TaskRestartSignal).
+			SetDisplayMessage("OpenMiso: new token before the expiry of the old token")
+		err := h.lifecycle.Restart(h.ctx, event, false)
+		if err == nil {
+			return h.ctx.Err() == nil
+		}
+		if !errors.Is(err, ti.ErrTaskNotRunning) {
+			h.logger.Error("failed to restart the task for a new OpenMiso token", "error", err, "task", h.task.Name)
+		}
+		if !sleepContext(h.ctx, identityRetryWait) {
+			return false
+		}
+	}
+	return false
+}
+
+// logout deletes the token. It also works after the end of ctx, because a killed
+// task must not keep its token.
+func (h *sidsHook) logout(ctx context.Context, token siToken) {
+	if token.secret == "" {
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), sidsLogoutTimeout)
+	defer cancel()
+	var last error
+	for attempt := 0; backoff(ctx, attempt); attempt++ {
+		last = h.client.Logout(ctx, token.secret)
+		if last == nil {
+			return
+		}
+		if !structs.IsRecoverable(last) {
+			break
+		}
+	}
+	h.logger.Warn("failed to delete the OpenMiso token of the task", "error", last, "task", h.task.Name)
+}
+
+// resetConnectHooks makes the hooks that read the token file run again at the
+// next start of the task.
+func (tr *TaskRunner) resetConnectHooks() error {
+	changed := false
+	tr.stateLock.Lock()
+	for _, name := range []string{envoyBootstrapHookName, connectNativeHookName} {
+		if old := tr.localState.Hooks[name]; old != nil && old.PrestartDone {
+			next := old.Copy()
+			next.PrestartDone = false
+			tr.localState.Hooks[name] = next
+			changed = true
+		}
+	}
+	tr.stateLock.Unlock()
+	if !changed {
+		return nil
+	}
+	return tr.persistLocalState()
 }
 
 func backoff(ctx context.Context, attempt int) bool {

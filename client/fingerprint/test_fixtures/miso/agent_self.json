@@ -1,0 +1,63 @@
+{
+  "Config": {
+    "Datacenter": "dc1",
+    "PrimaryDatacenter": "dc1",
+    "NodeName": "HAL9000",
+    "NodeID": "9e7bf42e-a0b4-61b7-24f9-66dead411f0f",
+    "Revision": "36b2a151089c4cee12771dc163edc1433446b657",
+    "Server": true,
+    "Version": "0.1.0",
+    "BuildDate": "1970-01-01T00:00:01Z"
+  },
+  "DebugConfig": {
+    "ConnectEnabled": true,
+    "GRPCPort": 8502,
+    "GRPCTLSPort": 8503
+  },
+  "Member": {
+    "Name": "HAL9000",
+    "Addr": "127.0.0.1",
+    "Port": 8301,
+    "Tags": {
+      "acls": "0",
+      "build": "0.1.0:36b2a151",
+      "dc": "dc1",
+      "ft_ap": "1",
+      "ft_fs": "1",
+      "ft_ns": "1",
+      "grpc_port": "8502",
+      "grpc_tls_port": "8503",
+      "id": "9e7bf42e-a0b4-61b7-24f9-66dead411f0f",
+      "port": "8300",
+      "raft_vsn": "3",
+      "role": "miso",
+      "segment": "seg1",
+      "vsn": "2",
+      "vsn_max": "3",
+      "vsn_min": "2",
+      "wan_join_port": "8302"
+    },
+    "Status": 1,
+    "ProtocolMin": 1,
+    "ProtocolMax": 5,
+    "ProtocolCur": 2,
+    "DelegateMin": 2,
+    "DelegateMax": 5,
+    "DelegateCur": 4
+  },
+  "xDS": {
+    "SupportedProxies": {
+      "envoy": [
+        "1.40.2",
+        "1.39.6",
+        "1.38.9",
+        "1.37.11"
+      ]
+    },
+    "Port": 28502,
+    "Ports": {
+      "Plaintext": 28502,
+      "TLS": 0
+    }
+  }
+}

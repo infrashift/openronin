@@ -13,7 +13,7 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/hashicorp/consul-template/signals"
+	"github.com/infrashift/miso-template/signals"
 	"github.com/infrashift/openronin/drivers/shared/eventer"
 	"github.com/infrashift/openronin/drivers/shared/executor"
 	"github.com/infrashift/openronin/helper/logging"
@@ -464,7 +464,7 @@ func (d *Driver) SignalTask(taskID string, signal string) error {
 	}
 
 	sig := os.Interrupt
-	if s, ok := signals.SignalLookup[signal]; ok {
+	if s, ok := signals.Lookup()[signal]; ok {
 		sig = s
 	} else {
 		d.logger.Warn("unknown signal to send to task, using SIGINT instead", "signal", signal, "task_id", handle.taskConfig.ID)

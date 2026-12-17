@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	consulapi "github.com/hashicorp/consul/api"
+	consulapi "github.com/infrashift/openmiso/api"
 	"github.com/infrashift/openronin/ci"
 	"github.com/infrashift/openronin/client/serviceregistration"
 	regmock "github.com/infrashift/openronin/client/serviceregistration/mock"
@@ -800,31 +800,31 @@ func TestTracker_ConsulChecks_OnUpdate(t *testing.T) {
 		expectedPass  bool
 	}{
 		{
-			desc:          "check require_healthy consul healthy",
+			desc:          "check require_healthy OpenMiso healthy",
 			checkOnUpdate: structs.OnUpdateRequireHealthy,
 			consulResp:    consulapi.HealthPassing,
 			expectedPass:  true,
 		},
 		{
-			desc:          "check on_update ignore_warning, consul warn",
+			desc:          "check on_update ignore_warning, OpenMiso warn",
 			checkOnUpdate: structs.OnUpdateIgnoreWarn,
 			consulResp:    consulapi.HealthWarning,
 			expectedPass:  true,
 		},
 		{
-			desc:          "check on_update ignore_warning, consul critical",
+			desc:          "check on_update ignore_warning, OpenMiso critical",
 			checkOnUpdate: structs.OnUpdateIgnoreWarn,
 			consulResp:    consulapi.HealthCritical,
 			expectedPass:  false,
 		},
 		{
-			desc:          "check on_update ignore_warning, consul healthy",
+			desc:          "check on_update ignore_warning, OpenMiso healthy",
 			checkOnUpdate: structs.OnUpdateIgnoreWarn,
 			consulResp:    consulapi.HealthPassing,
 			expectedPass:  true,
 		},
 		{
-			desc:          "check on_update ignore, consul critical",
+			desc:          "check on_update ignore, OpenMiso critical",
 			checkOnUpdate: structs.OnUpdateIgnore,
 			consulResp:    consulapi.HealthCritical,
 			expectedPass:  true,

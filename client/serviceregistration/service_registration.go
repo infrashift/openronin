@@ -7,7 +7,7 @@ import (
 	"context"
 	"maps"
 
-	"github.com/hashicorp/consul/api"
+	"github.com/infrashift/openmiso/api"
 	"github.com/infrashift/openronin/nomad/structs"
 )
 

@@ -70,7 +70,7 @@ type VaultConfig struct {
 // `vault` configuration.
 func DefaultVaultConfig() *VaultConfig {
 	return &VaultConfig{
-		Addr:                "https://vault.service.consul:8200",
+		Addr:                "https://vault.service.miso:8200",
 		ConnectionRetryIntv: DefaultVaultConnectRetryIntv,
 	}
 }

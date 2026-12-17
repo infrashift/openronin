@@ -14,15 +14,15 @@ func TestConsul_Copy(t *testing.T) {
 	ci.Parallel(t)
 
 	t.Run("nil", func(t *testing.T) {
-		result := (*Consul)(nil).Copy()
+		result := (*Miso)(nil).Copy()
 		require.Nil(t, result)
 	})
 
 	t.Run("set", func(t *testing.T) {
-		result := (&Consul{
+		result := (&Miso{
 			Namespace: "one",
 		}).Copy()
-		require.Equal(t, &Consul{Namespace: "one"}, result)
+		require.Equal(t, &Miso{Namespace: "one"}, result)
 	})
 }
 
@@ -30,22 +30,23 @@ func TestConsul_Equals(t *testing.T) {
 	ci.Parallel(t)
 
 	t.Run("nil and nil", func(t *testing.T) {
-		result := (*Consul)(nil).Equal((*Consul)(nil))
+		var a, b *Miso
+		result := a.Equal(b)
 		require.True(t, result)
 	})
 
 	t.Run("nil and set", func(t *testing.T) {
-		result := (*Consul)(nil).Equal(&Consul{Namespace: "one"})
+		result := (*Miso)(nil).Equal(&Miso{Namespace: "one"})
 		require.False(t, result)
 	})
 
 	t.Run("same", func(t *testing.T) {
-		result := (&Consul{Namespace: "one"}).Equal(&Consul{Namespace: "one"})
+		result := (&Miso{Namespace: "one"}).Equal(&Miso{Namespace: "one"})
 		require.True(t, result)
 	})
 
 	t.Run("different", func(t *testing.T) {
-		result := (&Consul{Namespace: "one"}).Equal(&Consul{Namespace: "two"})
+		result := (&Miso{Namespace: "one"}).Equal(&Miso{Namespace: "two"})
 		require.False(t, result)
 	})
 }
@@ -54,12 +55,20 @@ func TestConsul_Validate(t *testing.T) {
 	ci.Parallel(t)
 
 	t.Run("empty ns", func(t *testing.T) {
-		result := (&Consul{Namespace: ""}).Validate()
+		result := (&Miso{Namespace: ""}).Validate()
 		require.Nil(t, result)
 	})
 
 	t.Run("with ns", func(t *testing.T) {
-		result := (&Consul{Namespace: "one"}).Validate()
+		result := (&Miso{Namespace: "one"}).Validate()
 		require.Nil(t, result)
 	})
+}
+
+func TestMiso_GetNamespace(t *testing.T) {
+	ci.Parallel(t)
+
+	require.Equal(t, "", (*Miso)(nil).GetNamespace())
+	require.Equal(t, "", new(Miso).GetNamespace())
+	require.Equal(t, "team-a", (&Miso{Namespace: "team-a"}).GetNamespace())
 }

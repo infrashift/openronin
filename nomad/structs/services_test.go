@@ -767,7 +767,7 @@ var (
 				CAFile:   "ca.pem",
 				CertFile: "cert.pem",
 				KeyFile:  "key.pem",
-				SNI:      "service1.consul",
+				SNI:      "service1.miso",
 			}, {
 				Name: "linked-service2",
 			}},
@@ -993,7 +993,7 @@ func TestConsulGateway_Equal_terminating(t *testing.T) {
 	})
 
 	t.Run("mod terminating services sni", func(t *testing.T) {
-		try(t, func(g *cg) { g.Terminating.Services[0].SNI = "foo.consul" })
+		try(t, func(g *cg) { g.Terminating.Services[0].SNI = "foo.miso" })
 	})
 }
 
@@ -1065,7 +1065,7 @@ func TestConsulGateway_Validate(t *testing.T) {
 			},
 			Ingress: nil,
 		}).Validate()
-		require.EqualError(t, err, "Consul Gateway Proxy connection_timeout must be set")
+		require.EqualError(t, err, "OpenMiso Gateway Proxy connection_timeout must be set")
 	})
 
 	t.Run("bad ingress config entry", func(t *testing.T) {
@@ -1074,7 +1074,7 @@ func TestConsulGateway_Validate(t *testing.T) {
 				Listeners: nil,
 			},
 		}).Validate()
-		require.EqualError(t, err, "Consul Ingress Gateway requires at least one listener")
+		require.EqualError(t, err, "OpenMiso Ingress Gateway requires at least one listener")
 	})
 
 	t.Run("bad terminating config entry", func(t *testing.T) {
@@ -1083,7 +1083,7 @@ func TestConsulGateway_Validate(t *testing.T) {
 				Services: nil,
 			},
 		}).Validate()
-		require.EqualError(t, err, "Consul Terminating Gateway requires at least one service")
+		require.EqualError(t, err, "OpenMiso Terminating Gateway requires at least one service")
 	})
 
 	t.Run("no config entry set", func(t *testing.T) {
@@ -1092,7 +1092,7 @@ func TestConsulGateway_Validate(t *testing.T) {
 			Terminating: nil,
 			Mesh:        nil,
 		}).Validate()
-		require.EqualError(t, err, "One Consul Gateway Configuration must be set")
+		require.EqualError(t, err, "one OpenMiso Gateway Configuration must be set")
 	})
 
 	t.Run("multiple config entries set", func(t *testing.T) {
@@ -1112,7 +1112,7 @@ func TestConsulGateway_Validate(t *testing.T) {
 				}},
 			},
 		}).Validate()
-		require.EqualError(t, err, "One Consul Gateway Configuration must be set")
+		require.EqualError(t, err, "one OpenMiso Gateway Configuration must be set")
 	})
 
 	t.Run("ok mesh", func(t *testing.T) {
@@ -1131,7 +1131,7 @@ func TestConsulGatewayBindAddress_Validate(t *testing.T) {
 			Address: "",
 			Port:    2000,
 		}).Validate()
-		require.EqualError(t, err, "Consul Gateway Bind Address must be set")
+		require.EqualError(t, err, "OpenMiso Gateway Bind Address must be set")
 	})
 
 	t.Run("invalid port", func(t *testing.T) {
@@ -1139,7 +1139,7 @@ func TestConsulGatewayBindAddress_Validate(t *testing.T) {
 			Address: "10.0.0.1",
 			Port:    0,
 		}).Validate()
-		require.EqualError(t, err, "Consul Gateway Bind Address must set valid Port")
+		require.EqualError(t, err, "OpenMiso Gateway Bind Address must set valid Port")
 	})
 
 	t.Run("ok", func(t *testing.T) {
@@ -1158,7 +1158,7 @@ func TestConsulGatewayProxy_Validate(t *testing.T) {
 		err := (&ConsulGatewayProxy{
 			ConnectTimeout: nil,
 		}).Validate()
-		require.EqualError(t, err, "Consul Gateway Proxy connection_timeout must be set")
+		require.EqualError(t, err, "OpenMiso Gateway Proxy connection_timeout must be set")
 	})
 
 	t.Run("invalid bind address", func(t *testing.T) {
@@ -1170,7 +1170,7 @@ func TestConsulGatewayProxy_Validate(t *testing.T) {
 					Port:    0,
 				}},
 		}).Validate()
-		require.EqualError(t, err, "Consul Gateway Bind Address must set valid Port")
+		require.EqualError(t, err, "OpenMiso Gateway Bind Address must set valid Port")
 	})
 
 	t.Run("invalid dns discovery type", func(t *testing.T) {
@@ -1178,7 +1178,7 @@ func TestConsulGatewayProxy_Validate(t *testing.T) {
 			ConnectTimeout:        pointer.Of(1 * time.Second),
 			EnvoyDNSDiscoveryType: "RANDOM_DNS",
 		}).Validate()
-		require.EqualError(t, err, "Consul Gateway Proxy Envoy DNS Discovery type must be STRICT_DNS or LOGICAL_DNS")
+		require.EqualError(t, err, "OpenMiso Gateway Proxy Envoy DNS Discovery type must be STRICT_DNS or LOGICAL_DNS")
 	})
 
 	t.Run("ok with nothing set", func(t *testing.T) {
@@ -1210,7 +1210,7 @@ func TestConsulIngressService_Validate(t *testing.T) {
 		err := (&ConsulIngressService{
 			Name: "",
 		}).Validate("http")
-		must.EqError(t, err, "Consul Ingress Service requires a name")
+		must.EqError(t, err, "OpenMiso Ingress Service requires a name")
 	})
 
 	t.Run("tcp extraneous hosts", func(t *testing.T) {
@@ -1218,7 +1218,7 @@ func TestConsulIngressService_Validate(t *testing.T) {
 			Name:  "service1",
 			Hosts: []string{"host1"},
 		}).Validate("tcp")
-		must.EqError(t, err, `Consul Ingress Service doesn't support associating hosts to a service for the "tcp" protocol`)
+		must.EqError(t, err, `OpenMiso Ingress Service doesn't support associating hosts to a service for the "tcp" protocol`)
 	})
 
 	t.Run("tcp ok", func(t *testing.T) {
@@ -1232,7 +1232,7 @@ func TestConsulIngressService_Validate(t *testing.T) {
 		err := (&ConsulIngressService{
 			Name: "*",
 		}).Validate("tcp")
-		must.EqError(t, err, `Consul Ingress Service doesn't support wildcard name for "tcp" protocol`)
+		must.EqError(t, err, `OpenMiso Ingress Service doesn't support wildcard name for "tcp" protocol`)
 	})
 
 	// non-"tcp" protocols should be all treated the same.
@@ -1264,7 +1264,7 @@ func TestConsulIngressService_Validate(t *testing.T) {
 				Name:  "*",
 				Hosts: []string{"any"},
 			}).Validate(proto)
-			must.EqError(t, err, `Consul Ingress Service with a wildcard "*" service name can not also specify hosts`)
+			must.EqError(t, err, `OpenMiso Ingress Service with a wildcard "*" service name can not also specify hosts`)
 		})
 	}
 }
@@ -1280,7 +1280,7 @@ func TestConsulIngressListener_Validate(t *testing.T) {
 				Name: "service1",
 			}},
 		}).Validate()
-		require.EqualError(t, err, "Consul Ingress Listener requires valid Port")
+		require.EqualError(t, err, "OpenMiso Ingress Listener requires valid Port")
 	})
 
 	t.Run("invalid protocol", func(t *testing.T) {
@@ -1291,7 +1291,7 @@ func TestConsulIngressListener_Validate(t *testing.T) {
 				Name: "service1",
 			}},
 		}).Validate()
-		require.EqualError(t, err, `Consul Ingress Listener requires protocol of tcp, http, http2, grpc, got "gopher"`)
+		require.EqualError(t, err, `OpenMiso Ingress Listener requires protocol of tcp, http, http2, grpc, got "gopher"`)
 	})
 
 	t.Run("no services", func(t *testing.T) {
@@ -1300,7 +1300,7 @@ func TestConsulIngressListener_Validate(t *testing.T) {
 			Protocol: "tcp",
 			Services: nil,
 		}).Validate()
-		require.EqualError(t, err, "Consul Ingress Listener requires one or more services")
+		require.EqualError(t, err, "OpenMiso Ingress Listener requires one or more services")
 	})
 
 	t.Run("invalid service", func(t *testing.T) {
@@ -1311,7 +1311,7 @@ func TestConsulIngressListener_Validate(t *testing.T) {
 				Name: "",
 			}},
 		}).Validate()
-		require.EqualError(t, err, "Consul Ingress Service requires a name")
+		require.EqualError(t, err, "OpenMiso Ingress Service requires a name")
 	})
 
 	t.Run("ok", func(t *testing.T) {
@@ -1331,7 +1331,7 @@ func TestConsulIngressConfigEntry_Validate(t *testing.T) {
 
 	t.Run("no listeners", func(t *testing.T) {
 		err := (&ConsulIngressConfigEntry{}).Validate()
-		require.EqualError(t, err, "Consul Ingress Gateway requires at least one listener")
+		require.EqualError(t, err, "OpenMiso Ingress Gateway requires at least one listener")
 	})
 
 	t.Run("invalid listener", func(t *testing.T) {
@@ -1341,7 +1341,7 @@ func TestConsulIngressConfigEntry_Validate(t *testing.T) {
 				Protocol: "tcp",
 			}},
 		}).Validate()
-		require.EqualError(t, err, "Consul Ingress Listener requires one or more services")
+		require.EqualError(t, err, "OpenMiso Ingress Listener requires one or more services")
 	})
 
 	t.Run("full", func(t *testing.T) {
@@ -1371,7 +1371,7 @@ func TestConsulLinkedService_Validate(t *testing.T) {
 
 	t.Run("missing name", func(t *testing.T) {
 		err := (&ConsulLinkedService{}).Validate()
-		require.EqualError(t, err, "Consul Linked Service requires Name")
+		require.EqualError(t, err, "OpenMiso Linked Service requires Name")
 	})
 
 	t.Run("missing ca_file", func(t *testing.T) {
@@ -1380,7 +1380,7 @@ func TestConsulLinkedService_Validate(t *testing.T) {
 			CertFile: "cert_file.pem",
 			KeyFile:  "key_file.pem",
 		}).Validate()
-		require.EqualError(t, err, "Consul Linked Service TLS requires CAFile")
+		require.EqualError(t, err, "OpenMiso Linked Service TLS requires CAFile")
 	})
 
 	t.Run("mutual cert key", func(t *testing.T) {
@@ -1389,15 +1389,15 @@ func TestConsulLinkedService_Validate(t *testing.T) {
 			CAFile:   "ca_file.pem",
 			CertFile: "cert_file.pem",
 		}).Validate()
-		require.EqualError(t, err, "Consul Linked Service TLS Cert and Key must both be set")
+		require.EqualError(t, err, "OpenMiso Linked Service TLS Cert and Key must both be set")
 	})
 
 	t.Run("sni without ca_file", func(t *testing.T) {
 		err := (&ConsulLinkedService{
 			Name: "linked-service1",
-			SNI:  "service.consul",
+			SNI:  "service.miso",
 		}).Validate()
-		require.EqualError(t, err, "Consul Linked Service TLS SNI requires CAFile")
+		require.EqualError(t, err, "OpenMiso Linked Service TLS SNI requires CAFile")
 	})
 
 	t.Run("minimal", func(t *testing.T) {
@@ -1429,7 +1429,7 @@ func TestConsulLinkedService_Validate(t *testing.T) {
 		err := (&ConsulLinkedService{
 			Name:   "linked-service1",
 			CAFile: "ca_file.pem",
-			SNI:    "linked-service.consul",
+			SNI:    "linked-service.miso",
 		}).Validate()
 		require.NoError(t, err)
 	})
@@ -1440,7 +1440,7 @@ func TestConsulLinkedService_Validate(t *testing.T) {
 			CAFile:   "ca_file.pem",
 			CertFile: "cert_file.pem",
 			KeyFile:  "key_file.pem",
-			SNI:      "linked-service.consul",
+			SNI:      "linked-service.miso",
 		}).Validate()
 		require.NoError(t, err)
 	})
@@ -1455,13 +1455,13 @@ func TestConsulLinkedService_Copy(t *testing.T) {
 		CAFile:   "ca.pem",
 		CertFile: "cert.pem",
 		KeyFile:  "key.pem",
-		SNI:      "service1.consul",
+		SNI:      "service1.miso",
 	}, (&ConsulLinkedService{
 		Name:     "service1",
 		CAFile:   "ca.pem",
 		CertFile: "cert.pem",
 		KeyFile:  "key.pem",
-		SNI:      "service1.consul",
+		SNI:      "service1.miso",
 	}).Copy())
 }
 
@@ -1489,7 +1489,7 @@ func TestConsulLinkedService_linkedServicesEqual(t *testing.T) {
 		services[0], {
 			Name:   "service2",
 			CAFile: "ca.pem",
-			SNI:    "service2.consul",
+			SNI:    "service2.miso",
 		},
 	}
 
@@ -1508,7 +1508,7 @@ func TestConsulTerminatingConfigEntry_Validate(t *testing.T) {
 		err := (&ConsulTerminatingConfigEntry{
 			Services: make([]*ConsulLinkedService, 0),
 		}).Validate()
-		require.EqualError(t, err, "Consul Terminating Gateway requires at least one service")
+		require.EqualError(t, err, "OpenMiso Terminating Gateway requires at least one service")
 	})
 
 	t.Run("service invalid", func(t *testing.T) {
@@ -1517,7 +1517,7 @@ func TestConsulTerminatingConfigEntry_Validate(t *testing.T) {
 				Name: "",
 			}},
 		}).Validate()
-		require.EqualError(t, err, "Consul Linked Service requires Name")
+		require.EqualError(t, err, "OpenMiso Linked Service requires Name")
 	})
 
 	t.Run("ok", func(t *testing.T) {
@@ -1619,7 +1619,7 @@ func TestService_Validate(t *testing.T) {
 				},
 			},
 			expErr:    true,
-			expErrStr: "Consul Connect must be exclusively native",
+			expErrStr: "OpenMiso Connect must be exclusively native",
 		},
 	}
 
@@ -1641,7 +1641,7 @@ func TestService_Validate_Address(t *testing.T) {
 	ci.Parallel(t)
 
 	try := func(mode, advertise string, exp error) {
-		s := &Service{Name: "s1", Provider: "consul", AddressMode: mode, Address: advertise}
+		s := &Service{Name: "s1", Provider: "miso", AddressMode: mode, Address: advertise}
 		result := s.Validate()
 		if exp == nil {
 			require.NoError(t, result)

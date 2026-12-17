@@ -4,92 +4,69 @@
 package consul
 
 import (
-	"sort"
+	"log/slog"
+	"slices"
 	"sync"
-	"time"
 
-	"github.com/hashicorp/consul/api"
+	"github.com/infrashift/openmiso/api"
+
+	"github.com/infrashift/openronin/helper/logging"
 )
 
-const (
-	// namespaceEnabledCacheTTL is how long to cache the response from Consul
-	// /v1/agent/self API, which is used to determine whether namespaces are
-	// available.
-	namespaceEnabledCacheTTL = 1 * time.Minute
-)
+// defaultNamespace is the namespace that each OpenMiso cluster has.
+const defaultNamespace = "default"
 
-// NamespacesClient is a wrapper for the Consul NamespacesAPI, that is used to
-// deal with Consul OSS vs Consul Enterprise behavior in listing namespaces.
+// NamespacesClient lists the OpenMiso namespaces.
 type NamespacesClient struct {
 	namespacesAPI NamespaceAPI
-	agentAPI      AgentAPI
+	logger        *slog.Logger
 
-	lock    sync.Mutex
-	enabled bool      // namespaces requires Ent + Namespaces feature
-	updated time.Time // memoize response for a while
+	lock sync.Mutex
+	last []string // the names of the last good answer
 }
 
 // NewNamespacesClient returns a NamespacesClient backed by a NamespaceAPI.
-func NewNamespacesClient(namespacesAPI NamespaceAPI, agentAPI AgentAPI) *NamespacesClient {
+func NewNamespacesClient(namespacesAPI NamespaceAPI, logger *slog.Logger) *NamespacesClient {
 	return &NamespacesClient{
 		namespacesAPI: namespacesAPI,
-		agentAPI:      agentAPI,
+		logger:        logging.ResetNamed(logger, "miso.namespaces"),
 	}
 }
 
-func stale(updated, now time.Time) bool {
-	return now.After(updated.Add(namespaceEnabledCacheTTL))
+// List returns the sorted names of the namespaces that the token of the agent
+// can read. The result always has the default namespace and the names in known.
+// An empty name is the default namespace.
+//
+// Only the OpenMiso servers have this list, but the local agent has the
+// services. When the servers do not answer, the result has the names of the last
+// good answer. So the agent can continue to sync its services.
+func (ns *NamespacesClient) List(known ...string) []string {
+	result := append([]string{defaultNamespace}, ns.fetch()...)
+	for _, name := range known {
+		if name != "" {
+			result = append(result, name)
+		}
+	}
+	slices.Sort(result)
+	return slices.Compact(result)
 }
 
-func (ns *NamespacesClient) allowable(now time.Time) bool {
+// fetch asks the servers for the names. It returns the names of the last good
+// answer when the servers do not answer.
+func (ns *NamespacesClient) fetch() []string {
+	namespaces, _, err := ns.namespacesAPI.List(&api.QueryOptions{AllowStale: true})
+
 	ns.lock.Lock()
 	defer ns.lock.Unlock()
 
-	if !stale(ns.updated, now) {
-		return ns.enabled
-	}
-
-	self, err := ns.agentAPI.Self()
 	if err != nil {
-		return ns.enabled
+		ns.logger.Warn("failed to list the namespaces, the last known list applies", "error", err)
+		return ns.last
 	}
-
-	sku, ok := SKU(self)
-	if !ok {
-		return ns.enabled
-	}
-
-	if sku != "ent" {
-		ns.enabled = false
-		ns.updated = now
-		return ns.enabled
-	}
-
-	ns.enabled = Namespaces(self)
-	ns.updated = now
-	return ns.enabled
-}
-
-// List returns a list of Consul Namespaces.
-func (ns *NamespacesClient) List() ([]string, error) {
-	if !ns.allowable(time.Now()) {
-		// TODO(shoenig): lets return the empty string instead, that way we do not
-		//   need to normalize at call sites later on
-		return []string{"default"}, nil
-	}
-
-	qo := &api.QueryOptions{
-		AllowStale: true,
-	}
-	namespaces, _, err := ns.namespacesAPI.List(qo)
-	if err != nil {
-		return nil, err
-	}
-
-	result := make([]string, 0, len(namespaces))
+	names := make([]string, 0, len(namespaces))
 	for _, namespace := range namespaces {
-		result = append(result, namespace.Name)
+		names = append(names, namespace.Name)
 	}
-	sort.Strings(result)
-	return result, nil
+	ns.last = names
+	return names
 }

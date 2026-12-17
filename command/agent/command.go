@@ -486,15 +486,15 @@ func (c *Command) Run(args []string) int {
 		c.Ui.Output("No configuration files loaded")
 	}
 
-	// Remove CONSUL_* from the environment before the agent makes a Consul
+	// Remove MISO_* from the environment before the agent makes a Consul
 	// client or starts a task (ADR-0021).
-	removedEnv, err := clearConsulEnv()
+	removedEnv, err := clearMisoEnv()
 	if err != nil {
 		c.Ui.Error(err.Error())
 		return 1
 	}
 	if len(removedEnv) > 0 {
-		logger.Warn("removed Consul variables from the agent environment; set them in the agent files",
+		logger.Warn("removed OpenMiso variables from the agent environment; set them in the agent files",
 			"names", removedEnv)
 	}
 
@@ -1032,8 +1032,8 @@ Options:
     of development mode.
 
   -dev-connect
-    Starts the agent in development mode with Consul Connect. It needs
-    root and a consul binary in the PATH.
+    Starts the agent in development mode with OpenMiso Connect. It needs
+    root and an OpenMiso binary in the PATH.
 
   -validate
     Prints the configuration as JSON, without the secrets, and stops.

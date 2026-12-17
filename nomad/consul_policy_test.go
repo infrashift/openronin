@@ -6,7 +6,7 @@ package nomad
 import (
 	"testing"
 
-	"github.com/hashicorp/consul/api"
+	"github.com/infrashift/openmiso/api"
 	"github.com/infrashift/openronin/ci"
 	"github.com/infrashift/openronin/helper/uuid"
 	"github.com/stretchr/testify/require"
@@ -406,21 +406,23 @@ func TestConsulPolicy_namespaceCheck(t *testing.T) {
 	withDefault := &api.ACLToken{Namespace: "default"}
 	withOther := &api.ACLToken{Namespace: "other"}
 
-	// ACLs not enabled
+	// OpenMiso leaves the namespace "default" out
 
-	t.Run("acl:disable ns:unset", func(t *testing.T) {
+	t.Run("token:unset ns:unset", func(t *testing.T) {
 		err := namespaceCheck("", withoutNS)
 		require.NoError(t, err)
 	})
 
-	t.Run("acl:disable ns:default", func(t *testing.T) {
+	t.Run("token:unset ns:default", func(t *testing.T) {
 		err := namespaceCheck("default", withoutNS)
-		require.EqualError(t, err, `consul ACL token cannot use namespace "default"`)
+		require.NoError(t, err)
 	})
 
-	t.Run("acl:disable ns:other", func(t *testing.T) {
+	t.Run("token:unset ns:other", func(t *testing.T) {
+		// OpenMiso gives no namespace for a token in "default", and such a
+		// token can have rules for other namespaces.
 		err := namespaceCheck("other", withoutNS)
-		require.EqualError(t, err, `consul ACL token cannot use namespace "other"`)
+		require.NoError(t, err)
 	})
 
 	// ACLs with "default" token
@@ -448,12 +450,12 @@ func TestConsulPolicy_namespaceCheck(t *testing.T) {
 
 	t.Run("acl:enable token:other ns:unset", func(t *testing.T) {
 		err := namespaceCheck("", withOther)
-		require.EqualError(t, err, `consul ACL token requires using namespace "other"`)
+		require.EqualError(t, err, `OpenMiso ACL token requires using namespace "other"`)
 	})
 
 	t.Run("acl:enable token:other ns:default", func(t *testing.T) {
 		err := namespaceCheck("default", withOther)
-		require.EqualError(t, err, `consul ACL token cannot use namespace "default"`)
+		require.EqualError(t, err, `OpenMiso ACL token cannot use namespace "default"`)
 	})
 
 	t.Run("acl:enable token:other ns:other", func(t *testing.T) {
@@ -649,4 +651,33 @@ func TestConsulPolicy_allowKeystoreRead(t *testing.T) {
 		require.False(t, policy.allowsKeystoreRead(true, "default"))
 		require.False(t, policy.allowsKeystoreRead(true, "apple"))
 	})
+}
+
+// TestConsulACLsAPI_canWriteService_identityNamespace checks that a service
+// identity gives access only in the namespace of its token.
+func TestConsulACLsAPI_canWriteService_identityNamespace(t *testing.T) {
+	ci.Parallel(t)
+
+	cases := []struct {
+		job, token string
+		allowed    bool
+	}{
+		{"", "", true},
+		{"default", "", true},
+		{"", "default", true},
+		{"banana", "", false},
+		{"banana", "default", false},
+		{"banana", "banana", true},
+		{"default", "banana", false},
+		{"", "banana", false},
+	}
+	for _, tc := range cases {
+		token := &api.ACLToken{
+			Namespace:         tc.token,
+			ServiceIdentities: []*api.ACLServiceIdentity{{ServiceName: "web"}},
+		}
+		allowed, err := new(consulACLsAPI).canWriteService(tc.job, "web", token)
+		require.NoError(t, err)
+		require.Equal(t, tc.allowed, allowed, "job %q, token %q", tc.job, tc.token)
+	}
 }

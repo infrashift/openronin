@@ -10,8 +10,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	consulapi "github.com/hashicorp/consul/api"
-	consultest "github.com/hashicorp/consul/sdk/testutil"
+	consulapi "github.com/infrashift/openmiso/api"
+	consultest "github.com/infrashift/openmiso/sdk/testutil"
 	"github.com/infrashift/openronin/ci"
 	"github.com/infrashift/openronin/client/allocdir"
 	"github.com/infrashift/openronin/client/allocrunner/interfaces"
@@ -35,7 +35,7 @@ func getTestConsul(t *testing.T) *consultest.TestServer {
 			c.Stderr = io.Discard
 		}
 	})
-	require.NoError(t, err, "failed to start test consul server")
+	require.NoError(t, err, "failed to start test OpenMiso server")
 	return testConsul
 }
 
@@ -98,7 +98,7 @@ func TestConnectNativeHook_copyCertificates(t *testing.T) {
 			CertFile: "/does/not/exist.pem",
 			KeyFile:  "/does/not/exist.pem",
 		}, d)
-		require.EqualError(t, err, "failed to open consul TLS certificate: open /does/not/exist.pem: no such file or directory")
+		require.EqualError(t, err, "failed to open OpenMiso TLS certificate: open /does/not/exist.pem: no such file or directory")
 	})
 }
 
@@ -120,12 +120,12 @@ func TestConnectNativeHook_tlsEnv(t *testing.T) {
 
 	// existing config from task env block
 	taskEnv := map[string]string{
-		"CONSUL_CACERT":          "fakeCA.pem",
-		"CONSUL_CLIENT_CERT":     "fakeCert.pem",
-		"CONSUL_CLIENT_KEY":      "fakeKey.pem",
-		"CONSUL_HTTP_AUTH":       "foo:bar",
-		"CONSUL_HTTP_SSL":        "false",
-		"CONSUL_HTTP_SSL_VERIFY": "false",
+		"MISO_CACERT":          "fakeCA.pem",
+		"MISO_CLIENT_CERT":     "fakeCert.pem",
+		"MISO_CLIENT_KEY":      "fakeKey.pem",
+		"MISO_HTTP_AUTH":       "foo:bar",
+		"MISO_HTTP_SSL":        "false",
+		"MISO_HTTP_SSL_VERIFY": "false",
 	}
 
 	t.Run("empty hook and empty task", func(t *testing.T) {
@@ -142,11 +142,11 @@ func TestConnectNativeHook_tlsEnv(t *testing.T) {
 		result := fullHook.tlsEnv(nil)
 		require.Equal(t, map[string]string{
 			// ca files are specifically copied into FS namespace
-			"CONSUL_CACERT":          "/secrets/consul_ca_file.pem",
-			"CONSUL_CLIENT_CERT":     "/secrets/consul_cert_file.pem",
-			"CONSUL_CLIENT_KEY":      "/secrets/consul_key_file.pem",
-			"CONSUL_HTTP_SSL":        "true",
-			"CONSUL_HTTP_SSL_VERIFY": "true",
+			"MISO_CACERT":          "/secrets/miso_ca_file.pem",
+			"MISO_CLIENT_CERT":     "/secrets/miso_cert_file.pem",
+			"MISO_CLIENT_KEY":      "/secrets/miso_key_file.pem",
+			"MISO_HTTP_SSL":        "true",
+			"MISO_HTTP_SSL_VERIFY": "true",
 		}, result)
 	})
 
@@ -163,16 +163,16 @@ func TestConnectNativeHook_bridgeEnv_bridge(t *testing.T) {
 		hook := new(connectNativeHook)
 		hook.alloc = mock.ConnectNativeAlloc("bridge")
 
-		t.Run("consul address env not preconfigured", func(t *testing.T) {
+		t.Run("OpenMiso address env not preconfigured", func(t *testing.T) {
 			result := hook.bridgeEnv(nil)
 			require.Equal(t, map[string]string{
-				"CONSUL_HTTP_ADDR": "unix:///alloc/tmp/consul_http.sock",
+				"MISO_HTTP_ADDR": "unix:///alloc/tmp/miso_http.sock",
 			}, result)
 		})
 
-		t.Run("consul address env is preconfigured", func(t *testing.T) {
+		t.Run("OpenMiso address env is preconfigured", func(t *testing.T) {
 			result := hook.bridgeEnv(map[string]string{
-				"CONSUL_HTTP_ADDR": "10.1.1.1",
+				"MISO_HTTP_ADDR": "10.1.1.1",
 			})
 			require.Empty(t, result)
 		})
@@ -183,18 +183,18 @@ func TestConnectNativeHook_bridgeEnv_bridge(t *testing.T) {
 		hook.alloc = mock.ConnectNativeAlloc("bridge")
 		hook.consulConfig.SSL = "true"
 
-		t.Run("consul tls server name not preconfigured", func(t *testing.T) {
+		t.Run("OpenMiso tls server name not preconfigured", func(t *testing.T) {
 			result := hook.bridgeEnv(nil)
 			require.Equal(t, map[string]string{
-				"CONSUL_HTTP_ADDR":       "unix:///alloc/tmp/consul_http.sock",
-				"CONSUL_TLS_SERVER_NAME": "localhost",
+				"MISO_HTTP_ADDR":       "unix:///alloc/tmp/miso_http.sock",
+				"MISO_TLS_SERVER_NAME": "localhost",
 			}, result)
 		})
 
-		t.Run("consul tls server name preconfigured", func(t *testing.T) {
+		t.Run("OpenMiso tls server name preconfigured", func(t *testing.T) {
 			result := hook.bridgeEnv(map[string]string{
-				"CONSUL_HTTP_ADDR":       "10.1.1.1",
-				"CONSUL_TLS_SERVER_NAME": "consul.local",
+				"MISO_HTTP_ADDR":       "10.1.1.1",
+				"MISO_TLS_SERVER_NAME": "miso.local",
 			})
 			require.Empty(t, result)
 		})
@@ -207,14 +207,14 @@ func TestConnectNativeHook_bridgeEnv_host(t *testing.T) {
 	hook := new(connectNativeHook)
 	hook.alloc = mock.ConnectNativeAlloc("host")
 
-	t.Run("consul address env not preconfigured", func(t *testing.T) {
+	t.Run("OpenMiso address env not preconfigured", func(t *testing.T) {
 		result := hook.bridgeEnv(nil)
 		require.Empty(t, result)
 	})
 
-	t.Run("consul address env is preconfigured", func(t *testing.T) {
+	t.Run("OpenMiso address env is preconfigured", func(t *testing.T) {
 		result := hook.bridgeEnv(map[string]string{
-			"CONSUL_HTTP_ADDR": "10.1.1.1",
+			"MISO_HTTP_ADDR": "10.1.1.1",
 		})
 		require.Empty(t, result)
 	})
@@ -227,16 +227,16 @@ func TestConnectNativeHook_hostEnv_host(t *testing.T) {
 	hook.alloc = mock.ConnectNativeAlloc("host")
 	hook.consulConfig.HTTPAddr = "http://1.2.3.4:9999"
 
-	t.Run("consul address env not preconfigured", func(t *testing.T) {
+	t.Run("OpenMiso address env not preconfigured", func(t *testing.T) {
 		result := hook.hostEnv(nil)
 		require.Equal(t, map[string]string{
-			"CONSUL_HTTP_ADDR": "http://1.2.3.4:9999",
+			"MISO_HTTP_ADDR": "http://1.2.3.4:9999",
 		}, result)
 	})
 
-	t.Run("consul address env is preconfigured", func(t *testing.T) {
+	t.Run("OpenMiso address env is preconfigured", func(t *testing.T) {
 		result := hook.hostEnv(map[string]string{
-			"CONSUL_HTTP_ADDR": "10.1.1.1",
+			"MISO_HTTP_ADDR": "10.1.1.1",
 		})
 		require.Empty(t, result)
 	})
@@ -249,14 +249,14 @@ func TestConnectNativeHook_hostEnv_bridge(t *testing.T) {
 	hook.alloc = mock.ConnectNativeAlloc("bridge")
 	hook.consulConfig.HTTPAddr = "http://1.2.3.4:9999"
 
-	t.Run("consul address env not preconfigured", func(t *testing.T) {
+	t.Run("OpenMiso address env not preconfigured", func(t *testing.T) {
 		result := hook.hostEnv(nil)
 		require.Empty(t, result)
 	})
 
-	t.Run("consul address env is preconfigured", func(t *testing.T) {
+	t.Run("OpenMiso address env is preconfigured", func(t *testing.T) {
 		result := hook.hostEnv(map[string]string{
-			"CONSUL_HTTP_ADDR": "10.1.1.1",
+			"MISO_HTTP_ADDR": "10.1.1.1",
 		})
 		require.Empty(t, result)
 	})
@@ -296,7 +296,7 @@ func TestTaskRunner_ConnectNativeHook_Noop(t *testing.T) {
 	// Assert secrets dir is empty (no TLS config set)
 	checkFilesInDir(t, request.TaskDir.SecretsDir,
 		nil,
-		[]string{sidsTokenFile, secretCAFilename, secretCertfileFilename, secretKeyfileFilename},
+		[]string{sidsTokenFile, taskCAFilename, taskCertFilename, taskKeyFilename},
 	)
 }
 
@@ -329,7 +329,7 @@ func TestTaskRunner_ConnectNativeHook_Ok(t *testing.T) {
 	consulConfig.Address = testConsul.HTTPAddr
 	consulAPIClient, err := consulapi.NewClient(consulConfig)
 	require.NoError(t, err)
-	namespacesClient := agentconsul.NewNamespacesClient(consulAPIClient.Namespaces(), consulAPIClient.Agent())
+	namespacesClient := agentconsul.NewNamespacesClient(consulAPIClient.Namespaces(), testlog.Logger(t))
 
 	consulClient := agentconsul.NewServiceClient(consulAPIClient.Agent(), namespacesClient, logger, true)
 	go consulClient.Run()
@@ -355,13 +355,13 @@ func TestTaskRunner_ConnectNativeHook_Ok(t *testing.T) {
 	// Assert the hook is Done
 	require.True(t, response.Done)
 
-	// Assert only CONSUL_HTTP_ADDR env variable is set
-	require.Equal(t, map[string]string{"CONSUL_HTTP_ADDR": testConsul.HTTPAddr}, response.Env)
+	// The hook sets only the MISO_HTTP_ADDR variable.
+	require.Equal(t, map[string]string{"MISO_HTTP_ADDR": testConsul.HTTPAddr}, response.Env)
 
 	// Assert no secrets were written
 	checkFilesInDir(t, request.TaskDir.SecretsDir,
 		nil,
-		[]string{sidsTokenFile, secretCAFilename, secretCertfileFilename, secretKeyfileFilename},
+		[]string{sidsTokenFile, taskCAFilename, taskCertFilename, taskKeyFilename},
 	)
 }
 
@@ -394,7 +394,7 @@ func TestTaskRunner_ConnectNativeHook_with_SI_token(t *testing.T) {
 	consulConfig.Address = testConsul.HTTPAddr
 	consulAPIClient, err := consulapi.NewClient(consulConfig)
 	require.NoError(t, err)
-	namespacesClient := agentconsul.NewNamespacesClient(consulAPIClient.Namespaces(), consulAPIClient.Agent())
+	namespacesClient := agentconsul.NewNamespacesClient(consulAPIClient.Namespaces(), testlog.Logger(t))
 
 	consulClient := agentconsul.NewServiceClient(consulAPIClient.Agent(), namespacesClient, logger, true)
 	go consulClient.Run()
@@ -429,12 +429,12 @@ func TestTaskRunner_ConnectNativeHook_with_SI_token(t *testing.T) {
 
 	// Assert environment variable for token is set
 	require.NotEmpty(t, response.Env)
-	require.Equal(t, token, response.Env["CONSUL_HTTP_TOKEN"])
+	require.Equal(t, token, response.Env["MISO_HTTP_TOKEN"])
 
 	// Assert no additional secrets were written
 	checkFilesInDir(t, request.TaskDir.SecretsDir,
 		[]string{sidsTokenFile},
-		[]string{secretCAFilename, secretCertfileFilename, secretKeyfileFilename},
+		[]string{taskCAFilename, taskCertFilename, taskKeyFilename},
 	)
 }
 
@@ -470,7 +470,7 @@ func TestTaskRunner_ConnectNativeHook_shareTLS(t *testing.T) {
 		consulConfig.Address = testConsul.HTTPAddr
 		consulAPIClient, err := consulapi.NewClient(consulConfig)
 		require.NoError(t, err)
-		namespacesClient := agentconsul.NewNamespacesClient(consulAPIClient.Namespaces(), consulAPIClient.Agent())
+		namespacesClient := agentconsul.NewNamespacesClient(consulAPIClient.Namespaces(), testlog.Logger(t))
 
 		consulClient := agentconsul.NewServiceClient(consulAPIClient.Agent(), namespacesClient, logger, true)
 		go consulClient.Run()
@@ -508,23 +508,23 @@ func TestTaskRunner_ConnectNativeHook_shareTLS(t *testing.T) {
 		require.True(t, response.Done)
 
 		// Remove variables we are not interested in
-		delete(response.Env, "CONSUL_HTTP_ADDR")
+		delete(response.Env, "MISO_HTTP_ADDR")
 
 		// Assert environment variable for token is set
 		require.NotEmpty(t, response.Env)
 		require.Equal(t, map[string]string{
-			"CONSUL_CACERT":          "/secrets/consul_ca_file.pem",
-			"CONSUL_CLIENT_CERT":     "/secrets/consul_cert_file.pem",
-			"CONSUL_CLIENT_KEY":      "/secrets/consul_key_file.pem",
-			"CONSUL_HTTP_SSL":        "true",
-			"CONSUL_HTTP_SSL_VERIFY": "true",
+			"MISO_CACERT":          "/secrets/miso_ca_file.pem",
+			"MISO_CLIENT_CERT":     "/secrets/miso_cert_file.pem",
+			"MISO_CLIENT_KEY":      "/secrets/miso_key_file.pem",
+			"MISO_HTTP_SSL":        "true",
+			"MISO_HTTP_SSL_VERIFY": "true",
 		}, response.Env)
-		require.NotContains(t, response.Env, "CONSUL_HTTP_AUTH")  // explicitly not shared
-		require.NotContains(t, response.Env, "CONSUL_HTTP_TOKEN") // explicitly not shared
+		require.NotContains(t, response.Env, "MISO_HTTP_AUTH")  // explicitly not shared
+		require.NotContains(t, response.Env, "MISO_HTTP_TOKEN") // explicitly not shared
 
 		// Assert 3 pem files were written
 		checkFilesInDir(t, request.TaskDir.SecretsDir,
-			[]string{secretCAFilename, secretCertfileFilename, secretKeyfileFilename},
+			[]string{taskCAFilename, taskCertFilename, taskKeyFilename},
 			[]string{sidsTokenFile},
 		)
 	}
@@ -589,7 +589,7 @@ func TestTaskRunner_ConnectNativeHook_shareTLS_override(t *testing.T) {
 	consulConfig.Address = testConsul.HTTPAddr
 	consulAPIClient, err := consulapi.NewClient(consulConfig)
 	require.NoError(t, err)
-	namespacesClient := agentconsul.NewNamespacesClient(consulAPIClient.Namespaces(), consulAPIClient.Agent())
+	namespacesClient := agentconsul.NewNamespacesClient(consulAPIClient.Namespaces(), testlog.Logger(t))
 
 	consulClient := agentconsul.NewServiceClient(consulAPIClient.Agent(), namespacesClient, logger, true)
 	go consulClient.Run()
@@ -612,13 +612,13 @@ func TestTaskRunner_ConnectNativeHook_shareTLS_override(t *testing.T) {
 
 	taskEnv := taskenv.NewEmptyTaskEnv()
 	taskEnv.EnvMap = map[string]string{
-		"CONSUL_CACERT":          "/foo/ca.pem",
-		"CONSUL_CLIENT_CERT":     "/foo/cert.pem",
-		"CONSUL_CLIENT_KEY":      "/foo/key.pem",
-		"CONSUL_HTTP_AUTH":       "foo:bar",
-		"CONSUL_HTTP_SSL_VERIFY": "false",
-		"CONSUL_HTTP_ADDR":       "localhost:8500",
-		// CONSUL_HTTP_SSL (check the default value is assumed from client config)
+		"MISO_CACERT":          "/foo/ca.pem",
+		"MISO_CLIENT_CERT":     "/foo/cert.pem",
+		"MISO_CLIENT_KEY":      "/foo/key.pem",
+		"MISO_HTTP_AUTH":       "foo:bar",
+		"MISO_HTTP_SSL_VERIFY": "false",
+		"MISO_HTTP_ADDR":       "localhost:8500",
+		// MISO_HTTP_SSL is absent: the value comes from the client configuration.
 	}
 
 	request := &interfaces.TaskPrestartRequest{
@@ -637,17 +637,31 @@ func TestTaskRunner_ConnectNativeHook_shareTLS_override(t *testing.T) {
 	// Assert the hook is Done
 	require.True(t, response.Done)
 
-	// Assert environment variable for CONSUL_HTTP_SSL is set, because it was
-	// the only one not overridden by task env block config
+	// The hook sets MISO_HTTP_SSL, because it is the only variable that the
+	// env block of the task does not have.
 	require.NotEmpty(t, response.Env)
 	require.Equal(t, map[string]string{
-		"CONSUL_HTTP_SSL": "true",
+		"MISO_HTTP_SSL": "true",
 	}, response.Env)
 
 	// Assert 3 pem files were written (even though they will be ignored)
 	// as this is gated by share_tls, not the presense of ca environment variables.
 	checkFilesInDir(t, request.TaskDir.SecretsDir,
-		[]string{secretCAFilename, secretCertfileFilename, secretKeyfileFilename},
+		[]string{taskCAFilename, taskCertFilename, taskKeyFilename},
 		[]string{sidsTokenFile},
 	)
+}
+
+// TestConnectNativeHook_namespaceEnv checks that a Connect native task gets
+// the OpenMiso namespace of its group.
+func TestConnectNativeHook_namespaceEnv(t *testing.T) {
+	ci.Parallel(t)
+
+	alloc := mock.ConnectNativeAlloc("host")
+	h := &connectNativeHook{alloc: alloc}
+	require.Empty(t, h.namespaceEnv(nil))
+
+	alloc.Job.LookupTaskGroup(alloc.TaskGroup).Miso = &structs.Miso{Namespace: "team-a"}
+	require.Equal(t, map[string]string{"MISO_NAMESPACE": "team-a"}, h.namespaceEnv(nil))
+	require.Empty(t, h.namespaceEnv(map[string]string{"MISO_NAMESPACE": "team-b"}))
 }

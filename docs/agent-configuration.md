@@ -11,7 +11,7 @@ No flag and no environment variable changes a setting.
 | `-config=<path>` | A CUE or JSON file, or a directory. You can give it more than one time. |
 | `-t <key>=<value>` | Sets a field that has the attribute `@tag(key)` in a file. |
 | `-dev` | Development mode: a server and a client on 127.0.0.1. |
-| `-dev-connect` | Development mode with Consul Connect. It needs root. |
+| `-dev-connect` | Development mode with the service mesh of OpenMiso. It needs root and the `miso` command. |
 | `-validate` | Prints the configuration as JSON, without the secrets, and stops. |
 
 `ronin config validate <path>...` does the same checks without an agent. It
@@ -84,13 +84,13 @@ For a number or a boolean, give the type: `@tag(port,type=int)`.
 Put each token in a file that only the agent can read, and give the path:
 
 ```cue
-Consul: TokenFile:        "/etc/ronin.d/consul-token"
+Miso: TokenFile:           "/etc/ronin.d/miso-token"
 ACL: ReplicationTokenFile: "/etc/ronin.d/replication-token"
 ```
 
 The agent reads each file at start and at each reload. It removes the white
 space at the start and at the end of the token. A file can also set the
-token itself, for example `Consul: Token: "..."`, but not both the token and
+token itself, for example `Miso: Token: "..."`, but not both the token and
 its file. The agent has no Vault token (ADR-0039). `-validate` and `/v1/agent/self` show `<redacted>` in place of a
 token.
 
@@ -171,6 +171,95 @@ bao write auth/jwt-ronin/role/web role_type=jwt \
 
 Vault and OpenBao must reach the key set URL of an agent. See
 `docs/workload-identity.md`.
+
+## OpenMiso login with a workload identity
+
+A Connect task logs in to OpenMiso with the JWT of a workload identity
+(ADR-0046).
+
+```cue
+import "time"
+
+Miso: {
+	Addr:      "127.0.0.1:8500"
+	TokenFile: "/etc/ronin/miso-token"
+	// Optional, for the servers. The defaults are the audience "openmiso"
+	// and 1 hour.
+	DefaultIdentity: {
+		Audience: ["openmiso"]
+		TTL:      30 * time.Minute
+	}
+	// Optional, for the clients. The default:
+	// JWTAuthMethod: "jwt-ronin"
+}
+```
+
+The servers make no OpenMiso tokens, so their token does not need
+`acl: "write"`. With `AllowUnauthenticated: false`, the servers read the
+policies of the token of the user. For this, their token needs `acl: "read"`.
+
+A client logs in when it has an OpenMiso token, because that shows that
+OpenMiso uses ACLs. The login itself does not use this token.
+
+The agent registers the services of the jobs and their checks with its own
+token, in each OpenMiso namespace. Give the token this policy
+(`dev/miso/agent-policy.cue`):
+
+```cue
+agent_prefix: "": policy: "read"
+node_prefix: "": policy: "read"
+service_prefix: "": policy: "write"
+namespace_prefix: "": service_prefix: "": policy: "write"
+```
+
+Use OpenMiso commit `0d6670a` or later. In older builds, the top-level
+`node_prefix` rule did not apply to a service in another namespace. Then the
+health results of the service were empty, and its sidecars got no endpoints.
+
+Put the auth method in `auth-method.json`:
+
+```json
+{
+  "Name": "jwt-ronin",
+  "Type": "jwt",
+  "MaxTokenTTL": "720h",
+  "Config": {
+    "JWKSURL": "https://ronin.example.com:4646/.well-known/jwks.json",
+    "JWTSupportedAlgs": ["EdDSA"],
+    "BoundAudiences": ["openmiso"],
+    "ClaimMappings": {
+      "miso_service": "miso_service",
+      "miso_namespace": "miso_namespace",
+      "nomad_namespace": "nomad_namespace"
+    }
+  },
+  "NamespaceRules": [{"BindNamespace": "${value.miso_namespace}"}]
+}
+```
+
+Then make the auth method and a binding rule:
+
+```
+curl -X PUT -H "X-Miso-Token: $MISO_HTTP_TOKEN" --data @auth-method.json \
+    https://miso.example.com:8501/v1/acl/auth-method
+miso acl binding-rule create -method=jwt-ronin -bind-type=service \
+    -bind-name='${value.miso_service}' \
+    -selector='value.nomad_namespace == "default"'
+```
+
+- Make the auth method in the OpenMiso namespace `default`. Only such a method
+  can have `NamespaceRules`. The rule puts the token in the OpenMiso namespace
+  of the task group.
+- OpenMiso reads the key set URL when you make the method. So an OpenRonin
+  agent must run, and OpenMiso must reach it.
+- The selector limits the jobs that can use the rule. Without a selector, each
+  job can get a token for each service name.
+- `MaxTokenTTL` is the maximum life of a token. A Connect task restarts before
+  its token expires. When a node stops for good, its tokens stay valid until
+  this time. Without `MaxTokenTTL`, they do not expire.
+- The `miso` command has no option for `NamespaceRules`, so this example uses
+  the HTTP API.
+- `dev/miso` has a dev configuration with these files.
 
 ## Audit log
 
@@ -261,15 +350,15 @@ settings `EnableRedundancyZones`, `DisableUpgradeMigration` and
 
 ## Environment
 
-The agent does not read `VAULT_TOKEN`, `VAULT_NAMESPACE`, or the `CONSUL_*`
-variables. At start, the agent removes each `CONSUL_*` variable from its
-environment and logs a warning with the names. The Consul API library fills
-an empty Consul token, TLS file, namespace or admin `Partition` from these
-variables. When the agent removes them, the library cannot read them.
+The agent does not read `VAULT_TOKEN`, `VAULT_NAMESPACE`, or the `MISO_*`
+variables. At start, the agent removes each `MISO_*` variable from its
+environment and logs a warning with the names. The templates of a task also do
+not read them, and do not read the `BAO_*` variables and the token file of the
+operator (`~/.vault-token`).
 
-As a result, the tasks do not get `CONSUL_*` from the agent. A `raw_exec` or `exec`
-task that needs a `CONSUL_*` variable must set it in its `Env` block. The
-Envoy bootstrap command gets its Consul settings only from the `Consul`
+As a result, the tasks do not get `MISO_*` from the agent. A `raw_exec` or `exec`
+task that needs a `MISO_*` variable must set it in its `Env` block. The
+Envoy bootstrap command gets its OpenMiso settings only from the `Miso`
 block of the agent files.
 
 ## Reload

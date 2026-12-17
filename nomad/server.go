@@ -22,13 +22,13 @@ import (
 	"sync/atomic"
 	"time"
 
-	consulapi "github.com/hashicorp/consul/api"
 	"github.com/hashicorp/go-metrics"
 	multierror "github.com/hashicorp/go-multierror"
 	"github.com/hashicorp/raft"
 	autopilot "github.com/hashicorp/raft-autopilot"
 	raftboltdb "github.com/hashicorp/raft-boltdb/v2"
 	"github.com/hashicorp/serf/serf"
+	consulapi "github.com/infrashift/openmiso/api"
 	"github.com/infrashift/openronin/acl"
 	"github.com/infrashift/openronin/helper/logging"
 	"go.etcd.io/bbolt"
@@ -240,7 +240,7 @@ type Server struct {
 	// consulConfigEntries is used for managing Consul Configuration Entries.
 	consulConfigEntries ConsulConfigsAPI
 
-	// consulACLs is used for managing Consul Service Identity tokens.
+	// consulACLs checks the OpenMiso token of the user that submits a job.
 	consulACLs ConsulACLsAPI
 
 	// Worker used for processing
@@ -409,8 +409,8 @@ func NewServer(config *Config, consulCatalog consul.CatalogAPI, consulConfigEntr
 
 	// Setup the Consul syncer
 	if err := s.setupConsulSyncer(); err != nil {
-		s.logger.Error("failed to create server consul syncer", "error", err)
-		return nil, fmt.Errorf("failed to create server Consul syncer: %v", err)
+		s.logger.Error("failed to create server OpenMiso syncer", "error", err)
+		return nil, fmt.Errorf("failed to create server OpenMiso syncer: %w", err)
 	}
 
 	// Setup the deployment watcher.
@@ -659,9 +659,6 @@ func (s *Server) Shutdown() error {
 		s.fsm.Close()
 	}
 
-	// Stop the Consul ACLs token revocations
-	s.consulACLs.Stop()
-
 	// Stop being able to set Configuration Entries
 	s.consulConfigEntries.Stop()
 
@@ -901,12 +898,12 @@ func (s *Server) setupBootstrapHandler() error {
 		}
 		consulQueryCount++
 
-		s.logger.Debug("lost contact with Nomad quorum, falling back to Consul for server list")
+		s.logger.Debug("lost contact with Nomad quorum, falling back to OpenMiso for server list")
 
 		dcs, err := s.consulCatalog.Datacenters()
 		if err != nil {
 			peersTimeout.Reset(peersPollInterval + helper.RandomStagger(peersPollInterval/peersPollJitterFactor))
-			return fmt.Errorf("server.nomad: unable to query Consul datacenters: %v", err)
+			return fmt.Errorf("server.nomad: unable to query OpenMiso datacenters: %w", err)
 		}
 		if len(dcs) > 2 {
 			// Query the local DC first, then shuffle the
@@ -932,8 +929,8 @@ func (s *Server) setupBootstrapHandler() error {
 			}
 			consulServices, _, err := s.consulCatalog.Service(nomadServerServiceName, consul.ServiceTagSerf, consulOpts)
 			if err != nil {
-				err := fmt.Errorf("failed to query service %q in Consul datacenter %q: %v", nomadServerServiceName, dc, err)
-				s.logger.Warn("failed to query Nomad service in Consul datacenter", "service_name", nomadServerServiceName, "dc", dc, "error", err)
+				err = fmt.Errorf("failed to query service %q in OpenMiso datacenter %q: %w", nomadServerServiceName, dc, err)
+				s.logger.Warn("failed to query Nomad service in OpenMiso datacenter", "service_name", nomadServerServiceName, "dc", dc, "error", err)
 				mErr.Errors = append(mErr.Errors, err)
 				continue
 			}
@@ -961,7 +958,7 @@ func (s *Server) setupBootstrapHandler() error {
 			// Log the error and return nil so future handlers
 			// can attempt to register the `nomad` service.
 			pollInterval := peersPollInterval + helper.RandomStagger(peersPollInterval/peersPollJitterFactor)
-			logging.Trace(s.logger, "no Nomad Servers advertising Nomad service in Consul datacenters", "service_name", nomadServerServiceName, "datacenters", dcs, "retry", pollInterval)
+			logging.Trace(s.logger, "no Nomad Servers advertising Nomad service in OpenMiso datacenters", "service_name", nomadServerServiceName, "datacenters", dcs, "retry", pollInterval)
 			peersTimeout.Reset(pollInterval)
 			return nil
 		}
@@ -982,7 +979,7 @@ func (s *Server) setupBootstrapHandler() error {
 	go func() {
 		lastOk := true
 		sync := time.NewTimer(0)
-		for {
+		for !s.IsShutdown() {
 			select {
 			case <-sync.C:
 				d := defaultConsulDiscoveryInterval
@@ -990,7 +987,7 @@ func (s *Server) setupBootstrapHandler() error {
 					// Only log if it worked last time
 					if lastOk {
 						lastOk = false
-						s.logger.Error("error looking up Nomad servers in Consul", "error", err)
+						s.logger.Error("error looking up Nomad servers in OpenMiso", "error", err)
 					}
 					d = defaultConsulDiscoveryIntervalRetry
 				}
@@ -1057,7 +1054,7 @@ func (s *Server) setupNodeDrainer() {
 // setupConsul is used to setup Server specific consul components.
 func (s *Server) setupConsul(consulConfigEntries consul.ConfigAPI, consulACLs consul.ACLsAPI) {
 	s.consulConfigEntries = NewConsulConfigsAPI(consulConfigEntries, s.logger)
-	s.consulACLs = NewConsulACLsAPI(consulACLs, s.logger, s.purgeSITokenAccessors)
+	s.consulACLs = NewConsulACLsAPI(consulACLs)
 }
 
 // setupRPC is used to setup the RPC listener

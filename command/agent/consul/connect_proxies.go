@@ -67,7 +67,7 @@ func (c *ConnectProxies) Proxies() (map[string][]string, error) {
 
 	intermediate, ok := proxies.(map[string]interface{})
 	if !ok {
-		return nil, errors.New("unexpected SupportedProxies response format from Consul")
+		return nil, errors.New("unexpected SupportedProxies response format from OpenMiso")
 	}
 
 	// convert map[string]interface{} to map[string][]string

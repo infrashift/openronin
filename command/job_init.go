@@ -38,7 +38,7 @@ Init Options:
     Writes a short job file with no comments.
 
   -connect
-    Writes a job file that uses the Consul service mesh.
+    Writes a job file that uses the OpenMiso service mesh.
 `
 	return strings.TrimSpace(helpText)
 }

@@ -7,7 +7,7 @@ package structs
 // the allocation. Consul is the only service provider (ADR-0007).
 func (a *Allocation) ServiceProviderNamespace() string {
 	tg := a.Job.LookupTaskGroup(a.TaskGroup)
-	return tg.Consul.GetNamespace()
+	return tg.Miso.GetNamespace()
 }
 
 type AllocInfo struct {

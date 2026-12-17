@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"sort"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -115,41 +116,50 @@ func TestAgent_ForceLeave(t *testing.T) {
 	err := a.ForceLeave("nope")
 	must.NoError(t, err)
 
-	// Force-leave on an existing node
+	// Create a new node to join
 	_, s2 := makeClient(t, nil, func(c *testutil.TestServerConfig) {
 		c.Server.BootstrapExpect = 0
 	})
-	defer s2.Stop()
-	// Create a new node to join
+	stopNode := sync.OnceFunc(s2.Stop)
+	defer stopNode()
 	n, err := a.Join(s2.SerfAddr)
 	must.NoError(t, err)
 	must.One(t, n)
 
 	membersBefore, err := a.MembersOpts(&QueryOptions{})
-	must.Eq(t, membersBefore.Members[1].Status, "alive")
-
-	err = a.ForceLeave(membersBefore.Members[1].Name)
 	must.NoError(t, err)
+	must.Len(t, 2, membersBefore.Members)
+	// The order of the members can change. Do not choose the agent itself: a
+	// node always refutes a leave message about itself.
+	self, err := a.NodeName()
+	must.NoError(t, err)
+	node := membersBefore.Members[0]
+	if node.Name == self {
+		node = membersBefore.Members[1]
+	}
+	must.NotEq(t, self, node.Name)
+	must.Eq(t, "alive", node.Status)
 
-	time.Sleep(3 * time.Second)
+	// Force-leave on a node that joined. Stop the node first: a node that runs
+	// refutes the leave message, and its status goes back to "alive".
+	stopNode()
+	must.NoError(t, a.ForceLeave(node.Name))
 
 	f := func() error {
 		membersAfter, err := a.MembersOpts(&QueryOptions{})
 		if err != nil {
 			return err
 		}
-		for _, node := range membersAfter.Members {
-			if node.Name == membersBefore.Members[1].Name {
-				if node.Status != "leaving" {
-					return fmt.Errorf("node did not leave")
-				}
+		for _, member := range membersAfter.Members {
+			if member.Name == node.Name && member.Status != "leaving" && member.Status != "left" {
+				return fmt.Errorf("node %q did not leave: its status is %q", member.Name, member.Status)
 			}
 		}
 		return nil
 	}
 	must.Wait(t, wait.InitialSuccess(
 		wait.ErrorFunc(f),
-		wait.Timeout(3*time.Second),
+		wait.Timeout(10*time.Second),
 		wait.Gap(100*time.Millisecond),
 	))
 }

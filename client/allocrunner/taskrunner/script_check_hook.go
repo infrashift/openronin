@@ -10,7 +10,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/hashicorp/consul/api"
+	"github.com/infrashift/openmiso/api"
 	"github.com/infrashift/openronin/client/allocrunner/interfaces"
 	tinterfaces "github.com/infrashift/openronin/client/allocrunner/taskrunner/interfaces"
 	"github.com/infrashift/openronin/client/serviceregistration"
@@ -65,7 +65,7 @@ type scriptCheckHook struct {
 func newScriptCheckHook(c scriptCheckHookConfig) *scriptCheckHook {
 	h := &scriptCheckHook{
 		consul:          c.consul,
-		consulNamespace: c.alloc.Job.LookupTaskGroup(c.alloc.TaskGroup).Consul.GetNamespace(),
+		consulNamespace: c.alloc.Job.LookupTaskGroup(c.alloc.TaskGroup).Miso.GetNamespace(),
 		alloc:           c.alloc,
 		task:            c.task,
 		scripts:         make(map[string]*scriptCheck),

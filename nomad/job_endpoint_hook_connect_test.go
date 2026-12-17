@@ -76,7 +76,7 @@ func TestJobEndpointConnect_newConnectSidecarTask(t *testing.T) {
 func TestJobEndpointConnect_proxyUser(t *testing.T) {
 	ci.Parallel(t)
 
-	must.Eq(t, "101", newConnectGatewayTask(structs.ConnectIngressPrefix, "gw", false, false).User)
+	must.Eq(t, "101", newConnectGatewayTask(structs.ConnectIngressPrefix, "gw", false).User)
 
 	cases := []struct {
 		name    string
@@ -190,7 +190,7 @@ func TestJobEndpointConnect_groupConnectHook_IngressGateway_BridgeNetwork(t *tes
 	expTG := job.TaskGroups[0].Copy()
 	expTG.Tasks = []*structs.Task{
 		// inject the gateway task
-		newConnectGatewayTask(structs.ConnectIngressPrefix, "my-gateway", false, true),
+		newConnectGatewayTask(structs.ConnectIngressPrefix, "my-gateway", false),
 	}
 	expTG.Services[0].Name = "my-gateway"
 	expTG.Tasks[0].Canonicalize(job, expTG)
@@ -206,11 +206,10 @@ func TestJobEndpointConnect_groupConnectHook_IngressGateway_BridgeNetwork(t *tes
 	require.NoError(t, groupConnectHook(job, job.TaskGroups[0]))
 	require.Exactly(t, expTG, job.TaskGroups[0])
 
-	// Test that the hook populates the correct constraint for customized tls
+	// The node must have an OpenMiso agent. The version is not important.
 	require.Contains(t, job.TaskGroups[0].Tasks[0].Constraints, &structs.Constraint{
-		LTarget: "${attr.consul.version}",
-		RTarget: ">= 1.11.2",
-		Operand: structs.ConstraintSemver,
+		LTarget: "${attr.miso.version}",
+		Operand: structs.ConstraintAttributeIsSet,
 	})
 }
 
@@ -229,7 +228,7 @@ func TestJobEndpointConnect_groupConnectHook_IngressGateway_HostNetwork(t *testi
 	expTG := job.TaskGroups[0].Copy()
 	expTG.Tasks = []*structs.Task{
 		// inject the gateway task
-		newConnectGatewayTask(structs.ConnectIngressPrefix, "my-gateway", true, false),
+		newConnectGatewayTask(structs.ConnectIngressPrefix, "my-gateway", true),
 	}
 	expTG.Services[0].Name = "my-gateway"
 	expTG.Tasks[0].Canonicalize(job, expTG)
@@ -295,7 +294,7 @@ func TestJobEndpointConnect_groupConnectHook_IngressGateway_CustomTask(t *testin
 			ShutdownDelay: 5 * time.Second,
 			KillSignal:    "SIGHUP",
 			Constraints: structs.Constraints{
-				connectGatewayVersionConstraint(),
+				connectAgentConstraint(),
 				connectListenerConstraint(),
 			},
 		},
@@ -331,7 +330,7 @@ func TestJobEndpointConnect_groupConnectHook_TerminatingGateway(t *testing.T) {
 	expTG := job.TaskGroups[0].Copy()
 	expTG.Tasks = []*structs.Task{
 		// inject the gateway task
-		newConnectGatewayTask(structs.ConnectTerminatingPrefix, "my-gateway", false, false),
+		newConnectGatewayTask(structs.ConnectTerminatingPrefix, "my-gateway", false),
 	}
 	expTG.Services[0].Name = "my-gateway"
 	expTG.Tasks[0].Canonicalize(job, expTG)
@@ -365,7 +364,7 @@ func TestJobEndpointConnect_groupConnectHook_MeshGateway(t *testing.T) {
 	expTG := job.TaskGroups[0].Copy()
 	expTG.Tasks = []*structs.Task{
 		// inject the gateway task
-		newConnectGatewayTask(structs.ConnectMeshPrefix, "my-gateway", false, false),
+		newConnectGatewayTask(structs.ConnectMeshPrefix, "my-gateway", false),
 	}
 	expTG.Services[0].Name = "my-gateway"
 	expTG.Services[0].PortLabel = "public_port"
@@ -425,7 +424,7 @@ func TestJobEndpointConnect_groupConnectSidecarValidate(t *testing.T) {
 		require.EqualError(t, groupConnectSidecarValidate(&structs.TaskGroup{
 			Name:     "g1",
 			Networks: nil,
-		}, makeService("connect-service")), `Consul Connect sidecars require exactly 1 network, found 0 in group "g1"`)
+		}, makeService("connect-service")), `OpenMiso Connect sidecars require exactly 1 network, found 0 in group "g1"`)
 	})
 
 	t.Run("sidecar non bridge", func(t *testing.T) {
@@ -434,7 +433,7 @@ func TestJobEndpointConnect_groupConnectSidecarValidate(t *testing.T) {
 			Networks: structs.Networks{{
 				Mode: "host",
 			}},
-		}, makeService("connect-service")), `Consul Connect sidecar requires bridge network, found "host" in group "g2"`)
+		}, makeService("connect-service")), `OpenMiso Connect sidecar requires bridge network, found "host" in group "g2"`)
 	})
 
 	t.Run("sidecar okay", func(t *testing.T) {
@@ -467,7 +466,7 @@ func TestJobEndpointConnect_groupConnectSidecarValidate(t *testing.T) {
 				Name: "Other-Service",
 			}, makeService("Connect-Service")},
 		})
-		require.EqualError(t, err, `Consul Connect service name "Connect-Service" in group "group" must not contain uppercase characters`)
+		require.EqualError(t, err, `OpenMiso Connect service name "Connect-Service" in group "group" must not contain uppercase characters`)
 	})
 
 	t.Run("non-connect group contains uppercase characters", func(t *testing.T) {
@@ -489,7 +488,7 @@ func TestJobEndpointConnect_groupConnectSidecarValidate(t *testing.T) {
 				Name: "other-service",
 			}, makeService("connect-service")},
 		})
-		require.EqualError(t, err, `Consul Connect group "Connect-Group" with service "connect-service" must not contain uppercase characters`)
+		require.EqualError(t, err, `OpenMiso Connect group "Connect-Group" with service "connect-service" must not contain uppercase characters`)
 	})
 
 	t.Run("connect group and service lowercase", func(t *testing.T) {
@@ -521,7 +520,7 @@ func TestJobEndpointConnect_groupConnectSidecarValidate(t *testing.T) {
 			Networks: structs.Networks{{Mode: "bridge"}},
 			Services: []*structs.Service{s1, s2},
 		})
-		require.EqualError(t, err, `Consul Connect services "s2" and "s1" in group "connect-group" using same address for upstreams (:8999)`)
+		require.EqualError(t, err, `OpenMiso Connect services "s2" and "s1" in group "connect-group" using same address for upstreams (:8999)`)
 	})
 }
 
@@ -609,7 +608,7 @@ func TestJobEndpointConnect_groupConnectUpstreamsValidate(t *testing.T) {
 					},
 				},
 			})
-		require.EqualError(t, err, `Consul Connect services "s2" and "s1" in group "group" using same address for upstreams (127.0.0.1:9002)`)
+		require.EqualError(t, err, `OpenMiso Connect services "s2" and "s1" in group "group" using same address for upstreams (127.0.0.1:9002)`)
 	})
 }
 
@@ -639,7 +638,7 @@ func TestJobEndpointConnect_getNamedTaskForNativeService(t *testing.T) {
 			Name:  "g1",
 			Tasks: []*structs.Task{{Name: "t1"}, {Name: "t2"}},
 		}, "s1", "")
-		require.EqualError(t, err, "task for Consul Connect Native service g1->s1 is ambiguous and must be set")
+		require.EqualError(t, err, "task for OpenMiso Connect Native service g1->s1 is ambiguous and must be set")
 		require.Nil(t, task)
 	})
 
@@ -648,7 +647,7 @@ func TestJobEndpointConnect_getNamedTaskForNativeService(t *testing.T) {
 			Name:  "g1",
 			Tasks: []*structs.Task{{Name: "t1"}, {Name: "t2"}},
 		}, "s1", "t3")
-		require.EqualError(t, err, "task t3 named by Consul Connect Native service g1->s1 does not exist")
+		require.EqualError(t, err, "task t3 named by OpenMiso Connect Native service g1->s1 does not exist")
 		require.Nil(t, task)
 	})
 }
@@ -661,7 +660,7 @@ func TestJobEndpointConnect_groupConnectGatewayValidate(t *testing.T) {
 			Name:     "g1",
 			Networks: nil,
 		})
-		require.EqualError(t, err, `Consul Connect gateways require exactly 1 network, found 0 in group "g1"`)
+		require.EqualError(t, err, `OpenMiso Connect gateways require exactly 1 network, found 0 in group "g1"`)
 	})
 
 	t.Run("bad network mode", func(t *testing.T) {
@@ -671,7 +670,7 @@ func TestJobEndpointConnect_groupConnectGatewayValidate(t *testing.T) {
 				Mode: "",
 			}},
 		})
-		require.EqualError(t, err, `Consul Connect Gateway service requires Task Group with network mode of type "bridge" or "host"`)
+		require.EqualError(t, err, `OpenMiso Connect Gateway service requires Task Group with network mode of type "bridge" or "host"`)
 	})
 }
 
@@ -679,19 +678,19 @@ func TestJobEndpointConnect_newConnectGatewayTask_host(t *testing.T) {
 	ci.Parallel(t)
 
 	t.Run("ingress", func(t *testing.T) {
-		task := newConnectGatewayTask(structs.ConnectIngressPrefix, "foo", true, false)
+		task := newConnectGatewayTask(structs.ConnectIngressPrefix, "foo", true)
 		require.Equal(t, "connect-ingress-foo", task.Name)
 		require.Equal(t, "connect-ingress:foo", string(task.Kind))
-		require.Equal(t, ">= 1.8.0", task.Constraints[0].RTarget)
+		require.Equal(t, structs.ConstraintAttributeIsSet, task.Constraints[0].Operand)
 		require.Equal(t, "host", task.Config["network_mode"])
 		require.Nil(t, task.Lifecycle)
 	})
 
 	t.Run("terminating", func(t *testing.T) {
-		task := newConnectGatewayTask(structs.ConnectTerminatingPrefix, "bar", true, false)
+		task := newConnectGatewayTask(structs.ConnectTerminatingPrefix, "bar", true)
 		require.Equal(t, "connect-terminating-bar", task.Name)
 		require.Equal(t, "connect-terminating:bar", string(task.Kind))
-		require.Equal(t, ">= 1.8.0", task.Constraints[0].RTarget)
+		require.Equal(t, structs.ConstraintAttributeIsSet, task.Constraints[0].Operand)
 		require.Equal(t, "host", task.Config["network_mode"])
 		require.Nil(t, task.Lifecycle)
 	})
@@ -700,7 +699,7 @@ func TestJobEndpointConnect_newConnectGatewayTask_host(t *testing.T) {
 func TestJobEndpointConnect_newConnectGatewayTask_bridge(t *testing.T) {
 	ci.Parallel(t)
 
-	task := newConnectGatewayTask(structs.ConnectIngressPrefix, "service1", false, false)
+	task := newConnectGatewayTask(structs.ConnectIngressPrefix, "service1", false)
 	require.NotContains(t, task.Config, "network_mode")
 }
 

@@ -871,54 +871,54 @@ func Test_NewDefaultReschedulePolicy(t *testing.T) {
 func TestTaskGroup_Canonicalize_Consul(t *testing.T) {
 	testutil.Parallel(t)
 
-	t.Run("override job consul in group", func(t *testing.T) {
+	t.Run("override job OpenMiso in group", func(t *testing.T) {
 		job := &Job{
-			ID:              pointerOf("job"),
-			ConsulNamespace: pointerOf("ns1"),
+			ID:            pointerOf("job"),
+			MisoNamespace: pointerOf("ns1"),
 		}
 		job.Canonicalize()
 
 		tg := &TaskGroup{
-			Name:   pointerOf("group"),
-			Consul: &Consul{Namespace: "ns2"},
+			Name: pointerOf("group"),
+			Miso: &Miso{Namespace: "ns2"},
 		}
 		tg.Canonicalize(job)
 
-		must.Eq(t, "ns1", *job.ConsulNamespace)
-		must.Eq(t, "ns2", tg.Consul.Namespace)
+		must.Eq(t, "ns1", *job.MisoNamespace)
+		must.Eq(t, "ns2", tg.Miso.Namespace)
 	})
 
-	t.Run("inherit job consul in group", func(t *testing.T) {
+	t.Run("inherit job OpenMiso in group", func(t *testing.T) {
 		job := &Job{
-			ID:              pointerOf("job"),
-			ConsulNamespace: pointerOf("ns1"),
+			ID:            pointerOf("job"),
+			MisoNamespace: pointerOf("ns1"),
 		}
 		job.Canonicalize()
 
 		tg := &TaskGroup{
-			Name:   pointerOf("group"),
-			Consul: nil, // not set, inherit from job
+			Name: pointerOf("group"),
+			Miso: nil, // not set, inherit from job
 		}
 		tg.Canonicalize(job)
 
-		must.Eq(t, "ns1", *job.ConsulNamespace)
-		must.Eq(t, "ns1", tg.Consul.Namespace)
+		must.Eq(t, "ns1", *job.MisoNamespace)
+		must.Eq(t, "ns1", tg.Miso.Namespace)
 	})
 
 	t.Run("set in group only", func(t *testing.T) {
 		job := &Job{
-			ID:              pointerOf("job"),
-			ConsulNamespace: nil,
+			ID:            pointerOf("job"),
+			MisoNamespace: nil,
 		}
 		job.Canonicalize()
 
 		tg := &TaskGroup{
-			Name:   pointerOf("group"),
-			Consul: &Consul{Namespace: "ns2"},
+			Name: pointerOf("group"),
+			Miso: &Miso{Namespace: "ns2"},
 		}
 		tg.Canonicalize(job)
 
-		must.Eq(t, "", *job.ConsulNamespace)
-		must.Eq(t, "ns2", tg.Consul.Namespace)
+		must.Eq(t, "", *job.MisoNamespace)
+		must.Eq(t, "ns2", tg.Miso.Namespace)
 	})
 }

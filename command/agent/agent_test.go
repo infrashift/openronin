@@ -797,7 +797,7 @@ func TestAgent_HTTPCheck(t *testing.T) {
 			config: &Config{
 				AdvertiseAddrs:  &AdvertiseAddrs{HTTP: "advertise:4646"},
 				normalizedAddrs: &NormalizedAddrs{HTTP: []string{"normalized:4646"}},
-				Consul: &config.ConsulConfig{
+				Miso: &config.ConsulConfig{
 					ChecksUseAdvertise: pointer.Of(false),
 				},
 				TLSConfig: &config.TLSConfig{EnableHTTP: false},
@@ -827,7 +827,7 @@ func TestAgent_HTTPCheck(t *testing.T) {
 
 	t.Run("Plain HTTP + ChecksUseAdvertise", func(t *testing.T) {
 		a := agent()
-		a.config.Consul.ChecksUseAdvertise = pointer.Of(true)
+		a.config.Miso.ChecksUseAdvertise = pointer.Of(true)
 		check := a.agentHTTPCheck(false)
 		if check == nil {
 			t.Fatalf("expected non-nil check")
@@ -1101,7 +1101,7 @@ func Test_GetConfig(t *testing.T) {
 		Addresses:      &Addresses{},
 		AdvertiseAddrs: &AdvertiseAddrs{},
 		Vault:          &config.VaultConfig{},
-		Consul:         &config.ConsulConfig{},
+		Miso:           &config.ConsulConfig{},
 	}
 
 	agent := &Agent{
@@ -1218,7 +1218,7 @@ func TestServer_Reload_VaultConfig(t *testing.T) {
 		c.Vault = &config.VaultConfig{
 			Enabled:   pointer.Of(true),
 			Namespace: "vault-namespace",
-			Addr:      "https://vault.consul:8200",
+			Addr:      "https://vault.miso:8200",
 		}
 	})
 	defer agent.Shutdown()
@@ -1227,7 +1227,7 @@ func TestServer_Reload_VaultConfig(t *testing.T) {
 	newConfig.Vault = &config.VaultConfig{
 		Enabled:   pointer.Of(true),
 		Namespace: "another-namespace",
-		Addr:      "https://vault.consul:8200",
+		Addr:      "https://vault.miso:8200",
 	}
 
 	sconf, err := convertServerConfig(newConfig)

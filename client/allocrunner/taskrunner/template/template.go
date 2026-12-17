@@ -15,11 +15,11 @@ import (
 	"sync"
 	"time"
 
-	ctconf "github.com/hashicorp/consul-template/config"
-	"github.com/hashicorp/consul-template/manager"
-	"github.com/hashicorp/consul-template/signals"
 	envparse "github.com/hashicorp/go-envparse"
 	multierror "github.com/hashicorp/go-multierror"
+	ctconf "github.com/infrashift/miso-template/config"
+	"github.com/infrashift/miso-template/manager"
+	"github.com/infrashift/miso-template/signals"
 	"github.com/infrashift/openronin/client/allocrunner/taskrunner/interfaces"
 	"github.com/infrashift/openronin/client/config"
 	"github.com/infrashift/openronin/client/taskenv"
@@ -39,6 +39,10 @@ const (
 	// DefaultMaxTemplateEventRate is the default maximum rate at which a
 	// template event should be fired.
 	DefaultMaxTemplateEventRate = 3 * time.Second
+
+	// defaultTemplatePerms is the mode of a template file when the job has no
+	// Perms. It is the default of the job specification.
+	defaultTemplatePerms = os.FileMode(0o644)
 )
 
 var (
@@ -92,8 +96,8 @@ type TaskTemplateManagerConfig struct {
 	// ClientConfig is the Nomad Client configuration
 	ClientConfig *config.Config
 
-	// ConsulNamespace is the Consul namespace for the task
-	ConsulNamespace string
+	// MisoNamespace is the OpenMiso namespace of the task.
+	MisoNamespace string
 
 	// VaultToken is the Vault token for the task.
 	VaultToken string
@@ -109,12 +113,6 @@ type TaskTemplateManagerConfig struct {
 
 	// MaxTemplateEventRate is the maximum rate at which we should emit events.
 	MaxTemplateEventRate time.Duration
-
-	// NomadNamespace is the Nomad namespace for the task
-	NomadNamespace string
-
-	// NomadToken is the Nomad token or identity claim for the task
-	NomadToken string
 }
 
 // Validate validates the configuration.
@@ -722,7 +720,9 @@ func parseTemplateConfigs(config *TaskTemplateManagerConfig) (map[*ctconf.Templa
 			}
 		}
 
-		// Set the permissions
+		// Set the permissions. The task can have a different user, so the
+		// default lets each user read the file.
+		ct.Perms = pointer.Of(defaultTemplatePerms)
 		if tmpl.Perms != "" {
 			v, err := strconv.ParseUint(tmpl.Perms, 8, 12)
 			if err != nil {
@@ -754,6 +754,11 @@ func newRunnerConfig(config *TaskTemplateManagerConfig,
 
 	cc := config.ClientConfig
 	conf := ctconf.DefaultConfig()
+
+	// The agent takes its settings only from its files (ADR-0021). Without this
+	// line, a template can get a token from the environment or from the home
+	// directory of the user that runs the agent.
+	conf.DisableEnvironment = true
 
 	// Gather the consul-template templates
 	flat := ctconf.TemplateConfigs(make([]*ctconf.TemplateConfig, 0, len(templateMapping)))
@@ -792,7 +797,7 @@ func newRunnerConfig(config *TaskTemplateManagerConfig,
 		if err != nil {
 			return nil, err
 		}
-		conf.Wait, err = cc.TemplateConfig.Wait.ToConsulTemplate()
+		conf.Wait, err = cc.TemplateConfig.Wait.ToTemplateConfig()
 		if err != nil {
 			return nil, err
 		}
@@ -827,18 +832,18 @@ func newRunnerConfig(config *TaskTemplateManagerConfig,
 
 	// Set up the Consul config
 	if cc.ConsulConfig != nil {
-		conf.Consul.Address = &cc.ConsulConfig.Addr
-		conf.Consul.Token = &cc.ConsulConfig.Token
+		conf.Miso.Address = &cc.ConsulConfig.Addr
+		conf.Miso.Token = &cc.ConsulConfig.Token
 
 		// Get the Consul namespace from agent config. This is the lower level
 		// of precedence (beyond default).
 		if cc.ConsulConfig.Namespace != "" {
-			conf.Consul.Namespace = &cc.ConsulConfig.Namespace
+			conf.Miso.Namespace = &cc.ConsulConfig.Namespace
 		}
 
 		if cc.ConsulConfig.EnableSSL != nil && *cc.ConsulConfig.EnableSSL {
 			verify := cc.ConsulConfig.VerifySSL != nil && *cc.ConsulConfig.VerifySSL
-			conf.Consul.SSL = &ctconf.SSLConfig{
+			conf.Miso.SSL = &ctconf.SSLConfig{
 				Enabled: pointer.Of(true),
 				Verify:  &verify,
 				Cert:    &cc.ConsulConfig.CertFile,
@@ -850,10 +855,10 @@ func newRunnerConfig(config *TaskTemplateManagerConfig,
 		if cc.ConsulConfig.Auth != "" {
 			parts := strings.SplitN(cc.ConsulConfig.Auth, ":", 2)
 			if len(parts) != 2 {
-				return nil, fmt.Errorf("Failed to parse Consul Auth config")
+				return nil, errors.New("failed to parse the Auth setting of OpenMiso")
 			}
 
-			conf.Consul.Auth = &ctconf.AuthConfig{
+			conf.Miso.Auth = &ctconf.AuthConfig{
 				Enabled:  pointer.Of(true),
 				Username: &parts[0],
 				Password: &parts[1],
@@ -861,13 +866,13 @@ func newRunnerConfig(config *TaskTemplateManagerConfig,
 		}
 
 		// Set the user-specified Consul RetryConfig
-		if cc.TemplateConfig.ConsulRetry != nil {
+		if cc.TemplateConfig.MisoRetry != nil {
 			var err error
-			err = cc.TemplateConfig.ConsulRetry.Validate()
+			err = cc.TemplateConfig.MisoRetry.Validate()
 			if err != nil {
 				return nil, err
 			}
-			conf.Consul.Retry, err = cc.TemplateConfig.ConsulRetry.ToConsulTemplate()
+			conf.Miso.Retry, err = cc.TemplateConfig.MisoRetry.ToTemplateConfig()
 			if err != nil {
 				return nil, err
 			}
@@ -876,32 +881,31 @@ func newRunnerConfig(config *TaskTemplateManagerConfig,
 
 	// Get the Consul namespace from job/group config. This is the higher level
 	// of precedence if set (above agent config).
-	if config.ConsulNamespace != "" {
-		conf.Consul.Namespace = &config.ConsulNamespace
+	if config.MisoNamespace != "" {
+		conf.Miso.Namespace = &config.MisoNamespace
 	}
 
 	// Set up the Vault config
-	// Always set these to ensure nothing is picked up from the environment
 	emptyStr := ""
-	conf.Vault.RenewToken = pointer.Of(false)
-	conf.Vault.Token = &emptyStr
+	conf.OpenBao.RenewToken = pointer.Of(false)
+	conf.OpenBao.Token = &emptyStr
 	if cc.VaultConfig != nil && cc.VaultConfig.IsEnabled() {
-		conf.Vault.Address = &cc.VaultConfig.Addr
-		conf.Vault.Token = &config.VaultToken
+		conf.OpenBao.Address = &cc.VaultConfig.Addr
+		conf.OpenBao.Token = &config.VaultToken
 
 		// Set the Vault Namespace. Passed in Task config has
 		// highest precedence.
 		if config.ClientConfig.VaultConfig.Namespace != "" {
-			conf.Vault.Namespace = &config.ClientConfig.VaultConfig.Namespace
+			conf.OpenBao.Namespace = &config.ClientConfig.VaultConfig.Namespace
 		}
 		if config.VaultNamespace != "" {
-			conf.Vault.Namespace = &config.VaultNamespace
+			conf.OpenBao.Namespace = &config.VaultNamespace
 		}
 
 		if strings.HasPrefix(cc.VaultConfig.Addr, "https") || cc.VaultConfig.TLSCertFile != "" {
 			skipVerify := cc.VaultConfig.TLSSkipVerify != nil && *cc.VaultConfig.TLSSkipVerify
 			verify := !skipVerify
-			conf.Vault.SSL = &ctconf.SSLConfig{
+			conf.OpenBao.SSL = &ctconf.SSLConfig{
 				Enabled:    pointer.Of(true),
 				Verify:     &verify,
 				Cert:       &cc.VaultConfig.TLSCertFile,
@@ -911,7 +915,7 @@ func newRunnerConfig(config *TaskTemplateManagerConfig,
 				ServerName: &cc.VaultConfig.TLSServerName,
 			}
 		} else {
-			conf.Vault.SSL = &ctconf.SSLConfig{
+			conf.OpenBao.SSL = &ctconf.SSLConfig{
 				Enabled:    pointer.Of(false),
 				Verify:     pointer.Of(false),
 				Cert:       &emptyStr,
@@ -928,26 +932,10 @@ func newRunnerConfig(config *TaskTemplateManagerConfig,
 			if err = cc.TemplateConfig.VaultRetry.Validate(); err != nil {
 				return nil, err
 			}
-			conf.Vault.Retry, err = cc.TemplateConfig.VaultRetry.ToConsulTemplate()
+			conf.OpenBao.Retry, err = cc.TemplateConfig.VaultRetry.ToTemplateConfig()
 			if err != nil {
 				return nil, err
 			}
-		}
-	}
-
-	// Set up Nomad
-	conf.Nomad.Namespace = &config.NomadNamespace
-	conf.Nomad.Transport.CustomDialer = cc.TemplateDialer
-	conf.Nomad.Token = &config.NomadToken
-	if cc.TemplateConfig != nil && cc.TemplateConfig.NomadRetry != nil {
-		// Set the user-specified Nomad RetryConfig
-		var err error
-		if err = cc.TemplateConfig.NomadRetry.Validate(); err != nil {
-			return nil, err
-		}
-		conf.Nomad.Retry, err = cc.TemplateConfig.NomadRetry.ToConsulTemplate()
-		if err != nil {
-			return nil, err
 		}
 	}
 

@@ -19,7 +19,7 @@ for group in "$@"; do
 done
 
 # testutil.NewTestServer runs the "ronin" binary that it finds on PATH. The
-# Consul and Vault tests run "consul" and "vault" from PATH. Put the binary of
+# OpenMiso and Vault tests run "miso", "bao" and "vault" from PATH. Put the binary of
 # this tree and the pinned test servers first, so that the tests never run a
 # different build.
 [[ -x bin/ronin ]] || { echo "bin/ronin is missing: run 'zmake dev' first" >&2; exit 2; }

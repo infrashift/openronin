@@ -10,8 +10,8 @@ import (
 	"testing"
 	"time"
 
-	consulapi "github.com/hashicorp/consul/api"
-	"github.com/hashicorp/consul/sdk/testutil"
+	consulapi "github.com/infrashift/openmiso/api"
+	"github.com/infrashift/openmiso/sdk/testutil"
 	"github.com/infrashift/openronin/ci"
 	"github.com/infrashift/openronin/client/allocdir"
 	"github.com/infrashift/openronin/client/allocrunner/taskrunner"
@@ -56,9 +56,10 @@ func TestConsul_Integration(t *testing.T) {
 		}
 	})
 	if err != nil {
-		t.Fatalf("error starting test consul server: %v", err)
+		t.Fatalf("error starting test OpenMiso server: %v", err)
 	}
 	defer testconsul.Stop()
+	testconsul.WaitForLeader(t)
 
 	conf := config.DefaultConfig()
 	conf.Node = mock.Node()
@@ -66,7 +67,7 @@ func TestConsul_Integration(t *testing.T) {
 	conf.APIListenerRegistrar = config.NoopAPIListenerRegistrar{}
 	consulConfig, err := conf.ConsulConfig.ApiConfig()
 	if err != nil {
-		t.Fatalf("error generating consul config: %v", err)
+		t.Fatalf("error generating OpenMiso config: %v", err)
 	}
 
 	conf.StateDir = t.TempDir()
@@ -96,7 +97,7 @@ func TestConsul_Integration(t *testing.T) {
 			Name:      "httpd",
 			PortLabel: "http",
 			Tags:      []string{"nomad", "test", "http"},
-			Provider:  structs.ServiceProviderConsul,
+			Provider:  structs.ServiceProviderMiso,
 			Checks: []*structs.ServiceCheck{
 				{
 					Name:     "httpd-http-check",
@@ -118,7 +119,7 @@ func TestConsul_Integration(t *testing.T) {
 		{
 			Name:      "httpd2",
 			PortLabel: "http",
-			Provider:  structs.ServiceProviderConsul,
+			Provider:  structs.ServiceProviderMiso,
 			Tags: []string{
 				"test",
 				// Use URL-unfriendly tags to test #3620
@@ -142,7 +143,7 @@ func TestConsul_Integration(t *testing.T) {
 	consulClient, err := consulapi.NewClient(consulConfig)
 	r.Nil(err)
 
-	namespacesClient := consul.NewNamespacesClient(consulClient.Namespaces(), consulClient.Agent())
+	namespacesClient := consul.NewNamespacesClient(consulClient.Namespaces(), testlog.Logger(t))
 	serviceClient := consul.NewServiceClient(consulClient.Agent(), namespacesClient, testlog.Logger(t), true)
 	defer serviceClient.Shutdown() // just-in-case cleanup
 	consulRan := make(chan struct{})
@@ -160,7 +161,7 @@ func TestConsul_Integration(t *testing.T) {
 	config := &taskrunner.Config{
 		Alloc:               alloc,
 		ClientConfig:        conf,
-		Consul:              serviceClient,
+		Miso:                serviceClient,
 		Task:                task,
 		TaskDir:             taskDir,
 		Logger:              logger,
@@ -265,12 +266,12 @@ func TestConsul_Integration(t *testing.T) {
 
 	// Shutdown Consul ServiceClient to ensure all pending operations complete
 	if err := serviceClient.Shutdown(); err != nil {
-		t.Errorf("error shutting down Consul ServiceClient: %v", err)
+		t.Errorf("error shutting down OpenMiso ServiceClient: %v", err)
 	}
 
 	// Ensure Consul is clean
 	services, _, err := catalog.Services(nil)
 	r.Nil(err)
 	r.Len(services, 1)
-	r.Contains(services, "consul")
+	r.Contains(services, "miso")
 }

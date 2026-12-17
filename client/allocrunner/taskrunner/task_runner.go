@@ -181,7 +181,7 @@ type TaskRunner struct {
 
 	// sidsClient is the client used by the service identity hook for managing
 	// service identity tokens
-	siClient consul.ServiceIdentityAPI
+	siClient consul.LoginAPI
 
 	// vaultClient is the client to use to derive and renew Vault tokens
 	vaultClient vaultclient.VaultClient
@@ -190,11 +190,6 @@ type TaskRunner struct {
 	// getter.
 	vaultToken     string
 	vaultTokenLock sync.Mutex
-
-	// nomadToken is the current Nomad workload identity token. It
-	// should be accessed with the getter.
-	nomadToken     string
-	nomadTokenLock sync.Mutex
 
 	// baseLabels are used when emitting tagged metrics. All task runner metrics
 	// will have these tags, and optionally more.
@@ -262,14 +257,14 @@ type Config struct {
 	Logger       *slog.Logger
 
 	// Consul is the client to use for managing Consul service registrations
-	Consul serviceregistration.Handler
+	Miso serviceregistration.Handler
 
 	// ConsulProxies is the client to use for looking up supported envoy versions
 	// from Consul.
 	ConsulProxies consul.SupportedProxiesAPI
 
-	// ConsulSI is the client to use for managing Consul SI tokens
-	ConsulSI consul.ServiceIdentityAPI
+	// ConsulSI logs in to OpenMiso with the identity of a Connect task.
+	ConsulSI consul.LoginAPI
 
 	// Vault is the client to use to derive and renew Vault tokens
 	Vault vaultclient.VaultClient
@@ -349,7 +344,7 @@ func NewTaskRunner(config *Config) (*TaskRunner, error) {
 		taskName:               config.Task.Name,
 		taskLeader:             config.Task.Leader,
 		envBuilder:             envBuilder,
-		consulServiceClient:    config.Consul,
+		consulServiceClient:    config.Miso,
 		consulProxiesClient:    config.ConsulProxies,
 		siClient:               config.ConsulSI,
 		vaultClient:            config.Vault,
@@ -410,10 +405,6 @@ func NewTaskRunner(config *Config) (*TaskRunner, error) {
 		tr.logger.Error("failed to create driver", "error", err)
 		return nil, err
 	}
-
-	// Use the client secret only as the initial value; the identity hook will
-	// update this with a workload identity if one is available
-	tr.setNomadToken(config.ClientConfig.Node.SecretID)
 
 	// Initialize the runners hooks. Must come after initDriver so hooks
 	// can use tr.driverCapabilities

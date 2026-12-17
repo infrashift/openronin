@@ -75,44 +75,18 @@ func connectGatewayDriverConfig(hostNetwork bool) map[string]interface{} {
 	return m
 }
 
-// connectSidecarVersionConstraint is used when building the sidecar task to ensure
-// the proper Consul version is used that supports the necessary Connect
-// features. This includes bootstrapping envoy with a unix socket for Consul's
-// gRPC xDS API, and support for generating local service identity tokens.
-func connectSidecarVersionConstraint() *structs.Constraint {
+// connectAgentConstraint makes sure that the node has an OpenMiso agent. Each
+// version of OpenMiso has the features that a sidecar and a gateway need.
+func connectAgentConstraint() *structs.Constraint {
 	return &structs.Constraint{
-		LTarget: "${attr.consul.version}",
-		RTarget: ">= 1.8.0",
-		Operand: structs.ConstraintSemver,
-	}
-}
-
-// connectGatewayVersionConstraint is used when building a connect gateway
-// task to ensure proper Consul version is used that supports Connect Gateway
-// features. This includes making use of Consul Configuration Entries of type
-// {ingress,terminating,mesh}-gateway.
-func connectGatewayVersionConstraint() *structs.Constraint {
-	return &structs.Constraint{
-		LTarget: "${attr.consul.version}",
-		RTarget: ">= 1.8.0",
-		Operand: structs.ConstraintSemver,
-	}
-}
-
-// connectGatewayTLSVersionConstraint is used when building a connect gateway
-// task to ensure proper Consul version is used that supports customized TLS version.
-// https://github.com/hashicorp/consul/pull/11576
-func connectGatewayTLSVersionConstraint() *structs.Constraint {
-	return &structs.Constraint{
-		LTarget: "${attr.consul.version}",
-		RTarget: ">= 1.11.2",
-		Operand: structs.ConstraintSemver,
+		LTarget: attrMisoVersion,
+		Operand: structs.ConstraintAttributeIsSet,
 	}
 }
 
 func connectListenerConstraint() *structs.Constraint {
 	return &structs.Constraint{
-		LTarget: "${attr.consul.grpc}",
+		LTarget: "${attr.miso.grpc}",
 		RTarget: "0",
 		Operand: ">",
 	}
@@ -205,7 +179,7 @@ func getNamedTaskForNativeService(tg *structs.TaskGroup, serviceName, taskName s
 		if len(tg.Tasks) == 1 {
 			return tg.Tasks[0], nil
 		}
-		return nil, fmt.Errorf("task for Consul Connect Native service %s->%s is ambiguous and must be set", tg.Name, serviceName)
+		return nil, fmt.Errorf("task for OpenMiso Connect Native service %s->%s is ambiguous and must be set", tg.Name, serviceName)
 	}
 
 	for _, t := range tg.Tasks {
@@ -213,7 +187,7 @@ func getNamedTaskForNativeService(tg *structs.TaskGroup, serviceName, taskName s
 			return t, nil
 		}
 	}
-	return nil, fmt.Errorf("task %s named by Consul Connect Native service %s->%s does not exist", taskName, tg.Name, serviceName)
+	return nil, fmt.Errorf("task %s named by OpenMiso Connect Native service %s->%s does not exist", taskName, tg.Name, serviceName)
 }
 
 func injectPort(group *structs.TaskGroup, label string) {
@@ -349,9 +323,8 @@ func groupConnectHook(job *structs.Job, g *structs.TaskGroup) error {
 				// detect whether the group is in host networking mode, which will
 				// require tweaking the default gateway task config
 				netHost := netMode == "host"
-				customizedTLS := service.Connect.IsCustomizedTLS()
 
-				task := newConnectGatewayTask(prefix, service.Name, netHost, customizedTLS)
+				task := newConnectGatewayTask(prefix, service.Name, netHost)
 				g.Tasks = append(g.Tasks, task)
 
 				// the connect.sidecar_task block can also be used to configure
@@ -470,14 +443,7 @@ func gatewayBindAddressesIngressForBridge(ingress *structs.ConsulIngressConfigEn
 	return addresses
 }
 
-func newConnectGatewayTask(prefix, service string, netHost, customizedTls bool) *structs.Task {
-	constraints := structs.Constraints{
-		connectGatewayVersionConstraint(),
-		connectListenerConstraint(),
-	}
-	if customizedTls {
-		constraints = append(constraints, connectGatewayTLSVersionConstraint())
-	}
+func newConnectGatewayTask(prefix, service string, netHost bool) *structs.Task {
 	return &structs.Task{
 		// Name is used in container name so must start with '[A-Za-z0-9]'
 		Name:          fmt.Sprintf("%s-%s", prefix, service),
@@ -490,8 +456,11 @@ func newConnectGatewayTask(prefix, service string, netHost, customizedTls bool) 
 			MaxFiles:      2,
 			MaxFileSizeMB: 2,
 		},
-		Resources:   connectSidecarResources(),
-		Constraints: constraints,
+		Resources: connectSidecarResources(),
+		Constraints: structs.Constraints{
+			connectAgentConstraint(),
+			connectListenerConstraint(),
+		},
 	}
 }
 
@@ -514,7 +483,7 @@ func newConnectSidecarTask(service, driver string) *structs.Task {
 			Sidecar: true,
 		},
 		Constraints: structs.Constraints{
-			connectSidecarVersionConstraint(),
+			connectAgentConstraint(),
 			connectListenerConstraint(),
 		},
 	}
@@ -554,7 +523,7 @@ func groupConnectUpstreamsValidate(group string, services []*structs.Service) er
 				listener := net.JoinHostPort(up.LocalBindAddress, strconv.Itoa(up.LocalBindPort))
 				if s, exists := listeners[listener]; exists {
 					return fmt.Errorf(
-						"Consul Connect services %q and %q in group %q using same address for upstreams (%s)",
+						"OpenMiso Connect services %q and %q in group %q using same address for upstreams (%s)",
 						service.Name, s, group, listener,
 					)
 				}
@@ -567,11 +536,11 @@ func groupConnectUpstreamsValidate(group string, services []*structs.Service) er
 
 func groupConnectSidecarValidate(g *structs.TaskGroup, s *structs.Service) error {
 	if n := len(g.Networks); n != 1 {
-		return fmt.Errorf("Consul Connect sidecars require exactly 1 network, found %d in group %q", n, g.Name)
+		return fmt.Errorf("OpenMiso Connect sidecars require exactly 1 network, found %d in group %q", n, g.Name)
 	}
 
 	if g.Networks[0].Mode != "bridge" {
-		return fmt.Errorf("Consul Connect sidecar requires bridge network, found %q in group %q", g.Networks[0].Mode, g.Name)
+		return fmt.Errorf("OpenMiso Connect sidecar requires bridge network, found %q in group %q", g.Networks[0].Mode, g.Name)
 	}
 
 	// We must enforce lowercase characters on group and service names for connect
@@ -579,11 +548,11 @@ func groupConnectSidecarValidate(g *structs.TaskGroup, s *structs.Service) error
 	// https://github.com/hashicorp/consul/blob/v1.9.5/command/connect/proxy/proxy.go#L235
 
 	if s.Name != strings.ToLower(s.Name) {
-		return fmt.Errorf("Consul Connect service name %q in group %q must not contain uppercase characters", s.Name, g.Name)
+		return fmt.Errorf("OpenMiso Connect service name %q in group %q must not contain uppercase characters", s.Name, g.Name)
 	}
 
 	if g.Name != strings.ToLower(g.Name) {
-		return fmt.Errorf("Consul Connect group %q with service %q must not contain uppercase characters", g.Name, s.Name)
+		return fmt.Errorf("OpenMiso Connect group %q with service %q must not contain uppercase characters", g.Name, s.Name)
 	}
 
 	return nil
@@ -603,12 +572,12 @@ func groupConnectGatewayValidate(g *structs.TaskGroup) error {
 	// the docker driver config
 
 	if n := len(g.Networks); n != 1 {
-		return fmt.Errorf("Consul Connect gateways require exactly 1 network, found %d in group %q", n, g.Name)
+		return fmt.Errorf("OpenMiso Connect gateways require exactly 1 network, found %d in group %q", n, g.Name)
 	}
 
 	modes := []string{"bridge", "host"}
 	if !slices.Contains(modes, g.Networks[0].Mode) {
-		return fmt.Errorf(`Consul Connect Gateway service requires Task Group with network mode of type "bridge" or "host"`)
+		return fmt.Errorf(`OpenMiso Connect Gateway service requires Task Group with network mode of type "bridge" or "host"`)
 	}
 
 	return nil

@@ -18,7 +18,7 @@ func (j *Job) ConfigEntries() map[string]*ConsulConfigEntries {
 	for _, tg := range j.TaskGroups {
 
 		// accumulate config entries by namespace
-		ns := tg.Consul.GetNamespace()
+		ns := tg.Miso.GetNamespace()
 		if _, exists := collection[ns]; !exists {
 			collection[ns] = &ConsulConfigEntries{
 				Ingress:     make(map[string]*ConsulIngressConfigEntry),

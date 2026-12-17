@@ -99,8 +99,8 @@ const (
 	SchedulerConfigRequestType                   MessageType = 30
 	NodeBatchDeregisterRequestType               MessageType = 31
 	ClusterMetadataRequestType                   MessageType = 32
-	ServiceIdentityAccessorRegisterRequestType   MessageType = 33
-	ServiceIdentityAccessorDeregisterRequestType MessageType = 34
+	ServiceIdentityAccessorRegisterRequestType   MessageType = 33 // Reserved: the OpenMiso token flow is gone (ADR-0046).
+	ServiceIdentityAccessorDeregisterRequestType MessageType = 34 // Reserved: the OpenMiso token flow is gone (ADR-0046).
 	// Numbers 35 to 37, 39 and 40 were the CSI types. Do not use them again.
 	ScalingEventRegisterRequestType MessageType = 38
 	// Numbers 41 to 43 were the event sink types of the Nomad 1.0 beta. Do
@@ -941,11 +941,10 @@ type JobRevertRequest struct {
 	// version before reverting.
 	EnforcePriorVersion *uint64
 
-	// ConsulToken is the Consul token that proves the submitter of the job revert
-	// has access to the Service Identity policies associated with the job's
-	// Consul Connect enabled services. This field is only used to transfer the
-	// token and is not stored after the Job revert.
-	ConsulToken string
+	// MisoToken is the OpenMiso token of the user that reverts the job. It must
+	// give access to the Service Identity policies of the Connect services of
+	// the job. The servers do not store it.
+	MisoToken string
 
 	WriteRequest
 }
@@ -4181,14 +4180,13 @@ type Job struct {
 	// job. This is opaque to Nomad.
 	Meta map[string]string
 
-	// ConsulToken is the Consul token that proves the submitter of the job has
-	// access to the Service Identity policies associated with the job's
-	// Consul Connect enabled services. This field is only used to transfer the
-	// token and is not stored after Job submission.
-	ConsulToken string
+	// MisoToken is the OpenMiso token of the user that submits the job. It must
+	// give access to the Service Identity policies of the Connect services of
+	// the job. The servers do not store it.
+	MisoToken string
 
-	// ConsulNamespace is the Consul namespace
-	ConsulNamespace string
+	// MisoNamespace is the OpenMiso namespace of the job.
+	MisoNamespace string
 
 	// VaultNamespace is the Vault namespace
 	VaultNamespace string
@@ -6190,8 +6188,8 @@ type TaskGroup struct {
 	// overridden in the task.
 	Networks Networks
 
-	// Consul configuration specific to this task group
-	Consul *Consul
+	// Miso is the OpenMiso configuration of this task group.
+	Miso *Miso
 
 	// Services this group provides
 	Services []*Service
@@ -6226,7 +6224,7 @@ func (tg *TaskGroup) Copy() *TaskGroup {
 	ntg.Spreads = CopySliceSpreads(ntg.Spreads)
 	ntg.Volumes = CopyMapVolumeRequest(ntg.Volumes)
 	ntg.Scaling = ntg.Scaling.Copy()
-	ntg.Consul = ntg.Consul.Copy()
+	ntg.Miso = ntg.Miso.Copy()
 
 	// Copy the network objects
 	if tg.Networks != nil {
@@ -6327,7 +6325,7 @@ func (tg *TaskGroup) Canonicalize(job *Job) {
 
 func (tg *TaskGroup) ConsulServices() []*Service {
 	return tg.filterServices(func(s *Service) bool {
-		return s.Provider == ServiceProviderConsul || s.Provider == ""
+		return s.Provider == ServiceProviderMiso || s.Provider == ""
 	})
 }
 
@@ -9980,10 +9978,10 @@ func (a *Allocation) GetCreateIndex() uint64 {
 	return a.CreateIndex
 }
 
-// ConsulNamespace returns the Consul namespace of the task group associated
-// with this allocation.
-func (a *Allocation) ConsulNamespace() string {
-	return a.Job.LookupTaskGroup(a.TaskGroup).Consul.GetNamespace()
+// MisoNamespace returns the OpenMiso namespace of the task group of this
+// allocation.
+func (a *Allocation) MisoNamespace() string {
+	return a.Job.LookupTaskGroup(a.TaskGroup).Miso.GetNamespace()
 }
 
 func (a *Allocation) JobNamespacedID() NamespacedID {
@@ -10574,6 +10572,12 @@ type IdentityClaims struct {
 	JobID        string `json:"nomad_job_id"`
 	AllocationID string `json:"nomad_allocation_id"`
 	TaskName     string `json:"nomad_task"`
+
+	// MisoService is the Connect service of the task, and MisoNamespace is the
+	// OpenMiso namespace of its group. Only the token of a named identity of a
+	// Connect task has them (ADR-0046).
+	MisoService   string `json:"miso_service,omitempty"`
+	MisoNamespace string `json:"miso_namespace,omitempty"`
 
 	jwt.RegisteredClaims
 }

@@ -1,0 +1,17 @@
+{
+  "Name": "jwt-ronin",
+  "Type": "jwt",
+  "Description": "The workload identities of the OpenRonin Connect tasks",
+  "MaxTokenTTL": "720h",
+  "Config": {
+    "JWKSURL": "http://127.0.0.1:4646/.well-known/jwks.json",
+    "JWTSupportedAlgs": ["EdDSA"],
+    "BoundAudiences": ["openmiso"],
+    "ClaimMappings": {
+      "miso_service": "miso_service",
+      "miso_namespace": "miso_namespace",
+      "nomad_namespace": "nomad_namespace"
+    }
+  },
+  "NamespaceRules": [{"BindNamespace": "${value.miso_namespace}"}]
+}

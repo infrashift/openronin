@@ -244,8 +244,8 @@ type Service struct {
 	TaskName          string `mapstructure:"task"`
 	OnUpdate          string `mapstructure:"on_update"`
 
-	// Provider defines which backend system provides the service registration,
-	// either "consul" (default) or "nomad".
+	// Provider is the service discovery provider. The only value is "miso",
+	// which is also the default (ADR-0007).
 	Provider string
 }
 
@@ -254,9 +254,8 @@ const (
 	OnUpdateIgnoreWarn     = "ignore_warnings"
 	OnUpdateIgnore         = "ignore"
 
-	// ServiceProviderConsul is the default provider for services when no
-	// parameter is set.
-	ServiceProviderConsul = "consul"
+	// ServiceProviderMiso is the OpenMiso service discovery. It is the default.
+	ServiceProviderMiso = "miso"
 )
 
 // Canonicalize the Service by ensuring its name and address mode are set. Task
@@ -282,7 +281,7 @@ func (s *Service) Canonicalize(t *Task, tg *TaskGroup, job *Job) {
 
 	// Default the service provider.
 	if s.Provider == "" {
-		s.Provider = ServiceProviderConsul
+		s.Provider = ServiceProviderMiso
 	}
 
 	if len(s.Meta) == 0 {

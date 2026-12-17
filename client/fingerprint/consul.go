@@ -10,8 +10,7 @@ import (
 	"strings"
 	"time"
 
-	consulapi "github.com/hashicorp/consul/api"
-	"github.com/hashicorp/go-version"
+	consulapi "github.com/infrashift/openmiso/api"
 	agentconsul "github.com/infrashift/openronin/command/agent/consul"
 	"github.com/infrashift/openronin/helper/logging"
 )
@@ -19,14 +18,6 @@ import (
 const (
 	consulAvailable   = "available"
 	consulUnavailable = "unavailable"
-)
-
-var (
-	// consulGRPCPortChangeVersion is the Consul version which made a breaking
-	// change to the way gRPC API listeners are created. This means Nomad must
-	// perform different fingerprinting depending on which version of Consul it
-	// is communicating with.
-	consulGRPCPortChangeVersion = version.Must(version.NewVersion("1.14.0"))
 )
 
 // ConsulFingerprint is used to fingerprint for Consul
@@ -44,7 +35,7 @@ type consulExtractor func(agentconsul.Self) (string, bool)
 // NewConsulFingerprint is used to create a Consul fingerprint
 func NewConsulFingerprint(logger *slog.Logger) Fingerprint {
 	return &ConsulFingerprint{
-		logger:    logging.Named(logger, "consul"),
+		logger:    logging.Named(logger, "miso"),
 		lastState: consulUnavailable,
 	}
 }
@@ -66,7 +57,7 @@ func (f *ConsulFingerprint) Fingerprint(req *FingerprintRequest, resp *Fingerpri
 	// apply the extractor for each attribute
 	for attr, extractor := range f.extractors {
 		if s, ok := extractor(info); !ok {
-			f.logger.Warn("unable to fingerprint consul", "attribute", attr)
+			f.logger.Warn("unable to fingerprint OpenMiso", "attribute", attr)
 		} else {
 			resp.AddAttribute(attr, s)
 		}
@@ -77,7 +68,7 @@ func (f *ConsulFingerprint) Fingerprint(req *FingerprintRequest, resp *Fingerpri
 
 	// indicate Consul is now available
 	if f.lastState == consulUnavailable {
-		f.logger.Info("consul agent is available")
+		f.logger.Info("OpenMiso agent is available")
 	}
 
 	f.lastState = consulAvailable
@@ -94,25 +85,23 @@ func (f *ConsulFingerprint) initialize(req *FingerprintRequest) error {
 	if f.client == nil {
 		consulConfig, err := req.Config.ConsulConfig.ApiConfig()
 		if err != nil {
-			return fmt.Errorf("failed to initialize Consul client config: %v", err)
+			return fmt.Errorf("failed to initialize OpenMiso client config: %w", err)
 		}
 
 		f.client, err = consulapi.NewClient(consulConfig)
 		if err != nil {
-			return fmt.Errorf("failed to initialize Consul client: %s", err)
+			return fmt.Errorf("failed to initialize OpenMiso client: %w", err)
 		}
 
 		f.extractors = map[string]consulExtractor{
-			"consul.server":        f.server,
-			"consul.version":       f.version,
-			"consul.sku":           f.sku,
-			"consul.revision":      f.revision,
-			"unique.consul.name":   f.name,
-			"consul.datacenter":    f.dc,
-			"consul.segment":       f.segment,
-			"consul.connect":       f.connect,
-			"consul.grpc":          f.grpc(consulConfig.Scheme),
-			"consul.ft.namespaces": f.namespaces,
+			"miso.server":      f.server,
+			"miso.version":     f.version,
+			"miso.revision":    f.revision,
+			"unique.miso.name": f.name,
+			"miso.datacenter":  f.dc,
+			"miso.segment":     f.segment,
+			"miso.connect":     f.connect,
+			"miso.grpc":        f.grpc(consulConfig.Scheme),
 		}
 	}
 
@@ -126,7 +115,7 @@ func (f *ConsulFingerprint) query(resp *FingerprintResponse) agentconsul.Self {
 	if err != nil {
 		// indicate consul no longer available
 		if f.lastState == consulAvailable {
-			f.logger.Info("consul agent is unavailable")
+			f.logger.Info("OpenMiso agent is unavailable")
 		}
 		f.lastState = consulUnavailable
 		return nil
@@ -135,12 +124,12 @@ func (f *ConsulFingerprint) query(resp *FingerprintResponse) agentconsul.Self {
 }
 
 func (f *ConsulFingerprint) link(resp *FingerprintResponse) {
-	if dc, ok := resp.Attributes["consul.datacenter"]; ok {
-		if name, ok2 := resp.Attributes["unique.consul.name"]; ok2 {
-			resp.AddLink("consul", fmt.Sprintf("%s.%s", dc, name))
+	if dc, ok := resp.Attributes["miso.datacenter"]; ok {
+		if name, ok2 := resp.Attributes["unique.miso.name"]; ok2 {
+			resp.AddLink("miso", fmt.Sprintf("%s.%s", dc, name))
 		}
 	} else {
-		f.logger.Warn("malformed Consul response prevented linking")
+		f.logger.Warn("malformed OpenMiso response prevented linking")
 	}
 }
 
@@ -152,10 +141,6 @@ func (f *ConsulFingerprint) server(info agentconsul.Self) (string, bool) {
 func (f *ConsulFingerprint) version(info agentconsul.Self) (string, bool) {
 	v, ok := info["Config"]["Version"].(string)
 	return v, ok
-}
-
-func (f *ConsulFingerprint) sku(info agentconsul.Self) (string, bool) {
-	return agentconsul.SKU(info)
 }
 
 func (f *ConsulFingerprint) revision(info agentconsul.Self) (string, bool) {
@@ -188,38 +173,11 @@ func (f *ConsulFingerprint) connect(info agentconsul.Self) (string, bool) {
 }
 
 func (f *ConsulFingerprint) grpc(scheme string) func(info agentconsul.Self) (string, bool) {
-	return func(info agentconsul.Self) (string, bool) {
-
-		// The version is needed in order to understand which config object to
-		// query. This is because Consul 1.14.0 added a new gRPC port which
-		// broke the previous behaviour.
-		v, ok := info["Config"]["Version"].(string)
-		if !ok {
-			return "", false
-		}
-
-		consulVersion, err := version.NewVersion(strings.TrimSpace(v))
-		if err != nil {
-			f.logger.Warn("invalid Consul version", "version", v)
-			return "", false
-		}
-
-		// If the Consul agent being fingerprinted is running a version less
-		// than 1.14.0 we use the original single gRPC port.
-		if consulVersion.Core().LessThan(consulGRPCPortChangeVersion.Core()) {
-			return f.grpcPort(info)
-		}
-
-		// Now that we know we are querying a Consul agent running v1.14.0 or
-		// greater, we need to select the correct port parameter from the
-		// config depending on whether we have been asked to speak TLS or not.
-		switch strings.ToLower(scheme) {
-		case "https":
-			return f.grpcTLSPort(info)
-		default:
-			return f.grpcPort(info)
-		}
+	// The agent has one gRPC port without TLS and one with TLS.
+	if strings.EqualFold(scheme, "https") {
+		return f.grpcTLSPort
 	}
+	return f.grpcPort
 }
 
 func (f *ConsulFingerprint) grpcPort(info agentconsul.Self) (string, bool) {
@@ -230,8 +188,4 @@ func (f *ConsulFingerprint) grpcPort(info agentconsul.Self) (string, bool) {
 func (f *ConsulFingerprint) grpcTLSPort(info agentconsul.Self) (string, bool) {
 	p, ok := info["DebugConfig"]["GRPCTLSPort"].(float64)
 	return fmt.Sprintf("%d", int(p)), ok
-}
-
-func (f *ConsulFingerprint) namespaces(info agentconsul.Self) (string, bool) {
-	return strconv.FormatBool(agentconsul.Namespaces(info)), true
 }

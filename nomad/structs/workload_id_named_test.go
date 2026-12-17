@@ -28,7 +28,7 @@ func TestTask_ValidateIdentities(t *testing.T) {
 		{name: "none", task: &Task{}},
 		{name: "default and named", task: &Task{
 			Identity:   &WorkloadIdentity{Env: true},
-			Identities: []*WorkloadIdentity{named("vault_default"), named("consul")},
+			Identities: []*WorkloadIdentity{named("vault_default"), named("miso")},
 		}},
 		{name: "default with audience", task: &Task{
 			Identity: &WorkloadIdentity{Audience: []string{"x"}},
@@ -127,4 +127,36 @@ func TestTaskDiff_Identities(t *testing.T) {
 	same, err := oldTask.Diff(oldTask.Copy(), false)
 	must.NoError(t, err)
 	must.Eq(t, DiffTypeNone, same.Type)
+}
+
+// TestAllocation_NamedIdentityClaims_Connect checks that only the token of a
+// Connect task names its service (ADR-0046).
+func TestAllocation_NamedIdentityClaims_Connect(t *testing.T) {
+	ci.Parallel(t)
+
+	job := &Job{ID: "j", Region: "global", TaskGroups: []*TaskGroup{{
+		Name: "g",
+		Miso: &Miso{Namespace: "team-a"},
+		Tasks: []*Task{
+			{Name: "app"},
+			{Name: "connect-proxy-web", Kind: NewTaskKind(ConnectProxyPrefix, "web")},
+			{Name: "gateway", Kind: NewTaskKind(ConnectIngressPrefix, "edge")},
+		},
+	}}}
+	alloc := &Allocation{ID: "a", JobID: "j", Namespace: "default", TaskGroup: "g", Job: job}
+	wi := &WorkloadIdentity{Name: WorkloadIdentityMisoName, Audience: []string{"openmiso"}, TTL: time.Hour}
+
+	services := map[string]string{"app": "", "connect-proxy-web": "web", "gateway": "edge", "missing": ""}
+	for task, service := range services {
+		claims := alloc.ToNamedIdentityClaims(job, task, wi, time.Now())
+		must.Eq(t, service, claims.MisoService, must.Sprintf("task %q", task))
+		namespace := ""
+		if service != "" {
+			namespace = "team-a"
+		}
+		must.Eq(t, namespace, claims.MisoNamespace, must.Sprintf("task %q", task))
+	}
+
+	must.Eq(t, "", alloc.ToNamedIdentityClaims(nil, "connect-proxy-web", wi, time.Now()).MisoService)
+	must.Eq(t, "", alloc.ToTaskIdentityClaims(job, "connect-proxy-web").MisoService)
 }

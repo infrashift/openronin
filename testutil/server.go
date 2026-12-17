@@ -39,7 +39,7 @@ type TestServerConfig struct {
 	DataDir        string        `json:"DataDir,omitempty"`
 	Region         string        `json:"Region,omitempty"`
 	LogLevel       string        `json:"LogLevel,omitempty"`
-	Consul         *Consul       `json:"Consul,omitempty"`
+	Miso           *Miso         `json:"Miso,omitempty"`
 	AdvertiseAddrs *Advertise    `json:"AdvertiseAddrs,omitempty"`
 	Ports          *PortsConfig  `json:"Ports,omitempty"`
 	Server         *ServerConfig `json:"Server,omitempty"`
@@ -51,7 +51,7 @@ type TestServerConfig struct {
 }
 
 // Consul is used to configure the communication with Consul
-type Consul struct {
+type Miso struct {
 	Address string `json:"Addr,omitempty"`
 	Auth    string `json:"Auth,omitempty"`
 	Token   string `json:"Token,omitempty"`

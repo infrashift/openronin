@@ -40,7 +40,6 @@ import (
 	"github.com/infrashift/openronin/drivers/rawexec"
 	"github.com/infrashift/openronin/helper/pointer"
 	"github.com/infrashift/openronin/helper/testlog"
-	"github.com/infrashift/openronin/helper/uuid"
 	"github.com/infrashift/openronin/nomad/mock"
 	"github.com/infrashift/openronin/nomad/structs"
 	"github.com/infrashift/openronin/plugins/device"
@@ -140,8 +139,8 @@ func testTaskRunnerConfig(t *testing.T, alloc *structs.Allocation, taskName stri
 		Task:                  thisTask,
 		TaskDir:               taskDir,
 		Logger:                clientConf.Logger,
-		Consul:                consulRegMock,
-		ConsulSI:              consulapi.NewMockServiceIdentitiesClient(),
+		Miso:                  consulRegMock,
+		ConsulSI:              consulapi.NewMockLoginClient(0),
 		Vault:                 vaultclient.NewMockVaultClient(),
 		StateDB:               cstate.NoopDB{},
 		StateUpdater:          NewMockTaskStateUpdater(),
@@ -1086,7 +1085,8 @@ func TestTaskRunner_ShutdownDelay(t *testing.T) {
 	tr, conf, cleanup := runTestTaskRunner(t, alloc, task.Name)
 	defer cleanup()
 
-	mockConsul := conf.Consul.(*regMock.ServiceRegistrationHandler)
+	mockConsul, ok := conf.Miso.(*regMock.ServiceRegistrationHandler)
+	require.True(t, ok)
 
 	// Wait for the task to start
 	testWaitForTaskToStart(t, tr)
@@ -1094,9 +1094,9 @@ func TestTaskRunner_ShutdownDelay(t *testing.T) {
 	testutil.WaitForResult(func() (bool, error) {
 		ops := mockConsul.GetOps()
 		if n := len(ops); n != 1 {
-			return false, fmt.Errorf("expected 1 consul operation. Found %d", n)
+			return false, fmt.Errorf("expected 1 miso operation. Found %d", n)
 		}
-		return ops[0].Op == "add", fmt.Errorf("consul operation was not a registration: %#v", ops[0])
+		return ops[0].Op == "add", fmt.Errorf("OpenMiso operation was not a registration: %#v", ops[0])
 	}, func(err error) {
 		t.Fatalf("err: %v", err)
 	})
@@ -1122,7 +1122,7 @@ WAIT:
 			break WAIT
 		default:
 			// ?!
-			t.Fatalf("unexpected number of consul operations: %d\n%s", n, pretty.Sprint(ops))
+			t.Fatalf("unexpected number of OpenMiso operations: %d\n%s", n, pretty.Sprint(ops))
 
 		}
 
@@ -1174,16 +1174,17 @@ func TestTaskRunner_NoShutdownDelay(t *testing.T) {
 	tr, conf, cleanup := runTestTaskRunner(t, alloc, task.Name)
 	defer cleanup()
 
-	mockConsul := conf.Consul.(*regMock.ServiceRegistrationHandler)
+	mockConsul, ok := conf.Miso.(*regMock.ServiceRegistrationHandler)
+	require.True(t, ok)
 
 	testWaitForTaskToStart(t, tr)
 
 	testutil.WaitForResult(func() (bool, error) {
 		ops := mockConsul.GetOps()
 		if n := len(ops); n != 1 {
-			return false, fmt.Errorf("expected 1 consul operation. Found %d", n)
+			return false, fmt.Errorf("expected 1 miso operation. Found %d", n)
 		}
-		return ops[0].Op == "add", fmt.Errorf("consul operation was not a registration: %#v", ops[0])
+		return ops[0].Op == "add", fmt.Errorf("OpenMiso operation was not a registration: %#v", ops[0])
 	}, func(err error) {
 		t.Fatalf("err: %v", err)
 	})
@@ -1205,10 +1206,10 @@ func TestTaskRunner_NoShutdownDelay(t *testing.T) {
 	testutil.WaitForResult(func() (bool, error) {
 		ops := mockConsul.GetOps()
 		if n := len(ops); n < 2 {
-			return false, fmt.Errorf("expected at least 2 consul operations.")
+			return false, errors.New("expected at least 2 OpenMiso operations")
 		}
 		return ops[1].Op == "remove", fmt.Errorf(
-			"consul operation was not a deregistration: %#v", ops[1])
+			"OpenMiso operation was not a deregistration: %#v", ops[1])
 	}, func(err error) {
 		t.Fatalf("err: %v", err)
 	})
@@ -1385,24 +1386,21 @@ func TestTaskRunner_CheckWatcher_Restart(t *testing.T) {
 			Grace: 100 * time.Millisecond,
 		},
 	}
-	task.Services[0].Provider = structs.ServiceProviderConsul
+	task.Services[0].Provider = structs.ServiceProviderMiso
 
 	conf, cleanup := testTaskRunnerConfig(t, alloc, task.Name)
 	defer cleanup()
 
 	// Replace mock Consul ServiceClient, with the real ServiceClient
 	// backed by a mock consul whose checks are always unhealthy.
-	consulAgent := agentconsul.NewMockAgent(agentconsul.Features{
-		Enterprise: false,
-		Namespaces: false,
-	})
+	consulAgent := agentconsul.NewMockAgent()
 	consulAgent.SetStatus("critical")
-	namespacesClient := agentconsul.NewNamespacesClient(agentconsul.NewMockNamespaces(nil), consulAgent)
+	namespacesClient := agentconsul.NewNamespacesClient(agentconsul.NewMockNamespaces(nil), testlog.Logger(t))
 	consulClient := agentconsul.NewServiceClient(consulAgent, namespacesClient, conf.Logger, true)
 	go consulClient.Run()
 	defer consulClient.Shutdown()
 
-	conf.Consul = consulClient
+	conf.Miso = consulClient
 	conf.ServiceRegHandler = consulClient
 
 	tr, err := NewTaskRunner(conf)
@@ -1444,206 +1442,6 @@ func TestTaskRunner_CheckWatcher_Restart(t *testing.T) {
 	require.Equal(t, actualEvents, expectedEvents)
 	require.Equal(t, structs.TaskStateDead, state.State)
 	require.True(t, state.Failed, pretty.Sprint(state))
-}
-
-type mockEnvoyBootstrapHook struct {
-	// nothing
-}
-
-func (_ *mockEnvoyBootstrapHook) Name() string {
-	return "mock_envoy_bootstrap"
-}
-
-func (_ *mockEnvoyBootstrapHook) Prestart(_ context.Context, _ *interfaces.TaskPrestartRequest, resp *interfaces.TaskPrestartResponse) error {
-	resp.Done = true
-	return nil
-}
-
-// The envoy bootstrap hook tries to connect to consul and run the envoy
-// bootstrap command, so turn it off when testing connect jobs that are not
-// using envoy.
-func useMockEnvoyBootstrapHook(tr *TaskRunner) {
-	mock := new(mockEnvoyBootstrapHook)
-	for i, hook := range tr.runnerHooks {
-		if _, ok := hook.(*envoyBootstrapHook); ok {
-			tr.runnerHooks[i] = mock
-		}
-	}
-}
-
-// TestTaskRunner_BlockForSIDSToken asserts tasks do not start until a Consul
-// Service Identity token is derived.
-func TestTaskRunner_BlockForSIDSToken(t *testing.T) {
-	ci.Parallel(t)
-	r := require.New(t)
-
-	alloc := mock.BatchConnectAlloc()
-	task := alloc.Job.TaskGroups[0].Tasks[0]
-	task.Config = map[string]interface{}{
-		"run_for": "0s",
-	}
-
-	trConfig, cleanup := testTaskRunnerConfig(t, alloc, task.Name)
-	defer cleanup()
-
-	// set a consul token on the Nomad client's consul config, because that is
-	// what gates the action of requesting SI token(s)
-	trConfig.ClientConfig.ConsulConfig.Token = uuid.Generate()
-
-	// control when we get a Consul SI token
-	token := uuid.Generate()
-	waitCh := make(chan struct{})
-	deriveFn := func(*structs.Allocation, []string) (map[string]string, error) {
-		<-waitCh
-		return map[string]string{task.Name: token}, nil
-	}
-	siClient := trConfig.ConsulSI.(*consulapi.MockServiceIdentitiesClient)
-	siClient.DeriveTokenFn = deriveFn
-
-	// start the task runner
-	tr, err := NewTaskRunner(trConfig)
-	r.NoError(err)
-	defer tr.Kill(context.Background(), structs.NewTaskEvent("cleanup"))
-	useMockEnvoyBootstrapHook(tr) // mock the envoy bootstrap hook
-
-	go tr.Run()
-
-	// assert task runner blocks on SI token
-	select {
-	case <-tr.WaitCh():
-		r.Fail("task_runner exited before si unblocked")
-	case <-time.After(100 * time.Millisecond):
-	}
-
-	// assert task state is still pending
-	r.Equal(structs.TaskStatePending, tr.TaskState().State)
-
-	// unblock service identity token
-	close(waitCh)
-
-	// task runner should exit now that it has been unblocked and it is a batch
-	// job with a zero sleep time
-	testWaitForTaskToDie(t, tr)
-
-	// assert task exited successfully
-	finalState := tr.TaskState()
-	r.Equal(structs.TaskStateDead, finalState.State)
-	r.False(finalState.Failed)
-
-	// assert the token is on disk
-	tokenPath := filepath.Join(trConfig.TaskDir.SecretsDir, sidsTokenFile)
-	data, err := os.ReadFile(tokenPath)
-	r.NoError(err)
-	r.Equal(token, string(data))
-}
-
-func TestTaskRunner_DeriveSIToken_Retry(t *testing.T) {
-	ci.Parallel(t)
-	r := require.New(t)
-
-	alloc := mock.BatchConnectAlloc()
-	task := alloc.Job.TaskGroups[0].Tasks[0]
-	task.Config = map[string]interface{}{
-		"run_for": "0s",
-	}
-
-	trConfig, cleanup := testTaskRunnerConfig(t, alloc, task.Name)
-	defer cleanup()
-
-	// set a consul token on the Nomad client's consul config, because that is
-	// what gates the action of requesting SI token(s)
-	trConfig.ClientConfig.ConsulConfig.Token = uuid.Generate()
-
-	// control when we get a Consul SI token (recoverable failure on first call)
-	token := uuid.Generate()
-	deriveCount := 0
-	deriveFn := func(*structs.Allocation, []string) (map[string]string, error) {
-		if deriveCount > 0 {
-			return map[string]string{task.Name: token}, nil
-		}
-		deriveCount++
-		return nil, structs.NewRecoverableError(errors.New("try again later"), true)
-	}
-	siClient := trConfig.ConsulSI.(*consulapi.MockServiceIdentitiesClient)
-	siClient.DeriveTokenFn = deriveFn
-
-	// start the task runner
-	tr, err := NewTaskRunner(trConfig)
-	r.NoError(err)
-	defer tr.Kill(context.Background(), structs.NewTaskEvent("cleanup"))
-	useMockEnvoyBootstrapHook(tr) // mock the envoy bootstrap
-	go tr.Run()
-
-	// assert task runner blocks on SI token
-	testWaitForTaskToDie(t, tr)
-
-	// assert task exited successfully
-	finalState := tr.TaskState()
-	r.Equal(structs.TaskStateDead, finalState.State)
-	r.False(finalState.Failed)
-
-	// assert the token is on disk
-	tokenPath := filepath.Join(trConfig.TaskDir.SecretsDir, sidsTokenFile)
-	data, err := os.ReadFile(tokenPath)
-	r.NoError(err)
-	r.Equal(token, string(data))
-}
-
-// TestTaskRunner_DeriveSIToken_Unrecoverable asserts that an unrecoverable error
-// from deriving a service identity token will fail a task.
-func TestTaskRunner_DeriveSIToken_Unrecoverable(t *testing.T) {
-	ci.Parallel(t)
-	r := require.New(t)
-
-	alloc := mock.BatchConnectAlloc()
-	tg := alloc.Job.TaskGroups[0]
-	tg.RestartPolicy.Attempts = 0
-	tg.RestartPolicy.Interval = 0
-	tg.RestartPolicy.Delay = 0
-	tg.RestartPolicy.Mode = structs.RestartPolicyModeFail
-	task := tg.Tasks[0]
-	task.Config = map[string]interface{}{
-		"run_for": "0s",
-	}
-
-	trConfig, cleanup := testTaskRunnerConfig(t, alloc, task.Name)
-	defer cleanup()
-
-	// set a consul token on the Nomad client's consul config, because that is
-	// what gates the action of requesting SI token(s)
-	trConfig.ClientConfig.ConsulConfig.Token = uuid.Generate()
-
-	// SI token derivation suffers a non-retryable error
-	siClient := trConfig.ConsulSI.(*consulapi.MockServiceIdentitiesClient)
-	siClient.SetDeriveTokenError(alloc.ID, []string{task.Name}, errors.New("non-recoverable"))
-
-	tr, err := NewTaskRunner(trConfig)
-	r.NoError(err)
-
-	defer tr.Kill(context.Background(), structs.NewTaskEvent("cleanup"))
-	useMockEnvoyBootstrapHook(tr) // mock the envoy bootstrap hook
-	go tr.Run()
-
-	// Wait for the task to die
-	select {
-	case <-tr.WaitCh():
-	case <-time.After(time.Duration(testutil.TestMultiplier()*15) * time.Second):
-		require.Fail(t, "timed out waiting for task runner to fail")
-	}
-
-	// assert we have died and failed
-	finalState := tr.TaskState()
-	r.Equal(structs.TaskStateDead, finalState.State)
-	r.True(finalState.Failed)
-	r.Equal(5, len(finalState.Events))
-	/*
-	 + event: Task received by client
-	 + event: Building Task Directory
-	 + event: consul: failed to derive SI token: non-recoverable
-	 + event: consul_sids: context canceled
-	 + event: Policy allows no restarts
-	*/
-	r.Equal("true", finalState.Events[2].Details["fails_task"])
 }
 
 // TestTaskRunner_BlockForVaultToken asserts tasks do not start until a vault token
@@ -2040,7 +1838,7 @@ func TestTaskRunner_DriverNetwork(t *testing.T) {
 			Name:        "host-service",
 			PortLabel:   "http",
 			AddressMode: "host",
-			Provider:    structs.ServiceProviderConsul,
+			Provider:    structs.ServiceProviderMiso,
 			Checks: []*structs.ServiceCheck{
 				{
 					Name:        "driver-check",
@@ -2054,7 +1852,7 @@ func TestTaskRunner_DriverNetwork(t *testing.T) {
 			Name:        "driver-service",
 			PortLabel:   "5678",
 			AddressMode: "driver",
-			Provider:    structs.ServiceProviderConsul,
+			Provider:    structs.ServiceProviderMiso,
 			Checks: []*structs.ServiceCheck{
 				{
 					Name:      "host-check",
@@ -2075,16 +1873,13 @@ func TestTaskRunner_DriverNetwork(t *testing.T) {
 	defer cleanup()
 
 	// Use a mock agent to test for services
-	consulAgent := agentconsul.NewMockAgent(agentconsul.Features{
-		Enterprise: false,
-		Namespaces: false,
-	})
-	namespacesClient := agentconsul.NewNamespacesClient(agentconsul.NewMockNamespaces(nil), consulAgent)
+	consulAgent := agentconsul.NewMockAgent()
+	namespacesClient := agentconsul.NewNamespacesClient(agentconsul.NewMockNamespaces(nil), testlog.Logger(t))
 	consulClient := agentconsul.NewServiceClient(consulAgent, namespacesClient, conf.Logger, true)
 	defer consulClient.Shutdown()
 	go consulClient.Run()
 
-	conf.Consul = consulClient
+	conf.Miso = consulClient
 	conf.ServiceRegHandler = consulClient
 
 	tr, err := NewTaskRunner(conf)
@@ -2347,7 +2142,7 @@ func TestTaskRunner_Template_BlockingPreStart(t *testing.T) {
 		}
 
 		for _, e := range ts.Events {
-			if e.Type == "Template" && strings.Contains(e.DisplayMessage, "vault.read(foo/secret)") {
+			if e.Type == "Template" && strings.Contains(e.DisplayMessage, "openbao.read(foo/secret)") {
 				return true, nil
 			}
 		}
@@ -2627,7 +2422,8 @@ func TestTaskRunner_UnregisterConsul_Retries(t *testing.T) {
 	state := tr.TaskState()
 	require.Equal(t, structs.TaskStateDead, state.State)
 
-	consul := conf.Consul.(*regMock.ServiceRegistrationHandler)
+	consul, ok := conf.Miso.(*regMock.ServiceRegistrationHandler)
+	require.True(t, ok)
 	consulOps := consul.GetOps()
 	require.Len(t, consulOps, 4)
 

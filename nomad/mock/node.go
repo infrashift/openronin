@@ -31,7 +31,7 @@ func Node() *structs.Node {
 			"ronin.version":      "0.5.0",
 			"driver.exec":        "1",
 			"driver.mock_driver": "1",
-			"consul.version":     "1.11.4",
+			"miso.version":       "0.1.0",
 		},
 
 		NodeResources: &structs.NodeResources{
@@ -82,7 +82,7 @@ func Node() *structs.Node {
 			},
 		},
 		Links: map[string]string{
-			"consul": "foobar.dc1",
+			"miso": "foobar.dc1",
 		},
 		Meta: map[string]string{
 			"pci-dss":  "true",

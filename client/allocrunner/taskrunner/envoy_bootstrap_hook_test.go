@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	consulapi "github.com/hashicorp/consul/api"
+	consulapi "github.com/infrashift/openmiso/api"
 	"github.com/infrashift/openronin/ci"
 	"github.com/infrashift/openronin/client/allocdir"
 	"github.com/infrashift/openronin/client/allocrunner/interfaces"
@@ -227,7 +227,7 @@ func TestEnvoyBootstrapHook_envoyBootstrapEnv(t *testing.T) {
 
 	environment := []string{"foo=bar", "baz=1"}
 
-	t.Run("plain consul config", func(t *testing.T) {
+	t.Run("plain OpenMiso config", func(t *testing.T) {
 		require.Equal(t, []string{
 			"foo=bar", "baz=1",
 		}, envoyBootstrapArgs{
@@ -238,12 +238,12 @@ func TestEnvoyBootstrapHook_envoyBootstrapEnv(t *testing.T) {
 		}.env(environment))
 	})
 
-	t.Run("tls consul config", func(t *testing.T) {
+	t.Run("tls OpenMiso config", func(t *testing.T) {
 		require.Equal(t, []string{
 			"foo=bar", "baz=1",
-			"CONSUL_HTTP_AUTH=user:password",
-			"CONSUL_HTTP_SSL=true",
-			"CONSUL_HTTP_SSL_VERIFY=true",
+			"MISO_HTTP_AUTH=user:password",
+			"MISO_HTTP_SSL=true",
+			"MISO_HTTP_SSL_VERIFY=true",
 		}, envoyBootstrapArgs{
 			proxyID:        "s1-sidecar-proxy",
 			grpcAddr:       "1.1.1.1",
@@ -333,7 +333,7 @@ func TestEnvoyBootstrapHook_with_SI_token(t *testing.T) {
 	consulConfig.Address = testConsul.HTTPAddr
 	consulAPIClient, err := consulapi.NewClient(consulConfig)
 	require.NoError(t, err)
-	namespacesClient := agentconsul.NewNamespacesClient(consulAPIClient.Namespaces(), consulAPIClient.Agent())
+	namespacesClient := agentconsul.NewNamespacesClient(consulAPIClient.Namespaces(), testlog.Logger(t))
 
 	consulClient := agentconsul.NewServiceClient(consulAPIClient.Agent(), namespacesClient, logger, true)
 	go consulClient.Run()
@@ -380,7 +380,7 @@ func TestEnvoyBootstrapHook_with_SI_token(t *testing.T) {
 	// Assert the SI token got set
 	key := out.DynamicResources.ADSConfig.GRPCServices.InitialMetadata[0].Key
 	value := out.DynamicResources.ADSConfig.GRPCServices.InitialMetadata[0].Value
-	require.Equal(t, "x-consul-token", key)
+	require.Equal(t, "x-miso-token", key)
 	require.Equal(t, token, value)
 }
 
@@ -434,7 +434,7 @@ func TestTaskRunner_EnvoyBootstrapHook_sidecar_ok(t *testing.T) {
 	consulConfig.Address = testConsul.HTTPAddr
 	consulAPIClient, err := consulapi.NewClient(consulConfig)
 	require.NoError(t, err)
-	namespacesClient := agentconsul.NewNamespacesClient(consulAPIClient.Namespaces(), consulAPIClient.Agent())
+	namespacesClient := agentconsul.NewNamespacesClient(consulAPIClient.Namespaces(), testlog.Logger(t))
 
 	consulClient := agentconsul.NewServiceClient(consulAPIClient.Agent(), namespacesClient, logger, true)
 	go consulClient.Run()
@@ -478,7 +478,7 @@ func TestTaskRunner_EnvoyBootstrapHook_sidecar_ok(t *testing.T) {
 	// Assert no SI token got set
 	key := out.DynamicResources.ADSConfig.GRPCServices.InitialMetadata[0].Key
 	value := out.DynamicResources.ADSConfig.GRPCServices.InitialMetadata[0].Value
-	require.Equal(t, "x-consul-token", key)
+	require.Equal(t, "x-miso-token", key)
 	require.Equal(t, "", value)
 }
 
@@ -499,7 +499,7 @@ func TestTaskRunner_EnvoyBootstrapHook_gateway_ok(t *testing.T) {
 	consulConfig.Address = testConsul.HTTPAddr
 	consulAPIClient, err := consulapi.NewClient(consulConfig)
 	require.NoError(t, err)
-	namespacesClient := agentconsul.NewNamespacesClient(consulAPIClient.Namespaces(), consulAPIClient.Agent())
+	namespacesClient := agentconsul.NewNamespacesClient(consulAPIClient.Namespaces(), testlog.Logger(t))
 
 	// Register Group Services
 	serviceClient := agentconsul.NewServiceClient(consulAPIClient.Agent(), namespacesClient, logger, true)
@@ -833,7 +833,7 @@ func TestTaskRunner_EnvoyBootstrapHook_grpcAddress(t *testing.T) {
 	})
 
 	t.Run("defaults", func(t *testing.T) {
-		require.Equal(t, "unix://alloc/tmp/consul_grpc.sock", bridgeH.grpcAddress(nil))
+		require.Equal(t, "unix://alloc/tmp/miso_grpc.sock", bridgeH.grpcAddress(nil))
 		require.Equal(t, "127.0.0.1:8502", hostH.grpcAddress(nil))
 	})
 }

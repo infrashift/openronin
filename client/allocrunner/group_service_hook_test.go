@@ -33,7 +33,7 @@ func TestGroupServiceHook_NoGroupServices(t *testing.T) {
 	alloc := mock.Alloc()
 	alloc.Job.TaskGroups[0].Services = []*structs.Service{{
 		Name:      "foo",
-		Provider:  "consul",
+		Provider:  "miso",
 		PortLabel: "9999",
 	}}
 	logger := testlog.Logger(t)
@@ -152,7 +152,7 @@ func TestGroupServiceHook_NoNetwork(t *testing.T) {
 	tg.Services = []*structs.Service{
 		{
 			Name:      "testconnect",
-			Provider:  "consul",
+			Provider:  "miso",
 			PortLabel: "9999",
 			Connect: &structs.ConsulConnect{
 				SidecarService: &structs.ConsulSidecarService{},

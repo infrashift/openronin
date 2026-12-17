@@ -13,5 +13,8 @@ files. At a high-level the use case for each package is as follows:
 * `tls_cluster`: This package provides Nomad client configs and certificates to
   run a TLS enabled cluster.
 
+* `miso`: This package provides an OpenMiso dev configuration with ACLs and
+  the auth method for the login of the OpenRonin Connect tasks.
+
 * `vault`: This package provides basic Vault configuration files for use in
   configuring a Vault server when testing Nomad and Vault integrations.

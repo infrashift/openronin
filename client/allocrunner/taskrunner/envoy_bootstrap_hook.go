@@ -52,14 +52,14 @@ var (
 
 type consulTransportConfig struct {
 	HTTPAddr   string // required
-	Auth       string // optional, env CONSUL_HTTP_AUTH
-	SSL        string // optional, env CONSUL_HTTP_SSL
-	VerifySSL  string // optional, env CONSUL_HTTP_SSL_VERIFY
+	Auth       string // optional, env MISO_HTTP_AUTH
+	SSL        string // optional, env MISO_HTTP_SSL
+	VerifySSL  string // optional, env MISO_HTTP_SSL_VERIFY
 	GRPCCAFile string // optional, arg -grpc-ca-file
 	CAFile     string // optional, arg -ca-file
 	CertFile   string // optional, arg -client-cert
 	KeyFile    string // optional, arg -client-key
-	Namespace  string // optional, only consul Enterprise, env CONSUL_NAMESPACE
+	Namespace  string // optional, only consul Enterprise, env MISO_NAMESPACE
 	// CAPath (dir) not supported by Nomad's config object
 }
 
@@ -112,7 +112,7 @@ const (
 )
 
 const (
-	grpcConsulVariable = "CONSUL_GRPC_ADDR"
+	grpcConsulVariable = "MISO_GRPC_ADDR"
 	grpcDefaultAddress = "127.0.0.1:8502"
 )
 
@@ -253,7 +253,7 @@ func (h *envoyBootstrapHook) Prestart(ctx context.Context, req *ifs.TaskPrestart
 
 	grpcAddr := h.grpcAddress(req.TaskEnv.EnvMap)
 
-	h.logger.Debug("bootstrapping Consul "+serviceKind, "task", req.Task.Name, "service", serviceName)
+	h.logger.Debug("bootstrapping OpenMiso "+serviceKind, "task", req.Task.Name, "service", serviceName)
 
 	// Envoy runs an administrative listener. There is no way to turn this feature off.
 	// https://github.com/envoyproxy/envoy/issues/1297
@@ -335,7 +335,7 @@ func (h *envoyBootstrapHook) Prestart(ctx context.Context, req *ifs.TaskPrestart
 		}
 
 		// Prepare bootstrap command to run.
-		cmd := exec.CommandContext(ctx, "consul", bootstrapArgs...)
+		cmd := exec.CommandContext(ctx, "miso", bootstrapArgs...) //nolint:gosec // G204: there is no shell, and the hook makes the arguments.
 		cmd.Env = bootstrapEnv
 
 		// Redirect stdout to secrets/envoy_bootstrap.json.
@@ -452,9 +452,9 @@ func buildEnvoyBind(alloc *structs.Allocation, ifce, service, task string, taskE
 
 // grpcAddress determines the Consul gRPC endpoint address to use.
 //
-// In host networking this will default to 127.0.0.1:8502.
-// In bridge/cni networking this will default to unix://<socket>.
-// In either case, CONSUL_GRPC_ADDR will override the default.
+// In host mode, the default is 127.0.0.1:8502.
+// In bridge or CNI mode, the default is unix://<socket>.
+// MISO_GRPC_ADDR replaces the default.
 func (h *envoyBootstrapHook) grpcAddress(env map[string]string) string {
 	if address := env[grpcConsulVariable]; address != "" {
 		return address
@@ -475,9 +475,8 @@ func (h *envoyBootstrapHook) proxyServiceID(group string, service *structs.Servi
 	return serviceregistration.MakeAllocServiceID(h.alloc.ID, "group-"+group, service)
 }
 
-// newEnvoyBootstrapArgs is used to prepare for the invocation of the
-// 'consul connect envoy' command with arguments which will bootstrap the connect
-// proxy or gateway.
+// newEnvoyBootstrapArgs returns the arguments of the 'miso connect envoy'
+// command that makes the bootstrap configuration of the proxy or gateway.
 //
 // https://www.consul.io/commands/connect/envoy#consul-connect-envoy
 func (h *envoyBootstrapHook) newEnvoyBootstrapArgs(
@@ -571,16 +570,16 @@ func (e envoyBootstrapArgs) args() []string {
 // https://golang.org/pkg/os/exec/#Cmd
 func (e envoyBootstrapArgs) env(env []string) []string {
 	if v := e.consulConfig.Auth; v != "" {
-		env = append(env, fmt.Sprintf("%s=%s", "CONSUL_HTTP_AUTH", v))
+		env = append(env, fmt.Sprintf("%s=%s", "MISO_HTTP_AUTH", v))
 	}
 	if v := e.consulConfig.SSL; v != "" {
-		env = append(env, fmt.Sprintf("%s=%s", "CONSUL_HTTP_SSL", v))
+		env = append(env, fmt.Sprintf("%s=%s", "MISO_HTTP_SSL", v))
 	}
 	if v := e.consulConfig.VerifySSL; v != "" {
-		env = append(env, fmt.Sprintf("%s=%s", "CONSUL_HTTP_SSL_VERIFY", v))
+		env = append(env, fmt.Sprintf("%s=%s", "MISO_HTTP_SSL_VERIFY", v))
 	}
 	if v := e.namespace; v != "" {
-		env = append(env, fmt.Sprintf("%s=%s", "CONSUL_NAMESPACE", v))
+		env = append(env, fmt.Sprintf("%s=%s", "MISO_NAMESPACE", v))
 	}
 	return env
 }

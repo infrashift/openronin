@@ -104,15 +104,12 @@ func (h *identityHook) setToken() error {
 		return nil
 	}
 
-	h.tr.setNomadToken(token)
-
-	if id := h.tr.task.Identity; id != nil && id.File {
-		if err := h.writeToken(token); err != nil {
-			return err
-		}
+	id := h.tr.task.Identity
+	h.tr.envBuilder.SetWorkloadToken(token, id != nil && id.Env)
+	if id == nil || !id.File {
+		return nil
 	}
-
-	return nil
+	return h.writeToken(token)
 }
 
 // writeToken writes the given token to disk

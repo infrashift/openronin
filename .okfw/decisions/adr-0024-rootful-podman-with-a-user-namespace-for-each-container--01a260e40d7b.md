@@ -89,6 +89,10 @@ The root checks now have `TestBridgeE2E` in its place. Two Podman tasks in one g
 
 The two `TestRootfulE2E` tests also pass on the two systems. The Connect test with Consul did not start on the host. The hosts file had no line for `localhost`, so the agent did not find Consul.
 
+## Connect check with OpenMiso (2026-12-16)
+
+The Connect test is back as `TestConnectE2E`, with OpenMiso and Envoy 1.40.2. The operator ran the four root checks on Pop!_OS 24.04 with Linux 6.17, Podman 4.9.3 and crun 1.14.1. All four passed: `TestRootfulE2E_IDMappedBinds`, `TestRootfulE2E_SeparateRanges`, `TestBridgeE2E` and `TestConnectE2E`.
+
 ## Not verified
 
-- Connect sidecars with OpenMiso.
+- Connect sidecars with OpenMiso on a system with SELinux in the mode `Enforcing`. The test with Consul passed there.

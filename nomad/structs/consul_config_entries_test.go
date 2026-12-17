@@ -27,8 +27,8 @@ func TestJob_ConfigEntries(t *testing.T) {
 
 	j := &Job{
 		TaskGroups: []*TaskGroup{{
-			Name:   "group1",
-			Consul: nil,
+			Name: "group1",
+			Miso: nil,
 			Services: []*Service{{
 				Name:    "group1-service1",
 				Connect: ingress,
@@ -40,22 +40,22 @@ func TestJob_ConfigEntries(t *testing.T) {
 				Connect: terminating,
 			}},
 		}, {
-			Name:   "group2",
-			Consul: nil,
+			Name: "group2",
+			Miso: nil,
 			Services: []*Service{{
 				Name:    "group2-service1",
 				Connect: ingress,
 			}},
 		}, {
-			Name:   "group3",
-			Consul: &Consul{Namespace: "apple"},
+			Name: "group3",
+			Miso: &Miso{Namespace: "apple"},
 			Services: []*Service{{
 				Name:    "group3-service1",
 				Connect: ingress,
 			}},
 		}, {
-			Name:   "group4",
-			Consul: &Consul{Namespace: "apple"},
+			Name: "group4",
+			Miso: &Miso{Namespace: "apple"},
 			Services: []*Service{{
 				Name:    "group4-service1",
 				Connect: ingress,
@@ -64,8 +64,8 @@ func TestJob_ConfigEntries(t *testing.T) {
 				Connect: terminating,
 			}},
 		}, {
-			Name:   "group5",
-			Consul: &Consul{Namespace: "banana"},
+			Name: "group5",
+			Miso: &Miso{Namespace: "banana"},
 			Services: []*Service{{
 				Name:    "group5-service1",
 				Connect: ingress,
@@ -74,19 +74,30 @@ func TestJob_ConfigEntries(t *testing.T) {
 	}
 
 	exp := map[string]*ConsulConfigEntries{
-		// in OSS, consul namespace is not supported
+		// The groups without a namespace.
 		"": {
 			Ingress: map[string]*ConsulIngressConfigEntry{
 				"group1-service1": new(ConsulIngressConfigEntry),
 				"group2-service1": new(ConsulIngressConfigEntry),
-				"group3-service1": new(ConsulIngressConfigEntry),
-				"group4-service1": new(ConsulIngressConfigEntry),
-				"group5-service1": new(ConsulIngressConfigEntry),
 			},
 			Terminating: map[string]*ConsulTerminatingConfigEntry{
 				"group1-service3": new(ConsulTerminatingConfigEntry),
+			},
+		},
+		"apple": {
+			Ingress: map[string]*ConsulIngressConfigEntry{
+				"group3-service1": new(ConsulIngressConfigEntry),
+				"group4-service1": new(ConsulIngressConfigEntry),
+			},
+			Terminating: map[string]*ConsulTerminatingConfigEntry{
 				"group4-service2": new(ConsulTerminatingConfigEntry),
 			},
+		},
+		"banana": {
+			Ingress: map[string]*ConsulIngressConfigEntry{
+				"group5-service1": new(ConsulIngressConfigEntry),
+			},
+			Terminating: map[string]*ConsulTerminatingConfigEntry{},
 		},
 	}
 

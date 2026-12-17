@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	consulapi "github.com/hashicorp/consul/api"
-	"github.com/hashicorp/consul/sdk/testutil"
+	consulapi "github.com/infrashift/openmiso/api"
+	"github.com/infrashift/openmiso/sdk/testutil"
 	"github.com/infrashift/openronin/ci"
 	"github.com/infrashift/openronin/client/serviceregistration"
 	"github.com/infrashift/openronin/helper/testlog"
@@ -31,7 +31,7 @@ func TestConsul_Connect(t *testing.T) {
 		}
 	})
 	if err != nil {
-		t.Fatalf("error starting test consul server: %v", err)
+		t.Fatalf("error starting test OpenMiso server: %v", err)
 	}
 	defer testconsul.Stop()
 
@@ -39,7 +39,7 @@ func TestConsul_Connect(t *testing.T) {
 	consulConfig.Address = testconsul.HTTPAddr
 	consulClient, err := consulapi.NewClient(consulConfig)
 	require.NoError(t, err)
-	namespacesClient := NewNamespacesClient(consulClient.Namespaces(), consulClient.Agent())
+	namespacesClient := NewNamespacesClient(consulClient.Namespaces(), testlog.Logger(t))
 	serviceClient := NewServiceClient(consulClient.Agent(), namespacesClient, testlog.Logger(t), true)
 
 	// Lower periodicInterval to ensure periodic syncing doesn't improperly

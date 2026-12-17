@@ -151,7 +151,7 @@ test-quick: dev
 smoke: dev
 	GO="$(GO)" scripts/smoke.sh
 
-## podman-e2e-prepare: build the root checks of the Podman driver and save their image for sudo scripts/podman-e2e-run.sh (needs podman)
+## podman-e2e-prepare: build the root checks of the Podman driver and save their images for sudo scripts/podman-e2e-run.sh (needs podman)
 podman-e2e-prepare: dev
 	GO="$(GO)" scripts/podman-e2e-prepare.sh
 
