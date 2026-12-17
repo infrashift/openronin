@@ -5,6 +5,8 @@ package agent
 
 import (
 	"context"
+	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net"
@@ -119,9 +121,6 @@ func (s *HTTPServer) OperatorAutopilotConfiguration(resp http.ResponseWriter, re
 			MaxTrailingLogs:         reply.MaxTrailingLogs,
 			MinQuorum:               reply.MinQuorum,
 			ServerStabilizationTime: reply.ServerStabilizationTime,
-			EnableRedundancyZones:   reply.EnableRedundancyZones,
-			DisableUpgradeMigration: reply.DisableUpgradeMigration,
-			EnableCustomUpgrades:    reply.EnableCustomUpgrades,
 			CreateIndex:             reply.CreateIndex,
 			ModifyIndex:             reply.ModifyIndex,
 		}
@@ -132,8 +131,8 @@ func (s *HTTPServer) OperatorAutopilotConfiguration(resp http.ResponseWriter, re
 		var args structs.AutopilotSetConfigRequest
 		s.parseWriteRequest(req, &args.WriteRequest)
 
-		var conf api.AutopilotConfiguration
-		if err := decodeBody(req, &conf); err != nil {
+		conf, err := decodeAutopilotConfig(req)
+		if err != nil {
 			return nil, CodedError(http.StatusBadRequest, fmt.Sprintf("Error parsing autopilot config: %v", err))
 		}
 
@@ -143,9 +142,6 @@ func (s *HTTPServer) OperatorAutopilotConfiguration(resp http.ResponseWriter, re
 			MaxTrailingLogs:         conf.MaxTrailingLogs,
 			MinQuorum:               conf.MinQuorum,
 			ServerStabilizationTime: conf.ServerStabilizationTime,
-			EnableRedundancyZones:   conf.EnableRedundancyZones,
-			DisableUpgradeMigration: conf.DisableUpgradeMigration,
-			EnableCustomUpgrades:    conf.EnableCustomUpgrades,
 		}
 
 		// Check for cas value
@@ -173,6 +169,55 @@ func (s *HTTPServer) OperatorAutopilotConfiguration(resp http.ResponseWriter, re
 	default:
 		return nil, CodedError(404, ErrInvalidMethod)
 	}
+}
+
+// autopilotConfigBody is the JSON body of an autopilot configuration write.
+// It has the fields of api.AutopilotConfiguration, with the durations as text.
+// The decoder refuses each other field, also a setting that ADR-0047 removed.
+type autopilotConfigBody struct {
+	CleanupDeadServers      bool
+	LastContactThreshold    string
+	MaxTrailingLogs         uint64
+	MinQuorum               uint
+	ServerStabilizationTime string
+	CreateIndex             uint64
+	ModifyIndex             uint64
+}
+
+// decodeAutopilotConfig decodes the autopilot configuration in the body of
+// req. It returns an error for an unknown field or a bad duration.
+func decodeAutopilotConfig(req *http.Request) (api.AutopilotConfiguration, error) {
+	var conf api.AutopilotConfiguration
+	if req.Body == nil || req.Body == http.NoBody {
+		return conf, errors.New("the request body is empty")
+	}
+	var body autopilotConfigBody
+	dec := json.NewDecoder(req.Body)
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(&body); err != nil {
+		return conf, err
+	}
+	conf.CleanupDeadServers = body.CleanupDeadServers
+	conf.MaxTrailingLogs = body.MaxTrailingLogs
+	conf.MinQuorum = body.MinQuorum
+	conf.CreateIndex = body.CreateIndex
+	conf.ModifyIndex = body.ModifyIndex
+	var err error
+	if conf.LastContactThreshold, err = parseOptionalDuration(body.LastContactThreshold); err != nil {
+		return conf, fmt.Errorf("LastContactThreshold: %w", err)
+	}
+	if conf.ServerStabilizationTime, err = parseOptionalDuration(body.ServerStabilizationTime); err != nil {
+		return conf, fmt.Errorf("ServerStabilizationTime: %w", err)
+	}
+	return conf, nil
+}
+
+// parseOptionalDuration parses a duration text. An empty text gives 0.
+func parseOptionalDuration(text string) (time.Duration, error) {
+	if text == "" {
+		return 0, nil
+	}
+	return time.ParseDuration(text)
 }
 
 // OperatorServerHealth is used to get the health of the servers in the given Region.

@@ -7,6 +7,7 @@ import (
 	"bytes"
 	"crypto/sha256"
 	"encoding/base64"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -140,6 +141,40 @@ func TestOperator_AutopilotSetConfiguration(t *testing.T) {
 		if reply.CleanupDeadServers {
 			t.Fatalf("bad: %#v", reply)
 		}
+	})
+}
+
+// TestOperator_AutopilotSetConfigurationRemovedFields checks that the
+// endpoint refuses each autopilot setting that ADR-0047 removed, and that it
+// still reads the durations of the api client.
+func TestOperator_AutopilotSetConfigurationRemovedFields(t *testing.T) {
+	ci.Parallel(t)
+	httpTest(t, nil, func(s *TestAgent) {
+		for _, field := range []string{
+			`"EnableRedundancyZones": true`,
+			`"DisableUpgradeMigration": true`,
+			`"EnableCustomUpgrades": true`,
+		} {
+			body := bytes.NewBufferString("{" + field + "}")
+			req := httptest.NewRequestWithContext(t.Context(), http.MethodPut, "/v1/operator/autopilot/configuration", body)
+			_, err := s.Server.OperatorAutopilotConfiguration(httptest.NewRecorder(), req)
+			var coded HTTPCodedError
+			must.True(t, errors.As(err, &coded), must.Sprint(field))
+			must.Eq(t, http.StatusBadRequest, coded.Code(), must.Sprint(field))
+			must.StrContains(t, coded.Error(), "unknown field", must.Sprint(field))
+		}
+
+		body := bytes.NewBufferString(`{"LastContactThreshold": "300ms", "ServerStabilizationTime": "7s", "MaxTrailingLogs": 9}`)
+		req := httptest.NewRequestWithContext(t.Context(), http.MethodPut, "/v1/operator/autopilot/configuration", body)
+		_, err := s.Server.OperatorAutopilotConfiguration(httptest.NewRecorder(), req)
+		must.NoError(t, err)
+
+		var reply structs.AutopilotConfig
+		args := structs.GenericRequest{QueryOptions: structs.QueryOptions{Region: s.Config.Region}}
+		must.NoError(t, s.RPC("Operator.AutopilotGetConfiguration", &args, &reply))
+		must.Eq(t, 300*time.Millisecond, reply.LastContactThreshold)
+		must.Eq(t, 7*time.Second, reply.ServerStabilizationTime)
+		must.Eq(t, uint64(9), reply.MaxTrailingLogs)
 	})
 }
 

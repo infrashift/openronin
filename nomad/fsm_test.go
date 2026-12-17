@@ -3443,3 +3443,58 @@ func TestFSM_DeleteACLBindingRules(t *testing.T) {
 	must.NoError(t, err)
 	must.Nil(t, out)
 }
+
+// legacyAutopilotConfig is the autopilot configuration before ADR-0047. It
+// has the three removed settings.
+type legacyAutopilotConfig struct {
+	CleanupDeadServers      bool
+	ServerStabilizationTime time.Duration
+	LastContactThreshold    time.Duration
+	MaxTrailingLogs         uint64
+	MinQuorum               uint
+	EnableRedundancyZones   bool
+	DisableUpgradeMigration bool
+	EnableCustomUpgrades    bool
+}
+
+// legacyAutopilotRequest is a raft entry of the autopilot configuration
+// before ADR-0047.
+type legacyAutopilotRequest struct {
+	Datacenter string
+	Config     legacyAutopilotConfig
+}
+
+// TestFSM_AutopilotEntryWithRemovedFields applies a raft entry that has the
+// removed autopilot settings. The FSM ignores them and keeps the others.
+func TestFSM_AutopilotEntryWithRemovedFields(t *testing.T) {
+	ci.Parallel(t)
+	fsm := testFSM(t)
+
+	req := legacyAutopilotRequest{
+		Datacenter: "dc1",
+		Config: legacyAutopilotConfig{
+			CleanupDeadServers:      true,
+			ServerStabilizationTime: 11 * time.Second,
+			LastContactThreshold:    7 * time.Second,
+			MaxTrailingLogs:         123,
+			MinQuorum:               3,
+			EnableRedundancyZones:   true,
+			DisableUpgradeMigration: true,
+			EnableCustomUpgrades:    true,
+		},
+	}
+	buf, err := structs.Encode(structs.AutopilotRequestType, req)
+	must.NoError(t, err)
+	resp := fsm.Apply(makeLog(buf))
+	respErr, isErr := resp.(error)
+	must.False(t, isErr, must.Sprint(respErr))
+
+	_, config, err := fsm.state.AutopilotConfig()
+	must.NoError(t, err)
+	must.NotNil(t, config)
+	must.True(t, config.CleanupDeadServers)
+	must.Eq(t, 11*time.Second, config.ServerStabilizationTime)
+	must.Eq(t, 7*time.Second, config.LastContactThreshold)
+	must.Eq(t, uint64(123), config.MaxTrailingLogs)
+	must.Eq(t, uint(3), config.MinQuorum)
+}

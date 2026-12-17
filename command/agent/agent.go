@@ -280,12 +280,6 @@ func convertServerConfig(agentConfig *Config) (*nomad.Config, error) {
 	if agentConfig.Server.NonVotingServer {
 		conf.NonVoter = true
 	}
-	if agentConfig.Server.RedundancyZone != "" {
-		conf.RedundancyZone = agentConfig.Server.RedundancyZone
-	}
-	if agentConfig.Server.UpgradeVersion != "" {
-		conf.UpgradeVersion = agentConfig.Server.UpgradeVersion
-	}
 	if agentConfig.Server.EnableEventBroker != nil {
 		conf.EnableEventBroker = *agentConfig.Server.EnableEventBroker
 	}
@@ -310,15 +304,6 @@ func convertServerConfig(agentConfig *Config) (*nomad.Config, error) {
 		}
 		if agentConfig.Autopilot.MinQuorum != 0 {
 			conf.AutopilotConfig.MinQuorum = uint(agentConfig.Autopilot.MinQuorum)
-		}
-		if agentConfig.Autopilot.EnableRedundancyZones != nil {
-			conf.AutopilotConfig.EnableRedundancyZones = *agentConfig.Autopilot.EnableRedundancyZones
-		}
-		if agentConfig.Autopilot.DisableUpgradeMigration != nil {
-			conf.AutopilotConfig.DisableUpgradeMigration = *agentConfig.Autopilot.DisableUpgradeMigration
-		}
-		if agentConfig.Autopilot.EnableCustomUpgrades != nil {
-			conf.AutopilotConfig.EnableCustomUpgrades = *agentConfig.Autopilot.EnableCustomUpgrades
 		}
 	}
 

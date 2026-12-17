@@ -30,18 +30,6 @@ type AutopilotConfig struct {
 	// MinQuorum sets the minimum number of servers required in a cluster
 	// before autopilot can prune dead servers.
 	MinQuorum int
-
-	// (Enterprise-only) EnableRedundancyZones specifies whether to enable redundancy zones.
-	EnableRedundancyZones *bool
-
-	// (Enterprise-only) DisableUpgradeMigration will disable Autopilot's upgrade migration
-	// strategy of waiting until enough newer-versioned servers have been added to the
-	// cluster before promoting them to voters.
-	DisableUpgradeMigration *bool
-
-	// (Enterprise-only) EnableCustomUpgrades specifies whether to enable using custom
-	// upgrade versions when performing migrations.
-	EnableCustomUpgrades *bool
 }
 
 // DefaultAutopilotConfig returns the canonical defaults for the Nomad
@@ -66,15 +54,6 @@ func (a *AutopilotConfig) Copy() *AutopilotConfig {
 	// Copy the bools
 	if a.CleanupDeadServers != nil {
 		nc.CleanupDeadServers = pointer.Of(*a.CleanupDeadServers)
-	}
-	if a.EnableRedundancyZones != nil {
-		nc.EnableRedundancyZones = pointer.Of(*a.EnableRedundancyZones)
-	}
-	if a.DisableUpgradeMigration != nil {
-		nc.DisableUpgradeMigration = pointer.Of(*a.DisableUpgradeMigration)
-	}
-	if a.EnableCustomUpgrades != nil {
-		nc.EnableCustomUpgrades = pointer.Of(*a.EnableCustomUpgrades)
 	}
 
 	return nc

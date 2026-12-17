@@ -111,18 +111,6 @@ type AutopilotConfig struct {
 	// before autopilot can prune dead servers.
 	MinQuorum uint
 
-	// (Enterprise-only) EnableRedundancyZones specifies whether to enable redundancy zones.
-	EnableRedundancyZones bool
-
-	// (Enterprise-only) DisableUpgradeMigration will disable Autopilot's upgrade migration
-	// strategy of waiting until enough newer-versioned servers have been added to the
-	// cluster before promoting them to voters.
-	DisableUpgradeMigration bool
-
-	// (Enterprise-only) EnableCustomUpgrades specifies whether to enable using custom
-	// upgrade versions when performing migrations.
-	EnableCustomUpgrades bool
-
 	// CreateIndex/ModifyIndex store the create/modify indexes of this configuration.
 	CreateIndex uint64
 	ModifyIndex uint64

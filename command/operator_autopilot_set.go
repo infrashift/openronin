@@ -22,9 +22,6 @@ func (c *OperatorAutopilotSetCommand) AutocompleteFlags() complete.Flags {
 			"-max-trailing-logs":         complete.PredictAnything,
 			"-last-contact-threshold":    complete.PredictAnything,
 			"-server-stabilization-time": complete.PredictAnything,
-			"-enable-redundancy-zones":   complete.PredictNothing,
-			"-disable-upgrade-migration": complete.PredictNothing,
-			"-enable-custom-upgrades":    complete.PredictNothing,
 		})
 }
 
@@ -46,9 +43,6 @@ func (c *OperatorAutopilotSetCommand) Run(args []string) int {
 	var minQuorum flaghelper.UintValue
 	var lastContactThreshold flaghelper.DurationValue
 	var serverStabilizationTime flaghelper.DurationValue
-	var enableRedundancyZones flaghelper.BoolValue
-	var disableUpgradeMigration flaghelper.BoolValue
-	var enableCustomUpgrades flaghelper.BoolValue
 
 	flagSet := c.Meta.FlagSet("autopilot", FlagSetClient)
 	flagSet.Usage = func() { c.Ui.Output(c.Help()) }
@@ -57,9 +51,6 @@ func (c *OperatorAutopilotSetCommand) Run(args []string) int {
 	flagSet.Var(&maxTrailingLogs, "max-trailing-logs", "")
 	flagSet.Var(&lastContactThreshold, "last-contact-threshold", "")
 	flagSet.Var(&serverStabilizationTime, "server-stabilization-time", "")
-	flagSet.Var(&enableRedundancyZones, "enable-redundancy-zones", "")
-	flagSet.Var(&disableUpgradeMigration, "disable-upgrade-migration", "")
-	flagSet.Var(&enableCustomUpgrades, "enable-custom-upgrades", "")
 	flagSet.Var(&minQuorum, "min-quorum", "")
 
 	if err := flagSet.Parse(args); err != nil {
@@ -84,9 +75,6 @@ func (c *OperatorAutopilotSetCommand) Run(args []string) int {
 
 	// Update the config values based on the set flags.
 	cleanupDeadServers.Merge(&conf.CleanupDeadServers)
-	enableRedundancyZones.Merge(&conf.EnableRedundancyZones)
-	disableUpgradeMigration.Merge(&conf.DisableUpgradeMigration)
-	enableCustomUpgrades.Merge(&conf.EnableCustomUpgrades)
 
 	trailing := uint(conf.MaxTrailingLogs)
 	maxTrailingLogs.Merge(&trailing)
@@ -135,11 +123,6 @@ Set Config Options:
      Controls whether OpenRonin will automatically remove dead servers when
      new ones are successfully added. Must be one of [true|false].
 
-  -disable-upgrade-migration=[true|false]
-     (Enterprise-only) Controls whether OpenRonin will avoid promoting
-     new servers until it can perform a migration. Must be one of
-     "true|false".
-
   -last-contact-threshold=200ms
      Controls the maximum amount of time a server can go without contact
      from the leader before being considered unhealthy. Must be a
@@ -153,20 +136,11 @@ Set Config Options:
       Controls the minimum number of servers required in a cluster
       before autopilot can prune dead servers.
 
-  -redundancy-zone-tag=<value>
-     (Enterprise-only) Controls the node_meta tag name used for
-     separating servers into different redundancy zones.
-
   -server-stabilization-time=<10s>
      Controls the minimum amount of time a server must be stable in
      the 'healthy' state before being added to the cluster. Only takes
      effect if all servers are running Raft protocol version 3 or
      higher. Must be a duration value such as "10s".
-
-  -upgrade-version-tag=<value>
-     (Enterprise-only) The node_meta tag to use for version info when
-     performing upgrade migrations. If left blank, the OpenRonin version
-     will be used.
 `
 	return strings.TrimSpace(helpText)
 }

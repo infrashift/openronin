@@ -502,13 +502,6 @@ type ServerConfig struct {
 	// (ADR-0042).
 	NonVotingServer bool
 
-	// (Enterprise-only) RedundancyZone is the redundancy zone to use for this server.
-	RedundancyZone string
-
-	// (Enterprise-only) UpgradeVersion is the custom upgrade version to use when
-	// performing upgrade migrations.
-	UpgradeVersion string
-
 	// Encryption key to use for the Serf communication
 	EncryptKey string
 

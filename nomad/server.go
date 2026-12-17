@@ -1435,12 +1435,6 @@ func (s *Server) setupSerf(conf *serf.Config, ch chan serf.Event, path string) (
 	if s.config.NonVoter {
 		conf.Tags[nonVoterTag] = "1"
 	}
-	if s.config.RedundancyZone != "" {
-		conf.Tags[AutopilotRZTag] = s.config.RedundancyZone
-	}
-	if s.config.UpgradeVersion != "" {
-		conf.Tags[AutopilotVersionTag] = s.config.UpgradeVersion
-	}
 	logger := logging.StandardLogger(s.logger, logging.StdOptions{InferLevels: true})
 	conf.MemberlistConfig.Logger = logger
 	conf.Logger = logger

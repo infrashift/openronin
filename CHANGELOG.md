@@ -389,6 +389,21 @@ change it.
 
 ### Removed
 
+- The agent no longer accepts the settings `Server.RedundancyZone`,
+  `Server.UpgradeVersion`, `Autopilot.EnableRedundancyZones`,
+  `Autopilot.DisableUpgradeMigration` and `Autopilot.EnableCustomUpgrades`.
+  Only Nomad Enterprise used them. Now a configuration with one of them
+  gives an error that names the setting (ADR-0047).
+- A server no longer sends the serf tags `ap_zone` and `ap_version`.
+- `ronin operator autopilot set-config` no longer has the flags
+  `-enable-redundancy-zones`, `-disable-upgrade-migration` and
+  `-enable-custom-upgrades`. Its help no longer gives the flags
+  `-redundancy-zone-tag` and `-upgrade-version-tag`, which it did not have.
+  `get-config` no longer shows the removed settings.
+- The autopilot API no longer has the fields `EnableRedundancyZones`,
+  `DisableUpgradeMigration` and `EnableCustomUpgrades`. A `PUT` of
+  `/v1/operator/autopilot/configuration` with one of them, or with another
+  unknown field, gets the status 400.
 - The servers make no OpenMiso tokens for Connect tasks (ADR-0046). The RPC
   `Node.DeriveSIToken` and the metrics of the service identity tokens are gone.
   The OpenMiso token of a server does not need `acl: "write"` now. The servers

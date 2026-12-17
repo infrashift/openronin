@@ -339,10 +339,10 @@ Server: {
   the same `BootstrapExpect` value as the voters.
 - `operator raft list-peers` shows the server with `Voter` set to false.
 
-OpenRonin has no redundancy zones and no automated upgrades. The settings
-`Server.RedundancyZone`, `Server.UpgradeVersion` and the `Autopilot`
-settings `EnableRedundancyZones`, `DisableUpgradeMigration` and
-`EnableCustomUpgrades` have no effect.
+OpenRonin has no redundancy zones and no automated upgrades. The agent
+refuses the settings `Server.RedundancyZone`, `Server.UpgradeVersion` and
+the `Autopilot` settings `EnableRedundancyZones`, `DisableUpgradeMigration`
+and `EnableCustomUpgrades`. The error gives the name of the setting.
 
 ## Environment
 

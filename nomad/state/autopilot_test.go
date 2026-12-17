@@ -23,9 +23,6 @@ func TestStateStore_Autopilot(t *testing.T) {
 		MaxTrailingLogs:         500,
 		MinQuorum:               3,
 		ServerStabilizationTime: 100 * time.Second,
-		EnableRedundancyZones:   true,
-		DisableUpgradeMigration: true,
-		EnableCustomUpgrades:    true,
 	}
 
 	if err := s.AutopilotSetConfig(0, expected); err != nil {

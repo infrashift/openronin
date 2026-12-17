@@ -109,13 +109,6 @@ type Config struct {
 	// does not promote it (ADR-0042).
 	NonVoter bool
 
-	// (Enterprise-only) RedundancyZone is the redundancy zone to use for this server.
-	RedundancyZone string
-
-	// (Enterprise-only) UpgradeVersion is the custom upgrade version to use when
-	// performing upgrade migrations.
-	UpgradeVersion string
-
 	// SerfConfig is the configuration for the serf cluster
 	SerfConfig *serf.Config
 

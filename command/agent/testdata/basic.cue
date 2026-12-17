@@ -99,8 +99,6 @@ Server: {
 	FailoverHeartbeatTTL:   330 * time.Second
 	RejoinAfterLeave:       true
 	NonVotingServer:        true
-	RedundancyZone:         "foo"
-	UpgradeVersion:         "0.8.0"
 	EncryptKey:             "abc"
 	ServerJoin: {
 		RetryJoin:        ["1.1.1.1", "2.2.2.2"]
@@ -199,9 +197,6 @@ Autopilot: {
 	LastContactThreshold:    12705 * time.Second
 	MaxTrailingLogs:         17849
 	MinQuorum:               3
-	EnableRedundancyZones:   true
-	DisableUpgradeMigration: true
-	EnableCustomUpgrades:    true
 }
 Plugins: [
 	{

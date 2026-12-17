@@ -113,8 +113,6 @@ var basicConfig = &Config{
 		FailoverHeartbeatTTL:   330 * time.Second,
 		RejoinAfterLeave:       true,
 		NonVotingServer:        true,
-		RedundancyZone:         "foo",
-		UpgradeVersion:         "0.8.0",
 		EncryptKey:             "abc",
 		EnableEventBroker:      pointer.Of(false),
 		EventBufferSize:        pointer.Of(200),
@@ -242,9 +240,6 @@ var basicConfig = &Config{
 		LastContactThreshold:    12705 * time.Second,
 		MaxTrailingLogs:         17849,
 		MinQuorum:               3,
-		EnableRedundancyZones:   &trueValue,
-		DisableUpgradeMigration: &trueValue,
-		EnableCustomUpgrades:    &trueValue,
 	},
 	Plugins: []*config.PluginConfig{
 		{
@@ -654,6 +649,11 @@ func TestLoadConfig_Errors(t *testing.T) {
 		{"type", `Client: Meta: m: true`, "Meta"},
 		{"duration", `Telemetry: CollectionInterval: "fast"`, "Telemetry.CollectionInterval"},
 		{"syntax", `Client: {`, "CUE or JSON"},
+		{"redundancy zone", `Server: RedundancyZone: "a"`, "RedundancyZone"},
+		{"upgrade version", `Server: UpgradeVersion: "1"`, "UpgradeVersion"},
+		{"redundancy zones", `Autopilot: EnableRedundancyZones: true`, "EnableRedundancyZones"},
+		{"upgrade migration", `Autopilot: DisableUpgradeMigration: true`, "DisableUpgradeMigration"},
+		{"custom upgrades", `Autopilot: EnableCustomUpgrades: true`, "EnableCustomUpgrades"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

@@ -15,16 +15,6 @@ import (
 	"github.com/infrashift/openronin/nomad/structs"
 )
 
-const (
-	// AutopilotRZTag is the Serf tag to use for the redundancy zone value
-	// when passing the server metadata to Autopilot.
-	AutopilotRZTag = "ap_zone"
-
-	// AutopilotRZTag is the Serf tag to use for the custom version value
-	// when passing the server metadata to Autopilot.
-	AutopilotVersionTag = "ap_version"
-)
-
 // AutopilotDelegate is a Nomad delegate for autopilot operations. It implements
 // the autopilot.ApplicationIntegration interface, and the methods required for
 // that interface have been documented as such below.

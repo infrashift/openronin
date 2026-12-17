@@ -14,7 +14,7 @@ description: "Remove the redundancy zone and automated upgrade settings of autop
 
 # ADR-0047: Remove the dormant autopilot settings
 
-**Status:** Proposed
+**Status:** Accepted
 **Date:** 2026-12-17
 
 ## Context
@@ -35,7 +35,7 @@ description: "Remove the redundancy zone and automated upgrade settings of autop
 - **Remove the flags** `-enable-redundancy-zones`, `-disable-upgrade-migration` and `-enable-custom-upgrades` of `ronin operator autopilot set-config`, and the two wrong flags of its help. `get-config` does not show the removed fields.
 - **An old configuration fails.** The CUE decoder already refuses an unknown field. A test shows that each removed setting gives an error that names it.
 - **An old request fails.** The endpoint `PUT /v1/operator/autopilot/configuration` refuses a body with an unknown field, and the error gives the field. Other endpoints do not change.
-- **Old data stays readable.** A raft entry or a snapshot can hold the removed fields. The decoder ignores them, and a test shows this.
+- **Old data stays readable.** A raft entry can hold the removed fields. The decoder ignores them, and a test shows this. The FSM snapshot has no part for the autopilot configuration.
 - Close the open part of item 3 after phase 5: OpenRonin does not do redundancy zones or automated upgrades.
 
 ## Consequences
@@ -48,7 +48,7 @@ description: "Remove the redundancy zone and automated upgrade settings of autop
 ## Plan
 
 1. Agent and server configuration: `command/agent/config.go`, `command/agent/agent.go`, `nomad/structs/config/autopilot.go`, `nomad/config.go`, the serf tags in `nomad/server.go` and `nomad/autopilot.go`, `testdata/basic.cue` and the tests.
-2. State and endpoint: `structs.AutopilotConfig` and `command/agent/operator_endpoint.go`. The configuration endpoint refuses an unknown field. A test restores a snapshot and applies a raft entry that hold the removed fields.
+2. State and endpoint: `structs.AutopilotConfig` and `command/agent/operator_endpoint.go`. The configuration endpoint refuses an unknown field. A test applies a raft entry that holds the removed fields.
 3. API and command: `api/operator_autopilot.go`, the `set-config` and `get-config` commands, their help and their tests.
 4. The `CHANGELOG.md` lines, the roadmap, the metrics (`zmake loc`) and the results of this ADR. Run `zmake ci` and the `nomad` and `command` test groups.
 
@@ -59,3 +59,13 @@ description: "Remove the redundancy zone and automated upgrade settings of autop
 - `ronin operator autopilot set-config -enable-custom-upgrades=true` fails with an unknown flag.
 - A `PUT` of the configuration with `"EnableCustomUpgrades": true` gets the status 400.
 - `TestAutopilot_*` and the non-voting server tests pass.
+
+## Results
+
+- Done on 2026-12-17 in Phase 11. The five settings, the two serf tags, the three flags and the API fields are gone.
+- `TestLoadConfig_Errors` shows that each removed setting gives an error that names it.
+- `TestOperator_AutopilotSetConfigurationRemovedFields` shows that the endpoint refuses each removed field with the status 400, and that it still reads the durations of the api client.
+- `api.AutopilotConfiguration` has its own `UnmarshalJSON`, and it accepts unknown fields. So the endpoint decodes the body into `autopilotConfigBody` with `DisallowUnknownFields`.
+- `TestFSM_AutopilotEntryWithRemovedFields` shows that an old raft entry still loads.
+- The FSM snapshot has no part for the autopilot configuration. So a change of `set-config` can go back to the file value after a snapshot. This bug is from Nomad 1.6.1, and the [Bug register](/bugs/bug-register--01a25e197e00.md) has it.
+
