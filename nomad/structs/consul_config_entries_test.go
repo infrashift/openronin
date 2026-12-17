@@ -74,19 +74,30 @@ func TestJob_ConfigEntries(t *testing.T) {
 	}
 
 	exp := map[string]*ConsulConfigEntries{
-		// in OSS, consul namespace is not supported
+		// The groups without a namespace.
 		"": {
 			Ingress: map[string]*ConsulIngressConfigEntry{
 				"group1-service1": new(ConsulIngressConfigEntry),
 				"group2-service1": new(ConsulIngressConfigEntry),
-				"group3-service1": new(ConsulIngressConfigEntry),
-				"group4-service1": new(ConsulIngressConfigEntry),
-				"group5-service1": new(ConsulIngressConfigEntry),
 			},
 			Terminating: map[string]*ConsulTerminatingConfigEntry{
 				"group1-service3": new(ConsulTerminatingConfigEntry),
+			},
+		},
+		"apple": {
+			Ingress: map[string]*ConsulIngressConfigEntry{
+				"group3-service1": new(ConsulIngressConfigEntry),
+				"group4-service1": new(ConsulIngressConfigEntry),
+			},
+			Terminating: map[string]*ConsulTerminatingConfigEntry{
 				"group4-service2": new(ConsulTerminatingConfigEntry),
 			},
+		},
+		"banana": {
+			Ingress: map[string]*ConsulIngressConfigEntry{
+				"group5-service1": new(ConsulIngressConfigEntry),
+			},
+			Terminating: map[string]*ConsulTerminatingConfigEntry{},
 		},
 	}
 

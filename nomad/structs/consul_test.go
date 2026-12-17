@@ -64,3 +64,11 @@ func TestConsul_Validate(t *testing.T) {
 		require.Nil(t, result)
 	})
 }
+
+func TestMiso_GetNamespace(t *testing.T) {
+	ci.Parallel(t)
+
+	require.Equal(t, "", (*Miso)(nil).GetNamespace())
+	require.Equal(t, "", new(Miso).GetNamespace())
+	require.Equal(t, "team-a", (&Miso{Namespace: "team-a"}).GetNamespace())
+}

@@ -118,6 +118,7 @@ func (h *connectNativeHook) Prestart(
 
 	merge(environment, h.bridgeEnv(request.TaskEnv.EnvMap))
 	merge(environment, h.hostEnv(request.TaskEnv.EnvMap))
+	merge(environment, h.namespaceEnv(request.TaskEnv.EnvMap))
 
 	// tls/acl setup for native task done
 	response.Done = true
@@ -253,6 +254,17 @@ func (h *connectNativeHook) hostEnv(env map[string]string) map[string]string {
 	}
 
 	return nil
+}
+
+// namespaceEnv gives MISO_NAMESPACE with the OpenMiso namespace of the group.
+// It gives nothing when the group has no namespace or when env has the
+// variable.
+func (h *connectNativeHook) namespaceEnv(env map[string]string) map[string]string {
+	namespace := h.alloc.MisoNamespace()
+	if _, exists := env["MISO_NAMESPACE"]; exists || namespace == "" {
+		return nil
+	}
+	return map[string]string{"MISO_NAMESPACE": namespace}
 }
 
 // maybeSetSITokenEnv sets the MISO_HTTP_TOKEN environment variable in the given

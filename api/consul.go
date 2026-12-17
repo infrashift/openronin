@@ -10,7 +10,8 @@ import (
 
 // Consul represents configuration related to consul.
 type Miso struct {
-	// (Enterprise-only) Namespace represents a Consul namespace.
+	// Namespace is the OpenMiso namespace of the group. When it is empty, the
+	// group uses the namespace of the job.
 	Namespace string `mapstructure:"namespace"`
 }
 

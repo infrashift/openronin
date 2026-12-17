@@ -537,6 +537,14 @@ change it.
 
 ### Fixed
 
+- The OpenMiso namespace of a job now has an effect. Before, the agent
+  ignored `Miso: Namespace` of a group and the option `-miso-namespace`. The
+  services, the Connect sidecars and the templates of a group now use this
+  namespace. A Connect native task gets it in `MISO_NAMESPACE`. A job that has
+  a namespace in its file moves its services there at the next update.
+- With `Miso: AllowUnauthenticated: false`, the check of the OpenMiso token of
+  the user obeys the namespace of the group. It also accepts a service identity
+  only in the namespace of its token.
 - The agent continues to sync its services with the local OpenMiso agent when
   the OpenMiso servers do not answer.
 - The server makes no Service Identity token when it refuses the request of a

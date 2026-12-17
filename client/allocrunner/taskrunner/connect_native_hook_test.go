@@ -651,3 +651,17 @@ func TestTaskRunner_ConnectNativeHook_shareTLS_override(t *testing.T) {
 		[]string{sidsTokenFile},
 	)
 }
+
+// TestConnectNativeHook_namespaceEnv checks that a Connect native task gets
+// the OpenMiso namespace of its group.
+func TestConnectNativeHook_namespaceEnv(t *testing.T) {
+	ci.Parallel(t)
+
+	alloc := mock.ConnectNativeAlloc("host")
+	h := &connectNativeHook{alloc: alloc}
+	require.Empty(t, h.namespaceEnv(nil))
+
+	alloc.Job.LookupTaskGroup(alloc.TaskGroup).Miso = &structs.Miso{Namespace: "team-a"}
+	require.Equal(t, map[string]string{"MISO_NAMESPACE": "team-a"}, h.namespaceEnv(nil))
+	require.Empty(t, h.namespaceEnv(map[string]string{"MISO_NAMESPACE": "team-b"}))
+}
