@@ -9,8 +9,8 @@ name: CI
 #
 # Outputs: bin/reports/ (SARIF and text reports).
 #
-# go.mod and the test server need two private repositories: OpenMiso in ../consul
-# and Miso Template in ../consul-template. tools.lock pins their commits. Each
+# go.mod and the test server need two private repositories: OpenMiso in ../openmiso
+# and Miso Template in ../miso-template. tools.lock pins their commits. Each
 # secret is an SSH key that can only read one repository.
 # scripts/setup-ci-access.sh makes the keys and sets the secrets.
 on:
@@ -55,7 +55,7 @@ jobs:
           repository: infrashift/openmiso
           ref: ${{ steps.pins.outputs.miso }}
           ssh-key: ${{ secrets.OPENMISO_DEPLOY_KEY }}
-          path: consul
+          path: openmiso
           persist-credentials: false
 
       - name: Checkout Miso Template
@@ -64,7 +64,7 @@ jobs:
           repository: infrashift/miso-template
           ref: ${{ steps.pins.outputs.template }}
           ssh-key: ${{ secrets.MISO_TEMPLATE_DEPLOY_KEY }}
-          path: consul-template
+          path: miso-template
           persist-credentials: false
 
       - name: Cache the toolchain

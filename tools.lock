@@ -42,12 +42,12 @@ GOTESTSUM_VERSION=v1.13.0
 
 # Test servers. The tests run the "miso", "bao" and "vault" binaries on PATH.
 # OpenMiso has no release file, so the script builds this commit from the
-# repository in ../consul (ADR-0040). Vault is the version that Nomad 1.6.1 CI
+# repository in ../openmiso (ADR-0040). Vault is the version that Nomad 1.6.1 CI
 # used. This release comes before the BUSL license change. OpenBao (MPL-2.0) is
 # the default secrets server of the tests (ADR-0026). One test also runs the
 # "vault" binary, to show that the agent works with Vault too.
 MISO_COMMIT=8c4a44d5d90ca3286146f763ed24cf11df460282
-# The commit of Miso Template in ../consul-template, for the CI workflow.
+# The commit of Miso Template in ../miso-template, for the CI workflow.
 MISO_TEMPLATE_COMMIT=c65f3b7a6baac4363301316eb04c6f5e7ffdce25
 
 VAULT_VERSION=1.12.2

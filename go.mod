@@ -8,9 +8,9 @@ replace github.com/infrashift/openronin/api => ./api
 // These repositories are private and have no module tags. The build uses the
 // clones next to this one: see ADR-0040.
 replace (
-	github.com/infrashift/miso-template => ../consul-template
-	github.com/infrashift/openmiso/api => ../consul/api
-	github.com/infrashift/openmiso/sdk => ../consul/sdk
+	github.com/infrashift/miso-template => ../miso-template
+	github.com/infrashift/openmiso/api => ../openmiso/api
+	github.com/infrashift/openmiso/sdk => ../openmiso/sdk
 )
 
 require (
