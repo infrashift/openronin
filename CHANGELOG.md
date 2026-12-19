@@ -38,6 +38,8 @@ change it.
 
 ## [Unreleased]
 
+## [0.1.0+202612.1] - 2026-12-19
+
 ### Added
 
 - `dev/miso` has an OpenMiso dev configuration with ACLs (ADR-0046). It
@@ -164,6 +166,8 @@ change it.
 
 ### Changed
 
+- The tests use OpenMiso v0.1.0 (`0.1.0+202612.1`). OpenRonin v0.1.0 works
+  with this release of OpenMiso.
 - The default Connect sidecar and gateway tasks run as user `101`, the
   `envoy` user of the Envoy image (ADR-0024). Set `SidecarTask: User` for an
   image that needs a different user.
@@ -817,4 +821,5 @@ change it.
   from the environment. Now the bundle has `<redacted>` in place of these
   tokens.
 
-[Unreleased]: https://github.com/infrashift/openronin/compare/515895c...HEAD
+[Unreleased]: https://github.com/infrashift/openronin/compare/v0.1.0...HEAD
+[0.1.0+202612.1]: https://github.com/infrashift/openronin/compare/515895c...v0.1.0
