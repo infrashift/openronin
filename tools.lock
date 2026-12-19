@@ -48,8 +48,9 @@ GOTESTSUM_VERSION=v1.13.0
 # the default secrets server of the tests (ADR-0026). One test also runs the
 # "vault" binary, to show that the agent works with Vault too.
 MISO_COMMIT=74abd450c3802dd3d880f68a40e4893b25af6e1f
-# The commit of Miso Template in ../miso-template, for the CI workflow.
-MISO_TEMPLATE_COMMIT=c65f3b7a6baac4363301316eb04c6f5e7ffdce25
+# The commit of Miso Template in ../miso-template, for the CI workflow. The
+# commit is the Miso Template release v0.1.0 (0.1.0+202612.1).
+MISO_TEMPLATE_COMMIT=f9327873c4e3b5abc96015dabf9d1de7eb7325ee
 
 VAULT_VERSION=1.12.2
 VAULT_SHA256=116c143de377a77a7ea455a367d5e9fe5290458e8a941a6e2dd85d92aaedba67

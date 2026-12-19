@@ -38,6 +38,10 @@ change it.
 
 ## [Unreleased]
 
+### Changed
+
+- The tests use Miso Template v0.1.0 (`0.1.0+202612.1`).
+
 ## [0.1.0+202612.1] - 2026-12-19
 
 ### Added
