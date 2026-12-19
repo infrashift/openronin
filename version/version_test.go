@@ -3,9 +3,13 @@
 package version
 
 import (
+	"regexp"
 	"strings"
 	"testing"
 )
+
+// semverCore matches the MAJOR.MINOR.PATCH part of a SemVer 2.0.0 version.
+var semverCore = regexp.MustCompile(`^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$`)
 
 // TestFullVersionNumber checks that the version text names OpenRonin and has
 // the pre-release and the metadata parts.
@@ -17,11 +21,15 @@ func TestFullVersionNumber(t *testing.T) {
 	}
 }
 
-// TestFirstVersion checks that the source has the version of the first
-// OpenRonin release (ADR-0017).
-func TestFirstVersion(t *testing.T) {
-	if Version != "0.1.0" {
-		t.Fatalf("Version is %q, want 0.1.0", Version)
+// TestVersion checks the version rules of ADR-0017. The version is a SemVer
+// number. The pre-release mark is empty in a release commit and "dev" between
+// releases.
+func TestVersion(t *testing.T) {
+	if !semverCore.MatchString(Version) {
+		t.Fatalf("Version is %q, want MAJOR.MINOR.PATCH", Version)
+	}
+	if VersionPrerelease != "" && VersionPrerelease != "dev" {
+		t.Fatalf("VersionPrerelease is %q, want \"\" or \"dev\"", VersionPrerelease)
 	}
 	if strings.Contains(GetVersion().FullVersionNumber(false), "Nomad") {
 		t.Fatal("the version text names Nomad")
