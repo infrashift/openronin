@@ -47,7 +47,7 @@ description: "OpenRonin uses the OpenMiso modules and Miso Template, and drops t
 This step did plan items 2 to 5, without the Connect test.
 
 - **Modules.** The modules have no tag yet. `go.mod` uses `replace` lines for the sibling directories `../consul` and `../consul-template`. `tools.lock` pins the commits `MISO_COMMIT` and `MISO_TEMPLATE_COMMIT`. The Consul modules, consul-template, and the Vault and Nomad API modules are not in `go.mod`.
-- **CI.** The workflow reads the two private repositories with read-only deploy keys. `scripts/setup-ci-access.sh` makes the keys.
+- **CI.** The workflow checks out the pinned commits of OpenMiso and Miso Template. Since 2026-12-20 the two repositories are public, so the checkout needs no key. The read-only deploy keys and `scripts/setup-ci-access.sh` are gone.
 - **Versions.** OpenMiso starts again at version 0.1.0. A rule such as `consul.version >= 1.8.0` refuses each job. The rule now only wants a node with the attribute `consul.version`.
 - **gRPC port.** Each OpenMiso agent has one port without TLS and one with TLS. The scheme of the HTTP address selects the port.
 - **Namespaces.** Consul Enterprise shows a license. OpenMiso has no license, and each agent has namespaces. The agent lists them at each sync.
