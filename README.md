@@ -6,6 +6,14 @@ OpenRonin is a workload orchestrator for Linux. It puts containers,
 programs and virtual machines on a cluster of nodes, and it keeps them in
 operation.
 
+> [!WARNING]
+> **OpenRonin is an experimental project.**
+>
+> Do not use OpenRonin on an important system. Each release can change the
+> API, the configuration and the data formats. A release can be incompatible
+> with the release before it. There is no support and no guarantee. Use
+> OpenRonin only to test and to learn. You accept all the risk.
+
 > [!IMPORTANT]
 > **OpenRonin is a hard fork of HashiCorp Nomad 1.6.1.**
 >
@@ -17,11 +25,6 @@ operation.
 > OpenRonin is not compatible with Nomad. The version numbers start again at
 > 0.1.0. OpenRonin is not a HashiCorp product, and HashiCorp does not
 > support it. "Nomad" and "HashiCorp" are trademarks of HashiCorp, Inc.
-
-## Status
-
-OpenRonin is not ready to use. There is no release yet. The first release is
-0.1.0. Do not use OpenRonin to operate real workloads.
 
 ## Differences from Nomad 1.6.1
 
