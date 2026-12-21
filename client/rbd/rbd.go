@@ -228,7 +228,7 @@ func (m *Manager) mappedDevice(ctx context.Context, id string) (string, error) {
 	if res.Code != 0 {
 		return "", fmt.Errorf("rbd device list: exit code %d: %s", res.Code, strings.TrimSpace(res.Out))
 	}
-	return findDevice(res.Out, id)
+	return findDevice(res.Stdout, id)
 }
 
 // findDevice returns the device of the image id in the output of
@@ -288,7 +288,7 @@ func (m *Manager) breakLocks(ctx context.Context, id string) error {
 	if res.Code != 0 {
 		return fmt.Errorf("rbd lock ls %s: exit code %d: %s", id, res.Code, strings.TrimSpace(res.Out))
 	}
-	locks, err := parseLocks(res.Out)
+	locks, err := parseLocks(res.Stdout)
 	if err != nil {
 		return fmt.Errorf("rbd lock ls %s: %w", id, err)
 	}
@@ -353,17 +353,16 @@ func (m *Manager) mapImage(ctx context.Context, v *Volume) (string, error) {
 	if res.Code != 0 {
 		return "", fmt.Errorf("rbd device map %s: exit code %d: %s", v.ID, res.Code, out)
 	}
-	dev := mappedDeviceLine(out)
+	dev := mappedDeviceLine(res.Stdout)
 	if !strings.HasPrefix(dev, devicePrefix) || strings.ContainsAny(dev, " \t") {
 		return "", fmt.Errorf("rbd device map %s: unknown output %q", v.ID, out)
 	}
 	return dev, nil
 }
 
-// mappedDeviceLine returns the last line of the output of "rbd device map".
-// The output has the standard output and the standard error of rbd. The
-// device is on the last line. Lines before it can have warnings, for
-// example "rbd: warning: image already mapped as /dev/rbd0".
+// mappedDeviceLine returns the last line of the standard output of "rbd
+// device map". The device is on that line. Lines before it can have warnings,
+// for example "rbd: warning: image already mapped as /dev/rbd0".
 func mappedDeviceLine(out string) string {
 	lines := strings.Split(strings.TrimSpace(out), "\n")
 	return strings.TrimSpace(lines[len(lines)-1])

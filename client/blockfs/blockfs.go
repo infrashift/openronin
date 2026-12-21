@@ -12,6 +12,10 @@ import (
 
 // Result is the output and the exit code of a command.
 type Result struct {
+	// Stdout is the standard output. Read data only from here: a program can
+	// write a warning to the standard error and still succeed.
+	Stdout string
+	// Out is the standard output and then the standard error, for messages.
 	Out  string
 	Code int
 }

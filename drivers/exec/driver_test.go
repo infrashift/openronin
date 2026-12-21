@@ -234,8 +234,10 @@ func TestExecDriver_StartWaitRecover(t *testing.T) {
 	wg.Add(1)
 	go func() {
 		defer wg.Done()
-		result := <-ch
-		require.Error(t, result.Err)
+		// The driver can close the channel without a result when ctx ends.
+		if result := <-ch; result != nil {
+			require.Error(t, result.Err)
+		}
 	}()
 
 	require.NoError(t, harness.WaitUntilStarted(task.ID, 1*time.Second))
@@ -612,12 +614,10 @@ func TestExecDriver_DevicesAndMounts(t *testing.T) {
 	harness := dtestutil.NewDriverHarness(t, d)
 	allocID := uuid.Generate()
 	task := &drivers.TaskConfig{
-		ID:         uuid.Generate(),
-		Name:       "test",
-		User:       "root", // need permission to read mounts paths
-		Resources:  testResources(allocID, "test"),
-		StdoutPath: filepath.Join(tmpDir, "task-stdout"),
-		StderrPath: filepath.Join(tmpDir, "task-stderr"),
+		ID:        uuid.Generate(),
+		Name:      "test",
+		User:      "root", // need permission to read mounts paths
+		Resources: testResources(allocID, "test"),
 		Devices: []*drivers.DeviceConfig{
 			{
 				TaskPath:    "/dev/inserted-random",
@@ -639,9 +639,6 @@ func TestExecDriver_DevicesAndMounts(t *testing.T) {
 		},
 	}
 
-	require.NoError(t, os.WriteFile(task.StdoutPath, []byte{}, 660))
-	require.NoError(t, os.WriteFile(task.StderrPath, []byte{}, 660))
-
 	tc := &TaskConfig{
 		Command: "/bin/bash",
 		Args: []string{"-c", `
@@ -658,7 +655,7 @@ exit 0
 	}
 	require.NoError(t, task.EncodeConcreteDriverConfig(&tc))
 
-	cleanup := harness.MkAllocDir(task, false)
+	cleanup := harness.MkAllocDir(task, true)
 	defer cleanup()
 
 	handle, _, err := harness.StartTask(task)
@@ -669,18 +666,25 @@ exit 0
 	result := <-ch
 	require.NoError(t, harness.DestroyTask(task.ID, true))
 
-	stdout, err := os.ReadFile(task.StdoutPath)
-	require.NoError(t, err)
-	require.Equal(t, `mounted device /inserted-random: 1:8
+	// The output goes through a FIFO into a log file, so wait for the text.
+	requireLog := func(stream, expected string) {
+		t.Helper()
+		path := filepath.Join(task.AllocDir, "alloc", "logs", "test."+stream+".0")
+		testutil.WaitForResult(func() (bool, error) {
+			got, readErr := os.ReadFile(path) //nolint:gosec // G304: the path is in the directory of the test.
+			if readErr != nil {
+				return false, readErr
+			}
+			return strings.TrimSpace(string(got)) == expected, fmt.Errorf("%s is %q", stream, got)
+		}, func(err error) { require.NoError(t, err) })
+	}
+	requireLog("stdout", `mounted device /inserted-random: 1:8
 reading from ro path: from-host
 reading from rw path: from-host
 overwriting file in rw succeeded
-writing new file in rw succeeded`, strings.TrimSpace(string(stdout)))
-
-	stderr, err := os.ReadFile(task.StderrPath)
-	require.NoError(t, err)
-	require.Equal(t, `touch: cannot touch '/tmp/task-path-ro/testfile': Read-only file system
-touch: cannot touch '/tmp/task-path-ro/testfile-from-ro': Read-only file system`, strings.TrimSpace(string(stderr)))
+writing new file in rw succeeded`)
+	requireLog("stderr", `touch: cannot touch '/tmp/task-path-ro/testfile': Read-only file system
+touch: cannot touch '/tmp/task-path-ro/testfile-from-ro': Read-only file system`)
 
 	// testing exit code last so we can inspect output first
 	require.Zero(t, result.ExitCode)

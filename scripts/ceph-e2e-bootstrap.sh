@@ -60,7 +60,12 @@ for _ in $(seq 30); do
   sleep 1
 done
 ceph mon dump 2>/dev/null | grep cipher
-ceph auth get-or-create client.ronin mon 'profile rbd' osd 'profile rbd pool=rbd' > /etc/ceph/ceph.client.ronin.keyring
+# The mon can refuse an "aes" key for some seconds after it shows the settings.
+for _ in $(seq 30); do
+  ceph auth get-or-create client.ronin mon 'profile rbd' osd 'profile rbd pool=rbd' > /etc/ceph/ceph.client.ronin.keyring && break
+  sleep 1
+done
+test -s /etc/ceph/ceph.client.ronin.keyring
 chmod 600 /etc/ceph/ceph.client.ronin.keyring
 echo CEPH-READY
 ceph -s

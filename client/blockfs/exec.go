@@ -53,27 +53,28 @@ func findTool(name string) (string, error) {
 }
 
 // runCommand runs path with args, an empty environment and a timeout. It
-// keeps at most outputMaxBytes of the output.
+// keeps at most outputMaxBytes of each output stream.
 func runCommand(ctx context.Context, path string, args ...string) (Result, error) {
 	ctx, cancel := context.WithTimeout(ctx, commandTimeout)
 	defer cancel()
 
-	var out bytes.Buffer
-	w := &limitedWriter{w: &out, n: outputMaxBytes}
+	var stdout, stderr bytes.Buffer
 	// The path is the rbd path of the agent files or a path in toolDirs.
 	cmd := exec.CommandContext(ctx, path, args...) //nolint:gosec // G204: path comes from the agent files or toolDirs.
 	cmd.Env = []string{}
-	cmd.Stdout = w
-	cmd.Stderr = w
+	cmd.Stdout = &limitedWriter{w: &stdout, n: outputMaxBytes}
+	cmd.Stderr = &limitedWriter{w: &stderr, n: outputMaxBytes}
 	err := cmd.Run()
+	res := Result{Stdout: stdout.String(), Out: stdout.String() + stderr.String()}
 	var exitErr *exec.ExitError
 	switch {
 	case err == nil:
-		return Result{Out: out.String()}, nil
+		return res, nil
 	case ctx.Err() != nil:
 		return Result{}, fmt.Errorf("%s: %w", path, ctx.Err())
 	case errors.As(err, &exitErr):
-		return Result{Out: out.String(), Code: exitErr.ExitCode()}, nil
+		res.Code = exitErr.ExitCode()
+		return res, nil
 	}
 	return Result{}, fmt.Errorf("%s: %w", path, err)
 }

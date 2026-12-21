@@ -19,6 +19,7 @@ func TestRunCommand(t *testing.T) {
 	must.Eq(t, 3, res.Code)
 	must.StrContains(t, res.Out, "out")
 	must.StrContains(t, res.Out, "err")
+	must.Eq(t, "out\n", res.Stdout)
 
 	_, err = runCommand(context.Background(), "/does/not/exist")
 	must.Error(t, err)

@@ -70,11 +70,13 @@ HELP_FILE := Makefile
 @fmt:
     GO="$(GO)" scripts/check-gofmt.sh
 
-## vet: run go vet on each Go module
+## vet: run go vet on each Go module and on the tests that need a build tag
 @vet:
     $(GO) vet ./...
     cd api && $(GO) vet ./...
     cd tools && $(GO) vet ./...
+    $(GO) vet -tags ceph_e2e ./client/rbd
+    $(GO) vet -tags podman_e2e ./drivers/podman ./smoke
 
 ## lint-go: run strict golangci-lint on the changed lines of each Go module
 @lint-go:

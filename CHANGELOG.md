@@ -66,6 +66,13 @@ change it.
 - With ACLs on, a job can use an `rbd` volume. Before, the server refused
   each such job with "Permission denied", also with a management token. A
   token that is not a management token needs an `rbd_volume` rule (ADR-0048).
+- The `exec` driver starts its tasks again. In v0.1.0, each `exec` task on a
+  host with cgroup v2 failed with "cgroup manager is not configured to set
+  device rules".
+- A warning of the `rbd` tool no longer stops an `rbd` volume. Before, the
+  client read the warnings as part of the data. So each `rbd` volume failed on
+  a node that has its Ceph configuration at a path that is not
+  `/etc/ceph/ceph.conf`.
 
 ## [0.1.0+202612.1] - 2026-12-19
 

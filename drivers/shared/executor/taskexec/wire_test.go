@@ -27,6 +27,8 @@ func startTestHelper(t *testing.T) *Client {
 		Socket:   testSocketName(t),
 		LogFile:  filepath.Join(t.TempDir(), "executor.out"),
 		LogLevel: "debug",
+		// Run sets PATH for the full process, so also for the other tests.
+		Path: os.Getenv("PATH"),
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	pr, pw := io.Pipe()
@@ -210,7 +212,7 @@ func TestRun_LinkedLogFile(t *testing.T) {
 	pr, pw := io.Pipe()
 	done := make(chan error, 1)
 	go func() {
-		done <- Run(ctx, &Config{Socket: testSocketName(t), LogFile: link, LogLevel: "debug"}, pw)
+		done <- Run(ctx, &Config{Socket: testSocketName(t), LogFile: link, LogLevel: "debug", Path: os.Getenv("PATH")}, pw)
 	}()
 	line := make([]byte, 6)
 	_, err := io.ReadFull(pr, line)

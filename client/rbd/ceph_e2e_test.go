@@ -35,6 +35,7 @@ import (
 
 	"github.com/shoenig/test/must"
 
+	"github.com/infrashift/openronin/client/blockfs"
 	"github.com/infrashift/openronin/helper/uuid"
 	"github.com/infrashift/openronin/nomad/structs/config"
 )
@@ -82,7 +83,7 @@ func e2eManager(t *testing.T) (m *Manager, pool string) {
 
 // e2eRBD runs the rbd tool with the Ceph user of m. args has the arguments
 // before the auth arguments, and tail has the arguments after them.
-func e2eRBD(ctx context.Context, m *Manager, args []string, tail ...string) (Result, error) {
+func e2eRBD(ctx context.Context, m *Manager, args []string, tail ...string) (blockfs.Result, error) {
 	all := append(append(append([]string{}, args...), m.authArgs()...), tail...)
 	return m.cmds.Run(ctx, m.conf.RBDPath, all...)
 }
@@ -116,7 +117,7 @@ func TestCephE2E(t *testing.T) {
 	res, err = e2eRBD(ctx, m, []string{"device", "map", "--exclusive", "-o", "noshare"}, id)
 	must.NoError(t, err)
 	must.Zero(t, res.Code, must.Sprint(res.Out))
-	oldDev := strings.TrimSpace(res.Out)
+	oldDev := strings.TrimSpace(res.Stdout)
 	t.Logf("old client mapped %s at %s", id, oldDev)
 	t.Cleanup(func() { e2eUnmap(t, m, oldDev, true) })
 
@@ -136,7 +137,7 @@ func TestCephE2E(t *testing.T) {
 	must.NoError(t, err)
 	must.Zero(t, res.Code, must.Sprint(res.Out))
 	t.Logf("ITEM 2: rbd lock ls --format json: %s", strings.TrimSpace(res.Out))
-	locks, err := parseLocks(res.Out)
+	locks, err := parseLocks(res.Stdout)
 	must.NoError(t, err)
 	must.SliceNotEmpty(t, locks)
 	for _, l := range locks {

@@ -84,7 +84,9 @@ func testExecutorCommandWithChroot(t *testing.T) *testExecCmd {
 	td := allocDir.TaskDirs[task.Name]
 	tr := alloc.AllocatedResources.Tasks[task.Name]
 	cmd := &Command{
-		Env:          taskEnv.List(),
+		// The chroot has its programs in /bin. On Rocky Linux, the default
+		// PATH of bash does not have /bin.
+		Env:          append(taskEnv.List(), "PATH=/bin"),
 		TaskDir:      td.Dir,
 		AllocID:      alloc.ID,
 		TaskName:     task.Name,

@@ -35,6 +35,13 @@ func newFakeHost() *fakeHost {
 	return &fakeHost{mapped: map[string]string{}, fsType: map[string]string{}, mounts: map[string]string{}}
 }
 
+// fakeOutput is the result of a command that succeeds, but that also writes a
+// warning to the standard error. rbd does this when it finds no
+// /etc/ceph/ceph.conf.
+func fakeOutput(stdout string) blockfs.Result {
+	return blockfs.Result{Stdout: stdout, Out: stdout + "did not load config file, using default settings.\n"}
+}
+
 func (f *fakeHost) Find(name string) (string, error) { return "/usr/sbin/" + name, nil }
 
 func (f *fakeHost) Run(_ context.Context, path string, args ...string) (blockfs.Result, error) {
@@ -47,14 +54,14 @@ func (f *fakeHost) Run(_ context.Context, path string, args ...string) (blockfs.
 			pool, image, _ := strings.Cut(id, "/")
 			entries = append(entries, fmt.Sprintf(`{"pool":%q,"namespace":"","name":%q,"snap":"-","device":%q}`, pool, image, dev))
 		}
-		return blockfs.Result{Out: "[" + strings.Join(entries, ",") + "]"}, nil
+		return fakeOutput("[" + strings.Join(entries, ",") + "]"), nil
 	case strings.HasPrefix(call, "rbd device map"):
 		if f.mapCode != 0 {
 			return blockfs.Result{Out: "rbd: map failed: (16) Device or resource busy", Code: f.mapCode}, nil
 		}
 		dev := fmt.Sprintf("/dev/rbd%d", len(f.mapped))
 		f.mapped[args[len(args)-1]] = dev
-		return blockfs.Result{Out: f.mapWarning + dev + "\n"}, nil
+		return fakeOutput(f.mapWarning + dev + "\n"), nil
 	case strings.HasPrefix(call, "rbd device unmap"):
 		for id, dev := range f.mapped {
 			if dev == args[2] {
@@ -63,13 +70,13 @@ func (f *fakeHost) Run(_ context.Context, path string, args ...string) (blockfs.
 		}
 		return blockfs.Result{}, nil
 	case strings.HasPrefix(call, "rbd lock ls"):
-		return blockfs.Result{Out: f.locks}, nil
+		return fakeOutput(f.locks), nil
 	case strings.HasPrefix(call, "rbd lock rm"):
 		f.locks = "[]"
 		return blockfs.Result{}, nil
 	case strings.HasPrefix(call, "blkid"):
 		if t := f.fsType[args[len(args)-1]]; t != "" {
-			return blockfs.Result{Out: t + "\n"}, nil
+			return fakeOutput(t + "\n"), nil
 		}
 		return blockfs.Result{Code: blkidNoMatch}, nil
 	case strings.HasPrefix(call, "mkfs."):
