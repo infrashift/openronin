@@ -4,6 +4,8 @@
 package serviceregistration
 
 import (
+	"maps"
+
 	"github.com/infrashift/openronin/client/allocrunner/taskrunner/interfaces"
 	"github.com/infrashift/openronin/nomad/structs"
 	"github.com/infrashift/openronin/plugins/drivers"
@@ -47,6 +49,11 @@ type WorkloadServices struct {
 
 	// DriverNetwork is the network specified by the driver and may be nil.
 	DriverNetwork *drivers.DriverNetwork
+
+	// Tokens holds the OpenMiso token of each service by the name of the
+	// service, after the client interpolates it (ADR-0050). The client registers a
+	// service without a token with its own token.
+	Tokens map[string]string
 }
 
 // Copy method for easing tests.
@@ -59,6 +66,7 @@ func (ws *WorkloadServices) Copy() *WorkloadServices {
 	for i := range ws.Services {
 		newTS.Services[i] = ws.Services[i].Copy()
 	}
+	newTS.Tokens = maps.Clone(ws.Tokens)
 	return newTS
 }
 

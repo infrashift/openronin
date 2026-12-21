@@ -5,7 +5,6 @@ package command
 
 import (
 	"fmt"
-	"os"
 	"strings"
 
 	"github.com/infrashift/openronin/api"
@@ -40,10 +39,6 @@ Revert Options:
     Return immediately instead of entering monitor mode. After job revert,
     the evaluation ID will be printed to the screen, which can be used to
     examine the evaluation using the eval-status command.
-
-  -miso-token
-   The OpenMiso token used to verify that the caller has access to the Service
-   Identity policies associated in the targeted version of the job.
 
   -verbose
     Display full information.
@@ -82,13 +77,11 @@ func (c *JobRevertCommand) Name() string { return "job revert" }
 
 func (c *JobRevertCommand) Run(args []string) int {
 	var detach, verbose bool
-	var consulToken string
 
 	flags := c.Meta.FlagSet(c.Name(), FlagSetClient)
 	flags.Usage = func() { c.Ui.Output(c.Help()) }
 	flags.BoolVar(&detach, "detach", false, "")
 	flags.BoolVar(&verbose, "verbose", false, "")
-	flags.StringVar(&consulToken, "miso-token", "", "")
 
 	if err := flags.Parse(args); err != nil {
 		return 1
@@ -115,12 +108,6 @@ func (c *JobRevertCommand) Run(args []string) int {
 		return 1
 	}
 
-	// Parse the Consul token
-	if consulToken == "" {
-		// Check the environment variable
-		consulToken = os.Getenv("MISO_HTTP_TOKEN")
-	}
-
 	// Parse the job version
 	revertVersion, ok, err := parseVersion(args[1])
 	if !ok {
@@ -142,7 +129,7 @@ func (c *JobRevertCommand) Run(args []string) int {
 
 	// Prefix lookup matched a single job
 	q := &api.WriteOptions{Namespace: namespace}
-	resp, _, err := client.Jobs().Revert(jobID, revertVersion, nil, q, consulToken)
+	resp, _, err := client.Jobs().Revert(jobID, revertVersion, nil, q)
 	if err != nil {
 		c.Ui.Error(fmt.Sprintf("Error retrieving job versions: %s", err))
 		return 1

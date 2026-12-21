@@ -8,8 +8,10 @@ import (
 
 	"github.com/hashicorp/go-metrics"
 
+	"github.com/infrashift/openronin/client/taskenv"
 	"github.com/infrashift/openronin/nomad/state"
 	"github.com/infrashift/openronin/nomad/structs"
+	"github.com/infrashift/openronin/nomad/structs/config"
 )
 
 // SignIdentities signs the named identities of tasks of allocations on the
@@ -41,8 +43,9 @@ func (n *Node) SignIdentities(args *structs.IdentitySignRequest, reply *structs.
 		return err
 	}
 	now := time.Now()
+	conf := n.srv.config.ConsulConfig.IdentityConfig()
 	for _, req := range args.Identities {
-		claims, reason, err := namedIdentityClaims(snap, args.NodeID, req, now)
+		claims, reason, err := identityClaims(snap, args.NodeID, req, conf, now)
 		if err != nil {
 			return err
 		}
@@ -55,7 +58,7 @@ func (n *Node) SignIdentities(args *structs.IdentitySignRequest, reply *structs.
 		}
 		token, _, err := n.srv.encrypter.SignClaims(claims)
 		if err != nil {
-			return fmt.Errorf("failed to sign identity %q of task %q: %w", req.IdentityName, req.TaskName, err)
+			return fmt.Errorf("failed to sign identity %q of task %q, service %q: %w", req.IdentityName, req.TaskName, req.ServiceName, err)
 		}
 		reply.Signed = append(reply.Signed, &structs.SignedWorkloadIdentity{
 			WorkloadIdentityRequest: req,
@@ -66,11 +69,17 @@ func (n *Node) SignIdentities(args *structs.IdentitySignRequest, reply *structs.
 	return nil
 }
 
-// namedIdentityClaims returns the claims of a named identity, or the reason
-// why the server does not sign it. The reason for an allocation of another node is the same
-// as for an allocation that does not exist. So a node cannot find out about
-// the allocations of other nodes.
-func namedIdentityClaims(snap *state.StateSnapshot, nodeID string, req structs.WorkloadIdentityRequest, now time.Time) (*structs.IdentityClaims, string, error) {
+// identityClaims returns the claims of a named identity or of a service
+// identity, or the reason why the server does not sign it. The reason for an
+// allocation of another node is the same as for an allocation that does not
+// exist. So a node cannot find out about the allocations of other nodes.
+func identityClaims(
+	snap *state.StateSnapshot,
+	nodeID string,
+	req structs.WorkloadIdentityRequest,
+	conf *config.MisoIdentityConfig,
+	now time.Time,
+) (*structs.IdentityClaims, string, error) {
 	alloc, err := snap.AllocByID(nil, req.AllocID)
 	if err != nil {
 		return nil, "", err
@@ -88,13 +97,55 @@ func namedIdentityClaims(snap *state.StateSnapshot, nodeID string, req structs.W
 	if tg == nil {
 		return nil, structs.IdentityRejectTaskNotFound, nil
 	}
-	task := tg.LookupTask(req.TaskName)
-	if task == nil {
-		return nil, structs.IdentityRejectTaskNotFound, nil
+	var task *structs.Task
+	if req.TaskName != "" || req.ServiceName == "" {
+		if task = tg.LookupTask(req.TaskName); task == nil {
+			return nil, structs.IdentityRejectTaskNotFound, nil
+		}
+	}
+	if req.ServiceName != "" {
+		return serviceIdentityClaims(snap, alloc, tg, task, req, conf, now)
 	}
 	wi := task.IdentityByName(req.IdentityName)
 	if wi == nil {
 		return nil, structs.IdentityRejectIdentityNotFound, nil
 	}
 	return alloc.ToNamedIdentityClaims(alloc.Job, req.TaskName, wi, now), "", nil
+}
+
+// serviceIdentityClaims returns the claims of the identity of an OpenMiso
+// service of the group tg, or of the task when task is not nil (ADR-0050).
+// The server interpolates the names of the services with the environment of
+// the node and the allocation, as the client does. So the claim miso_service
+// is the name that the client registers, and the client cannot select it.
+func serviceIdentityClaims(
+	snap *state.StateSnapshot,
+	alloc *structs.Allocation,
+	tg *structs.TaskGroup,
+	task *structs.Task,
+	req structs.WorkloadIdentityRequest,
+	conf *config.MisoIdentityConfig,
+	now time.Time,
+) (*structs.IdentityClaims, string, error) {
+	if req.IdentityName != structs.WorkloadIdentityMisoServiceName {
+		return nil, structs.IdentityRejectIdentityNotFound, nil
+	}
+	node, err := snap.NodeByID(nil, alloc.NodeID)
+	if err != nil {
+		return nil, "", err
+	}
+	services := tg.Services
+	if task != nil {
+		services = task.Services
+	}
+	env := taskenv.NewBuilder(node, alloc, task, alloc.Job.Region).Build()
+	for _, service := range services {
+		if service.Provider != structs.ServiceProviderMiso || env.ReplaceEnv(service.Name) != req.ServiceName {
+			continue
+		}
+		wi := misoDefaultIdentity(conf)
+		wi.Name = structs.WorkloadIdentityMisoServiceName
+		return alloc.ToServiceIdentityClaims(alloc.Job, req.TaskName, req.ServiceName, wi, now), "", nil
+	}
+	return nil, structs.IdentityRejectServiceNotFound, nil
 }

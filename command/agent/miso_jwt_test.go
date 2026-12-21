@@ -36,32 +36,7 @@ const misoTokenTTL = 720 * time.Hour
 func TestMiso_JWTLogin(t *testing.T) {
 	ci.Parallel(t)
 
-	management := uuid.Generate()
-	server, err := misotest.NewTestServerConfigT(t, func(c *misotest.TestServerConfig) {
-		c.ACL.Enabled = true
-		c.ACL.DefaultPolicy = "deny"
-		c.ACL.Tokens.InitialManagement = management
-		if !testing.Verbose() {
-			c.Stdout = io.Discard
-			c.Stderr = io.Discard
-		}
-	})
-	must.NoError(t, err)
-	t.Cleanup(func() {
-		if stopErr := server.Stop(); stopErr != nil {
-			t.Logf("failed to stop the OpenMiso server: %v", stopErr)
-		}
-	})
-	server.WaitForLeader(t)
-
-	miso := misoClient(t, server.HTTPAddr, management)
-	s := makeHTTPServer(t, func(c *Config) {
-		c.Miso.Addr = server.HTTPAddr
-		c.Miso.Token = agentToken(t, miso)
-	})
-	t.Cleanup(s.Shutdown)
-	testutil.WaitForLeader(t, s.RPC)
-	configureMisoJWT(t, miso, server.HTTPAddr, management, s.HTTPAddr())
+	miso, s, addr := startMisoAgent(t)
 
 	job := mock.ConnectNativeJob("host")
 	job.Constraints = nil
@@ -100,7 +75,7 @@ func TestMiso_JWTLogin(t *testing.T) {
 		return healthErr == nil && len(entries) == 1
 	})
 
-	taskClient := misoClient(t, server.HTTPAddr, secret)
+	taskClient := misoClient(t, addr, secret)
 	token, _, err := taskClient.ACL().TokenReadSelf(nil)
 	must.NoError(t, err)
 	must.Eq(t, "team-a", token.Namespace)
@@ -127,6 +102,135 @@ func TestMiso_JWTLogin(t *testing.T) {
 	waitMiso(t, func() bool {
 		_, _, readErr := miso.ACL().TokenRead(token.AccessorID, &misoapi.QueryOptions{Namespace: "team-a"})
 		return readErr != nil
+	})
+}
+
+// startMisoAgent starts a real OpenMiso server with ACLs on and an OpenRonin
+// agent that uses it, with the auth method of the example in dev/miso. It
+// returns an OpenMiso client with the management token, the agent and the
+// address of the OpenMiso server.
+func startMisoAgent(t *testing.T) (miso *misoapi.Client, s *TestAgent, addr string) {
+	t.Helper()
+	management := uuid.Generate()
+	server, err := misotest.NewTestServerConfigT(t, func(c *misotest.TestServerConfig) {
+		c.ACL.Enabled = true
+		c.ACL.DefaultPolicy = "deny"
+		c.ACL.Tokens.InitialManagement = management
+		if !testing.Verbose() {
+			c.Stdout = io.Discard
+			c.Stderr = io.Discard
+		}
+	})
+	must.NoError(t, err)
+	t.Cleanup(func() {
+		if stopErr := server.Stop(); stopErr != nil {
+			t.Logf("failed to stop the OpenMiso server: %v", stopErr)
+		}
+	})
+	server.WaitForLeader(t)
+
+	miso = misoClient(t, server.HTTPAddr, management)
+	s = makeHTTPServer(t, func(c *Config) {
+		c.Miso.Addr = server.HTTPAddr
+		c.Miso.Token = agentToken(t, miso)
+	})
+	t.Cleanup(s.Shutdown)
+	testutil.WaitForLeader(t, s.RPC)
+	configureMisoJWT(t, miso, server.HTTPAddr, management, s.HTTPAddr())
+	return miso, s, server.HTTPAddr
+}
+
+// TestMiso_JWTLoginTasks runs an ordinary task with the identity miso_default
+// and an ordinary task without it (ADR-0050). The agent uses a real OpenMiso
+// server with ACLs on. The token of the agent cannot read the keys.
+// Only the task with the identity renders its template. The client registers
+// the group service and the task service with their own tokens. OpenMiso
+// deletes all the tokens when the job stops.
+func TestMiso_JWTLoginTasks(t *testing.T) {
+	ci.Parallel(t)
+
+	miso, s, addr := startMisoAgent(t)
+	_, err := miso.KV().Put(&misoapi.KVPair{Key: "team-a/x", Value: []byte("from-miso")}, nil)
+	must.NoError(t, err)
+
+	tmpl := func() []*structs.Template {
+		return []*structs.Template{{
+			EmbeddedTmpl: `{{ key "team-a/x" }}`,
+			DestPath:     "local/x.txt",
+			ChangeMode:   structs.TemplateChangeModeNoop,
+			Perms:        "0644",
+		}}
+	}
+	job := mock.MinJob()
+	tg := job.TaskGroups[0]
+	tg.Services = []*structs.Service{{Name: "grp", Provider: structs.ServiceProviderMiso}}
+	reader := tg.Tasks[0]
+	reader.Name = "reader"
+	reader.Identities = []*structs.WorkloadIdentity{{Name: structs.WorkloadIdentityMisoName}}
+	reader.Templates = tmpl()
+	reader.Services = []*structs.Service{{Name: "tsk", Provider: structs.ServiceProviderMiso, TaskName: "reader"}}
+	anon := reader.Copy()
+	anon.Name = "anon"
+	anon.Identities = nil
+	anon.Services = nil
+	anon.Templates = tmpl()
+	tg.Tasks = append(tg.Tasks, anon)
+	var resp structs.JobRegisterResponse
+	must.NoError(t, s.RPC("Job.Register", &structs.JobRegisterRequest{
+		Job:          job,
+		WriteRequest: structs.WriteRequest{Region: "global", Namespace: job.Namespace},
+	}, &resp))
+
+	taskFile := func(task, name string) string {
+		allocs, stateErr := s.Agent.Server().State().AllocsByJob(nil, job.Namespace, job.ID, false)
+		if stateErr != nil || len(allocs) != 1 {
+			return ""
+		}
+		path := filepath.Join(s.Agent.Client().GetConfig().AllocDir, allocs[0].ID, task, name)
+		body, readErr := os.ReadFile(filepath.Clean(path))
+		if readErr != nil {
+			return ""
+		}
+		return string(body)
+	}
+	waitMiso(t, func() bool { return taskFile("reader", "local/x.txt") == "from-miso" })
+	secret := taskFile("reader", "secrets/miso_token")
+	must.NotEq(t, "", secret)
+	token, _, err := misoClient(t, addr, secret).ACL().TokenReadSelf(nil)
+	must.NoError(t, err)
+	must.Len(t, 1, token.Roles)
+	must.Eq(t, "default-tasks", token.Roles[0].Name)
+	must.Len(t, 0, token.ServiceIdentities)
+
+	// The client registered each service with a token of the service.
+	for _, name := range []string{"grp", "tsk"} {
+		waitMiso(t, func() bool {
+			entries, _, catalogErr := miso.Catalog().Service(name, "", nil)
+			return catalogErr == nil && len(entries) == 1
+		})
+		// OpenMiso filters by one value only.
+		tokens, _, listErr := miso.ACL().TokenListFiltered(misoapi.ACLTokenFilterOptions{ServiceName: name}, nil)
+		must.NoError(t, listErr)
+		must.Len(t, 1, tokens, must.Sprintf("tokens of the service %s", name))
+		must.Eq(t, config.DefaultMisoJWTAuthMethod, tokens[0].AuthMethod)
+	}
+
+	// The task without the identity has no token, and its template sends no
+	// token. The anonymous token cannot read the key.
+	must.Eq(t, "", taskFile("anon", "secrets/miso_token"))
+	time.Sleep(2 * time.Second)
+	must.Eq(t, "", taskFile("anon", "local/x.txt"))
+
+	var stopped structs.JobDeregisterResponse
+	must.NoError(t, s.RPC("Job.Deregister", &structs.JobDeregisterRequest{
+		JobID:        job.ID,
+		WriteRequest: structs.WriteRequest{Region: "global", Namespace: job.Namespace},
+	}, &stopped))
+	waitMiso(t, func() bool {
+		tokens, _, listErr := miso.ACL().TokenListFiltered(misoapi.ACLTokenFilterOptions{
+			AuthMethod: config.DefaultMisoJWTAuthMethod,
+		}, nil)
+		return listErr == nil && len(tokens) == 0
 	})
 }
 
@@ -174,9 +278,9 @@ func misoCLI(t *testing.T, addr, token string, args ...string) {
 }
 
 // configureMisoJWT makes the namespace team-a, and the jwt auth method and
-// the binding rule of the example in dev/miso. The auth method uses the key
-// set of the agent. A token gets the service and the namespace of the Connect
-// task.
+// the binding rules and the role of the example in dev/miso. The auth method
+// uses the key set of the agent. A Connect task or a service gets a service
+// identity. An other task gets the role default-tasks.
 func configureMisoJWT(t *testing.T, client *misoapi.Client, misoAddr, misoToken, agentAddr string) {
 	t.Helper()
 	_, _, err := client.Namespaces().Create(&misoapi.Namespace{Name: "team-a"}, nil)
@@ -195,7 +299,7 @@ func configureMisoJWT(t *testing.T, client *misoapi.Client, misoAddr, misoToken,
 	// The arguments of the command in dev/miso/README.md.
 	misoCLI(t, misoAddr, misoToken, "acl", "auth-method", "create", "-type=jwt",
 		"-name="+config.DefaultMisoJWTAuthMethod,
-		"-description=The workload identities of the OpenRonin Connect tasks",
+		"-description=The workload identities of the OpenRonin tasks and services",
 		"-max-token-ttl=720h", "-config=@"+configFile,
 		"-namespace-rule-selector=",
 		"-namespace-rule-bind-namespace=${value.miso_namespace}")
@@ -204,11 +308,18 @@ func configureMisoJWT(t *testing.T, client *misoapi.Client, misoAddr, misoToken,
 	must.Eq(t, misoTokenTTL, method.MaxTokenTTL)
 	must.Eq(t, []*misoapi.ACLAuthMethodNamespaceRule{{BindNamespace: "${value.miso_namespace}"}},
 		method.NamespaceRules)
-	_, _, err = client.ACL().BindingRuleCreate(&misoapi.ACLBindingRule{
-		AuthMethod: config.DefaultMisoJWTAuthMethod,
-		BindType:   misoapi.BindingRuleBindTypeService,
-		BindName:   "${value.miso_service}",
-		Selector:   `value.nomad_namespace == "default"`,
-	}, nil)
-	must.NoError(t, err)
+	// The commands of docs/agent-configuration.md. The selectors of the two
+	// rules do not match the same token.
+	misoCLI(t, misoAddr, misoToken, "acl", "binding-rule", "create",
+		"-method="+config.DefaultMisoJWTAuthMethod, "-bind-type=service",
+		"-bind-name=${value.miso_service}",
+		`-selector=value.nomad_namespace == "default" and value.miso_service != ""`)
+	misoCLI(t, misoAddr, misoToken, "acl", "binding-rule", "create",
+		"-method="+config.DefaultMisoJWTAuthMethod, "-bind-type=role",
+		"-bind-name=${value.nomad_namespace}-tasks",
+		`-selector=value.nomad_namespace == "default" and value.miso_service == ""`)
+	misoCLI(t, misoAddr, misoToken, "acl", "policy", "create", "-name=default-tasks",
+		"-rules=@"+filepath.Join("..", "..", "dev", "miso", "task-policy.cue"))
+	misoCLI(t, misoAddr, misoToken, "acl", "role", "create", "-name=default-tasks",
+		"-policy-name=default-tasks")
 }

@@ -948,11 +948,6 @@ type JobRevertRequest struct {
 	// version before reverting.
 	EnforcePriorVersion *uint64
 
-	// MisoToken is the OpenMiso token of the user that reverts the job. It must
-	// give access to the Service Identity policies of the Connect services of
-	// the job. The servers do not store it.
-	MisoToken string
-
 	WriteRequest
 }
 
@@ -4186,11 +4181,6 @@ type Job struct {
 	// Meta is used to associate arbitrary metadata with this
 	// job. This is opaque to Nomad.
 	Meta map[string]string
-
-	// MisoToken is the OpenMiso token of the user that submits the job. It must
-	// give access to the Service Identity policies of the Connect services of
-	// the job. The servers do not store it.
-	MisoToken string
 
 	// MisoNamespace is the OpenMiso namespace of the job.
 	MisoNamespace string
@@ -10586,11 +10576,15 @@ type IdentityClaims struct {
 	AllocationID string `json:"nomad_allocation_id"`
 	TaskName     string `json:"nomad_task"`
 
-	// MisoService is the Connect service of the task, and MisoNamespace is the
-	// OpenMiso namespace of its group. Only the token of a named identity of a
-	// Connect task has them (ADR-0046).
-	MisoService   string `json:"miso_service,omitempty"`
-	MisoNamespace string `json:"miso_namespace,omitempty"`
+	// MisoService is the OpenMiso service of the token: the service of a
+	// Connect task (ADR-0046), or the service of a service identity
+	// (ADR-0050). MisoNamespace is the OpenMiso namespace of the group. A
+	// token of a service identity has them. A token of a named identity of a
+	// task that uses OpenMiso also has them. Such a token has both claims,
+	// also with an empty value. A selector of an OpenMiso binding rule can
+	// see a claim that is not in the token as different from an empty value.
+	MisoService   *string `json:"miso_service,omitempty"`
+	MisoNamespace *string `json:"miso_namespace,omitempty"`
 
 	jwt.RegisteredClaims
 }

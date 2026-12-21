@@ -240,9 +240,6 @@ type Server struct {
 	// consulConfigEntries is used for managing Consul Configuration Entries.
 	consulConfigEntries ConsulConfigsAPI
 
-	// consulACLs checks the OpenMiso token of the user that submits a job.
-	consulACLs ConsulACLsAPI
-
 	// Worker used for processing
 	workers          []*Worker
 	workerLock       sync.RWMutex
@@ -279,9 +276,11 @@ type Server struct {
 	shutdownCh     <-chan struct{}
 }
 
-// NewServer is used to construct a new Nomad server from the
-// configuration, potentially returning an error
-func NewServer(config *Config, consulCatalog consul.CatalogAPI, consulConfigEntries consul.ConfigAPI, consulACLs consul.ACLsAPI) (*Server, error) {
+// NewServer makes a new server from the configuration, or returns an
+// error. The function comes from
+// Nomad 1.6.1, with its length and its parameter config. ADR-0050 only
+// removes a parameter.
+func NewServer(config *Config, consulCatalog consul.CatalogAPI, consulConfigEntries consul.ConfigAPI) (*Server, error) { //nolint:funlen,gocritic // semscope: allow(NASA-P10-04) See the comment above.
 
 	// Create an eval broker
 	evalBroker, err := NewEvalBroker(
@@ -357,7 +356,7 @@ func NewServer(config *Config, consulCatalog consul.CatalogAPI, consulConfigEntr
 	s.statsFetcher = NewStatsFetcher(s.logger, s.connPool, s.config.Region)
 
 	// Setup Consul (more)
-	s.setupConsul(consulConfigEntries, consulACLs)
+	s.setupConsul(consulConfigEntries)
 
 	// Set up the keyring
 	keystorePath := filepath.Join(s.config.DataDir, "keystore")
@@ -1052,9 +1051,8 @@ func (s *Server) setupNodeDrainer() {
 }
 
 // setupConsul is used to setup Server specific consul components.
-func (s *Server) setupConsul(consulConfigEntries consul.ConfigAPI, consulACLs consul.ACLsAPI) {
+func (s *Server) setupConsul(consulConfigEntries consul.ConfigAPI) {
 	s.consulConfigEntries = NewConsulConfigsAPI(consulConfigEntries, s.logger)
-	s.consulACLs = NewConsulACLsAPI(consulACLs)
 }
 
 // setupRPC is used to setup the RPC listener

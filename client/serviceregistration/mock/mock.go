@@ -5,6 +5,7 @@ package mock
 
 import (
 	"log/slog"
+	"maps"
 	"slices"
 	"sync"
 	"time"
@@ -50,7 +51,9 @@ func (h *ServiceRegistrationHandler) RegisterWorkload(services *serviceregistrat
 	logging.Trace(h.log, "RegisterWorkload", "alloc_id", services.AllocInfo.AllocID,
 		"name", services.Name(), "services", len(services.Services))
 
-	h.ops = append(h.ops, newOperation("add", services.AllocInfo.AllocID, services.Name()))
+	op := newOperation("add", services.AllocInfo.AllocID, services.Name())
+	op.Tokens = maps.Clone(services.Tokens)
+	h.ops = append(h.ops, op)
 	return nil
 }
 
@@ -71,7 +74,9 @@ func (h *ServiceRegistrationHandler) UpdateWorkload(old, newServices *servicereg
 	logging.Trace(h.log, "UpdateWorkload", "alloc_id", newServices.AllocInfo.AllocID, "name", newServices.Name(),
 		"old_services", len(old.Services), "new_services", len(newServices.Services))
 
-	h.ops = append(h.ops, newOperation("update", newServices.AllocInfo.AllocID, newServices.Name()))
+	op := newOperation("update", newServices.AllocInfo.AllocID, newServices.Name())
+	op.Tokens = maps.Clone(newServices.Tokens)
+	h.ops = append(h.ops, op)
 	return nil
 }
 
@@ -111,6 +116,10 @@ type Operation struct {
 	AllocID    string
 	Name       string // task or group name
 	OccurredAt time.Time
+
+	// Tokens are the OpenMiso tokens of the services of an add or an
+	// update, by service name (ADR-0050).
+	Tokens map[string]string
 }
 
 // newOperation generates a new Operation for the given parameters.

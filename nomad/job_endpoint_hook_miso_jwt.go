@@ -10,8 +10,9 @@ import (
 )
 
 // jobMisoIdentityHook adds the identity miso_default to each Connect task
-// (ADR-0046). It must run after jobConnectHook, because that hook adds the
-// sidecar tasks and the gateway tasks.
+// (ADR-0046). Another task declares miso_default to get an OpenMiso token
+// (ADR-0050). The hook must run after jobConnectHook, because that hook adds
+// the sidecar tasks and the gateway tasks.
 type jobMisoIdentityHook struct {
 	srv *Server
 }
@@ -22,7 +23,8 @@ func (jobMisoIdentityHook) Name() string {
 }
 
 // Mutate adds the identity miso_default to each Connect task. A task that
-// has this identity keeps it.
+// declares this identity keeps it. When the declaration has no audience, the
+// hook sets the audience of the server configuration.
 func (h jobMisoIdentityHook) Mutate(job *structs.Job) (*structs.Job, []error, error) {
 	if h.srv == nil || h.srv.config == nil {
 		return job, nil, nil
@@ -30,10 +32,13 @@ func (h jobMisoIdentityHook) Mutate(job *structs.Job) (*structs.Job, []error, er
 	conf := h.srv.config.ConsulConfig.IdentityConfig()
 	for _, tg := range job.TaskGroups {
 		for _, task := range tg.Tasks {
-			if !task.UsesConnect() || task.IdentityByName(structs.WorkloadIdentityMisoName) != nil {
-				continue
+			declared := task.IdentityByName(structs.WorkloadIdentityMisoName)
+			switch {
+			case declared != nil && len(declared.Audience) == 0:
+				declared.Audience = slices.Clone(conf.Audience)
+			case declared == nil && task.UsesConnect():
+				task.Identities = append(task.Identities, misoDefaultIdentity(conf))
 			}
-			task.Identities = append(task.Identities, misoDefaultIdentity(conf))
 		}
 	}
 	return job, nil, nil

@@ -456,14 +456,13 @@ func (j *Jobs) Dispatch(jobID string, meta map[string]string,
 // enforceVersion is set, the job is only reverted if the current version is at
 // the passed version.
 func (j *Jobs) Revert(jobID string, version uint64, enforcePriorVersion *uint64,
-	q *WriteOptions, consulToken string,
+	q *WriteOptions,
 ) (*JobRegisterResponse, *WriteMeta, error) {
 	var resp JobRegisterResponse
 	req := &JobRevertRequest{
 		JobID:               jobID,
 		JobVersion:          version,
 		EnforcePriorVersion: enforcePriorVersion,
-		MisoToken:           consulToken,
 	}
 	wm, err := j.client.put("/v1/job/"+url.PathEscape(jobID)+"/revert", req, &resp, q)
 	if err != nil {
@@ -831,7 +830,6 @@ type Job struct {
 	Reschedule       *ReschedulePolicy
 	Migrate          *MigrateStrategy
 	Meta             map[string]string
-	MisoToken        *string `mapstructure:"miso_token"`
 
 	/* Fields set by server, not sourced from job config file */
 
@@ -893,9 +891,6 @@ func (j *Job) Canonicalize() {
 	}
 	if j.AllAtOnce == nil {
 		j.AllAtOnce = pointerOf(false)
-	}
-	if j.MisoToken == nil {
-		j.MisoToken = pointerOf("")
 	}
 	if j.MisoNamespace == nil {
 		j.MisoNamespace = pointerOf("")
@@ -1163,11 +1158,6 @@ type JobRevertRequest struct {
 	// EnforcePriorVersion if set will enforce that the job is at the given
 	// version before reverting.
 	EnforcePriorVersion *uint64
-
-	// MisoToken is the OpenMiso token of the user that reverts the job. It must
-	// give access to the Service Identity policies of the Connect services of
-	// the job. The servers do not store it.
-	MisoToken string `json:",omitempty"`
 
 	WriteRequest
 }

@@ -157,7 +157,6 @@ Miso: {
 	Addr:                 "127.0.0.1:9500"
 	Timeout:              5 * time.Second
 	Token:                "token1"
-	AllowUnauthenticated: true
 	Auth:                 "username:pass"
 	EnableSSL:            true
 	VerifySSL:            true

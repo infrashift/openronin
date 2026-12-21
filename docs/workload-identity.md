@@ -49,8 +49,10 @@ Job: TaskGroups: [{
 ```
 
 - `Name` has 1 to 64 letters, digits or underscores. A named identity cannot
-  use the name `default`. Each name of a task must be unique.
-- `Audience` has 1 to 16 values. The token has them in the `aud` claim.
+  use the names `default` and `miso_service`. Each name of a task must be
+  unique.
+- `Audience` has 1 to 16 values. The token has them in the `aud` claim. For
+  `miso_default`, the servers can set it (see OpenMiso below).
 - `TTL` is the time from the signature to the expiry of the token. It must
   be from 1 minute to 24 hours. The default is 1 hour.
 - When `File` is true, the task gets the token in the file
@@ -76,8 +78,8 @@ claims:
 | `exp` | The time of the signature plus the TTL |
 
 The token of a Connect task also has `miso_service`, the name of its Connect
-service. When the group has a `Miso: Namespace`, the token has it in
-`miso_namespace`.
+service. When the group has a `Miso: Namespace`, the token of a task with
+`miso_default` has it in `miso_namespace`.
 
 OpenRonin does not accept a token with an audience. So a token for another
 service does not give access to the OpenRonin API.
@@ -111,22 +113,71 @@ Job: TaskGroups: [{
 
 ## OpenMiso
 
-Each Connect task gets the named identity `miso_default` when a user registers
-its job. A Connect task is a sidecar, a gateway or a Connect native task. When
-the client has an OpenMiso token, it logs in to OpenMiso with the token of this
-identity (ADR-0046). It writes the OpenMiso token to `secrets/si_token`. See
-`docs/agent-configuration.md`.
+When the client has an OpenMiso token, the tasks and the services log in to
+OpenMiso with the JWT of a workload identity (ADR-0046, ADR-0050). The binding
+rules of the auth method decide what each token can do. The servers do not
+check an OpenMiso token of the user. See `docs/agent-configuration.md`.
 
-- A binding rule in OpenMiso decides which services a task can use.
-- A task can declare `miso_default` in `Identities` itself, for example with
-  an other audience or TTL. The servers then keep its declaration.
+### Tasks
+
+Each Connect task gets the named identity `miso_default` when a user registers
+its job. A Connect task is a sidecar, a gateway or a Connect native task. An
+other task gets an OpenMiso token only when it declares `miso_default`:
+
+```cue
+Job: TaskGroups: [{
+	Miso: Namespace: "team-a"
+	Tasks: [{
+		Name: "traefik"
+		Identities: [{Name: "miso_default"}]
+		Templates: [{
+			EmbeddedTmpl: "{{ key \"team-a/traefik/config\" }}"
+			DestPath:     "local/traefik.yml"
+		}]
+	}]
+}]
+```
+
+- When the declaration has no `Audience`, the servers set the audience of
+  `Miso: DefaultIdentity`. The `TTL` of a declaration has the default of a
+  named identity, 1 hour.
+- A Connect task gets its token in `secrets/si_token`. An other task gets it in
+  `secrets/miso_token`. The templates of the task use this token.
+- A task without `miso_default` has no OpenMiso token. Its templates send no
+  token to OpenMiso. They never use the token of the client agent.
 - When the task stops, the client logs out, and OpenMiso deletes the token.
 - OpenMiso cannot renew the token. Before the token expires, the client logs in
-  again and restarts the task. This is one third of the token lifetime before
-  the expiry, but not more than 24 hours. The restart does not count for the
-  restart policy. During a failure of OpenMiso, the task keeps its old token.
+  again. This is one third of the token lifetime before the expiry, but not
+  more than 24 hours. During a failure of OpenMiso, the task keeps its old
+  token.
+  - A Connect task restarts. The restart does not count for the restart policy.
+  - An other task does not restart. The client writes the new token to the file
+  and gives it to the templates. One minute later, it logs out the old token.
+  A program that reads the file must read it again before each use.
 - When OpenMiso refuses the first login with a 4xx status, the task fails.
-- A job from before this change has no `miso_default` identity, and its Connect
+- A job from before ADR-0046 has no `miso_default` identity, and its Connect
   tasks do not start. Register the job again.
 - A Connect native service needs a `Networks` block in its group. Without it,
   OpenRonin refuses the job, because the task cannot get Connect settings.
+
+### Services
+
+The client registers each service with provider `miso`, and its checks, with a
+token of the service itself. For this, the client signs the identity
+`miso_service` for the service, and logs in to OpenMiso with it. The job
+declares nothing for this identity.
+
+- The token has the claims of a task token. `miso_service` is the name of the
+  service, after the client interpolates it. `sub` is
+  `<region>:<namespace>:<job>:<group>:<service>:miso_service`.
+- The servers sign the identity only for a service of the allocation. They
+  interpolate the name of the service with the node and the allocation. A name
+  with a variable that only the task gets, for example a variable from a
+  template, does not agree, and the registration fails.
+- The client logs in again before the token expires, with the same rule as for
+  a task. It registers the service again with the new token, and then logs out
+  the old token.
+- The client keeps the tokens in a file that only it can read. After a restart
+  of the client, it uses them again, or logs them out.
+- The client deregisters the services with its own token, and then logs out
+  their tokens.

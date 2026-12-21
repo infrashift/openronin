@@ -21,6 +21,7 @@
     "client/interfaces/...",
     "client/lib/...",
     "client/logmon/...",
+    "client/misotokens/...",
     "client/pluginmanager/...",
     "client/rbd/...",
     "client/servers/...",

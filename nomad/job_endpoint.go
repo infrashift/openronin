@@ -201,32 +201,9 @@ func (j *Job) Register(args *structs.JobRegisterRequest, reply *structs.JobRegis
 		return err
 	}
 
-	// helper function that checks if the Consul token supplied with the job has
-	// sufficient ACL permissions for:
-	//   - registering services into namespace of each group
-	//   - reading kv store of each group
-	//   - establishing consul connect services
-	checkConsulToken := func(usages map[string]*structs.ConsulUsage) error {
-		if j.srv.config.ConsulConfig.AllowsUnauthenticated() {
-			// if consul.allow_unauthenticated is enabled (which is the default)
-			// just let the job through without checking anything
-			return nil
-		}
-
-		ctx := context.Background()
-		for namespace, usage := range usages {
-			if permErr := j.srv.consulACLs.CheckPermissions(ctx, namespace, usage, args.Job.MisoToken); permErr != nil {
-				return fmt.Errorf("job-submitter OpenMiso token denied: %w", permErr)
-			}
-		}
-
-		return nil
-	}
-
-	// Enforce the job-submitter has a Consul token with necessary ACL permissions.
-	if err := checkConsulToken(args.Job.ConsulUsages()); err != nil {
-		return err
-	}
+	// The servers do not check an OpenMiso token of the user. Each task and
+	// each service logs in to OpenMiso with its own workload identity. The
+	// binding rules of the auth method decide what it can do (ADR-0050).
 
 	// Create or Update Consul Configuration Entries defined in the job. For now
 	// Nomad only supports Configuration Entries types
@@ -267,9 +244,6 @@ func (j *Job) Register(args *structs.JobRegisterRequest, reply *structs.JobRegis
 		warnings = append(warnings, policyWarnings)
 		reply.Warnings = helper.MergeMultierrorWarnings(warnings...)
 	}
-
-	// Clear the Consul token
-	args.Job.MisoToken = ""
 
 	// Preserve the existing task group counts, if so requested
 	if existingJob != nil && args.PreserveCounts {
@@ -570,7 +544,6 @@ func (j *Job) Revert(args *structs.JobRevertRequest, reply *structs.JobRegisterR
 
 	// Build the register request
 	revJob := jobV.Copy()
-	revJob.MisoToken = args.MisoToken // use consul token from revert to perform (re)registration
 	reg := &structs.JobRegisterRequest{
 		Job:          revJob,
 		WriteRequest: args.WriteRequest,

@@ -17,6 +17,7 @@ import (
 	ti "github.com/infrashift/openronin/client/allocrunner/taskrunner/interfaces"
 	"github.com/infrashift/openronin/client/consul"
 	"github.com/infrashift/openronin/helper/logging"
+	"github.com/infrashift/openronin/helper/users"
 	"github.com/infrashift/openronin/nomad/structs"
 )
 
@@ -47,6 +48,15 @@ const (
 	// the task's secret directory
 	sidsTokenFile = "si_token"
 
+	// misoTokenFile is the name of the token file of a task that is not a
+	// Connect task (ADR-0050).
+	misoTokenFile = "miso_token"
+
+	// misoLogoutDelay is the time between a new token and the logout of the
+	// old token of a task that is not a Connect task. In this time the
+	// templates and the task start to use the new token.
+	misoLogoutDelay = time.Minute
+
 	// sidsTokenFilePerms is the level of file permissions granted on the file
 	// in the secrets directory for the task
 	sidsTokenFilePerms = 0o440
@@ -66,6 +76,13 @@ type sidsHookConfig struct {
 	logger     *slog.Logger
 
 	resetter connectHookResetter
+	updater  misoTokenUpdater
+}
+
+// misoTokenUpdater gives the token of the task to the other hooks, for
+// example the template hook.
+type misoTokenUpdater interface {
+	updatedMisoToken(token string)
 }
 
 // connectHookResetter makes the hooks that read the token file run again at
@@ -109,10 +126,12 @@ func (t siToken) state() map[string]string {
 	}
 }
 
-// sidsHook gets the OpenMiso token of a Connect task. It logs in with the
-// identity miso_default, and logs out when the task stops (ADR-0046). A
-// token has no renewal in OpenMiso. So before a token expires, the hook logs
-// in again and restarts the task.
+// sidsHook gets the OpenMiso token of a task. It logs in with the identity
+// miso_default, and logs out when the task stops (ADR-0046). A token has no
+// renewal in OpenMiso. So before a token expires, the hook logs in again.
+// Then it restarts a Connect task, because Envoy reads its token only at the
+// start. Another task continues to run: its templates get the new token, and the
+// task must read the token file again (ADR-0050).
 type sidsHook struct {
 	allocID    string
 	task       *structs.Task
@@ -120,10 +139,19 @@ type sidsHook struct {
 	identities identitySource
 	lifecycle  ti.TaskLifecycle
 	resetter   connectHookResetter
+	updater    misoTokenUpdater
 	logger     *slog.Logger
 
-	// loginTimeout is sidsLoginTimeout. A test can make it shorter.
+	// connect tells that the task is a Connect task.
+	connect bool
+
+	// tokenFile is the name of the token file in the secrets directory.
+	tokenFile string
+
+	// loginTimeout is sidsLoginTimeout, and logoutDelay is misoLogoutDelay.
+	// A test can make them shorter.
 	loginTimeout time.Duration
+	logoutDelay  time.Duration
 
 	// ctx ends the renewal of the token.
 	ctx    context.Context
@@ -147,6 +175,11 @@ type sidsHook struct {
 
 func newSIDSHook(c sidsHookConfig) *sidsHook {
 	ctx, cancel := context.WithCancel(context.Background())
+	connect := c.task.UsesConnect()
+	tokenFile := misoTokenFile
+	if connect {
+		tokenFile = sidsTokenFile
+	}
 	return &sidsHook{
 		allocID:      c.allocID,
 		task:         c.task,
@@ -154,7 +187,11 @@ func newSIDSHook(c sidsHookConfig) *sidsHook {
 		identities:   c.identities,
 		lifecycle:    c.lifecycle,
 		resetter:     c.resetter,
+		updater:      c.updater,
+		connect:      connect,
+		tokenFile:    tokenFile,
 		loginTimeout: sidsLoginTimeout,
+		logoutDelay:  misoLogoutDelay,
 		logger:       logging.Named(c.logger, sidsHookName),
 		ctx:          ctx,
 		cancel:       cancel,
@@ -198,6 +235,7 @@ func (h *sidsHook) Prestart(
 	}
 
 	h.started = h.current.secret
+	h.updater.updatedMisoToken(h.current.secret)
 	resp.State = h.current.state()
 	if !h.renewStarted && !h.current.renewAt.IsZero() {
 		h.renewStarted = true
@@ -224,8 +262,8 @@ func (h *sidsHook) Stop(ctx context.Context, req *interfaces.TaskStopRequest, _ 
 	h.logout(ctx, h.previous)
 	h.logout(ctx, h.current)
 	h.previous, h.current = siToken{}, siToken{}
-	if err := os.Remove(filepath.Join(dir, sidsTokenFile)); err != nil && !errors.Is(err, os.ErrNotExist) {
-		return fmt.Errorf("failed to remove the SI token: %w", err)
+	if err := os.Remove(filepath.Join(dir, h.tokenFile)); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return fmt.Errorf("failed to remove the OpenMiso token: %w", err)
 	}
 	return nil
 }
@@ -235,28 +273,60 @@ func (h *sidsHook) Shutdown() {
 	h.cancel()
 }
 
-// storeToken writes the token file and makes the token the current token. The
-// caller holds the lock.
+// storeToken writes the token file and makes the token the current token. It
+// gives the token to the other hooks. The caller holds the lock.
 func (h *sidsHook) storeToken(dir string, token siToken) error {
-	if err := h.resetter.resetConnectHooks(); err != nil {
-		return fmt.Errorf("failed to reset the Connect hooks: %w", err)
+	if h.connect {
+		if err := h.resetter.resetConnectHooks(); err != nil {
+			return fmt.Errorf("failed to reset the Connect hooks: %w", err)
+		}
 	}
-	if err := writeSIToken(dir, token.secret); err != nil {
+	if err := h.writeToken(dir, token.secret); err != nil {
 		return err
 	}
 	h.previous, h.current = h.current, token
+	h.updater.updatedMisoToken(token.secret)
 	return nil
 }
 
-// writeSIToken replaces the token file in the secrets directory of the task.
+// writeToken replaces the token file of the task. Envoy reads the token of a
+// Connect task as root. Another task reads its token as the user of the task,
+// so the file has the owner of the identity files of the task.
+func (h *sidsHook) writeToken(dir, token string) error {
+	if h.connect {
+		return writeSIToken(dir, token)
+	}
+	path := filepath.Join(dir, h.tokenFile)
+	return replaceFile(path, users.WriteFileFor(path+newFileSuffix, []byte(token), h.task.User))
+}
+
+// writeSIToken replaces the token file of a Connect task.
 func writeSIToken(dir, token string) error {
 	path := filepath.Join(dir, sidsTokenFile)
-	next := path + ".new"
-	if err := os.WriteFile(next, []byte(token), sidsTokenFilePerms); err != nil { //nolint:gosec // G306: the mode is the same as in Nomad 1.6.1. Only the user and the group of the agent can read the file.
-		return fmt.Errorf("failed to write SI token: %w", err)
+	return replaceFile(path, os.WriteFile(path+newFileSuffix, []byte(token), sidsTokenFilePerms)) //nolint:gosec // G306: the mode is the same as in Nomad 1.6.1. Only the user and the group of the agent can read the file.
+}
+
+// newFileSuffix is the suffix of the new token file before the rename.
+const newFileSuffix = ".new"
+
+// replaceFile renames the new file (path with newFileSuffix) to path, after
+// the caller wrote it. writeErr is the error of that write. So a reader sees
+// the old file or the new file, but no part of a file.
+func replaceFile(path string, writeErr error) error {
+	next := path + newFileSuffix
+	if writeErr != nil {
+		return fmt.Errorf("failed to write the OpenMiso token: %w", errors.Join(writeErr, removeIfExists(next)))
 	}
 	if err := os.Rename(next, path); err != nil {
-		return fmt.Errorf("failed to write SI token: %w", errors.Join(err, os.Remove(next)))
+		return fmt.Errorf("failed to write the OpenMiso token: %w", errors.Join(err, os.Remove(next)))
+	}
+	return nil
+}
+
+// removeIfExists removes the file, if it exists.
+func removeIfExists(path string) error {
+	if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return err
 	}
 	return nil
 }
@@ -265,7 +335,7 @@ func writeSIToken(dir, token string) error {
 // its times from the state of the hook. The token is empty when there is no
 // file.
 func (h *sidsHook) recoverToken(dir string, state map[string]string) (siToken, error) {
-	body, err := os.ReadFile(filepath.Join(dir, sidsTokenFile)) //nolint:gosec // G304: the path is in the secrets directory of the task.
+	body, err := os.ReadFile(filepath.Join(dir, h.tokenFile)) //nolint:gosec // G304: the path is in the secrets directory of the task.
 	if errors.Is(err, os.ErrNotExist) {
 		return siToken{}, nil
 	}
@@ -360,13 +430,23 @@ func (h *sidsHook) renew(dir string) {
 			}
 			continue
 		}
-		if h.restartTask() {
+		if h.releasePrevious() {
 			h.lock.Lock()
 			h.logout(h.ctx, h.previous)
 			h.previous = siToken{}
 			h.lock.Unlock()
 		}
 	}
+}
+
+// releasePrevious makes the task stop the use of the previous token. It
+// restarts a Connect task. Another task gets the time logoutDelay to use the
+// new token. It returns true when the hook can log out the previous token.
+func (h *sidsHook) releasePrevious() bool {
+	if h.connect {
+		return h.restartTask()
+	}
+	return sleepContext(h.ctx, h.logoutDelay)
 }
 
 // loginAgain logs in until it has a token. The task keeps its old token in
@@ -443,6 +523,14 @@ func (h *sidsHook) logout(ctx context.Context, token siToken) {
 		}
 	}
 	h.logger.Warn("failed to delete the OpenMiso token of the task", "error", last, "task", h.task.Name)
+}
+
+// updatedMisoToken gives the OpenMiso token of the task to the update hooks,
+// for example the template hook, when the token changed (ADR-0050).
+func (tr *TaskRunner) updatedMisoToken(token string) {
+	if tr.setMisoToken(token) {
+		tr.triggerUpdateHooks()
+	}
 }
 
 // resetConnectHooks makes the hooks that read the token file run again at the

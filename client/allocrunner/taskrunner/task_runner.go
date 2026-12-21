@@ -191,6 +191,11 @@ type TaskRunner struct {
 	vaultToken     string
 	vaultTokenLock sync.Mutex
 
+	// misoToken is the current OpenMiso token of the task (ADR-0050). It is
+	// empty when the task has no token. Use the getter.
+	misoToken     string
+	misoTokenLock sync.Mutex
+
 	// baseLabels are used when emitting tagged metrics. All task runner metrics
 	// will have these tags, and optionally more.
 	baseLabels []metrics.Label

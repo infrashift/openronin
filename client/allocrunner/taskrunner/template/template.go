@@ -101,6 +101,11 @@ type TaskTemplateManagerConfig struct {
 	// MisoNamespace is the OpenMiso namespace of the task.
 	MisoNamespace string
 
+	// MisoToken is the OpenMiso token of the task (ADR-0050). The templates
+	// send no token when it is empty. They never use the token of the
+	// client.
+	MisoToken string
+
 	// VaultToken is the Vault token for the task.
 	VaultToken string
 
@@ -843,7 +848,9 @@ func newRunnerConfig(config *TaskTemplateManagerConfig,
 	// Set up the Consul config
 	if cc.ConsulConfig != nil {
 		conf.Miso.Address = &cc.ConsulConfig.Addr
-		conf.Miso.Token = &cc.ConsulConfig.Token
+		// The token of the task, or no token. Never the token of the agent
+		// (ADR-0050).
+		conf.Miso.Token = pointer.Of(config.MisoToken)
 
 		// Get the Consul namespace from agent config. This is the lower level
 		// of precedence (beyond default).

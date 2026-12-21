@@ -67,6 +67,10 @@ type templateHook struct {
 	// vaultToken is the current Vault token
 	vaultToken string
 
+	// misoToken is the current OpenMiso token of the task, or empty
+	// (ADR-0050).
+	misoToken string
+
 	// vaultNamespace is the current Vault namespace
 	vaultNamespace string
 
@@ -98,6 +102,7 @@ func (h *templateHook) Prestart(ctx context.Context, req *interfaces.TaskPrestar
 	// Store the current Vault token and the task directory
 	h.taskDir = req.TaskDir.Dir
 	h.vaultToken = req.VaultToken
+	h.misoToken = req.MisoToken
 
 	// Set vault namespace if specified
 	if req.Task.Vault != nil {
@@ -148,6 +153,7 @@ func (h *templateHook) newManager() (unblock chan struct{}, err error) {
 		Templates:            h.config.templates,
 		ClientConfig:         h.config.clientConfig,
 		MisoNamespace:        h.config.consulNamespace,
+		MisoToken:            h.misoToken,
 		VaultToken:           h.vaultToken,
 		VaultNamespace:       h.vaultNamespace,
 		TaskDir:              h.taskDir,
@@ -179,7 +185,7 @@ func (h *templateHook) Stop(ctx context.Context, req *interfaces.TaskStopRequest
 	return nil
 }
 
-// Update handles a change of the Vault token.
+// Update handles a change of the Vault token or of the OpenMiso token.
 func (h *templateHook) Update(ctx context.Context, req *interfaces.TaskUpdateRequest, resp *interfaces.TaskUpdateResponse) error {
 	h.managerLock.Lock()
 	defer h.managerLock.Unlock()
@@ -189,11 +195,12 @@ func (h *templateHook) Update(ctx context.Context, req *interfaces.TaskUpdateReq
 		return nil
 	}
 
-	// The Vault token is the same: there is nothing to do.
-	if req.VaultToken == h.vaultToken {
+	// The tokens are the same: there is nothing to do.
+	if req.VaultToken == h.vaultToken && req.MisoToken == h.misoToken {
 		return nil
 	}
 	h.vaultToken = req.VaultToken
+	h.misoToken = req.MisoToken
 
 	// shutdown the old template
 	h.templateManager.Stop()

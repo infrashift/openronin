@@ -4,11 +4,14 @@
 package allocrunner
 
 import (
+	"path/filepath"
 	"testing"
 	"time"
 
 	"github.com/infrashift/openronin/ci"
 	"github.com/infrashift/openronin/client/allocrunner/interfaces"
+	"github.com/infrashift/openronin/client/consul"
+	"github.com/infrashift/openronin/client/misotokens"
 	regMock "github.com/infrashift/openronin/client/serviceregistration/mock"
 	"github.com/infrashift/openronin/client/taskenv"
 	agentconsul "github.com/infrashift/openronin/command/agent/consul"
@@ -220,4 +223,62 @@ func TestGroupServiceHook_getWorkloadServices(t *testing.T) {
 
 	services := h.getWorkloadServicesLocked()
 	must.Len(t, 1, services.Services)
+}
+
+// TestGroupServiceHook_Tokens checks that the hook registers each group
+// service with its own OpenMiso token, and deletes the tokens at the end of
+// the allocation (ADR-0050).
+func TestGroupServiceHook_Tokens(t *testing.T) {
+	ci.Parallel(t)
+
+	alloc := mock.Alloc()
+	alloc.Job.TaskGroups[0].Services = []*structs.Service{
+		{Name: "web", Provider: "miso", PortLabel: "8080"},
+		{Name: "web", Provider: "miso", PortLabel: "8081"},
+		{Name: "api", Provider: "miso", PortLabel: "9090"},
+	}
+	logger := testlog.Logger(t)
+	handler := regMock.NewServiceRegistrationHandler(logger)
+	login := consul.NewMockLoginClient(0)
+	signer := &staticSigner{}
+
+	h := newGroupServiceHook(groupServiceHookConfig{
+		alloc:             alloc,
+		serviceRegHandler: handler,
+		restarter:         agentconsul.NoopRestarter(),
+		taskEnvBuilder:    taskenv.NewBuilder(mock.Node(), alloc, nil, alloc.Job.Region),
+		logger:            logger,
+		serviceLogin: &misotokens.Config{
+			AllocID:   alloc.ID,
+			Signer:    signer,
+			Login:     login,
+			Logger:    logger,
+			StateFile: filepath.Join(t.TempDir(), "tokens.json"),
+		},
+	})
+	must.NoError(t, h.Prerun())
+	ops := handler.GetOps()
+	must.Len(t, 1, ops)
+	must.MapLen(t, 2, ops[0].Tokens)
+	must.Eq(t, login.Tokens(), []string{ops[0].Tokens["web"], ops[0].Tokens["api"]})
+
+	// An update without new services keeps the tokens.
+	must.NoError(t, h.Update(&interfaces.RunnerUpdateRequest{Alloc: alloc}))
+	must.Eq(t, ops[0].Tokens, handler.GetOps()[1].Tokens)
+	must.Len(t, 2, login.JWTs())
+
+	must.NoError(t, h.Postrun())
+	must.SliceContainsAll(t, login.Tokens(), login.Logouts())
+	must.Len(t, 2, login.Logouts())
+}
+
+// staticSigner signs each service.
+type staticSigner struct{}
+
+func (staticSigner) Sign(services []string) (map[string]*structs.SignedWorkloadIdentity, error) {
+	out := map[string]*structs.SignedWorkloadIdentity{}
+	for _, name := range services {
+		out[name] = &structs.SignedWorkloadIdentity{JWT: "jwt-" + name}
+	}
+	return out, nil
 }

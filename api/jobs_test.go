@@ -286,7 +286,6 @@ func TestJobs_Canonicalize(t *testing.T) {
 				Priority:          pointerOf(JobDefaultPriority),
 				NodePool:          pointerOf(""),
 				AllAtOnce:         pointerOf(false),
-				MisoToken:         pointerOf(""),
 				MisoNamespace:     pointerOf(""),
 				VaultNamespace:    pointerOf(""),
 				NomadTokenID:      pointerOf(""),
@@ -381,7 +380,6 @@ func TestJobs_Canonicalize(t *testing.T) {
 				Priority:          pointerOf(JobDefaultPriority),
 				NodePool:          pointerOf(""),
 				AllAtOnce:         pointerOf(false),
-				MisoToken:         pointerOf(""),
 				MisoNamespace:     pointerOf(""),
 				VaultNamespace:    pointerOf(""),
 				NomadTokenID:      pointerOf(""),
@@ -459,7 +457,6 @@ func TestJobs_Canonicalize(t *testing.T) {
 				Priority:          pointerOf(JobDefaultPriority),
 				NodePool:          pointerOf(""),
 				AllAtOnce:         pointerOf(false),
-				MisoToken:         pointerOf(""),
 				MisoNamespace:     pointerOf(""),
 				VaultNamespace:    pointerOf(""),
 				NomadTokenID:      pointerOf(""),
@@ -630,7 +627,6 @@ func TestJobs_Canonicalize(t *testing.T) {
 				Region:            pointerOf("global"),
 				Type:              pointerOf("service"),
 				AllAtOnce:         pointerOf(false),
-				MisoToken:         pointerOf(""),
 				MisoNamespace:     pointerOf(""),
 				VaultNamespace:    pointerOf(""),
 				NomadTokenID:      pointerOf(""),
@@ -796,7 +792,6 @@ func TestJobs_Canonicalize(t *testing.T) {
 				Priority:          pointerOf(JobDefaultPriority),
 				NodePool:          pointerOf(""),
 				AllAtOnce:         pointerOf(false),
-				MisoToken:         pointerOf(""),
 				MisoNamespace:     pointerOf(""),
 				VaultNamespace:    pointerOf(""),
 				NomadTokenID:      pointerOf(""),
@@ -887,7 +882,6 @@ func TestJobs_Canonicalize(t *testing.T) {
 				Priority:          pointerOf(JobDefaultPriority),
 				NodePool:          pointerOf(""),
 				AllAtOnce:         pointerOf(false),
-				MisoToken:         pointerOf(""),
 				MisoNamespace:     pointerOf(""),
 				VaultNamespace:    pointerOf(""),
 				NomadTokenID:      pointerOf(""),
@@ -1063,7 +1057,6 @@ func TestJobs_Canonicalize(t *testing.T) {
 				NodePool:          pointerOf(""),
 				Priority:          pointerOf(JobDefaultPriority),
 				AllAtOnce:         pointerOf(false),
-				MisoToken:         pointerOf(""),
 				MisoNamespace:     pointerOf(""),
 				VaultNamespace:    pointerOf(""),
 				NomadTokenID:      pointerOf(""),
@@ -1269,11 +1262,11 @@ func TestJobs_Revert(t *testing.T) {
 	assertWriteMeta(t, wm)
 
 	// Fail revert at incorrect enforce
-	_, _, err = jobs.Revert(*job.ID, 0, pointerOf(uint64(10)), nil, "")
+	_, _, err = jobs.Revert(*job.ID, 0, pointerOf(uint64(10)), nil)
 	must.ErrorContains(t, err, "enforcing version")
 
 	// Works at correct index
-	revertResp, wm, err := jobs.Revert(*job.ID, 0, pointerOf(uint64(1)), nil, "")
+	revertResp, wm, err := jobs.Revert(*job.ID, 0, pointerOf(uint64(1)), nil)
 	must.NoError(t, err)
 	must.UUIDv4(t, revertResp.EvalID)
 	must.Positive(t, revertResp.EvalCreateIndex)

@@ -103,7 +103,6 @@
         "Reschedule": null,
         "Migrate": null,
         "Meta": null,
-        "MisoToken": null,
         "Stop": null,
         "ParentID": null,
         "Dispatched": false,

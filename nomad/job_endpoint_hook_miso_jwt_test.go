@@ -87,3 +87,32 @@ func TestJobMisoIdentityHook_Declared(t *testing.T) {
 	must.NoError(t, err)
 	must.Eq(t, []*structs.WorkloadIdentity{declared}, task.Identities)
 }
+
+// TestJobMisoIdentityHook_OrdinaryTask checks that a task that is not a
+// Connect task gets miso_default only when it declares it (ADR-0050). The
+// hook sets the audience of a declaration without one.
+func TestJobMisoIdentityHook_OrdinaryTask(t *testing.T) {
+	ci.Parallel(t)
+
+	conf := &Config{ConsulConfig: &config.ConsulConfig{
+		DefaultIdentity: &config.MisoIdentityConfig{Audience: []string{"miso"}},
+	}}
+	hook := jobMisoIdentityHook{srv: &Server{config: conf}}
+	job := mock.Job()
+	job.TaskGroups[0].Tasks = append(job.TaskGroups[0].Tasks, job.TaskGroups[0].Tasks[0].Copy())
+	declares, other := job.TaskGroups[0].Tasks[0], job.TaskGroups[0].Tasks[1]
+	other.Name = "other"
+	other.Services = nil
+	declares.Identities = []*structs.WorkloadIdentity{{Name: structs.WorkloadIdentityMisoName, TTL: time.Hour}}
+
+	_, warnings, err := hook.Mutate(job)
+	must.NoError(t, err)
+	must.SliceEmpty(t, warnings)
+	must.Eq(t, []*structs.WorkloadIdentity{{
+		Name:     structs.WorkloadIdentityMisoName,
+		Audience: []string{"miso"},
+		TTL:      time.Hour,
+	}}, declares.Identities)
+	must.SliceEmpty(t, other.Identities)
+	must.NoError(t, job.Validate())
+}

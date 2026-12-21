@@ -3,13 +3,16 @@
 package structs
 
 import (
+	"encoding/json"
 	"strings"
 	"testing"
 	"time"
 
+	jwt "github.com/golang-jwt/jwt/v5"
 	"github.com/shoenig/test/must"
 
 	"github.com/infrashift/openronin/ci"
+	"github.com/infrashift/openronin/helper/pointer"
 )
 
 // TestTask_ValidateIdentities checks the rules of the default identity and
@@ -33,6 +36,9 @@ func TestTask_ValidateIdentities(t *testing.T) {
 		{name: "default with audience", task: &Task{
 			Identity: &WorkloadIdentity{Audience: []string{"x"}},
 		}, err: "use Identities"},
+		{name: "service identity name", task: &Task{
+			Identities: []*WorkloadIdentity{named(WorkloadIdentityMisoServiceName)},
+		}, err: "is reserved"},
 		{name: "bad name", task: &Task{
 			Identities: []*WorkloadIdentity{named("a-b")},
 		}, err: "letters, digits or underscores"},
@@ -146,17 +152,78 @@ func TestAllocation_NamedIdentityClaims_Connect(t *testing.T) {
 	alloc := &Allocation{ID: "a", JobID: "j", Namespace: "default", TaskGroup: "g", Job: job}
 	wi := &WorkloadIdentity{Name: WorkloadIdentityMisoName, Audience: []string{"openmiso"}, TTL: time.Hour}
 
-	services := map[string]string{"app": "", "connect-proxy-web": "web", "gateway": "edge", "missing": ""}
+	services := map[string]string{"connect-proxy-web": "web", "gateway": "edge"}
 	for task, service := range services {
 		claims := alloc.ToNamedIdentityClaims(job, task, wi, time.Now())
-		must.Eq(t, service, claims.MisoService, must.Sprintf("task %q", task))
-		namespace := ""
-		if service != "" {
-			namespace = "team-a"
-		}
-		must.Eq(t, namespace, claims.MisoNamespace, must.Sprintf("task %q", task))
+		must.Eq(t, &service, claims.MisoService, must.Sprintf("task %q", task))
+		must.Eq(t, pointer.Of("team-a"), claims.MisoNamespace, must.Sprintf("task %q", task))
+	}
+	for _, task := range []string{"app", "missing"} {
+		claims := alloc.ToNamedIdentityClaims(job, task, wi, time.Now())
+		must.Nil(t, claims.MisoService, must.Sprintf("task %q", task))
+		must.Nil(t, claims.MisoNamespace, must.Sprintf("task %q", task))
 	}
 
-	must.Eq(t, "", alloc.ToNamedIdentityClaims(nil, "connect-proxy-web", wi, time.Now()).MisoService)
-	must.Eq(t, "", alloc.ToTaskIdentityClaims(job, "connect-proxy-web").MisoService)
+	must.Nil(t, alloc.ToNamedIdentityClaims(nil, "connect-proxy-web", wi, time.Now()).MisoService)
+	must.Nil(t, alloc.ToTaskIdentityClaims(job, "connect-proxy-web").MisoService)
+}
+
+// TestAllocation_NamedIdentityClaims_MisoTask checks that a task that declares
+// miso_default gets the OpenMiso namespace of its group, but no service
+// (ADR-0050).
+func TestAllocation_NamedIdentityClaims_MisoTask(t *testing.T) {
+	ci.Parallel(t)
+
+	wi := &WorkloadIdentity{Name: WorkloadIdentityMisoName, Audience: []string{"openmiso"}, TTL: time.Hour}
+	job := &Job{ID: "j", Region: "global", TaskGroups: []*TaskGroup{{
+		Name:  "g",
+		Miso:  &Miso{Namespace: "team-a"},
+		Tasks: []*Task{{Name: "app", Identities: []*WorkloadIdentity{wi}}, {Name: "other"}},
+	}}}
+	alloc := &Allocation{ID: "a", JobID: "j", Namespace: "default", TaskGroup: "g", Job: job}
+
+	// The token has miso_service with an empty value, so that a selector of
+	// a binding rule can tell it from a service token.
+	claims := alloc.ToNamedIdentityClaims(job, "app", wi, time.Now())
+	must.Eq(t, pointer.Of("team-a"), claims.MisoNamespace)
+	must.Eq(t, pointer.Of(""), claims.MisoService)
+	must.Eq(t, "global:default:j:g:app:miso_default", claims.Subject)
+	body, err := json.Marshal(claims)
+	must.NoError(t, err)
+	must.StrContains(t, string(body), `"miso_service":""`)
+
+	other := alloc.ToNamedIdentityClaims(job, "other", wi, time.Now())
+	must.Nil(t, other.MisoNamespace)
+	body, err = json.Marshal(other)
+	must.NoError(t, err)
+	must.StrNotContains(t, string(body), "miso_service")
+}
+
+// TestAllocation_ServiceIdentityClaims checks the claims of the identity of an
+// OpenMiso service (ADR-0050).
+func TestAllocation_ServiceIdentityClaims(t *testing.T) {
+	ci.Parallel(t)
+
+	job := &Job{ID: "j", Region: "global", TaskGroups: []*TaskGroup{{
+		Name:  "g",
+		Miso:  &Miso{Namespace: "team-a"},
+		Tasks: []*Task{{Name: "app"}},
+	}}}
+	alloc := &Allocation{ID: "a", JobID: "j", Namespace: "default", TaskGroup: "g", Job: job}
+	wi := &WorkloadIdentity{Name: WorkloadIdentityMisoServiceName, Audience: []string{"openmiso"}, TTL: time.Hour}
+	now := time.Now()
+
+	group := alloc.ToServiceIdentityClaims(job, "", "web", wi, now)
+	must.Eq(t, pointer.Of("web"), group.MisoService)
+	must.Eq(t, pointer.Of("team-a"), group.MisoNamespace)
+	must.Eq(t, "", group.TaskName)
+	must.Eq(t, "global:default:j:g:web:miso_service", group.Subject)
+	must.Eq(t, jwt.ClaimStrings{"openmiso"}, group.Audience)
+	must.Eq(t, now.Add(time.Hour).Unix(), group.ExpiresAt.Unix())
+
+	task := alloc.ToServiceIdentityClaims(job, "app", "api", wi, now)
+	must.Eq(t, "app", task.TaskName)
+	must.Eq(t, pointer.Of("api"), task.MisoService)
+
+	must.Eq(t, pointer.Of(""), alloc.ToServiceIdentityClaims(nil, "", "web", wi, now).MisoNamespace)
 }

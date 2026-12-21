@@ -15,7 +15,6 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-var _ ConsulACLsAPI = (*consulACLsAPI)(nil)
 var _ ConsulConfigsAPI = (*consulConfigsAPI)(nil)
 
 func TestConsulConfigsAPI_SetCE(t *testing.T) {

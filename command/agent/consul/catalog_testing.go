@@ -97,6 +97,10 @@ type MockAgent struct {
 
 	// What check status to return from Checks()
 	checkStatus string
+
+	// tokens holds the token of the last registration of each service and
+	// check, by ID (ADR-0050).
+	tokens map[string]string
 }
 
 var _ AgentAPI = (*MockAgent)(nil)
@@ -237,11 +241,36 @@ func (c *MockAgent) CheckRegs() []*api.AgentCheckRegistration {
 	return regs
 }
 
-// CheckRegister implements AgentAPI
+// CheckRegister registers a check without a token.
 func (c *MockAgent) CheckRegister(check *api.AgentCheckRegistration) error {
+	return c.CheckRegisterOpts(check, nil)
+}
+
+// CheckRegisterOpts implements AgentAPI. It records the token of q.
+func (c *MockAgent) CheckRegisterOpts(check *api.AgentCheckRegistration, q *api.WriteOptions) error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	token := ""
+	if q != nil {
+		token = q.Token
+	}
+	c.setToken(check.ID, token)
 	return c.checkRegister(check)
+}
+
+// setToken records the token of a registration. The caller holds c.mu.
+func (c *MockAgent) setToken(id, token string) {
+	if c.tokens == nil {
+		c.tokens = map[string]string{}
+	}
+	c.tokens[id] = token
+}
+
+// Token returns the token of the last registration of the service or check.
+func (c *MockAgent) Token(id string) string {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.tokens[id]
 }
 
 // checkRegister registers a check; c.mu must be held.
@@ -295,12 +324,22 @@ func (c *MockAgent) CheckDeregisterOpts(checkID string, q *api.QueryOptions) err
 	return nil
 }
 
-// ServiceRegister implements AgentAPI
+// ServiceRegister registers a service without a token.
 func (c *MockAgent) ServiceRegister(service *api.AgentServiceRegistration) error {
+	return c.ServiceRegisterOpts(service, api.ServiceRegisterOpts{})
+}
+
+// ServiceRegisterOpts implements AgentAPI. It records the token of the
+// options for the service and its checks.
+func (c *MockAgent) ServiceRegisterOpts(service *api.AgentServiceRegistration, opts api.ServiceRegisterOpts) error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 
 	c.hits++
+	c.setToken(service.ID, opts.Token)
+	for _, check := range service.Checks {
+		c.setToken(check.CheckID, opts.Token)
+	}
 
 	// Consul will set empty Namespace to default, do the same here
 	if service.Namespace == "" {

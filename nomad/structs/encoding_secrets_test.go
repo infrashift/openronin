@@ -63,3 +63,23 @@ func TestAllocation_MsgpackKeepsSignedIdentities(t *testing.T) {
 	must.Eq(t, map[string]string{"web": secretIdentity}, got.SignedIdentities)
 	must.Eq(t, "key-1", got.SigningKeyID)
 }
+
+// TestJob_DecodeRemovedMisoToken checks that a job in the state store from
+// before ADR-0050 still decodes. Such a job can have the removed field
+// MisoToken. The decoder ignores it.
+func TestJob_DecodeRemovedMisoToken(t *testing.T) {
+	ci.Parallel(t)
+
+	type oldJob struct {
+		ID        string
+		Name      string
+		MisoToken string
+	}
+	var buf bytes.Buffer
+	must.NoError(t, codec.NewEncoder(&buf, MsgpackHandle).Encode(&oldJob{ID: "j", Name: "web", MisoToken: "old"}))
+
+	var job Job
+	must.NoError(t, Decode(buf.Bytes(), &job))
+	must.Eq(t, "j", job.ID)
+	must.Eq(t, "web", job.Name)
+}

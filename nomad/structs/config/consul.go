@@ -83,11 +83,6 @@ type ConsulConfig struct {
 	// it at start and at each reload, and sets Token (ADR-0021).
 	TokenFile string
 
-	// AllowUnauthenticated allows users to submit jobs requiring Consul
-	// Service Identity tokens without providing a Consul token proving they
-	// have access to such policies.
-	AllowUnauthenticated *bool
-
 	// Auth is the information to use for http access to Consul agent
 	Auth string
 
@@ -161,18 +156,17 @@ func consulAPIBase() *consul.Config {
 func DefaultConsulConfig() *ConsulConfig {
 	def := consulAPIBase()
 	return &ConsulConfig{
-		ServerServiceName:    "ronin",
-		ServerHTTPCheckName:  "OpenRonin Server HTTP Check",
-		ServerSerfCheckName:  "OpenRonin Server Serf Check",
-		ServerRPCCheckName:   "OpenRonin Server RPC Check",
-		ClientServiceName:    "ronin-client",
-		ClientHTTPCheckName:  "OpenRonin Client HTTP Check",
-		AutoAdvertise:        pointer.Of(true),
-		ChecksUseAdvertise:   pointer.Of(false),
-		ServerAutoJoin:       pointer.Of(true),
-		ClientAutoJoin:       pointer.Of(true),
-		AllowUnauthenticated: pointer.Of(true),
-		Timeout:              5 * time.Second,
+		ServerServiceName:   "ronin",
+		ServerHTTPCheckName: "OpenRonin Server HTTP Check",
+		ServerSerfCheckName: "OpenRonin Server Serf Check",
+		ServerRPCCheckName:  "OpenRonin Server RPC Check",
+		ClientServiceName:   "ronin-client",
+		ClientHTTPCheckName: "OpenRonin Client HTTP Check",
+		AutoAdvertise:       pointer.Of(true),
+		ChecksUseAdvertise:  pointer.Of(false),
+		ServerAutoJoin:      pointer.Of(true),
+		ClientAutoJoin:      pointer.Of(true),
+		Timeout:             5 * time.Second,
 
 		// From Consul api package defaults
 		Addr:      def.Address,
@@ -181,15 +175,6 @@ func DefaultConsulConfig() *ConsulConfig {
 		CAFile:    def.TLSConfig.CAFile,
 		Namespace: def.Namespace,
 	}
-}
-
-// AllowsUnauthenticated returns whether the config allows unauthenticated
-// creation of Consul Service Identity tokens for Consul Connect enabled Tasks.
-//
-// If allow_unauthenticated is false, the operator must provide a token on
-// job submission (i.e. -miso-token or $MISO_HTTP_TOKEN).
-func (c *ConsulConfig) AllowsUnauthenticated() bool {
-	return c.AllowUnauthenticated != nil && *c.AllowUnauthenticated
 }
 
 // ApiConfig returns a usable Consul config that can be passed directly to
@@ -282,9 +267,6 @@ func (c *ConsulConfig) Copy() *ConsulConfig {
 	}
 	if nc.ClientAutoJoin != nil {
 		nc.ClientAutoJoin = pointer.Of(*nc.ClientAutoJoin)
-	}
-	if nc.AllowUnauthenticated != nil {
-		nc.AllowUnauthenticated = pointer.Of(*nc.AllowUnauthenticated)
 	}
 	nc.DefaultIdentity = c.DefaultIdentity.Copy()
 

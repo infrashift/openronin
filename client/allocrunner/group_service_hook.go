@@ -5,11 +5,14 @@ package allocrunner
 
 import (
 	"context"
+	"fmt"
 	"log/slog"
+	"slices"
 	"sync"
 	"time"
 
 	"github.com/infrashift/openronin/client/allocrunner/interfaces"
+	"github.com/infrashift/openronin/client/misotokens"
 	"github.com/infrashift/openronin/client/serviceregistration"
 	"github.com/infrashift/openronin/client/taskenv"
 	"github.com/infrashift/openronin/helper"
@@ -42,6 +45,10 @@ type groupServiceHook struct {
 	// and deregister services and checks.
 	serviceRegHandler serviceregistration.Handler
 
+	// tokens gets the OpenMiso token of each service (ADR-0050). It is nil
+	// when OpenMiso has no ACLs.
+	tokens *misotokens.Manager
+
 	logger *slog.Logger
 
 	// The following fields may be updated
@@ -72,6 +79,10 @@ type groupServiceHookConfig struct {
 	// serviceRegHandler is the Consul service handler. The hook uses it to register
 	// and deregister services and checks.
 	serviceRegHandler serviceregistration.Handler
+
+	// tokens is the configuration of the OpenMiso tokens of the services,
+	// or nil when OpenMiso has no ACLs (ADR-0050). The hook is the listener.
+	serviceLogin *misotokens.Config
 }
 
 func newGroupServiceHook(cfg groupServiceHookConfig) *groupServiceHook {
@@ -107,6 +118,12 @@ func newGroupServiceHook(cfg groupServiceHookConfig) *groupServiceHook {
 		h.canary = cfg.alloc.DeploymentStatus.Canary
 	}
 
+	if cfg.serviceLogin != nil {
+		login := *cfg.serviceLogin
+		login.Listener = h
+		h.tokens = misotokens.New(&login)
+	}
+
 	return h
 }
 
@@ -133,7 +150,55 @@ func (h *groupServiceHook) preRunLocked() error {
 	}
 
 	services := h.getWorkloadServicesLocked()
+	if err := h.addTokensLocked(services); err != nil {
+		return err
+	}
 	return h.serviceRegHandler.RegisterWorkload(services)
+}
+
+// addTokensLocked sets the OpenMiso token of each service of the workload. It
+// logs in for a new service, and logs out the token of a service that went
+// away (ADR-0050).
+//
+// caller must hold h.mu
+func (h *groupServiceHook) addTokensLocked(workload *serviceregistration.WorkloadServices) error {
+	if h.tokens == nil {
+		return nil
+	}
+	tokens, err := h.tokens.Tokens(context.Background(), serviceNames(workload.Services))
+	if err != nil {
+		return fmt.Errorf("failed to get the OpenMiso tokens of the group services: %w", err)
+	}
+	workload.Tokens = tokens
+	return nil
+}
+
+// TokensRenewed registers the services again with their new tokens.
+func (h *groupServiceHook) TokensRenewed() {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if !h.prerun || h.deregistered || len(h.services) == 0 {
+		return
+	}
+	workload := h.getWorkloadServicesLocked()
+	if err := h.addTokensLocked(workload); err != nil {
+		h.logger.Error("failed to register the group services with their new OpenMiso tokens", "error", err)
+		return
+	}
+	if err := h.serviceRegHandler.UpdateWorkload(workload, workload); err != nil {
+		h.logger.Error("failed to register the group services with their new OpenMiso tokens", "error", err)
+	}
+}
+
+// serviceNames returns the names of the services, each one time.
+func serviceNames(services []*structs.Service) []string {
+	names := make([]string, 0, len(services))
+	for _, s := range services {
+		if !slices.Contains(names, s.Name) {
+			names = append(names, s.Name)
+		}
+	}
+	return names
 }
 
 // Update is run when a job submitter modifies service(s) (but not much else -
@@ -182,6 +247,9 @@ func (h *groupServiceHook) Update(req *interfaces.RunnerUpdateRequest) error {
 		return nil
 	}
 
+	if err := h.addTokensLocked(newWorkloadServices); err != nil {
+		return err
+	}
 	return h.serviceRegHandler.UpdateWorkload(oldWorkloadServices, newWorkloadServices)
 }
 
@@ -228,9 +296,22 @@ func (h *groupServiceHook) preKillLocked() {
 	}
 }
 
+// Postrun deregisters the services and deletes their OpenMiso tokens. The
+// client deregisters with its own token, so the order does not matter.
 func (h *groupServiceHook) Postrun() error {
 	helper.WithLock(&h.mu, h.deregisterLocked)
+	if h.tokens != nil {
+		h.tokens.Close(context.Background())
+	}
 	return nil
+}
+
+// Shutdown stops the renewal of the tokens when the agent stops. The
+// services keep their tokens.
+func (h *groupServiceHook) Shutdown() {
+	if h.tokens != nil {
+		h.tokens.Shutdown()
+	}
 }
 
 // deregisterLocked will deregister services from Consul/Nomad service provider.

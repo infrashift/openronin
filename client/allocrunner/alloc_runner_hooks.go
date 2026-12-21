@@ -5,6 +5,8 @@ package allocrunner
 
 import (
 	"fmt"
+	"log/slog"
+	"path/filepath"
 	"time"
 
 	multierror "github.com/hashicorp/go-multierror"
@@ -12,6 +14,7 @@ import (
 	"github.com/infrashift/openronin/client/allocrunner/interfaces"
 	clientconfig "github.com/infrashift/openronin/client/config"
 	"github.com/infrashift/openronin/client/hostvolume"
+	"github.com/infrashift/openronin/client/misotokens"
 	"github.com/infrashift/openronin/client/rbd"
 	"github.com/infrashift/openronin/client/taskenv"
 	"github.com/infrashift/openronin/helper/logging"
@@ -138,6 +141,7 @@ func (ar *allocRunner) initRunnerHooks(config *clientconfig.Config) error {
 			networkStatus:     ar,
 			logger:            hookLogger,
 			shutdownDelayCtx:  ar.shutdownDelayCtx,
+			serviceLogin:      ar.serviceTokensConfig(config, alloc.ID, hookLogger),
 		}),
 		newConsulGRPCSocketHook(hookLogger, alloc, ar.allocDir, config.ConsulConfig, config.Node.Attributes),
 		newConsulHTTPSocketHook(hookLogger, alloc, ar.allocDir, config.ConsulConfig),
@@ -147,6 +151,24 @@ func (ar *allocRunner) initRunnerHooks(config *clientconfig.Config) error {
 	}
 
 	return nil
+}
+
+// serviceTokensConfig returns the configuration of the OpenMiso tokens of the
+// group services (ADR-0050). It returns nil when the client has no OpenMiso
+// token, because then OpenMiso has no ACLs. Only the agent can read the file
+// of the tokens: it is in the root of the allocation directory, which no task
+// mounts.
+func (ar *allocRunner) serviceTokensConfig(config *clientconfig.Config, allocID string, logger *slog.Logger) *misotokens.Config {
+	if config.ConsulConfig == nil || config.ConsulConfig.Token == "" || ar.sidsClient == nil {
+		return nil
+	}
+	return &misotokens.Config{
+		AllocID:   allocID,
+		Signer:    misotokens.NewSigner(ar.rpcClient, config, allocID, ""),
+		Login:     ar.sidsClient,
+		Logger:    logger,
+		StateFile: filepath.Join(ar.allocDir.AllocDir, "miso-service-tokens.json"),
+	}
 }
 
 // prerun is used to run the runners prerun hooks.

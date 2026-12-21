@@ -42,7 +42,22 @@ type fakeLifecycle struct {
 	kills     []string
 	restarts  int
 	resets    int
+	tokens    []string
 	onRestart func() error
+}
+
+func (f *fakeLifecycle) updatedMisoToken(token string) {
+	f.lock.Lock()
+	defer f.lock.Unlock()
+	if len(f.tokens) == 0 || f.tokens[len(f.tokens)-1] != token {
+		f.tokens = append(f.tokens, token)
+	}
+}
+
+func (f *fakeLifecycle) updatedTokens() []string {
+	f.lock.Lock()
+	defer f.lock.Unlock()
+	return append([]string(nil), f.tokens...)
 }
 
 func (f *fakeLifecycle) Restart(context.Context, *structs.TaskEvent, bool) error {
@@ -92,9 +107,17 @@ type sidsTest struct {
 	secrets   string
 }
 
-// newSIDSTest returns a hook whose tokens have the TTL. The hook uses the
-// secrets directory.
+// newSIDSTest returns a hook of a Connect sidecar whose tokens have the TTL.
+// The hook uses the secrets directory.
 func newSIDSTest(t *testing.T, ttl time.Duration, secrets string) *sidsTest {
+	t.Helper()
+	name := structs.ConnectProxyPrefix + "-web"
+	return newTokenHookTest(t, ttl, secrets, &structs.Task{Name: name, Kind: structs.NewTaskKind(structs.ConnectProxyPrefix, "web")})
+}
+
+// newTokenHookTest returns a hook of the task whose tokens have the TTL. The
+// hook uses the secrets directory.
+func newTokenHookTest(t *testing.T, ttl time.Duration, secrets string, task *structs.Task) *sidsTest {
 	t.Helper()
 	s := &sidsTest{
 		client:    consulapi.NewMockLoginClient(ttl),
@@ -102,14 +125,14 @@ func newSIDSTest(t *testing.T, ttl time.Duration, secrets string) *sidsTest {
 		lifecycle: &fakeLifecycle{},
 		secrets:   secrets,
 	}
-	name := structs.ConnectProxyPrefix + "-web"
 	s.hook = newSIDSHook(sidsHookConfig{
 		allocID:    "a1",
-		task:       &structs.Task{Name: name, Kind: structs.NewTaskKind(structs.ConnectProxyPrefix, "web")},
+		task:       task,
 		client:     s.client,
-		identities: newIdentitySigner(s.rpc, &config.Config{Node: mock.Node(), Region: "global"}, "a1", name),
+		identities: newIdentitySigner(s.rpc, &config.Config{Node: mock.Node(), Region: "global"}, "a1", task.Name),
 		lifecycle:  s.lifecycle,
 		resetter:   s.lifecycle,
+		updater:    s.lifecycle,
 		logger:     testlog.Logger(t),
 	})
 	t.Cleanup(s.hook.Shutdown)
@@ -350,7 +373,7 @@ func TestSIDSHook_FileErrors(t *testing.T) {
 	s := newSIDSTest(t, 0, t.TempDir())
 	must.NoError(t, os.Chmod(s.secrets, 0o500)) //nolint:gosec // G302: a directory needs the execute permission.
 	_, err := s.prestart(t, nil)
-	must.ErrorContains(t, err, "failed to write SI token")
+	must.ErrorContains(t, err, "failed to write the OpenMiso token")
 	must.Eq(t, s.client.Tokens(), s.client.Logouts())
 
 	must.NoError(t, os.Chmod(s.secrets, 0o000))
@@ -515,4 +538,45 @@ func TestTaskRunner_MisoTokenRestart(t *testing.T) {
 
 	must.NoError(t, tr.Kill(t.Context(), structs.NewTaskEvent("end")))
 	must.SliceContainsAll(t, client.Tokens(), client.Logouts())
+}
+
+// readTaskToken returns the token file of a task that is not a Connect task,
+// or "".
+func readTaskToken(t *testing.T, secrets string) string {
+	t.Helper()
+	body, err := os.ReadFile(filepath.Clean(filepath.Join(secrets, misoTokenFile)))
+	if !errors.Is(err, os.ErrNotExist) {
+		must.NoError(t, err)
+	}
+	return string(body)
+}
+
+// TestSIDSHook_OrdinaryTask checks the token of a task that is not a Connect
+// task (ADR-0050). The hook writes miso_token and gives the token to the
+// other hooks. A new token does not restart the task, and the hook logs out
+// the old token after the delay.
+func TestSIDSHook_OrdinaryTask(t *testing.T) {
+	ci.Parallel(t)
+
+	s := newTokenHookTest(t, 1500*time.Millisecond, t.TempDir(), &structs.Task{Name: "app"})
+	s.hook.logoutDelay = 10 * time.Millisecond
+	_, err := s.prestart(t, nil)
+	must.NoError(t, err)
+	old := s.client.Tokens()[0]
+	must.Eq(t, "", readSIToken(t, s.secrets))
+	must.Eq(t, old, s.lifecycle.updatedTokens()[0])
+	must.Zero(t, s.lifecycle.resets)
+
+	// The renewal starts one third of the TTL before the expiry.
+	waitFor(t, func() bool { return len(s.client.Logouts()) >= 1 })
+	must.Eq(t, old, s.client.Logouts()[0])
+	updated := s.lifecycle.updatedTokens()
+	must.SliceLen(t, 2, updated[:2])
+	must.NotEq(t, old, updated[1])
+	must.Zero(t, s.lifecycle.restartCount())
+	must.Zero(t, s.lifecycle.resets)
+
+	s.stop(t, t.Context())
+	must.Eq(t, s.client.Tokens(), s.client.Logouts())
+	must.Eq(t, "", readTaskToken(t, s.secrets))
 }

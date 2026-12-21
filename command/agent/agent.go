@@ -90,9 +90,6 @@ type Agent struct {
 	// consulConfigEntries is the subset of Consul's Configuration Entries API Nomad uses.
 	consulConfigEntries consul.ConfigAPI
 
-	// consulACLs is Nomad's subset of Consul's ACL API Nomad uses.
-	consulACLs consul.ACLsAPI
-
 	// client is the launched Nomad Client. Can be nil if the agent isn't
 	// configured to run a client.
 	client *client.Client
@@ -839,7 +836,7 @@ func (a *Agent) setupServer() error {
 	}
 
 	// Create the server
-	server, err := nomad.NewServer(conf, a.consulCatalog, a.consulConfigEntries, a.consulACLs)
+	server, err := nomad.NewServer(conf, a.consulCatalog, a.consulConfigEntries)
 	if err != nil {
 		return fmt.Errorf("server setup failed: %v", err)
 	}
@@ -1313,7 +1310,6 @@ func (a *Agent) setupConsul(consulConfig *config.ConsulConfig) error {
 	a.consulConfigEntries = consulClient.ConfigEntries()
 
 	// Create Consul ACL client for managing tokens.
-	a.consulACLs = consulClient.ACL()
 
 	// Create Consul Service client for service advertisement and checks.
 	isClient := false

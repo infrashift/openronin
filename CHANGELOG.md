@@ -38,6 +38,35 @@ change it.
 
 ## [Unreleased]
 
+### Added
+
+- A task that declares the identity `miso_default` gets an OpenMiso token of
+  its own in `secrets/miso_token`, and its templates use it (ADR-0050). Before
+  the token expires, the client logs in again and writes the new token. The
+  task does not restart. See `docs/workload-identity.md`.
+- The client registers each service and its checks with an OpenMiso token of
+  the service. It logs in with the reserved identity `miso_service`, which the
+  servers sign for each service of the allocation.
+
+### Changed
+
+- **Not compatible:** the templates never use the OpenMiso token of the client agent
+  (ADR-0050). A task without `miso_default` sends no token to OpenMiso. Add
+  `Identities: [{Name: "miso_default"}]` to each task with templates that read
+  OpenMiso, and give the tokens a role with a binding rule. See
+  `docs/agent-configuration.md`.
+- The tokens of a Miso identity always have the claims `miso_service` and
+  `miso_namespace`, also with an empty value. So a selector of a binding rule
+  can use `value.miso_service == ""`.
+
+### Removed
+
+- **Not compatible:** the job field `MisoToken` and the `-miso-token` option of
+  `ronin job run` and `ronin job revert` are gone (ADR-0050). The agent
+  setting `Miso: AllowUnauthenticated` and the check of the OpenMiso token of
+  the user in the servers are also gone. A job file or an agent file with one of these
+  names gives `unknown field`.
+
 ## [0.2.0+202612.2] - 2026-12-21
 
 ### Added

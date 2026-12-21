@@ -7,6 +7,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
+	"path/filepath"
 	"sync"
 	"time"
 
@@ -14,6 +16,7 @@ import (
 	multierror "github.com/hashicorp/go-multierror"
 	"github.com/infrashift/openronin/client/allocrunner/interfaces"
 	"github.com/infrashift/openronin/client/allocrunner/taskrunner/state"
+	"github.com/infrashift/openronin/client/misotokens"
 	"github.com/infrashift/openronin/helper/logging"
 	"github.com/infrashift/openronin/nomad/structs"
 	"github.com/infrashift/openronin/plugins/drivers"
@@ -120,6 +123,25 @@ func (tr *TaskRunner) initHooks() {
 	// Consul namespace depending on which provider is used.
 	serviceProviderNamespace := tr.alloc.ServiceProviderNamespace()
 
+	// A Connect task, and a task with the identity miso_default, log in to
+	// OpenMiso for a token of their own (ADR-0046, ADR-0050). The hook runs
+	// before the template hook, so the templates use the token. It runs only
+	// when the client has an OpenMiso token, which tells that OpenMiso has
+	// ACLs.
+	usesMiso := task.UsesConnect() || task.IdentityByName(structs.WorkloadIdentityMisoName) != nil
+	if usesMiso && tr.clientConfig.ConsulConfig.Token != "" {
+		tr.runnerHooks = append(tr.runnerHooks, newSIDSHook(sidsHookConfig{
+			allocID:    tr.allocID,
+			task:       tr.Task(),
+			client:     tr.siClient,
+			identities: tr.identitySourceFor(structs.WorkloadIdentityMisoName),
+			lifecycle:  tr,
+			resetter:   tr,
+			updater:    tr,
+			logger:     hookLogger,
+		}))
+	}
+
 	// If there are templates is enabled, add the hook
 	if len(task.Templates) != 0 {
 		tr.runnerHooks = append(tr.runnerHooks, newTemplateHook(&templateHookConfig{
@@ -141,26 +163,13 @@ func (tr *TaskRunner) initHooks() {
 		providerNamespace: serviceProviderNamespace,
 		serviceRegHandler: tr.serviceRegHandler,
 		restarter:         tr,
+		serviceLogin:      tr.serviceTokensConfig(hookLogger),
 		logger:            hookLogger,
 	}))
 
-	// If this is a Connect sidecar proxy (or a Connect Native) service,
-	// add the sidsHook, which logs in to OpenMiso for a token (if ACLs).
+	// A Connect sidecar proxy or a Connect native task reads the token of
+	// the sidsHook above.
 	if task.UsesConnect() {
-		// Enable the Service Identity hook only if the Nomad client is configured
-		// with a consul token, indicating that Consul ACLs are enabled
-		if tr.clientConfig.ConsulConfig.Token != "" {
-			tr.runnerHooks = append(tr.runnerHooks, newSIDSHook(sidsHookConfig{
-				allocID:    tr.allocID,
-				task:       tr.Task(),
-				client:     tr.siClient,
-				identities: tr.identitySourceFor(structs.WorkloadIdentityMisoName),
-				lifecycle:  tr,
-				resetter:   tr,
-				logger:     hookLogger,
-			}))
-		}
-
 		if task.UsesConnectSidecar() {
 			tr.runnerHooks = append(tr.runnerHooks,
 				newEnvoyVersionHook(newEnvoyVersionHookConfig(alloc, tr.consulProxiesClient, hookLogger)),
@@ -187,6 +196,24 @@ func (tr *TaskRunner) initHooks() {
 	// hook.
 	if tr.driverCapabilities.RemoteTasks {
 		tr.runnerHooks = append(tr.runnerHooks, newRemoteTaskHook(tr, hookLogger))
+	}
+}
+
+// serviceTokensConfig returns the configuration of the OpenMiso tokens of the
+// task services (ADR-0050). It returns nil when the client has no OpenMiso
+// token, because then OpenMiso has no ACLs. The file of the tokens is in the
+// private directory of the task, which the task does not mount.
+func (tr *TaskRunner) serviceTokensConfig(logger *slog.Logger) *misotokens.Config {
+	if tr.clientConfig.ConsulConfig == nil || tr.clientConfig.ConsulConfig.Token == "" || tr.siClient == nil {
+		return nil
+	}
+	return &misotokens.Config{
+		AllocID:   tr.allocID,
+		Task:      tr.taskName,
+		Signer:    misotokens.NewSigner(tr.rpcClient, tr.clientConfig, tr.allocID, tr.taskName),
+		Login:     tr.siClient,
+		Logger:    logger,
+		StateFile: filepath.Join(tr.taskDir.PrivateDir, "miso-service-tokens.json"),
 	}
 }
 
@@ -271,6 +298,7 @@ func (tr *TaskRunner) prestart() error {
 		}
 
 		req.VaultToken = tr.getVaultToken()
+		req.MisoToken = tr.getMisoToken()
 
 		// Time the prestart hook
 		var start time.Time
@@ -510,6 +538,7 @@ func (tr *TaskRunner) updateHooks() {
 		// Build the request
 		req := interfaces.TaskUpdateRequest{
 			VaultToken: tr.getVaultToken(),
+			MisoToken:  tr.getMisoToken(),
 			Alloc:      alloc,
 			TaskEnv:    tr.envBuilder.Build(),
 		}

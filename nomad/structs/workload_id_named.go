@@ -43,8 +43,14 @@ const (
 	WorkloadIdentityVaultName = "vault_default"
 
 	// WorkloadIdentityMisoName is the name of the identity that logs in to
-	// OpenMiso (ADR-0046).
+	// OpenMiso (ADR-0046). A Connect task gets it from the servers. Another
+	// task declares it to get an OpenMiso token of its own (ADR-0050).
 	WorkloadIdentityMisoName = "miso_default"
+
+	// WorkloadIdentityMisoServiceName is the name of the identity of an
+	// OpenMiso service. The client registers the service with the token of
+	// this identity (ADR-0050). A task cannot use the name.
+	WorkloadIdentityMisoServiceName = "miso_service"
 )
 
 // Canonicalize sets the default TTL of a named identity.
@@ -78,7 +84,7 @@ func (wi *WorkloadIdentity) validateNamed() error {
 	if !validIdentityName(wi.Name) {
 		errs = append(errs, fmt.Errorf("identity name %q must have 1 to %d letters, digits or underscores", wi.Name, maxIdentityNameLength))
 	}
-	if wi.Name == WorkloadIdentityDefaultName {
+	if wi.Name == WorkloadIdentityDefaultName || wi.Name == WorkloadIdentityMisoServiceName {
 		errs = append(errs, fmt.Errorf("identity name %q is reserved", wi.Name))
 	}
 	if len(wi.Audience) == 0 || len(wi.Audience) > MaxIdentityAudiences {
@@ -159,25 +165,49 @@ func copyIdentities(ids []*WorkloadIdentity) []*WorkloadIdentity {
 // "<region>:<namespace>:<job>:<group>:<task>:<identity>".
 func (a *Allocation) ToNamedIdentityClaims(job *Job, taskName string, wi *WorkloadIdentity, now time.Time) *IdentityClaims {
 	claims := a.ToTaskIdentityClaims(job, taskName)
+	claims.setNamed(job, a, taskName, wi, now)
+	claims.setMiso(job, a.TaskGroup, taskName)
+	return claims
+}
+
+// ToServiceIdentityClaims returns the claims of the identity of an OpenMiso
+// service of the allocation (ADR-0050). taskName is empty for a service of the
+// group. name is the name of the service after the client interpolates it. The subject
+// is "<region>:<namespace>:<job>:<group>:<service>:miso_service".
+func (a *Allocation) ToServiceIdentityClaims(job *Job, taskName, name string, wi *WorkloadIdentity, now time.Time) *IdentityClaims {
+	claims := a.ToTaskIdentityClaims(job, taskName)
+	claims.setNamed(job, a, name, wi, now)
+	namespace := ""
+	if job != nil {
+		if tg := job.LookupTaskGroup(a.TaskGroup); tg != nil {
+			namespace = tg.Miso.GetNamespace()
+		}
+	}
+	claims.MisoService, claims.MisoNamespace = &name, &namespace
+	return claims
+}
+
+// setNamed sets the subject, the audience and the times of the token of a
+// named identity. part is the name of the task or of the service.
+func (c *IdentityClaims) setNamed(job *Job, a *Allocation, part string, wi *WorkloadIdentity, now time.Time) {
 	region := ""
 	if job != nil {
 		region = job.Region
 	}
-	claims.Subject = fmt.Sprintf("%s:%s:%s:%s:%s:%s",
-		region, a.Namespace, claims.JobID, a.TaskGroup, taskName, wi.Name)
-	claims.Audience = jwt.ClaimStrings(slices.Clone(wi.Audience))
-	claims.setConnect(job, a.TaskGroup, taskName)
+	c.Subject = fmt.Sprintf("%s:%s:%s:%s:%s:%s",
+		region, a.Namespace, c.JobID, a.TaskGroup, part, wi.Name)
+	c.Audience = jwt.ClaimStrings(slices.Clone(wi.Audience))
 	start := jwt.NewNumericDate(now.UTC())
-	claims.IssuedAt = start
-	claims.NotBefore = start
-	claims.ExpiresAt = jwt.NewNumericDate(now.Add(wi.TTL).UTC())
-	return claims
+	c.IssuedAt = start
+	c.NotBefore = start
+	c.ExpiresAt = jwt.NewNumericDate(now.Add(wi.TTL).UTC())
 }
 
-// setConnect sets the claims of a Connect task: its service and the OpenMiso
-// namespace of its group. It does nothing for other tasks. The values come
-// from the job in the state store, so a task cannot change them.
-func (c *IdentityClaims) setConnect(job *Job, group, taskName string) {
+// setMiso sets the OpenMiso claims of a task. A task that uses OpenMiso (a
+// Connect task, or a task with the identity miso_default) gets the OpenMiso
+// namespace of its group. A Connect task also gets its service. The values
+// come from the job in the state store, so a task cannot change them.
+func (c *IdentityClaims) setMiso(job *Job, group, taskName string) {
 	if job == nil {
 		return
 	}
@@ -186,9 +216,15 @@ func (c *IdentityClaims) setConnect(job *Job, group, taskName string) {
 		return
 	}
 	task := tg.LookupTask(taskName)
-	if task == nil || !task.UsesConnect() {
+	if task == nil {
 		return
 	}
-	c.MisoService = task.Kind.Value()
-	c.MisoNamespace = tg.Miso.GetNamespace()
+	if !task.UsesConnect() && task.IdentityByName(WorkloadIdentityMisoName) == nil {
+		return
+	}
+	service, namespace := "", tg.Miso.GetNamespace()
+	if task.UsesConnect() {
+		service = task.Kind.Value()
+	}
+	c.MisoService, c.MisoNamespace = &service, &namespace
 }

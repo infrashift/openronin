@@ -7,10 +7,12 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"slices"
 	"sync"
 
 	"github.com/infrashift/openronin/client/allocrunner/interfaces"
 	tinterfaces "github.com/infrashift/openronin/client/allocrunner/taskrunner/interfaces"
+	"github.com/infrashift/openronin/client/misotokens"
 	"github.com/infrashift/openronin/client/serviceregistration"
 	"github.com/infrashift/openronin/client/taskenv"
 	"github.com/infrashift/openronin/helper/logging"
@@ -43,6 +45,10 @@ type serviceHookConfig struct {
 	// Restarter is a subset of the TaskLifecycle interface
 	restarter serviceregistration.WorkloadRestarter
 
+	// tokens is the configuration of the OpenMiso tokens of the services,
+	// or nil when OpenMiso has no ACLs (ADR-0050). The hook is the listener.
+	serviceLogin *misotokens.Config
+
 	logger *slog.Logger
 }
 
@@ -70,6 +76,10 @@ type serviceHook struct {
 	// serviceRegHandler is the Consul service handler. The hook uses it to register
 	// and deregister services and checks.
 	serviceRegHandler serviceregistration.Handler
+
+	// tokens gets the OpenMiso token of each service (ADR-0050). It is nil
+	// when OpenMiso has no ACLs.
+	tokens *misotokens.Manager
 
 	// initialRegistrations tracks if Poststart has completed, initializing
 	// fields required in other lifecycle funcs
@@ -103,7 +113,57 @@ func newServiceHook(c serviceHookConfig) *serviceHook {
 	}
 
 	h.logger = logging.Named(c.logger, h.Name())
+	if c.serviceLogin != nil {
+		login := *c.serviceLogin
+		login.Listener = h
+		h.tokens = misotokens.New(&login)
+	}
 	return h
+}
+
+// addTokens sets the OpenMiso token of each service of the workload
+// (ADR-0050). The caller holds h.mu.
+func (h *serviceHook) addTokens(ctx context.Context, workload *serviceregistration.WorkloadServices) error {
+	if h.tokens == nil {
+		return nil
+	}
+	names := make([]string, 0, len(workload.Services))
+	for _, s := range workload.Services {
+		if !slices.Contains(names, s.Name) {
+			names = append(names, s.Name)
+		}
+	}
+	tokens, err := h.tokens.Tokens(ctx, names)
+	if err != nil {
+		return fmt.Errorf("failed to get the OpenMiso tokens of the task services: %w", err)
+	}
+	workload.Tokens = tokens
+	return nil
+}
+
+// TokensRenewed registers the services again with their new tokens.
+func (h *serviceHook) TokensRenewed() {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if !h.initialRegistration || h.deregistered || len(h.services) == 0 {
+		return
+	}
+	workload := h.getWorkloadServices()
+	if err := h.addTokens(context.Background(), workload); err != nil {
+		h.logger.Error("failed to register the task services with their new OpenMiso tokens", "error", err)
+		return
+	}
+	if err := h.serviceRegHandler.UpdateWorkload(workload, workload); err != nil {
+		h.logger.Error("failed to register the task services with their new OpenMiso tokens", "error", err)
+	}
+}
+
+// Shutdown stops the renewal of the tokens when the agent stops. The
+// services keep their tokens.
+func (h *serviceHook) Shutdown() {
+	if h.tokens != nil {
+		h.tokens.Shutdown()
+	}
 }
 
 func (h *serviceHook) Name() string { return taskServiceHookName }
@@ -123,6 +183,9 @@ func (h *serviceHook) Poststart(ctx context.Context, req *interfaces.TaskPoststa
 
 	// Create task services struct with request's driver metadata
 	workloadServices := h.getWorkloadServices()
+	if err := h.addTokens(ctx, workloadServices); err != nil {
+		return err
+	}
 
 	return h.serviceRegHandler.RegisterWorkload(workloadServices)
 }
@@ -146,6 +209,9 @@ func (h *serviceHook) Update(ctx context.Context, req *interfaces.TaskUpdateRequ
 
 	// Create new task services struct with those new values
 	newWorkloadServices := h.getWorkloadServices()
+	if err := h.addTokens(ctx, newWorkloadServices); err != nil {
+		return err
+	}
 
 	return h.serviceRegHandler.UpdateWorkload(oldWorkloadServices, newWorkloadServices)
 }
@@ -202,10 +268,15 @@ func (h *serviceHook) deregister() {
 	h.deregistered = true
 }
 
+// Stop deregisters the services and deletes their OpenMiso tokens. The client
+// deregisters with its own token, so the order does not matter.
 func (h *serviceHook) Stop(ctx context.Context, req *interfaces.TaskStopRequest, resp *interfaces.TaskStopResponse) error {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	h.deregister()
+	if h.tokens != nil {
+		h.tokens.Close(ctx)
+	}
 	return nil
 }
 

@@ -6,17 +6,14 @@ package nomad
 import (
 	"context"
 	"errors"
-	"fmt"
 	"log/slog"
 	"slices"
-	"strings"
 	"sync"
 	"time"
 
 	"github.com/hashicorp/go-metrics"
 	"github.com/infrashift/openmiso/api"
 	"github.com/infrashift/openronin/command/agent/consul"
-	"github.com/infrashift/openronin/helper"
 	"github.com/infrashift/openronin/nomad/structs"
 	"golang.org/x/time/rate"
 )
@@ -24,138 +21,12 @@ import (
 // metricMiso is the second part of the name of each OpenMiso metric.
 const metricMiso = "miso"
 
-// aclRequestRateLimit is the maximum number of requests per second to OpenMiso
-// for the check of the token of a user.
-const aclRequestRateLimit rate.Limit = 500
-
 const (
 	// configEntriesRequestRateLimit is the maximum number of requests per second
 	// Nomad will make against Consul for operations on global Configuration Entry
 	// objects.
 	configEntriesRequestRateLimit rate.Limit = 10
 )
-
-const (
-	// ConsulPolicyWrite is the literal text of the policy field of a Consul Policy
-	// Rule that we check when validating an Operator Consul token against the
-	// necessary permissions for creating a Service Identity token for a given
-	// service.
-	//
-	// The rule may be:
-	//  - service.<exact>
-	//  - service."*" (wildcard)
-	//  - service_prefix.<matching> (including empty string)
-	//
-	// e.g.
-	//   service "web" { policy = "write" }
-	//   service_prefix "" { policy = "write" }
-	ConsulPolicyWrite = "write"
-
-	// ConsulPolicyRead is the literal text of the policy field of a Consul Policy
-	// Rule that we check when validating a job-submitter Consul token against the
-	// necessary permissions for reading the key-value store.
-	//
-	// The only acceptable rule is
-	//  - service_prefix "" { policy = "read|write" }
-	ConsulPolicyRead = "read"
-)
-
-// ConsulACLsAPI checks the OpenMiso token of the user that submits a job. The
-// servers make no OpenMiso tokens (ADR-0046).
-//
-// ACL requirements
-// - acl:read, for the policies and the roles of the token
-type ConsulACLsAPI interface {
-	// CheckPermissions checks that the given Consul token has the necessary ACL
-	// permissions for each way that Consul is used as indicated by usage,
-	// returning an error if not.
-	CheckPermissions(ctx context.Context, namespace string, usage *structs.ConsulUsage, secretID string) error
-}
-
-type consulACLsAPI struct {
-	// aclClient reads the token, its policies and its roles.
-	aclClient consul.ACLsAPI
-
-	// limiter is used to rate limit requests to consul
-	limiter *rate.Limiter
-}
-
-// NewConsulACLsAPI returns the OpenMiso ACL API of the server.
-func NewConsulACLsAPI(aclClient consul.ACLsAPI) *consulACLsAPI {
-	return &consulACLsAPI{
-		aclClient: aclClient,
-		limiter:   rate.NewLimiter(aclRequestRateLimit, int(aclRequestRateLimit)),
-	}
-}
-
-func (c *consulACLsAPI) readToken(ctx context.Context, secretID string) (*api.ACLToken, error) {
-	defer metrics.MeasureSince([]string{fsmMetricRoot, metricMiso, "read_token"}, time.Now())
-
-	if id := strings.TrimSpace(secretID); !helper.IsUUID(id) {
-		return nil, errors.New("missing OpenMiso token")
-	}
-
-	// Ensure we are under our rate limit.
-	if err := c.limiter.Wait(ctx); err != nil {
-		return nil, fmt.Errorf("unable to read OpenMiso token: %w", err)
-	}
-
-	consulToken, _, err := c.aclClient.TokenReadSelf(&api.QueryOptions{
-		AllowStale: false,
-		Token:      secretID,
-	})
-	if err != nil {
-		return nil, fmt.Errorf("unable to read OpenMiso token: %w", err)
-	}
-
-	return consulToken, nil
-}
-
-func (c *consulACLsAPI) CheckPermissions(ctx context.Context, namespace string, usage *structs.ConsulUsage, secretID string) error {
-	// consul not used, nothing to check
-	if !usage.Used() {
-		return nil
-	}
-
-	// lookup the token from consul
-	token, readErr := c.readToken(ctx, secretID)
-	if readErr != nil {
-		return readErr
-	}
-
-	// if the token is a global-management token, it has unrestricted privileges
-	if c.isManagementToken(token) {
-		return nil
-	}
-
-	// if the token cannot possibly be used to act on objects in the desired
-	// namespace, reject it immediately
-	if err := namespaceCheck(namespace, token); err != nil {
-		return err
-	}
-
-	// verify token has keystore read permission, if using template
-	if usage.KV {
-		allowable, err := c.canReadKeystore(namespace, token)
-		if err != nil {
-			return err
-		} else if !allowable {
-			return errors.New("insufficient OpenMiso ACL permissions to use template")
-		}
-	}
-
-	// verify token has service write permission for group+task services
-	for _, service := range usage.Services {
-		allowable, err := c.canWriteService(namespace, service, token)
-		if err != nil {
-			return err
-		} else if !allowable {
-			return fmt.Errorf("insufficient OpenMiso ACL permissions to write service %q", service)
-		}
-	}
-
-	return nil
-}
 
 // ConsulConfigsAPI is an abstraction over the consul/api.ConfigEntries API used by
 // Nomad Server.

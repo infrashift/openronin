@@ -9,11 +9,17 @@ import "time"
 const MaxSignIdentities = 64
 
 // WorkloadIdentityRequest names a named identity of a task of an allocation
-// (ADR-0038).
+// (ADR-0038), or the identity of an OpenMiso service of an allocation
+// (ADR-0050).
 type WorkloadIdentityRequest struct {
 	AllocID      string
 	TaskName     string
 	IdentityName string
+
+	// ServiceName is the name of an OpenMiso service after the client
+	// interpolates it. Then IdentityName is WorkloadIdentityMisoServiceName,
+	// and TaskName is empty for a service of the group.
+	ServiceName string
 }
 
 // SignedWorkloadIdentity is a signed token of a named identity.
@@ -56,4 +62,5 @@ const (
 	IdentityRejectAllocTerminal    = "allocation is terminal"
 	IdentityRejectTaskNotFound     = "task not found"
 	IdentityRejectIdentityNotFound = "identity not found"
+	IdentityRejectServiceNotFound  = "service not found"
 )

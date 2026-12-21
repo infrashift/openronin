@@ -59,6 +59,23 @@ func (tr *TaskRunner) getVaultToken() string {
 	return tr.vaultToken
 }
 
+// getMisoToken returns the current OpenMiso token of the task.
+func (tr *TaskRunner) getMisoToken() string {
+	tr.misoTokenLock.Lock()
+	defer tr.misoTokenLock.Unlock()
+	return tr.misoToken
+}
+
+// setMisoToken sets the current OpenMiso token of the task. It tells if the
+// token changed.
+func (tr *TaskRunner) setMisoToken(token string) bool {
+	tr.misoTokenLock.Lock()
+	defer tr.misoTokenLock.Unlock()
+	changed := tr.misoToken != token
+	tr.misoToken = token
+	return changed
+}
+
 // setVaultToken updates the vault token on the task runner as well as in the
 // task's environment. These two places must be set atomically to avoid a task
 // seeing a different token on the task runner and in its environment.

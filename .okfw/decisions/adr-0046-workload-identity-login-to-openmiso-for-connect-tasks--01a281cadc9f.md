@@ -40,7 +40,7 @@ description: "Connect tasks log in to OpenMiso with a workload identity JWT; ser
 - When the token has an expiry time, the client logs in again. It does this one third of the lifetime before that time, but not more than 24 hours before. Then it restarts the task and deletes the old token. During a failure of OpenMiso, the task keeps the old token. Envoy reads its token only at the start.
 - The documents and the example use a `MaxTokenTTL` of 30 days (`720h`). The operator accepted the restart of the task and the tokens of lost nodes (2026-12-16).
 - Remove `Node.DeriveSIToken`, the table `si_token_accessors`, the code that makes and revokes service identity tokens, and the metrics of this code. The Raft message types and the snapshot type stay reserved.
-- Keep `MisoToken`, `-miso-token` and `AllowUnauthenticated` until the service registration and the templates also use an identity. That is a later step.
+- Keep `MisoToken`, `-miso-token` and `AllowUnauthenticated` until the service registration and the templates also use an identity. That is a later step. Superseded (2026-12-21): [ADR-0050](/decisions/adr-0050-workload-identity-login-to-openmiso-for-tasks-and-services--01a29ad28d8e.md) removes them.
 
 ## Consequences
 

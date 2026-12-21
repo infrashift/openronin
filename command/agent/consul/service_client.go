@@ -5,6 +5,7 @@ package consul
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"maps"
@@ -117,12 +118,12 @@ type NamespaceAPI interface {
 // - agent:read
 // - service:write
 type AgentAPI interface {
-	CheckRegister(check *api.AgentCheckRegistration) error
+	CheckRegisterOpts(check *api.AgentCheckRegistration, q *api.WriteOptions) error
 	CheckDeregisterOpts(checkID string, q *api.QueryOptions) error
 	ChecksWithFilterOpts(filter string, q *api.QueryOptions) (map[string]*api.AgentCheck, error)
 	UpdateTTLOpts(id, output, status string, q *api.QueryOptions) error
 
-	ServiceRegister(service *api.AgentServiceRegistration) error
+	ServiceRegisterOpts(service *api.AgentServiceRegistration, opts api.ServiceRegisterOpts) error
 	ServiceDeregisterOpts(serviceID string, q *api.QueryOptions) error
 	ServicesWithFilterOpts(filter string, q *api.QueryOptions) (map[string]*api.AgentService, error)
 
@@ -136,16 +137,6 @@ type AgentAPI interface {
 type ConfigAPI interface {
 	Set(entry api.ConfigEntry, w *api.WriteOptions) (bool, *api.WriteMeta, error)
 	// Delete(kind, name string, w *api.WriteOptions) (*api.WriteMeta, error) (not used)
-}
-
-// ACLsAPI is the consul/api.ACL API subset used by Nomad Server.
-//
-// ACL requirements
-// - acl:write (server only)
-type ACLsAPI interface {
-	TokenReadSelf(q *api.QueryOptions) (*api.ACLToken, *api.QueryMeta, error) // for lookup via operator token
-	PolicyRead(policyID string, q *api.QueryOptions) (*api.ACLPolicy, *api.QueryMeta, error)
-	RoleRead(roleID string, q *api.QueryOptions) (*api.ACLRole, *api.QueryMeta, error)
 }
 
 // agentServiceUpdateRequired checks if any critical fields in Nomad's version
@@ -390,6 +381,11 @@ type operations struct {
 	regChecks     []*api.AgentCheckRegistration
 	deregServices []string
 	deregChecks   []string
+
+	// tokens holds the OpenMiso token of each service of a workload by
+	// service ID (ADR-0050). An empty token means the token of the client.
+	// A change of a token alone also needs a sync.
+	tokens map[string]string
 }
 
 func (o *operations) empty() bool {
@@ -403,6 +399,8 @@ func (o *operations) empty() bool {
 	case len(o.deregServices) > 0:
 		return false
 	case len(o.deregChecks) > 0:
+		return false
+	case len(o.tokens) > 0:
 		return false
 	default:
 		return true
@@ -437,6 +435,13 @@ type ServiceClient struct {
 
 	services map[string]*api.AgentServiceRegistration
 	checks   map[string]*api.AgentCheckRegistration
+
+	// serviceTokens holds the token of each service by service ID, and
+	// syncedTokens holds the token of the last registration of each service
+	// in OpenMiso. The sync registers a service again when the two are
+	// different (ADR-0050). The checks of a service use its token.
+	serviceTokens map[string]string
+	syncedTokens  map[string]string
 
 	explicitlyDeregisteredServices *set.Set[string]
 	explicitlyDeregisteredChecks   *set.Set[string]
@@ -511,6 +516,8 @@ func NewServiceClient(agentAPI AgentAPI, namespacesClient *NamespacesClient, log
 		shutdownWait:                   defaultShutdownWait,
 		opCh:                           make(chan *operations, 8),
 		services:                       make(map[string]*api.AgentServiceRegistration),
+		serviceTokens:                  make(map[string]string),
+		syncedTokens:                   make(map[string]string),
 		checks:                         make(map[string]*api.AgentCheckRegistration),
 		explicitlyDeregisteredServices: set.New[string](0),
 		explicitlyDeregisteredChecks:   set.New[string](0),
@@ -729,8 +736,17 @@ func (c *ServiceClient) merge(ops *operations) {
 	for _, check := range ops.regChecks {
 		c.checks[check.ID] = check
 	}
+	for sid, token := range ops.tokens {
+		if token == "" {
+			delete(c.serviceTokens, sid)
+		} else {
+			c.serviceTokens[sid] = token
+		}
+	}
 	for _, sid := range ops.deregServices {
 		delete(c.services, sid)
+		delete(c.serviceTokens, sid)
+		delete(c.syncedTokens, sid)
 		c.explicitlyDeregisteredServices.Insert(sid)
 	}
 	for _, cid := range ops.deregChecks {
@@ -830,16 +846,27 @@ func (c *ServiceClient) sync(reason syncReason) error {
 	}
 
 	// Add Nomad managed services missing in Consul, or updated via Nomad.
+	var tokenErrs []error
 	for id, serviceInNomad := range c.services {
 		serviceInConsul, exists := servicesInConsul[id]
 		sidecarInConsul := getNomadSidecar(id, servicesInConsul)
 
-		if !exists || c.agentServiceUpdateRequired(reason, serviceInNomad, serviceInConsul, sidecarInConsul) {
-			logging.Trace(c.logger, "must register service", "id", id, "exists", exists, "reason", reason)
-			if err = c.agentAPI.ServiceRegister(serviceInNomad); err != nil {
+		token := c.serviceTokens[id]
+		newToken := token != c.syncedTokens[id]
+		if !exists || newToken || c.agentServiceUpdateRequired(reason, serviceInNomad, serviceInConsul, sidecarInConsul) {
+			logging.Trace(c.logger, "must register service", "id", id, "exists", exists, "new_token", newToken, "reason", reason)
+			if err = c.agentAPI.ServiceRegisterOpts(serviceInNomad, api.ServiceRegisterOpts{Token: token}); err != nil {
 				countSync(metricSyncFailure)
-				return err
+				if token == "" {
+					return err
+				}
+				// A bad token of one workload must not stop the sync of
+				// the other services. The next sync tries again.
+				c.logger.Warn("failed to register a service with its OpenMiso token", "service_id", id, "error", err)
+				tokenErrs = append(tokenErrs, fmt.Errorf("service %q: %w", id, err))
+				continue
 			}
+			c.syncedTokens[id] = token
 			sreg++
 			countSync("service_registrations")
 		}
@@ -904,9 +931,14 @@ func (c *ServiceClient) sync(reason syncReason) error {
 			// Already in Consul; skipping
 			continue
 		}
-		if err := c.agentAPI.CheckRegister(check); err != nil {
+		opts := &api.WriteOptions{Token: c.serviceTokens[check.ServiceID]}
+		if err := c.agentAPI.CheckRegisterOpts(check, opts); err != nil {
 			countSync(metricSyncFailure)
-			return err
+			if opts.Token == "" {
+				return err
+			}
+			tokenErrs = append(tokenErrs, fmt.Errorf("check %q: %w", id, err))
+			continue
 		}
 		creg++
 		countSync("check_registrations")
@@ -917,7 +949,7 @@ func (c *ServiceClient) sync(reason syncReason) error {
 		c.logger.Debug("sync complete", "registered_services", sreg, "deregistered_services", sdereg,
 			"registered_checks", creg, "deregistered_checks", cdereg)
 	}
-	return nil
+	return errors.Join(tokenErrs...)
 }
 
 // RegisterAgent registers Nomad agents (client or server). The
@@ -1246,7 +1278,7 @@ func (c *ServiceClient) RegisterWorkload(workload *serviceregistration.WorkloadS
 	t := new(serviceregistration.ServiceRegistrations)
 	t.Services = make(map[string]*serviceregistration.ServiceRegistration, numServices)
 
-	ops := &operations{}
+	ops := &operations{tokens: workloadTokens(workload)}
 	for _, service := range workload.Services {
 		sreg, err := c.serviceRegs(ops, service, workload)
 		if err != nil {
@@ -1285,7 +1317,7 @@ func (c *ServiceClient) UpdateWorkload(old, newWorkload *serviceregistration.Wor
 		return nil
 	}
 
-	ops := new(operations)
+	ops := &operations{tokens: workloadTokens(newWorkload)}
 	regs := new(serviceregistration.ServiceRegistrations)
 	regs.Services = make(map[string]*serviceregistration.ServiceRegistration, len(newWorkload.Services))
 
@@ -1402,6 +1434,17 @@ func (c *ServiceClient) UpdateWorkload(old, newWorkload *serviceregistration.Wor
 	}
 
 	return nil
+}
+
+// workloadTokens returns the token of each service of the workload by
+// service ID. A service without a token gets an empty token.
+func workloadTokens(workload *serviceregistration.WorkloadServices) map[string]string {
+	tokens := make(map[string]string, len(workload.Services))
+	for _, service := range workload.Services {
+		id := serviceregistration.MakeAllocServiceID(workload.AllocInfo.AllocID, workload.Name(), service)
+		tokens[id] = workload.Tokens[service.Name]
+	}
+	return tokens
 }
 
 // RemoveWorkload from Consul. Removes all service entries and checks.

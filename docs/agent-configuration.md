@@ -210,8 +210,9 @@ Vault and OpenBao must reach the key set URL of an agent. See
 
 ## OpenMiso login with a workload identity
 
-A Connect task logs in to OpenMiso with the JWT of a workload identity
-(ADR-0046).
+The tasks with the identity `miso_default` and the services log in to
+OpenMiso with the JWT of a workload identity (ADR-0046, ADR-0050). See
+`docs/workload-identity.md`.
 
 ```cue
 import "time"
@@ -230,16 +231,18 @@ Miso: {
 }
 ```
 
-The servers make no OpenMiso tokens, so their token does not need
-`acl: "write"`. With `AllowUnauthenticated: false`, the servers read the
-policies of the token of the user. For this, their token needs `acl: "read"`.
+The servers make no OpenMiso tokens and do not read the ACLs of OpenMiso. The
+agent refuses `AllowUnauthenticated`, and `ronin job run` has no
+`-miso-token` option (ADR-0050).
 
 A client logs in when it has an OpenMiso token, because that shows that
 OpenMiso uses ACLs. The login itself does not use this token.
 
-The agent registers the services of the jobs and their checks with its own
-token, in each OpenMiso namespace. Give the token this policy
-(`dev/miso/agent-policy.cue`):
+The agent registers each service and its checks with the token of the
+service. The agent uses its own token to read its OpenMiso agent, to
+deregister the services and to update the TTL checks. It also uses it to
+remove the services of the allocations that it does not know. The templates of a task never use the
+token of the agent. Give the token this policy (`dev/miso/agent-policy.cue`):
 
 ```cue
 agent_prefix: "": policy: "read"
@@ -267,7 +270,7 @@ Put the configuration of the auth method in `jwt-config.json`:
 }
 ```
 
-Then make the auth method and a binding rule:
+Then make the auth method and two binding rules:
 
 ```
 miso acl auth-method create -type=jwt -name=jwt-ronin \
@@ -276,8 +279,34 @@ miso acl auth-method create -type=jwt -name=jwt-ronin \
     -namespace-rule-bind-namespace='${value.miso_namespace}'
 miso acl binding-rule create -method=jwt-ronin -bind-type=service \
     -bind-name='${value.miso_service}' \
-    -selector='value.nomad_namespace == "default"'
+    -selector='value.nomad_namespace == "default" and value.miso_service != ""'
+miso acl binding-rule create -method=jwt-ronin -bind-type=role \
+    -bind-name='${value.nomad_namespace}-tasks' \
+    -selector='value.nomad_namespace == "default" and value.miso_service == ""'
 ```
+
+- The first rule gives a service identity to a Connect task and to a service.
+  Their tokens have the claim `miso_service`.
+- The second rule gives a role to each other task with `miso_default`. Its
+  token has no `miso_service`, and OpenMiso then uses an empty value. The two
+  selectors do not match the same token.
+- Make the role in each OpenMiso namespace that the tasks use. For example,
+  for the tasks in the OpenRonin namespace `default` that read the keys under
+  `team-a/`:
+
+```
+miso acl policy create -name default-tasks -rules @task-policy.cue
+miso acl role create -name default-tasks -policy-name default-tasks
+```
+
+```cue
+key_prefix: "team-a/": policy: "read"
+service_prefix: "": policy: "read"
+node_prefix: "": policy: "read"
+```
+
+- When the role does not exist, the binding rule gives nothing, and OpenMiso
+  refuses the login. Then the task fails.
 
 - Make the auth method in the OpenMiso namespace `default`. Only such a method
   can have namespace rules. The rule puts the token in the OpenMiso namespace

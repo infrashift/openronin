@@ -1313,3 +1313,46 @@ func TestConsul_ServiceDeregistration_InProbation(t *testing.T) {
 	require.NotContains(ctx.FakeConsul.checks["default"], MakeCheckID(outofbandWorkloadServiceID, outofbandWorkload.Services[0].Checks[0]))
 	require.NotContains(ctx.FakeConsul.checks["default"], MakeCheckID(explicitlyRemovedWorkloadServiceID, explicitlyRemovedWorkload.Services[0].Checks[0]))
 }
+
+// TestConsul_ServiceTokens checks that the client registers a service and its
+// checks with the token of the service. When only the token changes, the
+// client registers them again (ADR-0050).
+func TestConsul_ServiceTokens(t *testing.T) {
+	ci.Parallel(t)
+
+	ctx := setupFake(t)
+	service := ctx.Workload.Services[0]
+	service.Checks = []*structs.ServiceCheck{{
+		Name:     "tcp",
+		Type:     structs.ServiceCheckTCP,
+		Interval: time.Second,
+		Timeout:  time.Second,
+	}}
+	ctx.Workload.Tokens = map[string]string{service.Name: "token-1"}
+	must.NoError(t, ctx.ServiceClient.RegisterWorkload(ctx.Workload))
+	must.NoError(t, ctx.syncOnce(syncNewOps))
+
+	id := serviceregistration.MakeAllocServiceID(ctx.Workload.AllocInfo.AllocID, ctx.Workload.Name(), service)
+	checkID := MakeCheckID(id, service.Checks[0])
+	must.Eq(t, "token-1", ctx.FakeConsul.Token(id))
+	must.Eq(t, "token-1", ctx.FakeConsul.Token(checkID))
+
+	// A periodic sync does not register the service again.
+	hits := ctx.FakeConsul.getHits()
+	must.NoError(t, ctx.syncOnce(syncPeriodic))
+	must.Eq(t, hits+2, ctx.FakeConsul.getHits())
+
+	// Only the token changes: the client registers the service again.
+	next := ctx.Workload.Copy()
+	next.Tokens = map[string]string{service.Name: "token-2"}
+	must.NoError(t, ctx.ServiceClient.UpdateWorkload(ctx.Workload, next))
+	must.NoError(t, ctx.syncOnce(syncNewOps))
+	must.Eq(t, "token-2", ctx.FakeConsul.Token(id))
+	must.Eq(t, "token-2", ctx.FakeConsul.Token(checkID))
+
+	// The client forgets the tokens when it removes the workload.
+	ctx.ServiceClient.RemoveWorkload(next)
+	must.NoError(t, ctx.syncOnce(syncNewOps))
+	must.MapEmpty(t, ctx.ServiceClient.serviceTokens)
+	must.MapEmpty(t, ctx.ServiceClient.syncedTokens)
+}
