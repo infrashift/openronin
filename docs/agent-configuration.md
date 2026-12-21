@@ -39,6 +39,19 @@ the number. Some older fields keep the type string, for example
 `Client: MaxKillTimeout: "30s"`. The agent refuses a field name that it does
 not know, so a wrong name or an HCL name gives an error.
 
+The error shows each problem of all the files at one time, with the file, the
+line and the column:
+
+```
+Error loading the configuration: 3 problems:
+agent.cue:1:1: unknown field "data_dir"; use "DataDir"
+agent.cue:2:1: Client is null; remove the field to use the default
+agent.cue:3:8: Ports.HTTP must be an integer, not string
+```
+
+When the text of a file is not CUE or JSON, the error shows only the faults of
+the syntax.
+
 `ronin agent -dev -validate` prints each field with its default value.
 
 ## More than one file

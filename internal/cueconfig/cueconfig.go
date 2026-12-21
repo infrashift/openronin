@@ -10,6 +10,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
+	"slices"
 	"strings"
 
 	"cuelang.org/go/cue"
@@ -37,6 +39,13 @@ const MaxTextBytes = 4 << 20
 // that no text declares is an error. A text can import the CUE standard
 // library, for example "time".
 func Unify(name string, texts []Text, tags []string) (cue.Value, error) {
+	return unify(name, texts, tags, true)
+}
+
+// unify does the work of Unify. When strict is false, a conflict in one text
+// is not an error here. The conflict stays in the value, so that the caller
+// can report it together with the other problems.
+func unify(name string, texts []Text, tags []string, strict bool) (cue.Value, error) {
 	if len(texts) == 0 || len(texts) > maxTexts {
 		return cue.Value{}, fmt.Errorf("%s: %d texts; use 1 to %d", name, len(texts), maxTexts)
 	}
@@ -46,11 +55,13 @@ func Unify(name string, texts []Text, tags []string) (cue.Value, error) {
 	}
 	ctx := cuecontext.New()
 	var v cue.Value
+	var errs []error
 	used := map[string]bool{}
 	for i, t := range texts {
-		tv, err := build(ctx, t, values, used)
-		if err != nil {
-			return cue.Value{}, err
+		tv, berr := build(ctx, t, values, used, strict)
+		if berr != nil {
+			errs = append(errs, berr)
+			continue
 		}
 		if i == 0 {
 			v = tv
@@ -58,16 +69,20 @@ func Unify(name string, texts []Text, tags []string) (cue.Value, error) {
 		}
 		v = v.Unify(tv)
 	}
-	for k := range values {
+	if len(errs) > 0 {
+		return cue.Value{}, errors.Join(errs...)
+	}
+	for _, k := range slices.Sorted(maps.Keys(values)) {
 		if !used[k] {
-			return cue.Value{}, fmt.Errorf("the tag %q is not declared in the text", k)
+			errs = append(errs, fmt.Errorf("the tag %q is not declared in the text", k))
 		}
 	}
-	return v, nil
+	return v, errors.Join(errs...)
 }
 
-// build compiles the text t and applies the tags in values.
-func build(ctx *cue.Context, t Text, values map[string]string, used map[string]bool) (cue.Value, error) {
+// build compiles the text t and applies the tags in values. When strict is
+// false, it accepts a value that has a conflict and also has fields.
+func build(ctx *cue.Context, t Text, values map[string]string, used map[string]bool, strict bool) (cue.Value, error) {
 	if len(t.Data) > MaxTextBytes {
 		return cue.Value{}, fmt.Errorf("%s: %d bytes; the limit is %d", t.Name, len(t.Data), MaxTextBytes)
 	}
@@ -79,34 +94,82 @@ func build(ctx *cue.Context, t Text, values map[string]string, used map[string]b
 		return cue.Value{}, fmt.Errorf("%s: %w", t.Name, err)
 	}
 	v := ctx.BuildFile(f)
-	if err = v.Err(); err != nil {
+	if err = v.Err(); err == nil {
+		return v, nil
+	}
+	if _, ferr := v.Fields(); strict || ferr != nil {
 		return cue.Value{}, fmt.Errorf("the text must be CUE or JSON: %s", details(err))
 	}
 	return v, nil
 }
 
+// Rules are checks that Decode does not do. DecodeRules does them.
+type Rules struct {
+	// Reserved has the top-level fields that a text must not set.
+	Reserved []string
+	// NoNull refuses each null value.
+	NoNull bool
+}
+
+// check adds a problem for each value in v that r refuses.
+func (r Rules) check(v cue.Value, p *problems) {
+	for _, name := range r.Reserved {
+		if f := v.LookupPath(cue.MakePath(cue.Str(name))); f.Exists() {
+			p.add(f.Pos(), "the agent sets the field %s; a file cannot set it", name)
+		}
+	}
+	if r.NoNull {
+		checkNull(v, p)
+	}
+}
+
+// checkNull adds a problem for each null value in v. Value.Walk does not look
+// into a struct with a conflict, so checkNull reads the fields and the items.
+// checkFields refuses a value with more than maxNodes parts.
+func checkNull(v cue.Value, p *problems) {
+	stack := []cue.Value{v}
+	for n := 0; len(stack) > 0 && n < maxNodes; n++ {
+		top := stack[len(stack)-1]
+		stack = stack[:len(stack)-1]
+		if top.IsNull() {
+			p.add(top.Pos(), "%s is null; remove the field to use the default", top.Path())
+			continue
+		}
+		for _, part := range append(mapChildren(top, nil), listChildren(top, nil)...) {
+			stack = append(stack, part.v)
+		}
+	}
+}
+
 // Decode unifies the texts with the tags, as Unify does, and decodes the
 // result into out, which must be a pointer to a struct. Each value must be
 // concrete. A field name must be the JSON name of a field of the struct, with
-// the same case. A default (*x | y) applies when no text gives a value.
+// the same case. A default (*x | y) applies when no text gives a value. The
+// error shows each problem of the texts with its position.
 func Decode(name string, texts []Text, tags []string, out any) error {
-	v, err := Unify(name, texts, tags)
+	return DecodeRules(name, texts, tags, out, Rules{})
+}
+
+// DecodeRules decodes the texts into out, as Decode does, and also applies
+// the rules.
+func DecodeRules(name string, texts []Text, tags []string, out any, rules Rules) error {
+	v, err := unify(name, texts, tags, false)
 	if err != nil {
 		return err
 	}
-	return DecodeValue(name, v, out)
-}
-
-// DecodeValue decodes the CUE value v into out, as Decode does.
-func DecodeValue(name string, v cue.Value, out any) error {
-	if err := v.Validate(cue.Concrete(true)); err != nil {
-		return errors.New(details(err))
+	var p problems
+	if err = v.Validate(cue.Concrete(true)); err != nil {
+		p.addCUE(err)
 	}
-	if v.IncompleteKind() != cue.StructKind {
-		return fmt.Errorf("%s: the top level must be a struct, not %s", name, v.IncompleteKind())
+	if k := v.IncompleteKind(); k != cue.StructKind && k != cue.BottomKind {
+		return fmt.Errorf("%s: the top level must be a struct, not %s", name, k)
 	}
-	if err := checkNames(v, out); err != nil {
-		return err
+	rules.check(v, &p)
+	if err = checkFields(v, out, &p); err != nil {
+		return fmt.Errorf("%s: %w", name, err)
+	}
+	if found := p.err(); found != nil {
+		return found
 	}
 	data, err := v.MarshalJSON()
 	if err != nil {

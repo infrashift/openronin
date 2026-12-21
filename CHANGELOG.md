@@ -59,6 +59,11 @@ change it.
 
 ### Changed
 
+- An error in a CUE or JSON file shows all the problems at one time, with their
+  positions. This applies to the agent configuration, the job files and the
+  spec files. Before, the command stopped at the first unknown field. An error
+  about a wrong type or a null value had no position. The error for an HCL name
+  such as `data_dir` also shows the correct name.
 - The tests use Miso Template v0.1.0 (`0.1.0+202612.1`).
 
 ### Fixed

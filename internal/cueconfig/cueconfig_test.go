@@ -3,6 +3,8 @@
 package cueconfig
 
 import (
+	"encoding/json"
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -142,7 +144,7 @@ func TestDecode_Errors(t *testing.T) {
 		"syntax":       {src: `Job: `, want: "the text must be CUE or JSON"},
 		"hcl":          {src: `job "web" {}`, want: "the text must be CUE or JSON"},
 		"not concrete": {src: `Job: ID: string`, want: "incomplete"},
-		"type":         {src: `Job: ID: 5`, want: "cannot unmarshal number"},
+		"type":         {src: `Job: ID: 5`, want: "job.cue:1:6: Job.ID must be a string, not int"},
 		"not a struct": {src: `[1, 2]`, want: "the top level must be a struct"},
 		"import":       {src: "import \"example.com/x\"\nJob: ID: x.id", want: "the text must be CUE or JSON"},
 	}
@@ -177,4 +179,104 @@ _env: string @tag(env)`
 	must.Eq(t, "web-prod", job.ID)
 	must.Eq(t, "prod", job.Meta["env"])
 	must.Eq(t, "prod", job.Region)
+}
+
+// TestDecode_AllProblems asserts that one error shows each problem of all the
+// texts, in the order of the positions.
+func TestDecode_AllProblems(t *testing.T) {
+	texts := []Text{
+		{Name: "a.cue", Data: `Job: {
+	id:       "web"
+	Region:   "eu"
+	Priority: "high"
+	Meta: owner: 7
+	Tasks: [{name: "x"}, {Name: true}]
+}`},
+		{Name: "b.cue", Data: `Job: Region: "us"
+Job: kill_timeout: 5
+Job: KillTimeout: "30s"
+Job: Hidden: string`},
+	}
+	var f testFile
+	err := Decode("test", texts, nil, &f)
+	must.Error(t, err)
+	want := []string{
+		`10 problems:`,
+		`a.cue:2:2: unknown field "id"; use "ID"`,
+		`Job.Region: conflicting values "us" and "eu":`,
+		`a.cue:4:2: Job.Priority must be an integer, not string`,
+		`a.cue:5:8: Job.Meta.owner must be a string, not int`,
+		`a.cue:6:11: unknown field "name"; use "Name"`,
+		`a.cue:6:24: Job.Tasks[1].Name must be a string, not bool`,
+		`b.cue:2:6: unknown field "kill_timeout"; use "KillTimeout"`,
+		`b.cue:3:6: Job.KillTimeout must be a duration, for example 30 * time.Second`,
+		`b.cue:4:6: unknown field "Hidden"`,
+		`Job.Hidden: incomplete value string:`,
+	}
+	rest := err.Error()
+	for _, w := range want {
+		_, after, found := strings.Cut(rest, w)
+		must.True(t, found, must.Sprintf("%q is not in this order in:\n%s", w, err))
+		rest = after
+	}
+	must.Nil(t, f.Job)
+}
+
+// TestDecode_SyntaxInEachText asserts that the error shows the syntax faults
+// of each text.
+func TestDecode_SyntaxInEachText(t *testing.T) {
+	var f testFile
+	texts := []Text{{Name: "a.cue", Data: "Job: {"}, {Name: "b.cue", Data: "Job: )"}, {Name: "c.cue", Data: `Job: ID: "x"`}}
+	err := Decode("test", texts, nil, &f)
+	must.ErrorContains(t, err, "a.cue:1:")
+	must.ErrorContains(t, err, "b.cue:1:")
+}
+
+// TestDecode_MaxProblems asserts that an error has a limit.
+func TestDecode_MaxProblems(t *testing.T) {
+	var src strings.Builder
+	for i := range maxProblems + 7 {
+		fmt.Fprintf(&src, "Job: x%d: 1\n", i)
+	}
+	_, err := decodeOne(t, src.String())
+	must.ErrorContains(t, err, "57 problems:")
+	must.ErrorContains(t, err, "\n7 more problems")
+	must.Eq(t, maxProblems+2, len(strings.Split(err.Error(), "\n")))
+}
+
+type testKinds struct {
+	Small  int8
+	Count  uint
+	Ratio  float64
+	Data   []byte
+	Number json.Number
+	Any    any
+	Limit  *int
+	Names  []string
+}
+
+// TestDecode_Kinds asserts that the type check accepts what encoding/json
+// accepts, and refuses the rest with a position.
+func TestDecode_Kinds(t *testing.T) {
+	var ok testKinds
+	src := `{"Small": -128, "Count": 3, "Ratio": 2, "Data": "aGk=", "Number": 1.5, "Any": [1], "Limit": null, "Names": null}`
+	must.NoError(t, Decode("test", []Text{{Name: "k.json", Data: src}}, nil, &ok))
+	must.Eq(t, testKinds{Small: -128, Count: 3, Ratio: 2, Data: []byte("hi"), Number: "1.5", Any: []any{float64(1)}}, ok)
+
+	cases := map[string]string{
+		`Small: 128`:   "k.cue:1:1: Small is out of the range of int8",
+		`Count: -1`:    "k.cue:1:1: Count is out of the range of uint",
+		`Limit: 1.5`:   "k.cue:1:1: Limit must be an integer, not float",
+		`Ratio: "x"`:   "k.cue:1:1: Ratio must be a number, not string",
+		`Names: "x"`:   "k.cue:1:1: Names must be a list, not string",
+		`Data: [1]`:    "k.cue:1:1: Data must be a base64 string, not list",
+		`Names: [[1]]`: "k.cue:1:9: Names[0] must be a string, not list",
+	}
+	for text, want := range cases {
+		t.Run(text, func(t *testing.T) {
+			var out testKinds
+			err := Decode("test", []Text{{Name: "k.cue", Data: text}}, nil, &out)
+			must.EqError(t, err, want)
+		})
+	}
 }

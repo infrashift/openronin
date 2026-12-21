@@ -664,6 +664,28 @@ func TestLoadConfig_Errors(t *testing.T) {
 	}
 }
 
+// TestLoadConfig_AllProblems checks that one error shows each problem of the
+// files with its position.
+func TestLoadConfig_AllProblems(t *testing.T) {
+	ci.Parallel(t)
+
+	a := writeConfig(t, "a.cue", "data_dir: \"/x\"\nClient: null\nPorts: HTTP: \"4646\"\nPlugins: [{Name: \"x\", Config: {a: null}}]\nRegion: \"eu\"\n")
+	b := writeConfig(t, "b.cue", "DevMode: true\nServer: enabled: true\nRegion: \"us\"\n")
+	_, err := LoadConfig([]string{a, b}, nil, DefaultConfig())
+	for _, want := range []string{
+		"7 problems:",
+		a + `:1:1: unknown field "data_dir"; use "DataDir"`,
+		a + ":2:1: Client is null; remove the field to use the default",
+		a + ":3:8: Ports.HTTP must be an integer, not string",
+		a + ":4:32: Plugins[0].Config.a is null",
+		`Region: conflicting values "us" and "eu":`,
+		b + ":1:1: the agent sets the field DevMode; a file cannot set it",
+		b + `:2:9: unknown field "enabled"; use "Enabled"`,
+	} {
+		must.ErrorContains(t, err, want)
+	}
+}
+
 // TestLoadConfig_Dir checks that a directory gives its .cue and .json files
 // in name order. The order of the files has no effect.
 func TestLoadConfig_Dir(t *testing.T) {

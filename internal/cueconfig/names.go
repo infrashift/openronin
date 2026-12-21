@@ -6,13 +6,15 @@ import (
 	"encoding"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"reflect"
+	"slices"
 	"strings"
 
 	"cuelang.org/go/cue"
 )
 
-// maxNodes is the maximum count of values that checkNames visits.
+// maxNodes is the maximum count of values that checkFields visits.
 const maxNodes = 1 << 20
 
 // node is a CUE value and the Go type that it decodes into.
@@ -21,46 +23,43 @@ type node struct {
 	t reflect.Type
 }
 
-// checkNames compares each field name of v with the JSON names of the Go
-// type of out. encoding/json ignores the case of names, so "id" fills the
-// field "ID". checkNames refuses such a name, so each text
-// uses the names of the API JSON. It uses a stack, not recursion.
-func checkNames(v cue.Value, out any) error {
+// checkFields compares v with the Go type of out. It adds a problem for each
+// unknown field name and for each value of a wrong type. encoding/json ignores
+// the case of names, so "id" fills the field "ID". checkFields refuses such a
+// name, so each text uses the names of the API JSON. It uses a stack, not
+// recursion.
+func checkFields(v cue.Value, out any, p *problems) error {
 	stack := []node{{v: v, t: reflect.TypeOf(out)}}
 	for n := 0; len(stack) > 0; n++ {
 		if n >= maxNodes {
 			return fmt.Errorf("the value has more than %d parts", maxNodes)
 		}
 		top := stack[len(stack)-1]
-		stack = stack[:len(stack)-1]
-		next, err := children(top)
-		if err != nil {
-			return err
-		}
-		stack = append(stack, next...)
+		stack = append(stack[:len(stack)-1], children(top, p)...)
 	}
 	return nil
 }
 
-// children returns the parts of the value of nd that checkNames must also
-// check.
-func children(nd node) ([]node, error) {
+// children checks the value of nd, and returns its parts that checkFields
+// must also check.
+func children(nd node, p *problems) []node {
 	t := nd.t
 	for t.Kind() == reflect.Pointer {
 		t = t.Elem()
 	}
 	if decodesItself(t) {
-		return nil, nil
+		return nil
 	}
+	checkKind(nd.v, t, p)
 	switch t.Kind() {
 	case reflect.Struct:
-		return structChildren(nd.v, t)
+		return structChildren(nd.v, t, p)
 	case reflect.Map:
-		return elemChildren(nd.v, t.Elem(), cue.StructKind)
+		return mapChildren(nd.v, t.Elem())
 	case reflect.Slice, reflect.Array:
-		return elemChildren(nd.v, t.Elem(), cue.ListKind)
+		return listChildren(nd.v, t.Elem())
 	default:
-		return nil, nil
+		return nil
 	}
 }
 
@@ -71,64 +70,67 @@ func decodesItself(t reflect.Type) bool {
 		p.Implements(reflect.TypeFor[encoding.TextUnmarshaler]())
 }
 
-// structChildren checks the field names of v against the struct type t.
-func structChildren(v cue.Value, t reflect.Type) ([]node, error) {
-	if v.IncompleteKind() != cue.StructKind {
-		return nil, nil
-	}
-	fields := jsonFields(t)
+// structChildren checks the field names of v against the struct type t. A
+// value that has no fields gives no parts.
+func structChildren(v cue.Value, t reflect.Type, p *problems) []node {
 	it, err := v.Fields()
 	if err != nil {
-		return nil, err
+		return nil
 	}
+	fields := jsonFields(t)
 	var out []node
 	for it.Next() {
 		label := it.Selector().Unquoted()
-		ft, ok := fields[label]
-		if !ok {
-			return nil, unknownField(it.Value(), label, fields)
+		if ft, ok := fields[label]; ok {
+			out = append(out, node{v: it.Value(), t: ft})
+			continue
 		}
-		out = append(out, node{v: it.Value(), t: ft})
+		if name := similarField(label, fields); name != "" {
+			p.add(it.Value().Pos(), "unknown field %q; use %q", label, name)
+			continue
+		}
+		p.add(it.Value().Pos(), "unknown field %q", label)
 	}
-	return out, nil
+	return out
 }
 
-// unknownField returns the error for the field label, which the struct does
-// not have. When a name differs only in case, the error gives that name.
-func unknownField(v cue.Value, label string, fields map[string]reflect.Type) error {
-	for name := range fields {
-		if strings.EqualFold(name, label) {
-			return fmt.Errorf("%s: unknown field %q; use %q", v.Pos(), label, name)
+// similarField returns the name in fields that differs from label only in
+// case or in underscores, for example DataDir for data_dir. It returns "" if
+// there is none.
+func similarField(label string, fields map[string]reflect.Type) string {
+	plain := strings.ReplaceAll(label, "_", "")
+	for _, name := range slices.Sorted(maps.Keys(fields)) {
+		if strings.EqualFold(name, plain) {
+			return name
 		}
 	}
-	return fmt.Errorf("%s: unknown field %q", v.Pos(), label)
+	return ""
 }
 
-// elemChildren returns each element of v with the type elem. kind is the
-// CUE kind that holds the elements.
-func elemChildren(v cue.Value, elem reflect.Type, kind cue.Kind) ([]node, error) {
-	if v.IncompleteKind() != kind {
-		return nil, nil
+// mapChildren returns each field of v with the type elem.
+func mapChildren(v cue.Value, elem reflect.Type) []node {
+	it, err := v.Fields()
+	if err != nil {
+		return nil
 	}
 	var out []node
-	if kind == cue.StructKind {
-		it, err := v.Fields()
-		if err != nil {
-			return nil, err
-		}
-		for it.Next() {
-			out = append(out, node{v: it.Value(), t: elem})
-		}
-		return out, nil
-	}
-	it, err := v.List()
-	if err != nil {
-		return nil, err
-	}
 	for it.Next() {
 		out = append(out, node{v: it.Value(), t: elem})
 	}
-	return out, nil
+	return out
+}
+
+// listChildren returns each item of the list v with the type elem.
+func listChildren(v cue.Value, elem reflect.Type) []node {
+	it, err := v.List()
+	if err != nil {
+		return nil
+	}
+	var out []node
+	for it.Next() {
+		out = append(out, node{v: it.Value(), t: elem})
+	}
+	return out
 }
 
 // jsonFields returns the JSON name and the type of each field of the struct

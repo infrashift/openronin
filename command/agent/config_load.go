@@ -10,7 +10,6 @@ import (
 	"strings"
 	"time"
 
-	"cuelang.org/go/cue"
 	invariant "github.com/infrashift/openronin/helper/assert"
 	"github.com/infrashift/openronin/internal/cueconfig"
 )
@@ -32,7 +31,8 @@ func agentSetFields() []string {
 // directory. In a directory, LoadConfig reads the files with the extension
 // .cue or .json, in name order. A value in a file replaces the value of base.
 // Two files that give different values to one field are a conflict, and
-// LoadConfig returns an error. A tag that no file declares is an error.
+// LoadConfig returns an error. A tag that no file declares is an error. The
+// error shows each problem of the files with its position.
 func LoadConfig(paths, tags []string, base *Config) (*Config, error) {
 	invariant.That(base != nil, "LoadConfig: base is nil")
 	texts, files, err := configTexts(paths)
@@ -43,14 +43,8 @@ func LoadConfig(paths, tags []string, base *Config) (*Config, error) {
 		return nil, errors.New("-t needs a configuration file that declares the tag")
 	}
 	if len(texts) > 0 {
-		v, uerr := cueconfig.Unify(configName, texts, tags)
-		if uerr != nil {
-			return nil, uerr
-		}
-		if cerr := checkFileFields(v); cerr != nil {
-			return nil, cerr
-		}
-		if derr := cueconfig.DecodeValue(configName, v, base); derr != nil {
+		rules := cueconfig.Rules{Reserved: agentSetFields(), NoNull: true}
+		if derr := cueconfig.DecodeRules(configName, texts, tags, base, rules); derr != nil {
 			return nil, derr
 		}
 		base.Files = files
@@ -59,27 +53,6 @@ func LoadConfig(paths, tags []string, base *Config) (*Config, error) {
 		return nil, ferr
 	}
 	return base, nil
-}
-
-// checkFileFields returns an error when the value v sets a field that only
-// the agent sets, or has a null value.
-func checkFileFields(v cue.Value) error {
-	for _, name := range agentSetFields() {
-		if v.LookupPath(cue.MakePath(cue.Str(name))).Exists() {
-			return fmt.Errorf("%s: the agent sets the field %s; a file cannot set it", configName, name)
-		}
-	}
-	var nullPath string
-	v.Walk(func(f cue.Value) bool {
-		if nullPath == "" && f.IsNull() {
-			nullPath = f.Path().String()
-		}
-		return nullPath == ""
-	}, nil)
-	if nullPath != "" {
-		return fmt.Errorf("%s: %s is null; remove the field to use the default", configName, nullPath)
-	}
-	return nil
 }
 
 // configTexts reads the configuration files at paths. It returns the texts

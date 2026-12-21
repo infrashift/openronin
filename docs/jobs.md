@@ -31,7 +31,8 @@ Job: {
 ```
 
 The CLI refuses an unknown field. It also refuses a name with a different
-case, for example `id` in place of `ID`.
+case, for example `id` in place of `ID`. The error shows each problem of the
+file with its line and its column.
 
 ## Durations
 
