@@ -72,8 +72,19 @@ func (n NoopDB) DeleteAllocationBucket(allocID string, opts ...WriteOption) erro
 	return nil
 }
 
+// PutNodeMeta does nothing.
 func (n NoopDB) PutNodeMeta(map[string]*string) error {
 	return nil
+}
+
+// PutHostVolumes does nothing.
+func (n NoopDB) PutHostVolumes(map[string]*cstructs.HostVolumeState) error {
+	return nil
+}
+
+// GetHostVolumes returns no volumes.
+func (n NoopDB) GetHostVolumes() (map[string]*cstructs.HostVolumeState, error) {
+	return nil, nil
 }
 
 func (n NoopDB) GetNodeMeta() (map[string]*string, error) {

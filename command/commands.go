@@ -1026,6 +1026,52 @@ func Commands(metaPtr *Meta, agentUi cli.Ui) map[string]cli.CommandFactory {
 				Meta: meta,
 			}, nil
 		},
+		"volume": func() (cli.Command, error) {
+			return &VolumeCommand{
+				Meta: meta,
+			}, nil
+		},
+		"volume claim": func() (cli.Command, error) {
+			return &VolumeClaimCommand{
+				Meta: meta,
+			}, nil
+		},
+		"volume claim delete": func() (cli.Command, error) {
+			return &VolumeClaimDeleteCommand{
+				Meta: meta,
+			}, nil
+		},
+		"volume claim list": func() (cli.Command, error) {
+			return &VolumeClaimListCommand{
+				Meta: meta,
+			}, nil
+		},
+		"volume create": func() (cli.Command, error) {
+			return &VolumeCreateCommand{
+				Meta: meta,
+			}, nil
+		},
+		"volume delete": func() (cli.Command, error) {
+			return &VolumeDeleteCommand{
+				Meta: meta,
+			}, nil
+		},
+		"volume init": func() (cli.Command, error) {
+			return &VolumeInitCommand{
+				Meta: meta,
+			}, nil
+		},
+		"volume register": func() (cli.Command, error) {
+			return &VolumeCreateCommand{
+				Meta:     meta,
+				Register: true,
+			}, nil
+		},
+		"volume status": func() (cli.Command, error) {
+			return &VolumeStatusCommand{
+				Meta: meta,
+			}, nil
+		},
 		"version": func() (cli.Command, error) {
 			return &VersionCommand{
 				Version: version.GetVersion(),

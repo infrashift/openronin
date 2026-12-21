@@ -44,6 +44,18 @@ change it.
   match a name, for example `rbd_volume: "rbd/pg-*": policy: "write"`
   (ADR-0048). Upgrade all the servers before you write such a policy: a
   server of v0.1.0 refuses the key.
+- Dynamic host volumes (ADR-0049). `ronin volume create` makes a directory or
+  an image of a fixed size on a node, and `ronin volume register` uses a
+  directory that exists. See `docs/host-volumes.md`. Upgrade all the servers
+  before you make a volume.
+- A volume request can have `Sticky: true`. Then each new allocation gets the
+  same dynamic host volume.
+- The agent setting `Client.DynamicVolumes` has the directory of the volumes
+  and the paths that a user can register.
+- The ACL capabilities `host-volume-read`, `host-volume-create`,
+  `host-volume-delete` and `host-volume-register`. The policy level `read` has
+  the first one. The level `write` has the first three.
+- `ronin node status -verbose` shows the ID of each dynamic host volume.
 
 ### Changed
 

@@ -11,6 +11,7 @@ import (
 
 	"github.com/infrashift/openronin/client/allocrunner/interfaces"
 	clientconfig "github.com/infrashift/openronin/client/config"
+	"github.com/infrashift/openronin/client/hostvolume"
 	"github.com/infrashift/openronin/client/rbd"
 	"github.com/infrashift/openronin/client/taskenv"
 	"github.com/infrashift/openronin/helper/logging"
@@ -125,6 +126,7 @@ func (ar *allocRunner) initRunnerHooks(config *clientconfig.Config) error {
 		newUpstreamAllocsHook(hookLogger, ar.prevAllocWatcher),
 		newDiskMigrationHook(hookLogger, ar.prevAllocMigrator, ar.allocDir),
 		newRBDHook(hookLogger, alloc, ar.rpcClient, newRBDManager(config), config),
+		newHostVolumeHook(alloc, hostVolumeManagerOf(ar.hostVolumes)),
 		newAllocHealthWatcherHook(hookLogger, alloc, newEnvBuilder, hs, ar.Listener(), ar.consulClient),
 		newNetworkHook(hookLogger, ns, alloc, nm, nc, ar, builtTaskEnv),
 		newGroupServiceHook(groupServiceHookConfig{
@@ -374,6 +376,16 @@ func (ar *allocRunner) taskRestartHooks() {
 				"name", name, "end", end, "duration", end.Sub(start))
 		}
 	}
+}
+
+// hostVolumeManagerOf returns the manager in the interface, or nil when the
+// client has no manager. A nil *hostvolume.Manager in the interface is not
+// nil.
+func hostVolumeManagerOf(mgr *hostvolume.Manager) hostVolumeManager {
+	if mgr == nil {
+		return nil
+	}
+	return mgr
 }
 
 // newRBDManager returns the RBD manager of the client, or nil when the

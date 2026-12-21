@@ -11,18 +11,25 @@ import (
 	"github.com/infrashift/openronin/nomad/structs"
 )
 
-// reloadHostVolumes replaces the host volumes of the node with the volumes of
-// a reloaded configuration (ADR-0023). When the set changes, the client sends
-// a node update to the servers.
+// reloadHostVolumes replaces the static host volumes of the node with the
+// volumes of a reloaded configuration (ADR-0023). The dynamic volumes stay
+// (ADR-0049). When the set changes, the client sends a node update to the
+// servers.
 //
 // Each path must exist. If a path does not exist, the client keeps its
 // current host volumes and returns an error. The allocations that run keep
 // their mounts: the change has an effect only on new allocations.
 func (c *Client) reloadHostVolumes(volumes map[string]*structs.ClientHostVolumeConfig) error {
-	next, err := checkHostVolumes(volumes)
+	static, err := checkHostVolumes(volumes)
 	if err != nil {
 		return err
 	}
+	c.hostVolumesLock.Lock()
+	defer c.hostVolumesLock.Unlock()
+	if nameErr := checkStaticHostVolumeNames(static, c.hostVolumes); nameErr != nil {
+		return nameErr
+	}
+	next := mergeHostVolumes(static, c.hostVolumes.Volumes())
 
 	c.configLock.Lock()
 	defer c.configLock.Unlock()
@@ -31,7 +38,7 @@ func (c *Client) reloadHostVolumes(volumes map[string]*structs.ClientHostVolumeC
 		return nil
 	}
 	newConfig := c.config.Copy()
-	newConfig.HostVolumes = structs.CopyMapStringClientHostVolumeConfig(next)
+	newConfig.HostVolumes = static
 	newConfig.Node.HostVolumes = next
 	c.config = newConfig
 

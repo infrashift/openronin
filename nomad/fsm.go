@@ -87,6 +87,11 @@ const (
 	// did not write the autopilot-config table to the snapshot.
 	AutopilotConfigSnapshot SnapshotType = 33
 
+	// HostVolumeSnapshot and HostVolumeClaimSnapshot hold the dynamic host
+	// volumes and their sticky claims (ADR-0049).
+	HostVolumeSnapshot      SnapshotType = 34
+	HostVolumeClaimSnapshot SnapshotType = 35
+
 	// NamespaceSnapshot starts at 64, because HashiCorp moved the namespace
 	// types from Nomad Enterprise.
 	NamespaceSnapshot SnapshotType = 64
@@ -236,6 +241,14 @@ func (n *nomadFSM) Apply(log *raft.Log) interface{} {
 		return n.applyAdmissionPolicyUpsert(msgType, buf[1:], log.Index)
 	case structs.AdmissionPolicyDeleteRequestType:
 		return n.applyAdmissionPolicyDelete(msgType, buf[1:], log.Index)
+	case structs.HostVolumeUpsertRequestType:
+		return n.applyHostVolumeUpsert(msgType, buf[1:], log.Index)
+	case structs.HostVolumeMarkRequestType:
+		return n.applyHostVolumeMark(msgType, buf[1:], log.Index)
+	case structs.HostVolumeRemoveRequestType:
+		return n.applyHostVolumeRemove(msgType, buf[1:], log.Index)
+	case structs.HostVolumeClaimRemoveRequestType:
+		return n.applyHostVolumeClaimRemove(msgType, buf[1:], log.Index)
 	case structs.RBDClaimFenceRequestType:
 		return n.applyRBDClaimFence(msgType, buf[1:], log.Index)
 	case structs.JobRegisterRequestType:
@@ -661,6 +674,11 @@ func (n *nomadFSM) applyDeregisterJob(msgType structs.MessageType, buf []byte, i
 			n.logger.Error("deregistering job failed",
 				"error", err, "job", req.JobID, "namespace", req.Namespace)
 			return err
+		}
+		if req.Purge {
+			// Only this request comes from a user. The garbage collection
+			// uses the batch request, and keeps the claims (ADR-0049).
+			return n.state.DeleteHostVolumeClaimsByJobTxn(index, req.Namespace, req.JobID, tx)
 		}
 
 		return nil
@@ -1562,6 +1580,24 @@ func (n *nomadFSM) restoreImpl(old io.ReadCloser, filter *FSMFilter) error {
 				return err
 			}
 
+		case HostVolumeSnapshot:
+			vol := new(structs.HostVolume)
+			if err := dec.Decode(vol); err != nil {
+				return err
+			}
+			if err := restore.HostVolumeRestore(vol); err != nil {
+				return err
+			}
+
+		case HostVolumeClaimSnapshot:
+			claim := new(structs.HostVolumeClaim)
+			if err := dec.Decode(claim); err != nil {
+				return err
+			}
+			if err := restore.HostVolumeClaimRestore(claim); err != nil {
+				return err
+			}
+
 		case QuotaSpecSnapshot:
 			spec := new(structs.QuotaSpec)
 			if err := dec.Decode(spec); err != nil {
@@ -1944,6 +1980,10 @@ func (s *nomadSnapshot) Persist(sink raft.SnapshotSink) error {
 		return err
 	}
 	if err := s.persistRBDClaims(sink, encoder); err != nil {
+		sink.Cancel()
+		return err
+	}
+	if err := s.persistHostVolumes(sink, encoder); err != nil {
 		sink.Cancel()
 		return err
 	}

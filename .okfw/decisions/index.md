@@ -52,4 +52,5 @@
 * [ADR-0046: Workload identity login to OpenMiso for Connect tasks](adr-0046-workload-identity-login-to-openmiso-for-connect-tasks--01a281cadc9f.md) - Connect tasks log in to OpenMiso with a workload identity JWT; servers make no tokens.
 * [ADR-0047: Remove the dormant autopilot settings](adr-0047-remove-the-dormant-autopilot-settings--01a286029923.md) - Remove the redundancy zone and automated upgrade settings of autopilot; keep the core part.
 * [ADR-0048: ACL rule for Ceph RBD volumes](adr-0048-acl-rule-for-ceph-rbd-volumes--01a29984e08a.md) - An rbd_volume policy rule, keyed by pool and image, authorizes the Ceph RBD volumes of a job.
+* [ADR-0049: Dynamic host volumes](adr-0049-dynamic-host-volumes--01a299c10bba.md) - A user makes a volume on a node with the API. A sticky claim keeps a job on its data.
 

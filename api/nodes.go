@@ -507,6 +507,9 @@ type DriverInfo struct {
 type HostVolumeInfo struct {
 	Path     string
 	ReadOnly bool
+
+	// ID is the ID of a dynamic volume. It is empty for a static volume.
+	ID string `json:",omitempty"`
 }
 
 // HostNetworkInfo is used to return metadata about a given HostNetwork

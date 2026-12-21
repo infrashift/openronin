@@ -96,6 +96,12 @@ type State interface {
 	// RBDClaimsByVolume returns the claims on one RBD volume (ADR-0023).
 	RBDClaimsByVolume(ws memdb.WatchSet, volumeID string) ([]*structs.RBDClaim, error)
 
+	// HostVolumeByID, HostVolumeClaimByID and HostVolumeClaimsByVolume
+	// return the dynamic host volumes and their sticky claims (ADR-0049).
+	HostVolumeByID(ws memdb.WatchSet, id string) (*structs.HostVolume, error)
+	HostVolumeClaimByID(ws memdb.WatchSet, id string) (*structs.HostVolumeClaim, error)
+	HostVolumeClaimsByVolume(ws memdb.WatchSet, volumeID string) ([]*structs.HostVolumeClaim, error)
+
 	// AllocsByNodeTerminal returns all the allocations by node filtering by terminal status
 	AllocsByNodeTerminal(ws memdb.WatchSet, node string, terminal bool) ([]*structs.Allocation, error)
 

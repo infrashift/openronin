@@ -53,3 +53,4 @@ description: "Phase 2 removes CSI. Static host volumes stay, and Phase 5c adds C
 - From Phase 2 to Phase 5c, OpenRonin has no network block storage. A job can use static host volumes, for example CephFS or NFS mounts that the operator makes on each node.
 - CVE-2024-10975 closes, because its code is gone.
 - The CSI Raft message types and snapshot types stay reserved.
+- Phase 13 (2026-12-21) added dynamic host volumes, without CSI and without plugins. See [ADR-0049](/decisions/adr-0049-dynamic-host-volumes--01a299c10bba.md).

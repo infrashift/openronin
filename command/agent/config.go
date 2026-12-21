@@ -315,6 +315,9 @@ type ClientConfig struct {
 	// Artifact contains the configuration for artifacts.
 	Artifact *config.ArtifactConfig
 
+	// DynamicVolumes configures the dynamic host volumes (ADR-0049).
+	DynamicVolumes *DynamicVolumesConfig
+
 	// Ceph lets the client prepare Ceph RBD volumes (ADR-0023).
 	Ceph *config.CephConfig
 
@@ -340,6 +343,7 @@ func (c *ClientConfig) Copy() *ClientConfig {
 	nc.HostNetworks = helper.CopySlice(c.HostNetworks)
 	nc.Artifact = c.Artifact.Copy()
 	nc.Ceph = c.Ceph.Copy()
+	nc.DynamicVolumes = c.DynamicVolumes.Copy()
 	nc.Drain = c.Drain.Copy()
 	return &nc
 }

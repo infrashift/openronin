@@ -14,6 +14,7 @@ import (
 	"github.com/shoenig/test/must"
 
 	"github.com/infrashift/openronin/ci"
+	"github.com/infrashift/openronin/client/blockfs"
 	"github.com/infrashift/openronin/nomad/structs/config"
 )
 
@@ -36,7 +37,7 @@ func newFakeHost() *fakeHost {
 
 func (f *fakeHost) Find(name string) (string, error) { return "/usr/sbin/" + name, nil }
 
-func (f *fakeHost) Run(_ context.Context, path string, args ...string) (Result, error) {
+func (f *fakeHost) Run(_ context.Context, path string, args ...string) (blockfs.Result, error) {
 	call := filepath.Base(path) + " " + strings.Join(args, " ")
 	f.calls = append(f.calls, call)
 	switch {
@@ -46,36 +47,36 @@ func (f *fakeHost) Run(_ context.Context, path string, args ...string) (Result, 
 			pool, image, _ := strings.Cut(id, "/")
 			entries = append(entries, fmt.Sprintf(`{"pool":%q,"namespace":"","name":%q,"snap":"-","device":%q}`, pool, image, dev))
 		}
-		return Result{Out: "[" + strings.Join(entries, ",") + "]"}, nil
+		return blockfs.Result{Out: "[" + strings.Join(entries, ",") + "]"}, nil
 	case strings.HasPrefix(call, "rbd device map"):
 		if f.mapCode != 0 {
-			return Result{Out: "rbd: map failed: (16) Device or resource busy", Code: f.mapCode}, nil
+			return blockfs.Result{Out: "rbd: map failed: (16) Device or resource busy", Code: f.mapCode}, nil
 		}
 		dev := fmt.Sprintf("/dev/rbd%d", len(f.mapped))
 		f.mapped[args[len(args)-1]] = dev
-		return Result{Out: f.mapWarning + dev + "\n"}, nil
+		return blockfs.Result{Out: f.mapWarning + dev + "\n"}, nil
 	case strings.HasPrefix(call, "rbd device unmap"):
 		for id, dev := range f.mapped {
 			if dev == args[2] {
 				delete(f.mapped, id)
 			}
 		}
-		return Result{}, nil
+		return blockfs.Result{}, nil
 	case strings.HasPrefix(call, "rbd lock ls"):
-		return Result{Out: f.locks}, nil
+		return blockfs.Result{Out: f.locks}, nil
 	case strings.HasPrefix(call, "rbd lock rm"):
 		f.locks = "[]"
-		return Result{}, nil
+		return blockfs.Result{}, nil
 	case strings.HasPrefix(call, "blkid"):
 		if t := f.fsType[args[len(args)-1]]; t != "" {
-			return Result{Out: t + "\n"}, nil
+			return blockfs.Result{Out: t + "\n"}, nil
 		}
-		return Result{Code: blkidNoMatch}, nil
+		return blockfs.Result{Code: blkidNoMatch}, nil
 	case strings.HasPrefix(call, "mkfs."):
 		f.fsType[args[0]] = strings.TrimPrefix(filepath.Base(path), "mkfs.")
-		return Result{}, nil
+		return blockfs.Result{}, nil
 	}
-	return Result{}, fmt.Errorf("unknown command %q", call)
+	return blockfs.Result{}, fmt.Errorf("unknown command %q", call)
 }
 
 func (f *fakeHost) Mount(device, target, _ string, _ bool) error {
@@ -267,24 +268,6 @@ func TestFindDevice(t *testing.T) {
 	must.Error(t, err)
 	_, err = findDevice("[]", "nopool")
 	must.Error(t, err)
-}
-
-func TestRunCommand(t *testing.T) {
-	ci.Parallel(t)
-	res, err := runCommand(context.Background(), "/bin/sh", "-c", "echo out; echo err >&2; exit 3")
-	must.NoError(t, err)
-	must.Eq(t, 3, res.Code)
-	must.StrContains(t, res.Out, "out")
-	must.StrContains(t, res.Out, "err")
-
-	_, err = runCommand(context.Background(), "/does/not/exist")
-	must.Error(t, err)
-
-	_, err = findTool("does-not-exist-tool")
-	must.Error(t, err)
-	path, err := findTool("sh")
-	must.NoError(t, err)
-	must.StrHasSuffix(t, "/sh", path)
 }
 
 func TestMountPath(t *testing.T) {

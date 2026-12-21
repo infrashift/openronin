@@ -21,6 +21,7 @@ import (
 	"github.com/infrashift/openronin/client/config"
 	"github.com/infrashift/openronin/client/consul"
 	"github.com/infrashift/openronin/client/devicemanager"
+	"github.com/infrashift/openronin/client/hostvolume"
 	cinterfaces "github.com/infrashift/openronin/client/interfaces"
 	"github.com/infrashift/openronin/client/lib/cgutil"
 	"github.com/infrashift/openronin/client/pluginmanager/drivermanager"
@@ -176,6 +177,9 @@ type allocRunner struct {
 	// hooks to communicate with Nomad Servers.
 	rpcClient config.RPCer
 
+	// hostVolumes records which allocations use the dynamic host volumes.
+	hostVolumes *hostvolume.Manager
+
 	// serviceRegHandler is the Consul service handler. The service hooks use it to
 	// register and deregister services and checks.
 	serviceRegHandler serviceregistration.Handler
@@ -218,6 +222,7 @@ func NewAllocRunner(config *config.AllocRunnerConfig) (interfaces.AllocRunner, e
 		driverManager:            config.DriverManager,
 		serversContactedCh:       config.ServersContactedCh,
 		rpcClient:                config.RPCClient,
+		hostVolumes:              config.HostVolumes,
 		serviceRegHandler:        config.ServiceRegHandler,
 		getter:                   config.Getter,
 	}

@@ -31,6 +31,7 @@ import (
 	consulApi "github.com/infrashift/openronin/client/consul"
 	"github.com/infrashift/openronin/client/devicemanager"
 	"github.com/infrashift/openronin/client/fingerprint"
+	"github.com/infrashift/openronin/client/hostvolume"
 	cinterfaces "github.com/infrashift/openronin/client/interfaces"
 	"github.com/infrashift/openronin/client/lib/cgutil"
 	"github.com/infrashift/openronin/client/pluginmanager"
@@ -157,6 +158,11 @@ type Client struct {
 	// and defaults during client initialization. Since this map is never updated
 	// at runtime it may be accessed outside of locks.
 	metaStatic map[string]string
+
+	// hostVolumes holds the dynamic host volumes. hostVolumesLock makes the
+	// changes of the host volumes of the node run one at a time (ADR-0049).
+	hostVolumes     *hostvolume.Manager
+	hostVolumesLock sync.Mutex
 
 	logger    *slog.Logger
 	rpcLogger *slog.Logger
@@ -514,6 +520,7 @@ func NewClient(cfg *config.Config, consulCatalog consul.CatalogAPI, consulProxie
 			"https://github.com/hashicorp/nomad/issues")
 		return nil, fmt.Errorf("failed to restore state")
 	}
+	c.pruneHostVolumes()
 
 	// Begin periodic snapshotting of state.
 	c.shutdownGroup.Go(c.periodicSnapshot)
@@ -1157,6 +1164,7 @@ func (c *Client) restoreState() error {
 			ServiceRegHandler:   c.serviceRegHandler,
 			RPCClient:           c,
 			Getter:              c.getter,
+			HostVolumes:         c.hostVolumes,
 		}
 
 		ar, err := c.allocrunnerFactory(arConf)
@@ -1425,6 +1433,9 @@ func (c *Client) setupNode() error {
 				node.HostVolumes[k] = v.Copy()
 			}
 		}
+	}
+	if verr := c.setupDynamicHostVolumes(newConfig); verr != nil {
+		return fmt.Errorf("dynamic host volumes: %w", verr)
 	}
 	if node.HostNetworks == nil {
 		if l := len(newConfig.HostNetworks); l != 0 {
@@ -2615,6 +2626,7 @@ func (c *Client) addAlloc(alloc *structs.Allocation, migrateToken string) error 
 		ServiceRegHandler:   c.serviceRegHandler,
 		RPCClient:           c,
 		Getter:              c.getter,
+		HostVolumes:         c.hostVolumes,
 	}
 
 	ar, err := c.allocrunnerFactory(arConf)

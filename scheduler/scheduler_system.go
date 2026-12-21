@@ -473,6 +473,7 @@ func (s *SystemScheduler) computePlacements(place []allocTuple) error {
 			AllocatedResources: resources,
 			DesiredStatus:      structs.AllocDesiredStatusRun,
 			ClientStatus:       structs.AllocClientStatusPending,
+			HostVolumeIDs:      structs.HostVolumeIDsOnNode(option.Node, missing.TaskGroup, missing.Name),
 		}
 
 		// If the new allocation is replacing an older allocation then we record the

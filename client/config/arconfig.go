@@ -11,6 +11,7 @@ import (
 	arinterfaces "github.com/infrashift/openronin/client/allocrunner/interfaces"
 	"github.com/infrashift/openronin/client/consul"
 	"github.com/infrashift/openronin/client/devicemanager"
+	"github.com/infrashift/openronin/client/hostvolume"
 	"github.com/infrashift/openronin/client/interfaces"
 	"github.com/infrashift/openronin/client/lib/cgutil"
 	"github.com/infrashift/openronin/client/pluginmanager/drivermanager"
@@ -87,6 +88,10 @@ type AllocRunnerConfig struct {
 	// RPCClient is the RPC Client that should be used by the allocrunner and its
 	// hooks to communicate with Nomad Servers.
 	RPCClient RPCer
+
+	// HostVolumes records which allocations use the dynamic host volumes. It
+	// is nil when the client has no manager.
+	HostVolumes *hostvolume.Manager
 
 	// ServiceRegHandler is the Consul service handler. The service hooks use it to
 	// register and deregister services and checks.

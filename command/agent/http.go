@@ -470,6 +470,11 @@ func (s *HTTPServer) registerHandlers(enableDebug bool) {
 	s.mux.HandleFunc("/v1/namespace", s.wrap(s.NamespaceCreateRequest))
 	s.mux.HandleFunc("/v1/namespace/", s.wrap(s.NamespaceSpecificRequest))
 
+	s.mux.HandleFunc("/v1/volumes", s.wrap(s.HostVolumesRequest))
+	s.mux.HandleFunc("/v1/volumes/claims", s.wrap(s.HostVolumeClaimsRequest))
+	s.mux.HandleFunc(hostVolumeClaimPathPrefix, s.wrap(s.HostVolumeClaimSpecificRequest))
+	s.mux.HandleFunc(hostVolumePathPrefix, s.wrap(s.HostVolumeSpecificRequest))
+
 	s.mux.HandleFunc("/v1/quotas", s.wrap(s.QuotasRequest))
 	s.mux.HandleFunc("/v1/quota-usages", s.wrap(s.QuotaUsagesRequest))
 	s.mux.HandleFunc("/v1/quota", s.wrap(s.QuotaCreateRequest))

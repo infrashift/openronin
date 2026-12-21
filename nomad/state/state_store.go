@@ -3004,6 +3004,9 @@ func (s *StateStore) upsertAllocsImpl(index uint64, allocs []*structs.Allocation
 		if err := updateRBDClaimsWithAlloc(txn, index, alloc, exist); err != nil {
 			return err
 		}
+		if err := updateHostVolumeClaimsWithAlloc(txn, index, alloc, exist); err != nil {
+			return err
+		}
 
 		if alloc.PreviousAllocation != "" {
 			prevAlloc, err := txn.First("allocs", "id", alloc.PreviousAllocation)
@@ -5326,6 +5329,10 @@ func (s *StateStore) DeleteNamespaces(index uint64, names []string) error {
 				return fmt.Errorf("namespace %q contains at least one non-terminal job %q. "+
 					"All jobs must be terminal in namespace before it can be deleted", name, job.ID)
 			}
+		}
+
+		if err := checkNamespaceHostVolumesTxn(txn, name); err != nil {
+			return err
 		}
 
 		// Delete the namespace

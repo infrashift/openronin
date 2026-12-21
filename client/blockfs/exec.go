@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
-package rbd
+package blockfs
 
 import (
 	"bytes"
@@ -10,22 +10,33 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"time"
 )
 
-// toolDirs returns the directories where the manager finds blkid and mkfs.
+const (
+	// commandTimeout is the longest time that one command can run.
+	commandTimeout = 2 * time.Minute
+
+	// outputMaxBytes is the most output that Run keeps from one command.
+	outputMaxBytes = 64 * 1024
+)
+
+// toolDirs returns the directories where Find looks for a system program.
 // The agent does not use PATH, because an operator cannot always control it.
 func toolDirs() []string {
 	return []string{"/usr/sbin", "/sbin", "/usr/bin", "/bin"}
 }
 
-// hostCommands runs the programs of this host.
-type hostCommands struct{}
+// HostCommands runs the programs of this host.
+type HostCommands struct{}
 
-func (hostCommands) Run(ctx context.Context, path string, args ...string) (Result, error) {
+// Run runs the program at path with args and an empty environment.
+func (HostCommands) Run(ctx context.Context, path string, args ...string) (Result, error) {
 	return runCommand(ctx, path, args...)
 }
 
-func (hostCommands) Find(name string) (string, error) {
+// Find returns the path of the system program name.
+func (HostCommands) Find(name string) (string, error) {
 	return findTool(name)
 }
 

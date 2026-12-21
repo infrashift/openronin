@@ -66,6 +66,23 @@ The capabilities of the two rules are the same:
 capabilities. For a volume with `PerAlloc`, the rule names the volume without
 the index: the rule `rbd/pg-data` covers `rbd/pg-data[0]`.
 
+## Dynamic host volume capabilities
+
+These capabilities of a `namespace` rule control the
+[dynamic host volumes](host-volumes.md) of the namespace (ADR-0049):
+
+| Capability | Use | Policy level |
+|---|---|---|
+| `host-volume-read` | List and show the volumes and the sticky claims | `read`, `write` |
+| `host-volume-create` | Create a volume | `write` |
+| `host-volume-delete` | Delete a volume or a sticky claim | `write` |
+| `host-volume-register` | Make a volume from a path that exists on a node | None |
+
+`host-volume-register` gives a job access to a directory of the host, so no
+policy level has it. Name it in `capabilities`. The agent of the node must also
+permit the path. A job that uses a dynamic volume still needs a `host_volume`
+rule for the name of the volume.
+
 ## Apply a policy
 
 ```sh

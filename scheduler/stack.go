@@ -104,6 +104,7 @@ func (s *GenericStack) SetJob(job *structs.Job) {
 
 	s.jobConstraint.SetConstraints(job.Constraints)
 	s.taskGroupRBD.SetJob(job)
+	s.taskGroupHostVolumes.SetJob(job)
 	s.distinctHostsConstraint.SetJob(job)
 	s.distinctPropertyConstraint.SetJob(job)
 	s.binPack.SetJob(job)
@@ -311,6 +312,7 @@ func (s *SystemStack) SetNodes(baseNodes []*structs.Node) {
 func (s *SystemStack) SetJob(job *structs.Job) {
 	s.jobConstraint.SetConstraints(job.Constraints)
 	s.taskGroupRBD.SetJob(job)
+	s.taskGroupHostVolumes.SetJob(job)
 	s.distinctPropertyConstraint.SetJob(job)
 	s.binPack.SetJob(job)
 	s.ctx.Eligibility().SetJob(job)

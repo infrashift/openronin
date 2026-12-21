@@ -15,20 +15,13 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
-	"time"
 
+	"github.com/infrashift/openronin/client/blockfs"
 	"github.com/infrashift/openronin/nomad/structs"
 	"github.com/infrashift/openronin/nomad/structs/config"
 )
 
 const (
-	// commandTimeout is the longest time that one command can run.
-	commandTimeout = 2 * time.Minute
-
-	// outputMaxBytes is the most output that the manager keeps from one
-	// command.
-	outputMaxBytes = 64 * 1024
-
 	// blkidNoMatch is the exit code of blkid when the device has no file
 	// system.
 	blkidNoMatch = 2
@@ -60,39 +53,12 @@ type Volume struct {
 	Fence bool
 }
 
-// Result is the output and the exit code of a command.
-type Result struct {
-	Out  string
-	Code int
-}
-
-// Commands runs the Ceph tools and the file system tools.
-type Commands interface {
-	// Run runs the program at path with args. It returns an error only
-	// when the program did not start or did not stop in time.
-	Run(ctx context.Context, path string, args ...string) (Result, error)
-	// Find returns the path of the system program name.
-	Find(name string) (string, error)
-}
-
-// Mounter mounts and unmounts file systems, and locks images on this host.
-type Mounter interface {
-	Mount(device, target, fsType string, readOnly bool) error
-	Unmount(target string) error
-	Mounted(target string) (bool, error)
-	// DeviceMounted tells if a path of this host has a mount of device.
-	DeviceMounted(device string) (bool, error)
-	// Lock holds a lock on the file path until the close of the result.
-	// Other agents on the host can see the lock.
-	Lock(path string) (io.Closer, error)
-}
-
 // Manager prepares and releases RBD images on this client.
 type Manager struct {
 	conf    *config.CephConfig
 	lockDir string
-	cmds    Commands
-	mnt     Mounter
+	cmds    blockfs.Commands
+	mnt     blockfs.Mounter
 }
 
 // NewManager returns a manager that runs the Ceph tools of conf and the
@@ -101,8 +67,8 @@ func NewManager(conf *config.CephConfig, stateDir string) *Manager {
 	return &Manager{
 		conf:    conf.WithDefaults(),
 		lockDir: filepath.Join(stateDir, "rbd", "locks"),
-		cmds:    hostCommands{},
-		mnt:     hostMounter{},
+		cmds:    blockfs.HostCommands{},
+		mnt:     blockfs.HostMounter{},
 	}
 }
 

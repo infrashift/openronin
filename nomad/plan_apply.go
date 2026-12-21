@@ -757,6 +757,11 @@ func evaluateNodePlan(snap *state.StateSnapshot, plan *structs.Plan, nodeID stri
 	proposed := structs.RemoveAllocs(existingAlloc, remove)
 	proposed = append(proposed, plan.NodeAllocation[nodeID]...)
 
+	// Check the host volumes of the new allocations (ADR-0049).
+	if hvReason, hvErr := hostVolumeNodePlanConflict(snap, plan, node, existingAlloc, proposed); hvErr != nil || hvReason != "" {
+		return false, hvReason, hvErr
+	}
+
 	// Check if these allocations fit
 	fit, reason, _, err := structs.AllocsFit(node, proposed, nil, true)
 	return fit, reason, err

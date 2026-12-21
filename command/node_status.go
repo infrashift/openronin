@@ -587,13 +587,13 @@ func (c *NodeStatusCommand) outputNodeVolumeInfo(node *api.Node) {
 	sort.Strings(names)
 
 	output := make([]string, 0, len(names)+1)
-	output = append(output, "Name|ReadOnly|Source")
+	output = append(output, "Name|ID|ReadOnly|Source")
 
 	if len(names) > 0 {
 		c.Ui.Output(c.Colorize().Color("\n[bold]Host Volumes"))
 		for _, volName := range names {
 			info := node.HostVolumes[volName]
-			output = append(output, fmt.Sprintf("%s|%v|%s", volName, info.ReadOnly, info.Path))
+			output = append(output, fmt.Sprintf("%s|%s|%v|%s", volName, hostVolumeIDText(info.ID, c.length), info.ReadOnly, info.Path))
 		}
 		c.Ui.Output(formatList(output))
 	}

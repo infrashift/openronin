@@ -28,6 +28,7 @@ func hostFingerprinters() map[string]Factory {
 		"arch":        NewArchFingerprint,
 		"bridge":      NewBridgeFingerprint, //nolint:goconst // The key is the name of the fingerprinter, not of the kernel module.
 		"ceph":        NewCephFingerprint,
+		"host_volume": NewHostVolumeFingerprint,
 		"cgroup":      NewCGroupFingerprint,
 		"cni":         NewCNIFingerprint, // networks
 		"miso":        NewConsulFingerprint,

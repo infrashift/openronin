@@ -201,3 +201,23 @@ func TestHookResources_AddDevices(t *testing.T) {
 	h.addDevices([]*drivers.DeviceConfig{disk})
 	must.Eq(t, []*drivers.DeviceConfig{gpu, disk}, h.getDevices())
 }
+
+// TestVolumeHook_CheckHostVolumeIDs checks that a task does not start on a
+// different volume with the same name (ADR-0049).
+func TestVolumeHook_CheckHostVolumeIDs(t *testing.T) {
+	ci.Parallel(t)
+	alloc := &structs.Allocation{Name: "j.g[1]", HostVolumeIDs: map[string]string{"data": "id-1"}}
+	volumes := map[string]*structs.VolumeRequest{
+		"data": {Type: structs.VolumeTypeHost, Source: "db", PerAlloc: true},
+		"conf": {Type: structs.VolumeTypeHost, Source: "conf"},
+	}
+	node := map[string]*structs.ClientHostVolumeConfig{
+		"db[1]": {Name: "db[1]", ID: "id-1"},
+		"conf":  {Name: "conf"},
+	}
+	must.NoError(t, checkHostVolumeIDs(alloc, volumes, node))
+	node["db[1]"].ID = "id-2"
+	must.ErrorContains(t, checkHostVolumeIDs(alloc, volumes, node), `the scheduler selected the ID "id-1"`)
+	node["db[1]"].ID = ""
+	must.Error(t, checkHostVolumeIDs(alloc, volumes, node))
+}

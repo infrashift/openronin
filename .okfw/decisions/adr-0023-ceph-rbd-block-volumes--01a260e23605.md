@@ -148,3 +148,5 @@ Phase 5c, step 7 (2026-12-15, real Ceph cluster):
 - This closes step 7.
 
 Phase 12 (2026-12-21): with ACLs on, a job needs an `rbd_volume` rule for each image. See [ADR-0048](adr-0048-acl-rule-for-ceph-rbd-volumes--01a29984e08a.md).
+
+Phase 13 (2026-12-21): the mount code is now in `client/blockfs`. A reload keeps the dynamic host volumes. See [ADR-0049](/decisions/adr-0049-dynamic-host-volumes--01a299c10bba.md).

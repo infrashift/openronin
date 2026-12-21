@@ -53,6 +53,7 @@ Run `scripts/loc-report.sh`. It counts the lines of the files that git tracks.
 | Phase 10, step 3 (OpenMiso login, ADR-0046) | the step 3 commits | 227,139 | 253,899 | 476 | 15,406 | 16 | 1,849 |
 | End of Phase 10 | `e827de8` | 227,139 | 253,899 | 476 | 15,406 | 16 | 1,849 |
 | Phase 12, the `rbd_volume` ACL rule (ADR-0048) | the ADR-0048 commit | 227,376 | 254,606 | 476 | 15,749 | 16 | 1,863 |
+| Phase 13, dynamic host volumes (ADR-0049) | the ADR-0049 commit | 232,331 | 256,872 | 476 | 16,105 | 16 | 1,905 |
 
 Phase 1 removed 18,553 lines of handwritten Go (6.6%), 255,584 generated lines (codecgen) and 1,976 files.
 

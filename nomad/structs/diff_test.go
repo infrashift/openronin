@@ -3735,6 +3735,7 @@ func TestTaskGroupDiff(t *testing.T) {
 						Source:   "foo-src",
 						ReadOnly: true,
 						PerAlloc: true,
+						Sticky:   true,
 					},
 				},
 			},
@@ -3769,6 +3770,12 @@ func TestTaskGroupDiff(t *testing.T) {
 								Name: "Source",
 								Old:  "",
 								New:  "foo-src",
+							},
+							{
+								Type: DiffTypeAdded,
+								Name: "Sticky",
+								Old:  "",
+								New:  "true",
 							},
 							{
 								Type: DiffTypeAdded,

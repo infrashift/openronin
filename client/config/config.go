@@ -325,6 +325,13 @@ type Config struct {
 	// without it cannot prepare RBD volumes (ADR-0023).
 	Ceph *structsc.CephConfig
 
+	// HostVolumesDir is the directory of the dynamic host volumes (ADR-0049).
+	HostVolumesDir string
+
+	// HostVolumeRegisterPaths has the directories that a registered host
+	// volume can be in.
+	HostVolumeRegisterPaths []string
+
 	// Drain configuration from the agent's config file.
 	Drain *DrainConfig
 
@@ -667,6 +674,7 @@ func (c *Config) Copy() *Config {
 	nc.ReservableCores = slices.Clone(c.ReservableCores)
 	nc.Artifact = c.Artifact.Copy()
 	nc.Ceph = c.Ceph.Copy()
+	nc.HostVolumeRegisterPaths = slices.Clone(c.HostVolumeRegisterPaths)
 	return &nc
 }
 

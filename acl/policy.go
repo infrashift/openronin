@@ -41,6 +41,16 @@ const (
 	NamespaceCapabilityReadJobScaling       = "read-job-scaling"
 	NamespaceCapabilityScaleJob             = "scale-job"
 	NamespaceCapabilitySubmitRecommendation = "submit-recommendation"
+
+	// NamespaceCapabilityHostVolumeRead and the next two are for the dynamic
+	// host volumes of a namespace (ADR-0049).
+	NamespaceCapabilityHostVolumeRead   = "host-volume-read"
+	NamespaceCapabilityHostVolumeCreate = "host-volume-create"
+	NamespaceCapabilityHostVolumeDelete = "host-volume-delete"
+
+	// NamespaceCapabilityHostVolumeRegister shows a path of the host to jobs.
+	// So no policy level gives it.
+	NamespaceCapabilityHostVolumeRegister = "host-volume-register"
 )
 
 var (
@@ -163,6 +173,9 @@ func isNamespaceCapabilityValid(cap string) bool {
 		NamespaceCapabilityAllocExec, NamespaceCapabilityAllocNodeExec,
 		NamespaceCapabilityListScalingPolicies, NamespaceCapabilityReadScalingPolicy, NamespaceCapabilityReadJobScaling, NamespaceCapabilityScaleJob:
 		return true
+	case NamespaceCapabilityHostVolumeRead, NamespaceCapabilityHostVolumeCreate,
+		NamespaceCapabilityHostVolumeDelete, NamespaceCapabilityHostVolumeRegister:
+		return true
 	// Separate the enterprise-only capabilities
 	case NamespaceCapabilitySentinelOverride, NamespaceCapabilitySubmitRecommendation:
 		return true
@@ -180,6 +193,7 @@ func expandNamespacePolicy(policy string) []string {
 		NamespaceCapabilityReadJobScaling,
 		NamespaceCapabilityListScalingPolicies,
 		NamespaceCapabilityReadScalingPolicy,
+		NamespaceCapabilityHostVolumeRead,
 	}
 
 	write := make([]string, len(read))
@@ -194,6 +208,8 @@ func expandNamespacePolicy(policy string) []string {
 		NamespaceCapabilityAllocExec,
 		NamespaceCapabilityAllocLifecycle,
 		NamespaceCapabilitySubmitRecommendation,
+		NamespaceCapabilityHostVolumeCreate,
+		NamespaceCapabilityHostVolumeDelete,
 	}...)
 
 	switch policy {

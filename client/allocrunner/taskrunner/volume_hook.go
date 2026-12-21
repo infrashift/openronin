@@ -129,6 +129,9 @@ func (h *volumeHook) prepareHostVolumes(req *interfaces.TaskPrestartRequest, vol
 		h.logger.Error("Requested Host Volume does not exist", "existing", hostVolumes, "requested", volumes)
 		return nil, fmt.Errorf("host volume validation error: %v", err)
 	}
+	if err := checkHostVolumeIDs(req.Alloc, volumes, hostVolumes); err != nil {
+		return nil, err
+	}
 
 	hostVolumeMounts, err := h.hostVolumeMountConfigurations(req.Task.VolumeMounts, volumes, hostVolumes, req.Alloc.Name)
 	if err != nil {
@@ -141,6 +144,19 @@ func (h *volumeHook) prepareHostVolumes(req *interfaces.TaskPrestartRequest, vol
 	}
 
 	return hostVolumeMounts, nil
+}
+
+// checkHostVolumeIDs returns an error if the client has a different volume
+// with the name than the scheduler selected (ADR-0049). A different volume has
+// different data.
+func checkHostVolumeIDs(alloc *structs.Allocation, volumes map[string]*structs.VolumeRequest, clientVolumes map[string]*structs.ClientHostVolumeConfig) error {
+	for name, req := range volumes {
+		have, want := clientVolumes[req.VolumeID(alloc.Name)].ID, alloc.HostVolumeIDs[name]
+		if have != want {
+			return fmt.Errorf("host volume %q has the ID %q on this node, but the scheduler selected the ID %q", name, have, want)
+		}
+	}
+	return nil
 }
 
 // checkVolumeTypes returns an error if the task group has a volume of a type

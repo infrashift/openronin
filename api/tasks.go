@@ -378,8 +378,7 @@ func (m *MigrateStrategy) Copy() *MigrateStrategy {
 	return nm
 }
 
-// VolumeTypeHost is the type of a host volume. Host volumes are the only type
-// of volume (ADR-0022).
+// VolumeTypeHost is the type of a static or a dynamic host volume.
 const VolumeTypeHost = "host"
 
 // VolumeRequest is a representation of a storage volume that a TaskGroup wishes to use.
@@ -389,6 +388,10 @@ type VolumeRequest struct {
 	Source   string
 	ReadOnly bool
 	PerAlloc bool
+
+	// Sticky binds the volume to the name of the allocation, so a new
+	// allocation gets the same dynamic host volume (ADR-0049 of OpenRonin).
+	Sticky bool `json:",omitempty"`
 
 	// RBD names the Ceph RBD image of a volume of type "rbd".
 	RBD *RBDVolume `json:",omitempty"`

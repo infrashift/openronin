@@ -351,3 +351,19 @@ var DriverStatsNotImplemented = errors.New("stats not implemented for driver")
 type NodeRegistration struct {
 	HasRegistered bool
 }
+
+// HostVolumeState is a dynamic host volume that the client keeps in its state
+// database (ADR-0049).
+type HostVolumeState struct {
+	Volume *structs.HostVolume
+
+	// Path is the path that a task mounts.
+	Path string
+
+	// Ready is true from the end of the create to the start of the delete.
+	Ready bool
+
+	// Holders has the ID of each allocation that uses the volume. The value
+	// is true for a writer.
+	Holders map[string]bool
+}

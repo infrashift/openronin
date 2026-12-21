@@ -1005,6 +1005,7 @@ func ApiTgToStructsTG(job *structs.Job, taskGroup *api.TaskGroup, tg *structs.Ta
 				ReadOnly: v.ReadOnly,
 				Source:   v.Source,
 				PerAlloc: v.PerAlloc,
+				Sticky:   v.Sticky,
 				RBD:      apiRBDToStructs(v.RBD),
 			}
 		}

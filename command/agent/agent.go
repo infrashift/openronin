@@ -804,6 +804,7 @@ func convertClientConfig(agentConfig *Config) (*clientconfig.Config, error) {
 	}
 	conf.Artifact = artifactConfig
 	conf.Ceph = agentConfig.Client.Ceph.WithDefaults()
+	conf.HostVolumesDir, conf.HostVolumeRegisterPaths = agentConfig.Client.DynamicVolumes.resolve(agentConfig.DataDir)
 
 	drainConfig, err := clientconfig.DrainConfigFromAgent(agentConfig.Client.Drain)
 	if err != nil {

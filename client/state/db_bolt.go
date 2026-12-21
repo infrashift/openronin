@@ -663,6 +663,39 @@ func getNodeMeta(b *boltdd.Bucket) (map[string]*string, error) {
 	return m, nil
 }
 
+// The names of the bucket and the key of the dynamic host volumes (ADR-0049).
+const (
+	hostVolumesBucket = "hostvolumes"
+	hostVolumesKey    = "volumes"
+)
+
+// PutHostVolumes replaces the dynamic host volumes.
+func (s *BoltStateDB) PutHostVolumes(vols map[string]*cstructs.HostVolumeState) error {
+	return s.db.Update(func(tx *boltdd.Tx) error {
+		b, err := tx.CreateBucketIfNotExists([]byte(hostVolumesBucket))
+		if err != nil {
+			return err
+		}
+		return b.Put([]byte(hostVolumesKey), vols)
+	})
+}
+
+// GetHostVolumes returns the dynamic host volumes, by ID.
+func (s *BoltStateDB) GetHostVolumes() (map[string]*cstructs.HostVolumeState, error) {
+	vols := make(map[string]*cstructs.HostVolumeState)
+	err := s.db.View(func(tx *boltdd.Tx) error {
+		b := tx.Bucket([]byte(hostVolumesBucket))
+		if b == nil {
+			return nil
+		}
+		if err := b.Get([]byte(hostVolumesKey), &vols); err != nil && !boltdd.IsErrNotFound(err) {
+			return err
+		}
+		return nil
+	})
+	return vols, err
+}
+
 func (s *BoltStateDB) PutNodeRegistration(reg *cstructs.NodeRegistration) error {
 	return s.db.Update(func(tx *boltdd.Tx) error {
 		b, err := tx.CreateBucketIfNotExists(nodeBucket)

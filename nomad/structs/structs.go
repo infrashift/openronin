@@ -139,6 +139,13 @@ const (
 
 	// RBDClaimFenceRequestType marks orphaned RBD claims lost (ADR-0045).
 	RBDClaimFenceRequestType MessageType = 71
+
+	// The messages of the dynamic host volumes (ADR-0049): write a volume,
+	// start its delete, delete its record, and delete a sticky claim.
+	HostVolumeUpsertRequestType      MessageType = 72
+	HostVolumeMarkRequestType        MessageType = 73
+	HostVolumeRemoveRequestType      MessageType = 74
+	HostVolumeClaimRemoveRequestType MessageType = 75
 )
 
 const (
@@ -9935,6 +9942,11 @@ type Allocation struct {
 	// SigningKeyID is the key used to sign the SignedIdentities field.
 	SigningKeyID string
 
+	// HostVolumeIDs holds the ID of the dynamic host volume of each volume
+	// request, by the name of the request (ADR-0049). The scheduler sets it.
+	// A static host volume has no entry.
+	HostVolumeIDs map[string]string `json:",omitempty"`
+
 	// Raft Indexes
 	CreateIndex uint64
 	ModifyIndex uint64
@@ -10043,6 +10055,7 @@ func (a *Allocation) copyImpl(job bool) *Allocation {
 
 	na.RescheduleTracker = a.RescheduleTracker.Copy()
 	na.PreemptedAllocations = slices.Clone(a.PreemptedAllocations)
+	na.HostVolumeIDs = maps.Clone(a.HostVolumeIDs)
 	return na
 }
 

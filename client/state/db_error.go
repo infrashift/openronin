@@ -79,8 +79,19 @@ func (m *ErrDB) DeleteAllocationBucket(allocID string, opts ...WriteOption) erro
 	return fmt.Errorf("Error!")
 }
 
+// PutNodeMeta returns an error.
 func (m *ErrDB) PutNodeMeta(map[string]*string) error {
 	return fmt.Errorf("Error!")
+}
+
+// PutHostVolumes returns an error.
+func (m *ErrDB) PutHostVolumes(map[string]*cstructs.HostVolumeState) error {
+	return fmt.Errorf("Error!")
+}
+
+// GetHostVolumes returns an error.
+func (m *ErrDB) GetHostVolumes() (map[string]*cstructs.HostVolumeState, error) {
+	return nil, fmt.Errorf("Error!")
 }
 
 func (m *ErrDB) GetNodeMeta() (map[string]*string, error) {

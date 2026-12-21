@@ -80,6 +80,13 @@ type StateDB interface {
 	// the Client's config.
 	GetNodeMeta() (map[string]*string, error)
 
+	// PutHostVolumes replaces the dynamic host volumes of the client, by ID
+	// (ADR-0049).
+	PutHostVolumes(map[string]*cstructs.HostVolumeState) error
+
+	// GetHostVolumes returns the dynamic host volumes of the client, by ID.
+	GetHostVolumes() (map[string]*cstructs.HostVolumeState, error)
+
 	PutNodeRegistration(*cstructs.NodeRegistration) error
 	GetNodeRegistration() (*cstructs.NodeRegistration, error)
 

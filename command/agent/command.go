@@ -250,6 +250,12 @@ func checkClientStorage(config *Config) string {
 		if volumeConfig.Path == "" {
 			return "Missing Path in Client.HostVolumes"
 		}
+		if volumeConfig.ID != "" {
+			return "Client.HostVolumes cannot have an ID"
+		}
+	}
+	if err := config.Client.DynamicVolumes.check(); err != nil {
+		return err.Error()
 	}
 	if err := config.Client.Ceph.WithDefaults().Check(); err != nil {
 		return err.Error()

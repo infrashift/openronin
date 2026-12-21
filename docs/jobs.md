@@ -53,6 +53,27 @@ of the task environment, for example `${RONIN_ALLOC_ID}`,
 text. A number or a bool field accepts a string, so `"${RONIN_META_port}"`
 can set a number. `Config` has no HCL functions; compute such values in CUE.
 
+## Host volumes
+
+A task group uses a host volume with the type `host`. `Source` is the name of
+a volume in the agent configuration, or of a
+[dynamic host volume](host-volumes.md):
+
+```cue
+Volumes: data: {
+	Type:   "host"
+	Source: "pg-data"
+	Sticky: true
+}
+```
+
+- With `PerAlloc: true`, the source has the index of the allocation, for
+  example `pg-data[0]`.
+- `Sticky: true` is only for dynamic volumes. Each new allocation with the same
+  index gets the same volume. If the node of the volume is down, the allocation
+  waits. The job must have the type `service` and no canaries.
+- A dynamic volume must be in the namespace of the job.
+
 ## Ceph RBD volumes
 
 A task group can use a Ceph RBD image as a volume. Give the type `rbd` and

@@ -649,6 +649,7 @@ func (s *GenericScheduler) computePlacements(destructive, place []placementResul
 					AllocatedResources: resources,
 					DesiredStatus:      structs.AllocDesiredStatusRun,
 					ClientStatus:       structs.AllocClientStatusPending,
+					HostVolumeIDs:      structs.HostVolumeIDsOnNode(option.Node, tg, missing.Name()),
 				}
 
 				// If the new allocation is replacing an older allocation then we

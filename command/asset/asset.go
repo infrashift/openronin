@@ -73,3 +73,40 @@ AdmissionPolicy: {
 		"""
 }
 `
+
+// HostVolumeSpec is the example volume spec of "ronin volume init"
+// (ADR-0049).
+const HostVolumeSpec = `// An example dynamic host volume. Create it with "ronin volume create". A job
+// uses it with a volume of the type "host" (ADR-0049). The field names are the
+// names of the API JSON, with the same case.
+Volume: {
+	// Name is the Source of the volume in a job. A node has one volume with
+	// the name.
+	Name:      "example"
+	Namespace: "default"
+
+	// Backend is "directory" or "image". An image has a fixed size:
+	//
+	//	Backend: "image"
+	//	SizeMB:  1024
+	//	FSType:  "ext4" // or "xfs"
+	Backend: "directory"
+
+	// AccessMode is "single-writer", "multi-writer" or "reader-only".
+	AccessMode: "single-writer"
+
+	// The servers select a node of the pool that agrees with the
+	// constraints. NodeID names one node.
+	NodePool: "default"
+	Constraints: [{
+		LTarget: "${attr.kernel.name}"
+		RTarget: "linux"
+		Operand: "="
+	}]
+
+	// The mode and the owner of the volume directory.
+	Mode: "0700"
+	UID:  0
+	GID:  0
+}
+`

@@ -128,6 +128,29 @@ The agent checks the files at start and at each reload. When the `rbd` tool
 runs and the kernel has the `rbd` module, the node gets the attribute
 `ceph.rbd.version`. A reload can add, change or remove the `Ceph` block.
 
+## Dynamic host volumes
+
+The client keeps the [dynamic host volumes](host-volumes.md) in one directory
+(ADR-0049):
+
+```cue
+Client: DynamicVolumes: {
+	// The default is "host_volumes" in DataDir.
+	Dir: "/srv/ronin-volumes"
+	RegisterPaths: ["/srv/databases"]
+}
+```
+
+- `Dir` is an absolute path. Do not change it while the node has volumes: the
+  client then does not find their data.
+- `RegisterPaths` has the directories that a registered volume can be in. The
+  client follows symbolic links before it compares the paths. The default is
+  empty: then the client refuses each `volume register` for this node.
+- The two settings need a new start of the agent.
+- A static volume in `Client.HostVolumes` and a dynamic volume cannot have the
+  same name on one node. The agent does not start with such a configuration,
+  and a reload keeps the current volumes.
+
 ## Vault and OpenBao login with a workload identity
 
 A task logs in to Vault or OpenBao with the JWT of a workload identity
@@ -367,4 +390,4 @@ node update to the servers. As a result, you can add a CephFS or NFS mount as a 
 volume while the agent runs. Each path must exist. If a path does not exist,
 the client keeps its current host volumes and logs an error. The allocations
 that run keep their mounts: the change has an effect only on where the
-scheduler puts new allocations.
+scheduler puts new allocations. A reload does not change the dynamic volumes.

@@ -33,6 +33,10 @@ type ClientHostVolumeConfig struct {
 	Name     string
 	Path     string
 	ReadOnly bool
+
+	// ID is the ID of a dynamic host volume (ADR-0049). It is empty for a
+	// volume of the agent files, and the agent refuses it there.
+	ID string `json:",omitempty"`
 }
 
 func (p *ClientHostVolumeConfig) Copy() *ClientHostVolumeConfig {
@@ -101,6 +105,10 @@ type VolumeRequest struct {
 	ReadOnly bool
 	PerAlloc bool
 
+	// Sticky binds each allocation name to one dynamic host volume, so a
+	// new allocation gets the same data (ADR-0049).
+	Sticky bool
+
 	// RBD names the Ceph RBD image of a volume of type "rbd" (ADR-0023).
 	RBD *RBDVolume
 }
@@ -119,6 +127,8 @@ func (v *VolumeRequest) Equal(o *VolumeRequest) bool {
 	case v.ReadOnly != o.ReadOnly:
 		return false
 	case v.PerAlloc != o.PerAlloc:
+		return false
+	case v.Sticky != o.Sticky:
 		return false
 	case !v.RBD.Equal(o.RBD):
 		return false
@@ -155,6 +165,7 @@ func (v *VolumeRequest) Validate(jobType string, canaries, count int) error {
 	default:
 		return fmt.Errorf("volume type must be %q or %q; not %q", VolumeTypeHost, VolumeTypeRBD, v.Type)
 	}
+	mErr.Errors = append(mErr.Errors, v.checkSticky(jobType, canaries)...)
 	if v.PerAlloc {
 		if jobType == JobTypeSystem || jobType == JobTypeSysBatch {
 			addErr("volume cannot be per_alloc for system or sysbatch jobs")

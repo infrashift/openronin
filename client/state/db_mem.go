@@ -5,6 +5,7 @@ package state
 
 import (
 	"log/slog"
+	"maps"
 	"sync"
 
 	arstate "github.com/infrashift/openronin/client/allocrunner/state"
@@ -35,6 +36,8 @@ type MemDB struct {
 
 	// key -> value or nil
 	nodeMeta map[string]*string
+
+	hostVolumes map[string]*cstructs.HostVolumeState
 
 	nodeRegistration *cstructs.NodeRegistration
 
@@ -204,11 +207,27 @@ func (m *MemDB) DeleteAllocationBucket(allocID string, _ ...WriteOption) error {
 	return nil
 }
 
+// PutNodeMeta keeps the dynamic node metadata in memory.
 func (m *MemDB) PutNodeMeta(nm map[string]*string) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.nodeMeta = nm
 	return nil
+}
+
+// PutHostVolumes replaces the dynamic host volumes.
+func (m *MemDB) PutHostVolumes(vols map[string]*cstructs.HostVolumeState) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.hostVolumes = maps.Clone(vols)
+	return nil
+}
+
+// GetHostVolumes returns the dynamic host volumes.
+func (m *MemDB) GetHostVolumes() (map[string]*cstructs.HostVolumeState, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return maps.Clone(m.hostVolumes), nil
 }
 
 func (m *MemDB) GetNodeMeta() (map[string]*string, error) {
