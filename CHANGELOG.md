@@ -38,6 +38,8 @@ change it.
 
 ## [Unreleased]
 
+## [0.2.0+202612.2] - 2026-12-21
+
 ### Added
 
 - An ACL policy can have an `rbd_volume` rule for the Ceph RBD images that
@@ -64,7 +66,8 @@ change it.
   spec files. Before, the command stopped at the first unknown field. An error
   about a wrong type or a null value had no position. The error for an HCL name
   such as `data_dir` also shows the correct name.
-- The tests use Miso Template v0.1.0 (`0.1.0+202612.1`).
+- The tests use OpenMiso v0.2.0 (`0.2.0+202612.3`) and Miso Template v0.1.0
+  (`0.1.0+202612.1`).
 
 ### Fixed
 
@@ -862,5 +865,6 @@ change it.
   from the environment. Now the bundle has `<redacted>` in place of these
   tokens.
 
-[Unreleased]: https://github.com/infrashift/openronin/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/infrashift/openronin/compare/v0.2.0...HEAD
+[0.2.0+202612.2]: https://github.com/infrashift/openronin/compare/v0.1.0...v0.2.0
 [0.1.0+202612.1]: https://github.com/infrashift/openronin/compare/515895c...v0.1.0

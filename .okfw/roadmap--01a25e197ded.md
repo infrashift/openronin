@@ -38,6 +38,7 @@ description: "The phases of the OpenRonin fork and the clean-room features after
 | 12 | Done. The ACL rule `rbd_volume` authorizes the Ceph RBD volumes of a job. Before, the server refused each job with an `rbd` volume when ACLs were on. See [ADR-0048](/decisions/adr-0048-acl-rule-for-ceph-rbd-volumes--01a29984e08a.md) |
 | 13 | Done. Dynamic host volumes: a user makes a volume on a node with the API, with a directory, an image or a path that exists. A sticky claim brings a job back to its data. See [ADR-0049](/decisions/adr-0049-dynamic-host-volumes--01a299c10bba.md) |
 | Release | Done. The first release, v0.1.0 (`0.1.0+202612.1`, 2026-12-19): the tags `v0.1.0` and `202612.1`, the `tar.gz` archives for `linux/amd64` and `linux/arm64` and the GitHub release. The tests use the OpenMiso release v0.1.0. See [Release procedure](/guides/release-procedure--01a28cf5a598.md) |
+| 14 | Release 0.2.0 (`0.2.0+202612.2`, 2026-12-21): the `rbd_volume` ACL rule, dynamic host volumes, and one error that shows all the problems of a configuration file. The release also fixes the `exec` driver on cgroup v2. The tests use the OpenMiso release v0.2.0. |
 
 ## After phase 5 (clean-room, from public documents only)
 
