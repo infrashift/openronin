@@ -86,6 +86,7 @@ type Policy struct {
 	Namespaces  []*NamespacePolicy
 	NodePools   []*NodePoolPolicy
 	HostVolumes []*HostVolumePolicy
+	RBDVolumes  []*RBDVolumePolicy
 	Agent       *AgentPolicy
 	Node        *NodePolicy
 	Operator    *OperatorPolicy
@@ -99,6 +100,7 @@ func (p *Policy) IsEmpty() bool {
 	return len(p.Namespaces) == 0 &&
 		len(p.NodePools) == 0 &&
 		len(p.HostVolumes) == 0 &&
+		len(p.RBDVolumes) == 0 &&
 		p.Agent == nil &&
 		p.Node == nil &&
 		p.Operator == nil &&
@@ -344,6 +346,12 @@ func Parse(rules string) (*Policy, error) {
 		if hv.Policy != "" {
 			extraCap := expandHostVolumePolicy(hv.Policy)
 			hv.Capabilities = append(hv.Capabilities, extraCap...)
+		}
+	}
+
+	for _, rv := range p.RBDVolumes {
+		if err := rv.check(); err != nil {
+			return nil, err
 		}
 	}
 

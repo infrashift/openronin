@@ -38,9 +38,22 @@ change it.
 
 ## [Unreleased]
 
+### Added
+
+- An ACL policy can have an `rbd_volume` rule for the Ceph RBD images that
+  match a name, for example `rbd_volume: "rbd/pg-*": policy: "write"`
+  (ADR-0048). Upgrade all the servers before you write such a policy: a
+  server of v0.1.0 refuses the key.
+
 ### Changed
 
 - The tests use Miso Template v0.1.0 (`0.1.0+202612.1`).
+
+### Fixed
+
+- With ACLs on, a job can use an `rbd` volume. Before, the server refused
+  each such job with "Permission denied", also with a management token. A
+  token that is not a management token needs an `rbd_volume` rule (ADR-0048).
 
 ## [0.1.0+202612.1] - 2026-12-19
 

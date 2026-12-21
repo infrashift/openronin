@@ -10,4 +10,5 @@
 * [2026-12-16 Wednesday](2026-12-16-wednesday--01a282940fa4.md)
 * [2026-12-19 Saturday](2026-12-19-saturday--01a28b992800.md)
 * [2026-12-20 Sunday](2026-12-20-sunday--01a295c3843e.md)
+* [2026-12-21 Monday](2026-12-21-monday--01a29984e098.md)
 

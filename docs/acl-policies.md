@@ -6,11 +6,11 @@ and sends the rules as JSON.
 
 ## Shape of a policy
 
-The top-level keys are `namespace`, `node_pool`, `host_volume`, `agent`,
-`node`, `operator` and `quota`.
+The top-level keys are `namespace`, `node_pool`, `host_volume`,
+`rbd_volume`, `agent`, `node`, `operator` and `quota`.
 
-- `namespace`, `node_pool` and `host_volume` are objects keyed by name. Each
-  rule has `policy`, `capabilities`, or both.
+- `namespace`, `node_pool`, `host_volume` and `rbd_volume` are objects keyed
+  by name. Each rule has `policy`, `capabilities`, or both.
 - `agent`, `node`, `operator` and `quota` are rules with only `policy`.
 - `policy` is `deny`, `read`, `write` or `scale`. `scale` is only for a
   namespace.
@@ -23,6 +23,7 @@ namespace: default: {
 namespace: "team-*": policy: "write"
 node_pool: dev: policy: "write"
 host_volume: "certs-*": capabilities: ["mount-readonly"]
+rbd_volume: "rbd/pg-*": policy: "write"
 agent: policy: "read"
 node: policy: "read"
 ```
@@ -37,10 +38,33 @@ The same policy as JSON:
   },
   "node_pool": {"dev": {"policy": "write"}},
   "host_volume": {"certs-*": {"capabilities": ["mount-readonly"]}},
+  "rbd_volume": {"rbd/pg-*": {"policy": "write"}},
   "agent": {"policy": "read"},
   "node": {"policy": "read"}
 }
 ```
+
+## Volume rules
+
+A job can use a volume only when a rule of the token permits it. A management
+token can use each volume.
+
+- `host_volume` names a host volume, the `Source` of the volume request.
+- `rbd_volume` names a Ceph RBD image as `pool/image` (ADR-0048). An image
+  name is global: jobs in two namespaces can use one image. So give each team
+  a rule for its own images.
+
+The capabilities of the two rules are the same:
+
+| Capability | Use |
+|---|---|
+| `mount-readonly` | A volume with `ReadOnly: true` |
+| `mount-readwrite` | Each volume, and a mount with the propagation mode `bidirectional` |
+| `deny` | No use |
+
+`policy: "read"` gives `mount-readonly`. `policy: "write"` gives the two
+capabilities. For a volume with `PerAlloc`, the rule names the volume without
+the index: the rule `rbd/pg-data` covers `rbd/pg-data[0]`.
 
 ## Apply a policy
 

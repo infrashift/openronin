@@ -65,6 +65,9 @@ type ACL struct {
 	hostVolumes         *iradix.Tree[capabilitySet]
 	wildcardHostVolumes *iradix.Tree[capabilitySet]
 
+	rbdVolumes         *iradix.Tree[capabilitySet]
+	wildcardRBDVolumes *iradix.Tree[capabilitySet]
+
 	// The attributes below store the policy value for policies that don't have
 	// fine-grained capabilities.
 	agent    string
@@ -105,8 +108,8 @@ func NewACL(management bool, policies []*Policy) (*ACL, error) {
 	npTxn := iradix.New[capabilitySet]().Txn()
 	wnpTxn := iradix.New[capabilitySet]().Txn()
 
-	hvTxn := iradix.New[capabilitySet]().Txn()
-	whvTxn := iradix.New[capabilitySet]().Txn()
+	hostVolumes := newVolumeRules()
+	rbdVolumes := newVolumeRules()
 
 	for _, policy := range policies {
 	NAMESPACES:
@@ -188,47 +191,11 @@ func NewACL(management bool, policies []*Policy) (*ACL, error) {
 			}
 		}
 
-	HOSTVOLUMES:
 		for _, hv := range policy.HostVolumes {
-			// Should the volume be matched using a glob?
-			globDefinition := strings.Contains(hv.Name, "*")
-
-			// Check for existing capabilities
-			var capabilities capabilitySet
-
-			if globDefinition {
-				raw, ok := whvTxn.Get([]byte(hv.Name))
-				if ok {
-					capabilities = raw
-				} else {
-					capabilities = make(capabilitySet)
-					whvTxn.Insert([]byte(hv.Name), capabilities)
-				}
-			} else {
-				raw, ok := hvTxn.Get([]byte(hv.Name))
-				if ok {
-					capabilities = raw
-				} else {
-					capabilities = make(capabilitySet)
-					hvTxn.Insert([]byte(hv.Name), capabilities)
-				}
-			}
-
-			// Deny always takes precedence
-			if capabilities.Check(HostVolumeCapabilityDeny) {
-				continue
-			}
-
-			// Add in all the capabilities
-			for _, cap := range hv.Capabilities {
-				if cap == HostVolumeCapabilityDeny {
-					// Overwrite any existing capabilities
-					capabilities.Clear()
-					capabilities.Set(HostVolumeCapabilityDeny)
-					continue HOSTVOLUMES
-				}
-				capabilities.Set(cap)
-			}
+			hostVolumes.add(hv.Name, hv.Capabilities)
+		}
+		for _, rv := range policy.RBDVolumes {
+			rbdVolumes.add(rv.Name, rv.Capabilities)
 		}
 
 		// Take the maximum privilege for agent, node, and operator
@@ -253,8 +220,11 @@ func NewACL(management bool, policies []*Policy) (*ACL, error) {
 	acl.nodePools = npTxn.Commit()
 	acl.wildcardNodePools = wnpTxn.Commit()
 
-	acl.hostVolumes = hvTxn.Commit()
-	acl.wildcardHostVolumes = whvTxn.Commit()
+	acl.hostVolumes = hostVolumes.exact.Commit()
+	acl.wildcardHostVolumes = hostVolumes.wildcard.Commit()
+
+	acl.rbdVolumes = rbdVolumes.exact.Commit()
+	acl.wildcardRBDVolumes = rbdVolumes.wildcard.Commit()
 
 	return acl, nil
 }

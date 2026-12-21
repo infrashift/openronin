@@ -146,3 +146,5 @@ Phase 5c, step 7 (2026-12-15, real Ceph cluster):
 - Finding 2: `rbd device map` can write a warning before the device, for example "image already mapped as /dev/rbd0". The client required one line of output, so it refused a map that succeeded. The image then stayed mapped with the lock, and no claim release unmapped it. `mapImage` now reads the device from the last line. `TestManager_MapWarning` checks this.
 - In the test, both clients are on one host. The old client maps with `-o noshare`, so it has its own Ceph client instance. A test with two hosts did not run.
 - This closes step 7.
+
+Phase 12 (2026-12-21): with ACLs on, a job needs an `rbd_volume` rule for each image. See [ADR-0048](adr-0048-acl-rule-for-ceph-rbd-volumes--01a29984e08a.md).

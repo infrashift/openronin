@@ -59,6 +59,12 @@ func decodeTopKey(p *Policy, key string, raw json.RawMessage) error {
 			p.HostVolumes = append(p.HostVolumes, &HostVolumePolicy{Name: r.name, Policy: r.policy, Capabilities: r.capabilities})
 		}
 		return err
+	case "rbd_volume":
+		rules, err := decodeKeyed(raw, key)
+		for _, r := range rules {
+			p.RBDVolumes = append(p.RBDVolumes, &RBDVolumePolicy{Name: r.name, Policy: r.policy, Capabilities: r.capabilities})
+		}
+		return err
 	case "agent", "node", "operator", "quota":
 		r, err := decodeRule(raw, key, false)
 		if err != nil {

@@ -71,6 +71,12 @@ func HostVolumePolicy(vol, policy string, capabilities []string) string {
 	return keyedPolicy("host_volume", vol, policy, capabilities)
 }
 
+// RBDVolumePolicy is a helper that returns the policy JSON for the Ceph RBD
+// images that match id ("pool/image").
+func RBDVolumePolicy(id, policy string, capabilities []string) string {
+	return keyedPolicy("rbd_volume", id, policy, capabilities)
+}
+
 // AgentPolicy is a helper that returns the JSON for a given agent policy.
 func AgentPolicy(policy string) string {
 	return mustJSON(map[string]any{"agent": map[string]any{policyKey: policy}})

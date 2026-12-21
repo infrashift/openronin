@@ -3,6 +3,7 @@
 package nomad
 
 import (
+	"fmt"
 	"net/rpc"
 	"testing"
 	"time"
@@ -17,11 +18,21 @@ import (
 )
 
 // TestNodeEndpoint_RBDClaims checks the release and the query of RBD claims
-// (ADR-0023).
+// (ADR-0023). A client sends the secret of its node, so the RPCs must give the
+// same results with ACLs on (F45).
 func TestNodeEndpoint_RBDClaims(t *testing.T) {
 	ci.Parallel(t)
 
-	s1, cleanupS1 := TestServer(t, func(c *Config) { c.NumSchedulers = 0 })
+	for _, acls := range []bool{false, true} {
+		t.Run(fmt.Sprintf("acls=%t", acls), func(t *testing.T) { testNodeRBDClaims(t, acls) })
+	}
+}
+
+func testNodeRBDClaims(t *testing.T, acls bool) {
+	s1, cleanupS1 := TestServer(t, func(c *Config) {
+		c.NumSchedulers = 0
+		c.ACLEnabled = acls
+	})
 	t.Cleanup(cleanupS1)
 	codec := rpcClient(t, s1)
 	testutil.WaitForLeader(t, s1.RPC)
