@@ -38,6 +38,8 @@ change it.
 
 ## [Unreleased]
 
+## [0.3.2+202612.5] - 2026-12-22
+
 ### Changed
 
 - The gateway token needs no `mesh:write` with OpenMiso v0.4.0 or later
@@ -936,7 +938,8 @@ change it.
   from the environment. Now the bundle has `<redacted>` in place of these
   tokens.
 
-[Unreleased]: https://github.com/infrashift/openronin/compare/v0.3.1...HEAD
+[Unreleased]: https://github.com/infrashift/openronin/compare/v0.3.2...HEAD
+[0.3.2+202612.5]: https://github.com/infrashift/openronin/compare/v0.3.1...v0.3.2
 [0.3.1+202612.4]: https://github.com/infrashift/openronin/compare/v0.3.0...v0.3.1
 [0.3.0+202612.3]: https://github.com/infrashift/openronin/compare/v0.2.0...v0.3.0
 [0.2.0+202612.2]: https://github.com/infrashift/openronin/compare/v0.1.0...v0.2.0
