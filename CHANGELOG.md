@@ -38,6 +38,8 @@ change it.
 
 ## [Unreleased]
 
+## [0.4.0+202612.6] - 2026-12-22
+
 ### Changed
 
 - The HTTP API refuses a request body that has an unknown field, with the
@@ -949,7 +951,8 @@ change it.
   from the environment. Now the bundle has `<redacted>` in place of these
   tokens.
 
-[Unreleased]: https://github.com/infrashift/openronin/compare/v0.3.2...HEAD
+[Unreleased]: https://github.com/infrashift/openronin/compare/v0.4.0...HEAD
+[0.4.0+202612.6]: https://github.com/infrashift/openronin/compare/v0.3.2...v0.4.0
 [0.3.2+202612.5]: https://github.com/infrashift/openronin/compare/v0.3.1...v0.3.2
 [0.3.1+202612.4]: https://github.com/infrashift/openronin/compare/v0.3.0...v0.3.1
 [0.3.0+202612.3]: https://github.com/infrashift/openronin/compare/v0.2.0...v0.3.0
