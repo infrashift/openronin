@@ -38,6 +38,8 @@ change it.
 
 ## [Unreleased]
 
+## [0.3.1+202612.4] - 2026-12-22
+
 ### Added
 
 - The server settings `Miso.GatewayAuthMethod` (default `jwt-ronin-gateways`)
@@ -923,7 +925,8 @@ change it.
   from the environment. Now the bundle has `<redacted>` in place of these
   tokens.
 
-[Unreleased]: https://github.com/infrashift/openronin/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/infrashift/openronin/compare/v0.3.1...HEAD
+[0.3.1+202612.4]: https://github.com/infrashift/openronin/compare/v0.3.0...v0.3.1
 [0.3.0+202612.3]: https://github.com/infrashift/openronin/compare/v0.2.0...v0.3.0
 [0.2.0+202612.2]: https://github.com/infrashift/openronin/compare/v0.1.0...v0.2.0
 [0.1.0+202612.1]: https://github.com/infrashift/openronin/compare/515895c...v0.1.0
