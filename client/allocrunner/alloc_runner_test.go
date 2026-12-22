@@ -29,6 +29,7 @@ import (
 	regMock "github.com/infrashift/openronin/client/serviceregistration/mock"
 	"github.com/infrashift/openronin/client/state"
 	cstructs "github.com/infrashift/openronin/client/structs"
+	"github.com/infrashift/openronin/helper/testlog"
 	"github.com/infrashift/openronin/helper/uuid"
 	"github.com/infrashift/openronin/nomad/mock"
 	"github.com/infrashift/openronin/nomad/structs"
@@ -2460,6 +2461,47 @@ func TestAllocRunner_PreKill_RunOnDone(t *testing.T) {
 		wait.Timeout(5*time.Second),
 		wait.Gap(500*time.Millisecond),
 	))
+}
+
+// allocPostrunHook is a postrun hook for the tests. It records its run and
+// returns err.
+type allocPostrunHook struct {
+	name string
+	err  error
+	ran  bool
+}
+
+func (h *allocPostrunHook) Name() string { return h.name }
+
+func (h *allocPostrunHook) Postrun() error {
+	h.ran = true
+	return h.err
+}
+
+// TestAllocRunner_Postrun_RunsEachHook checks that a failed postrun hook does
+// not stop the next hooks. Before, a failed teardown of the network stopped
+// the group services hook. Then the OpenMiso tokens of the services stayed
+// valid until their TTL (finding J6 of the Ansible collection).
+func TestAllocRunner_Postrun_RunsEachHook(t *testing.T) {
+	ci.Parallel(t)
+
+	network := &allocPostrunHook{name: "network", err: errors.New("failed to unmount NS")}
+	services := &allocPostrunHook{name: "group_services"}
+	other := &allocPostrunHook{name: "other", err: errors.New("other failure")}
+	ar := &allocRunner{
+		logger:      testlog.Logger(t),
+		runnerHooks: []interfaces.RunnerHook{network, services, other},
+	}
+
+	err := ar.postrun()
+	must.True(t, network.ran)
+	must.True(t, services.ran, must.Sprint("the hook after the failed hook must run"))
+	must.True(t, other.ran)
+	must.ErrorContains(t, err, "failed to unmount NS")
+	must.ErrorContains(t, err, "other failure")
+
+	network.err, other.err = nil, nil
+	must.NoError(t, ar.postrun())
 }
 
 func TestAllocRunner_GetUpdatePriority(t *testing.T) {

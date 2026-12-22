@@ -136,13 +136,40 @@ func (*defaultNetworkManager) CreateNetwork(allocID string, _ *drivers.NetworkCr
 		return nil, false, err
 	}
 
+	// The bind mount keeps the namespace, so close the file of the namespace
+	// now. An open file in the mount makes the unmount of DestroyNetwork fail
+	// with "device or resource busy". A garbage collection closes it later.
+	nsPath := netns.Path()
+	if err := netns.Close(); err != nil {
+		return nil, false, removeNewNS(nsPath, fmt.Errorf("failed to close the network namespace: %w", err))
+	}
+
+	// Each container of the group can have its own user namespace (ADR-0024).
+	// Such a container has no CAP_NET_BIND_SERVICE in this namespace, which
+	// the agent made as host root. So a task cannot listen on a port below
+	// 1024 unless the agent lets each process bind each port, as Docker does.
+	// The setting applies only in the namespace of this allocation.
+	if err := nsutil.SetSysctl(nsPath, nsutil.UnprivilegedPortStart, "0"); err != nil {
+		return nil, false, removeNewNS(nsPath, err)
+	}
+
 	spec := &drivers.NetworkIsolationSpec{
 		Mode:   drivers.NetIsolationModeGroup,
-		Path:   netns.Path(),
+		Path:   nsPath,
 		Labels: make(map[string]string),
 	}
 
 	return spec, true, nil
+}
+
+// removeNewNS removes the network namespace at nsPath after a failure in
+// CreateNetwork. It returns the cause, and the error if it cannot remove the
+// namespace.
+func removeNewNS(nsPath string, cause error) error {
+	if err := nsutil.UnmountNS(nsPath); err != nil {
+		return fmt.Errorf("%w; failed to remove the network namespace: %w", cause, err)
+	}
+	return cause
 }
 
 func (*defaultNetworkManager) DestroyNetwork(allocID string, spec *drivers.NetworkIsolationSpec) error {

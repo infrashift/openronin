@@ -42,16 +42,17 @@ GOTESTSUM_VERSION=v1.13.0
 
 # Test servers. The tests run the "miso", "bao" and "vault" binaries on PATH.
 # The script builds this OpenMiso commit from the repository in ../openmiso
-# (ADR-0040). The commit is the OpenMiso release v0.4.0 (0.4.0+202612.5).
+# (ADR-0040). The commit is the OpenMiso release v0.4.1 (0.4.1+202612.6).
 # It has the token of a service registration and the empty values of missing
 # claims in a jwt login (ADR-0050), the refresh of a login token (ADR-0051,
 # OpenMiso ADR-0036), and the gateway entries with service rights (ADR-0052,
-# OpenMiso ADR-0037).
+# OpenMiso ADR-0037). v0.4.1 lets the node identity of an agent deregister a
+# service in each namespace (OpenMiso ADR-0024, finding J5).
 # Vault is the version that Nomad 1.6.1 CI used. This release comes before the
 # BUSL license change. OpenBao (MPL-2.0) is
 # the default secrets server of the tests (ADR-0026). One test also runs the
 # "vault" binary, to show that the agent works with Vault too.
-MISO_COMMIT=051576fd40112bbc5ee72a051cd6feba91b7d44e
+MISO_COMMIT=e79c6c8b044b221bae7469d3b2313401035f1213
 # The commit of Miso Template in ../miso-template, for the CI workflow. The
 # commit is the Miso Template release v0.1.0 (0.1.0+202612.1).
 MISO_TEMPLATE_COMMIT=f9327873c4e3b5abc96015dabf9d1de7eb7325ee

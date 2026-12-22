@@ -251,7 +251,10 @@ func (ar *allocRunner) update(update *structs.Allocation) error {
 	return merr.ErrorOrNil()
 }
 
-// postrun is used to run the runners postrun hooks.
+// postrun runs the postrun hooks of the runner. It runs each hook, also
+// after a hook fails, and returns the errors as a multierror. A failed
+// teardown of the network must not stop the group services hook, which logs
+// out the OpenMiso tokens of the services.
 func (ar *allocRunner) postrun() error {
 	if logging.IsTrace(ar.logger) {
 		start := time.Now()
@@ -262,6 +265,7 @@ func (ar *allocRunner) postrun() error {
 		}()
 	}
 
+	var merr multierror.Error
 	for _, hook := range ar.runnerHooks {
 		post, ok := hook.(interfaces.RunnerPostrunHook)
 		if !ok {
@@ -276,7 +280,7 @@ func (ar *allocRunner) postrun() error {
 		}
 
 		if err := post.Postrun(); err != nil {
-			return fmt.Errorf("hook %q failed: %v", name, err)
+			merr.Errors = append(merr.Errors, fmt.Errorf("post-run hook %q failed: %w", name, err))
 		}
 
 		if logging.IsTrace(ar.logger) {
@@ -285,7 +289,7 @@ func (ar *allocRunner) postrun() error {
 		}
 	}
 
-	return nil
+	return merr.ErrorOrNil()
 }
 
 // destroy is used to run the runners destroy hooks. All hooks are run and

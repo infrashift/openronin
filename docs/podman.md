@@ -54,6 +54,10 @@ Then the task fails, and the error tells you to change `default_sysctls`.
 The setting applies to each container of the root user on the node. In these
 containers, a user without the capability `NET_RAW` possibly cannot use `ping`.
 
+A task in a group network can listen on a port below 1024, for example port
+22. The agent sets `net.ipv4.ip_unprivileged_port_start` to 0 in the network
+namespace of each group that it makes (ADR-0054). The host does not change.
+
 On Rocky Linux 10 and RHEL 10, also install the package
 `kernel-modules-extra` for the kernel that runs. The CNI plugins need its
 module `xt_comment`.

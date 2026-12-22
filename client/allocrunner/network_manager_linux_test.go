@@ -7,10 +7,14 @@ import (
 	"testing"
 
 	"github.com/infrashift/openronin/ci"
+	"github.com/infrashift/openronin/client/lib/nsutil"
 	"github.com/infrashift/openronin/client/pluginmanager"
+	clienttestutil "github.com/infrashift/openronin/client/testutil"
+	"github.com/infrashift/openronin/helper/uuid"
 	"github.com/infrashift/openronin/nomad/structs"
 	"github.com/infrashift/openronin/plugins/drivers"
 	"github.com/infrashift/openronin/plugins/drivers/testutils"
+	"github.com/shoenig/test/must"
 	"github.com/stretchr/testify/require"
 )
 
@@ -279,4 +283,44 @@ func TestNewNetworkManager(t *testing.T) {
 		})
 	}
 
+}
+
+// TestDefaultNetworkManager_UnprivilegedPorts checks that the agent lets each
+// process bind each port in the network namespace of a group. A container in
+// its own user namespace cannot write this sysctl itself (finding J7 of the
+// Ansible collection). It also checks that the agent can remove the namespace
+// immediately after it makes it. Before, the open file of the namespace made
+// the unmount fail with "device or resource busy" (finding J6). The test needs
+// root.
+func TestDefaultNetworkManager_UnprivilegedPorts(t *testing.T) {
+	ci.Parallel(t)
+	clienttestutil.RequireRoot(t)
+
+	hostBefore, err := nsutil.ReadSysctl("/proc/self/ns/net", nsutil.UnprivilegedPortStart)
+	must.NoError(t, err)
+
+	nm := &defaultNetworkManager{}
+	allocID := uuid.Generate()
+	spec, created, err := nm.CreateNetwork(allocID, &drivers.NetworkCreateRequest{})
+	must.NoError(t, err)
+	must.True(t, created)
+	destroyed := false
+	t.Cleanup(func() {
+		if !destroyed {
+			if derr := nm.DestroyNetwork(allocID, spec); derr != nil {
+				t.Logf("failed to remove the network namespace: %v", derr)
+			}
+		}
+	})
+
+	value, err := nsutil.ReadSysctl(spec.Path, nsutil.UnprivilegedPortStart)
+	must.NoError(t, err)
+	must.Eq(t, "0", value)
+
+	hostAfter, err := nsutil.ReadSysctl("/proc/self/ns/net", nsutil.UnprivilegedPortStart)
+	must.NoError(t, err)
+	must.Eq(t, hostBefore, hostAfter, must.Sprint("the setting must not change the host namespace"))
+
+	must.NoError(t, nm.DestroyNetwork(allocID, spec))
+	destroyed = true
 }

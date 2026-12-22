@@ -58,3 +58,4 @@
 * [ADR-0052: Workload identity login for the gateway configuration entries](adr-0052-workload-identity-login-for-the-gateway-configuration-entries--01a29e4ceb4f.md) - Servers write gateway entries with a login token, not with the agent token.
 
 * [ADR-0053: HTTP request bodies refuse unknown fields](adr-0053-http-request-bodies-refuse-unknown-fields--01a29f25de6f.md) - Each HTTP endpoint refuses a JSON request body that has a field the target type does not have.
+* [ADR-0054: Each process of a group can bind each port](adr-0054-each-process-of-a-group-can-bind-each-port--01a29fd4ea49.md) - The agent sets ip_unprivileged_port_start to 0 in each group network namespace that it makes.

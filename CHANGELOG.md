@@ -38,6 +38,27 @@ change it.
 
 ## [Unreleased]
 
+### Changed
+
+- A task in a group network (`bridge` or `cni/<name>`) can listen on a port
+  below 1024, for example port 22 (ADR-0054). The agent sets
+  `net.ipv4.ip_unprivileged_port_start` to 0 in the network namespace of the
+  group. Before, a container in its own user namespace could not bind such a
+  port.
+
+### Fixed
+
+- The tests use OpenMiso v0.4.1. With it, an agent can deregister a service
+  in a namespace other than `default` with its node identity. Before, such a
+  service could stay in the catalog after its allocation stopped (OpenMiso
+  ADR-0024).
+- When a postrun hook of an allocation fails, the next hooks still run.
+  Before, a failed teardown of the network stopped the logout of the
+  OpenMiso tokens of the services.
+- The agent closes the file of a new group network namespace. Before, the
+  open file could make the teardown of the network fail with "device or
+  resource busy".
+
 ## [0.4.0+202612.6] - 2026-12-22
 
 ### Changed
