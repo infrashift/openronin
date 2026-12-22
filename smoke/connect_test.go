@@ -10,6 +10,7 @@ package smoke
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -215,12 +216,13 @@ func TestConnectACLE2E(t *testing.T) {
 
 	ids := a.runConnectJob(t, image, `Miso: Namespace: "team-a"`)
 	waitFor(t, "page through the sidecars", func() error { return a.meshPage(t, ids["client"]) })
-	first := sidecarTokens(t, miso)
+	first, services := loginTokens(t, miso)
 	must.MapLen(t, 2, first)
+	must.MapLen(t, 2, services)
 
 	// The new login replaces each token and restarts each sidecar.
 	waitFor(t, "new tokens of the sidecars", func() error {
-		now := sidecarTokens(t, miso)
+		now, _ := loginTokens(t, miso)
 		for accessor := range now {
 			if _, old := first[accessor]; old {
 				return fmt.Errorf("token %s of %s stays", accessor, now[accessor])
@@ -257,11 +259,12 @@ func TestConnectACLE2E(t *testing.T) {
 		return nil
 	})
 
-	// The client logs out when the job stops.
+	// The client logs out the tokens of the sidecars and of the services when
+	// the job stops.
 	a.stopJob(t, "connect")
-	waitFor(t, "logout of the sidecars", func() error {
-		if now := sidecarTokens(t, miso); len(now) != 0 {
-			return fmt.Errorf("tokens: %v", now)
+	waitFor(t, "logout of the sidecars and the services", func() error {
+		if sidecars, services := loginTokens(t, miso); len(sidecars)+len(services) != 0 {
+			return fmt.Errorf("sidecar tokens: %v, service tokens: %v", sidecars, services)
 		}
 		return nil
 	})
@@ -315,19 +318,39 @@ func setIntention(t *testing.T, miso *misoapi.Client, action misoapi.IntentionAc
 	must.NoError(t, err)
 }
 
-// sidecarTokens returns the service of each login token in team-a, by
-// accessor ID.
-func sidecarTokens(t *testing.T, miso *misoapi.Client) map[string]string {
+// loginTokens returns the service of each login token in team-a, by accessor
+// ID. The first map has the tokens of the sidecars. The second map has the
+// tokens of the services (ADR-0050): the client writes the name of the service
+// in the metadata of such a token.
+func loginTokens(t *testing.T, miso *misoapi.Client) (sidecars, services map[string]string) {
 	t.Helper()
 	tokens, _, err := miso.ACL().TokenList(&misoapi.QueryOptions{Namespace: "team-a"})
 	must.NoError(t, err)
-	out := map[string]string{}
+	sidecars, services = map[string]string{}, map[string]string{}
 	for _, token := range tokens {
 		if token.AuthMethod != "jwt-ronin" {
 			continue
 		}
 		must.Len(t, 1, token.ServiceIdentities)
-		out[token.AccessorID] = token.ServiceIdentities[0].ServiceName
+		name := token.ServiceIdentities[0].ServiceName
+		if loginMeta(t, token.Description)["service"] != "" {
+			services[token.AccessorID] = name
+		} else {
+			sidecars[token.AccessorID] = name
+		}
 	}
-	return out
+	return sidecars, services
+}
+
+// loginMeta returns the metadata that OpenMiso writes in the description of a
+// login token, after the prefix "token created via login: ".
+func loginMeta(t *testing.T, description string) map[string]string {
+	t.Helper()
+	_, encoded, found := strings.Cut(description, ": ")
+	if !found {
+		return nil
+	}
+	var meta map[string]string
+	must.NoError(t, json.Unmarshal([]byte(encoded), &meta))
+	return meta
 }

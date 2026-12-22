@@ -57,10 +57,12 @@ The operator decided the first three items (2026-12-21).
 4. The service tokens (`client/misotokens`) and the service registration with them. Done.
 5. Remove the token flow of the user. Done.
 6. The documents, `dev/miso` and `TestMiso_JWTLoginTasks` with a real server. Done.
-7. The root checks (`sudo scripts/podman-e2e-run.sh`) and the change of the Ansible collections. Open.
+7. The root checks (`sudo scripts/podman-e2e-run.sh`). Done (2026-12-21). The change of the Ansible collections is a separate change.
 
 ## Results
 
 - `TestMiso_JWTLoginTasks` runs with a real `miso` server, ACLs on and the default policy `deny`. The agent token has no key rights. A task with `miso_default` renders a key with its own token, which has the role `default-tasks`. A task without it does not render. The group service and the task service each have a token of the auth method. A stop of the job deletes all the tokens.
 - The first run found the selector fault above. The client got the bind name `""` from the service rule for an ordinary task. OpenMiso commit `a67302f5ac` fixes the fault in OpenMiso too, and `tools.lock` pins it. OpenRonin does not need the fix, because it sends the claims.
 - The server code of the check of the token of the user is gone, about 1,800 lines with its tests.
+- The first root run (2026-12-21) failed in `TestConnectACLE2E`. The test counted each login token of `jwt-ronin` in `team-a` as the token of a sidecar, and found 4 in place of 2. The two Connect services now also have their own tokens. The client was correct. The test now separates the two types with the key `service` in the metadata of a service token. It expects 2 of each type, and it checks that the stop of the job deletes all 4.
+- The second root run (2026-12-21) passed: the driver checks, the bridge check, `TestConnectE2E` and `TestConnectACLE2E` (72 seconds). The run was on Pop!_OS 24.04 with Podman 4.9.3 and crun 1.14.1, without SELinux.
