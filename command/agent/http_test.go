@@ -1539,6 +1539,34 @@ func Test_decodeBody(t *testing.T) {
 	}
 }
 
+// Test_decodeBody_UnknownField checks that decodeBody refuses a field that
+// the target type does not have, at the top level and in a nested struct
+// (ADR-0053).
+func Test_decodeBody_UnknownField(t *testing.T) {
+	ci.Parallel(t)
+
+	type inner struct{ Name string }
+	type outer struct {
+		Foo   string
+		Inner inner
+	}
+	for body, field := range map[string]string{
+		`{"Foo":"bar","Bar":1}`:               "Bar",
+		`{"Foo":"bar","Inner":{"Label":"x"}}`: "Label",
+	} {
+		req := &http.Request{Body: io.NopCloser(strings.NewReader(body))}
+		var out outer
+		err := decodeBody(req, &out)
+		must.ErrorContains(t, err, `unknown field "`+field+`"`, must.Sprint(body))
+	}
+
+	// A different case is not an unknown field: the value goes into the field.
+	req := &http.Request{Body: io.NopCloser(strings.NewReader(`{"foo":"bar"}`))}
+	var out outer
+	must.NoError(t, decodeBody(req, &out))
+	must.Eq(t, "bar", out.Foo)
+}
+
 // BenchmarkHTTPServer_JSONEncodingWithExtensions benchmarks the performance of
 // encoding JSON objects using extensions
 func BenchmarkHTTPServer_JSONEncodingWithExtensions(b *testing.B) {

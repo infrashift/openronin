@@ -5,6 +5,7 @@ package agent
 
 import (
 	"bytes"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -473,6 +474,23 @@ func TestHTTP_ACLTokenCreate(t *testing.T) {
 		assert.Nil(t, err)
 		assert.NotNil(t, out)
 		assert.Equal(t, outTK, out)
+	})
+}
+
+// TestHTTP_ACLTokenCreate_UnknownField checks that the token endpoint refuses
+// a body with an unknown field. structs.ACLToken has its own UnmarshalJSON,
+// so the check of decodeBody does not apply to it (ADR-0053).
+func TestHTTP_ACLTokenCreate_UnknownField(t *testing.T) {
+	ci.Parallel(t)
+	httpACLTest(t, nil, func(s *TestAgent) {
+		body := bytes.NewBufferString(`{"Name":"x","Type":"client","Policis":["p"]}`)
+		req := httptest.NewRequestWithContext(t.Context(), http.MethodPut, "/v1/acl/token", body)
+		setToken(req, s.RootToken)
+		_, err := s.Server.ACLTokenSpecificRequest(httptest.NewRecorder(), req)
+		var coded HTTPCodedError
+		must.True(t, errors.As(err, &coded))
+		must.Eq(t, http.StatusBadRequest, coded.Code())
+		must.StrContains(t, coded.Error(), `unknown field "Policis"`)
 	})
 }
 
@@ -1097,13 +1115,11 @@ func TestHTTPServer_ACLAuthMethodRequest(t *testing.T) {
 			name: "no auth token set",
 			testFn: func(srv *TestAgent) {
 
-				// Create a mock role to use in the request body.
-				mockACLRole := mock.ACLRole()
-				mockACLRole.ID = ""
+				// Create a mock auth method to use in the request body.
+				oidcMethod := mock.ACLOIDCAuthMethod()
 
 				// Build the HTTP request.
-				req, err := http.NewRequest(http.MethodPut, "/v1/acl/auth-method", encodeReq(mockACLRole))
-				must.NoError(t, err)
+				req := httptest.NewRequestWithContext(t.Context(), http.MethodPut, "/v1/acl/auth-method", encodeReq(oidcMethod))
 				respW := httptest.NewRecorder()
 
 				// Send the HTTP request.

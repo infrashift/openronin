@@ -38,6 +38,17 @@ change it.
 
 ## [Unreleased]
 
+### Changed
+
+- The HTTP API refuses a request body that has an unknown field, with the
+  status 400 and the name of the field (ADR-0053). Before, the agent ignored
+  the field. Now a misspelled field gives an error. A Nomad name in place of
+  the OpenRonin name also gives an error. This applies to each endpoint. A
+  client must not send a field that the API does not have.
+- The `api` client no longer sends an empty `SecretID` in a write request.
+  It also no longer sends the query options of a search in the body. The
+  server reads the query options from the URL (ADR-0053).
+
 ## [0.3.2+202612.5] - 2026-12-22
 
 ### Changed

@@ -57,3 +57,4 @@
 * [ADR-0051: Refresh of the OpenMiso tokens](adr-0051-refresh-of-the-openmiso-tokens--01a29b5ff8d8.md) - The client refreshes each OpenMiso token before it expires, so a Connect task keeps its token.
 * [ADR-0052: Workload identity login for the gateway configuration entries](adr-0052-workload-identity-login-for-the-gateway-configuration-entries--01a29e4ceb4f.md) - Servers write gateway entries with a login token, not with the agent token.
 
+* [ADR-0053: HTTP request bodies refuse unknown fields](adr-0053-http-request-bodies-refuse-unknown-fields--01a29f25de6f.md) - Each HTTP endpoint refuses a JSON request body that has a field the target type does not have.

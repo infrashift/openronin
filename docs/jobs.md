@@ -190,3 +190,12 @@ that the file sets with no default.
 - `ronin job run <file>` submits the job.
 - `ronin job run -output <file>` writes the JSON that the CLI sends.
 - `ronin fmt <file>` writes the file in the canonical CUE format.
+
+## HTTP API
+
+The HTTP API refuses a request body that has a field the API does not
+know. The status is 400, and the error gives the name of the field, for
+example `json: unknown field "Consul"`. Each endpoint obeys this rule, not
+only the job endpoints (ADR-0053). A different case of a known name, for
+example `id` in place of `ID`, is not an unknown field. The CLI refuses
+this case in a CUE file.

@@ -5,6 +5,7 @@ package agent
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"net/http"
 	"net/http/httptest"
@@ -225,6 +226,50 @@ func TestHTTP_JobsRegister(t *testing.T) {
 		if getResp.Job == nil {
 			t.Fatalf("job does not exist")
 		}
+	})
+}
+
+// TestHTTP_Job_UnknownField checks that the register, plan and check endpoints refuse
+// a job with a field that the API does not have. The task group has the
+// Nomad name "Consul" in place of the OpenRonin name "Miso". Before ADR-0053
+// the agent ignored the field and registered the job without it.
+func TestHTTP_Job_UnknownField(t *testing.T) {
+	ci.Parallel(t)
+	httpTest(t, nil, func(s *TestAgent) {
+		job := MockJob()
+		data, err := json.Marshal(job)
+		must.NoError(t, err)
+		var jobMap map[string]any
+		must.NoError(t, json.Unmarshal(data, &jobMap))
+		groups, ok := jobMap["TaskGroups"].([]any)
+		must.True(t, ok)
+		must.SliceNotEmpty(t, groups)
+		group, ok := groups[0].(map[string]any)
+		must.True(t, ok)
+		group["Consul"] = map[string]any{"Namespace": "default"}
+
+		cases := []struct {
+			name string
+			path string
+			call func(http.ResponseWriter, *http.Request) (any, error)
+		}{
+			{"register", "/v1/jobs", s.Server.JobsRequest},
+			{"plan", "/v1/job/" + *job.ID + "/plan", s.Server.JobSpecificRequest},
+			{"validate", "/v1/validate/job", s.Server.ValidateJobRequest},
+		}
+		for _, tc := range cases {
+			body := encodeReq(map[string]any{"Job": jobMap})
+			req := httptest.NewRequestWithContext(t.Context(), http.MethodPut, tc.path, body)
+			_, callErr := tc.call(httptest.NewRecorder(), req)
+			var coded HTTPCodedError
+			must.True(t, errors.As(callErr, &coded), must.Sprint(tc.name))
+			must.Eq(t, http.StatusBadRequest, coded.Code(), must.Sprint(tc.name))
+			must.StrContains(t, coded.Error(), `unknown field "Consul"`, must.Sprint(tc.name))
+		}
+
+		stored, err := s.Agent.server.State().JobByID(nil, structs.DefaultNamespace, *job.ID)
+		must.NoError(t, err)
+		must.Nil(t, stored)
 	})
 }
 

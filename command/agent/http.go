@@ -762,7 +762,9 @@ func isAPIClientError(code int) bool {
 	return 400 <= code && code <= 499
 }
 
-// decodeBody is used to decode a JSON request body
+// decodeBody decodes the JSON request body into out. It refuses a field that
+// the type of out does not have. So a misspelled or removed field gives an
+// error (ADR-0053).
 func decodeBody(req *http.Request, out interface{}) error {
 
 	if req.Body == http.NoBody {
@@ -770,6 +772,7 @@ func decodeBody(req *http.Request, out interface{}) error {
 	}
 
 	dec := json.NewDecoder(req.Body)
+	dec.DisallowUnknownFields()
 	return dec.Decode(&out)
 }
 

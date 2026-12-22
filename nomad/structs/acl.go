@@ -436,6 +436,17 @@ func (a *ACLToken) MarshalJSON() ([]byte, error) {
 	return json.Marshal(exported)
 }
 
+// unmarshalStrict decodes the JSON data into out, as json.Unmarshal does, but
+// refuses a field that the type of out does not have. The HTTP agent decodes
+// each request body with DisallowUnknownFields, and that setting does not get
+// into an UnmarshalJSON method. So the methods below use this function
+// (ADR-0053).
+func unmarshalStrict(data []byte, out any) error {
+	dec := json.NewDecoder(bytes.NewReader(data))
+	dec.DisallowUnknownFields()
+	return dec.Decode(out)
+}
+
 // UnmarshalJSON implements the json.Unmarshaler interface and allows
 // ACLToken.ExpirationTTL to be unmarshalled correctly.
 func (a *ACLToken) UnmarshalJSON(data []byte) (err error) {
@@ -448,8 +459,8 @@ func (a *ACLToken) UnmarshalJSON(data []byte) (err error) {
 		Alias: (*Alias)(a),
 	}
 
-	if err = json.Unmarshal(data, &aux); err != nil {
-		return err
+	if decodeErr := unmarshalStrict(data, &aux); decodeErr != nil {
+		return decodeErr
 	}
 	if aux.ExpirationTTL != nil {
 		switch v := aux.ExpirationTTL.(type) {
@@ -864,8 +875,8 @@ func (a *ACLAuthMethod) UnmarshalJSON(data []byte) (err error) {
 	}{
 		Alias: (*Alias)(a),
 	}
-	if err = json.Unmarshal(data, &aux); err != nil {
-		return err
+	if decodeErr := unmarshalStrict(data, &aux); decodeErr != nil {
+		return decodeErr
 	}
 	if aux.MaxTokenTTL != nil {
 		switch v := aux.MaxTokenTTL.(type) {
@@ -1112,8 +1123,8 @@ func (a *ACLAuthMethodConfig) UnmarshalJSON(data []byte) (err error) {
 	}{
 		Alias: (*Alias)(a),
 	}
-	if err = json.Unmarshal(data, &aux); err != nil {
-		return err
+	if decodeErr := unmarshalStrict(data, &aux); decodeErr != nil {
+		return decodeErr
 	}
 	if aux.ExpirationLeeway != nil {
 		switch v := aux.ExpirationLeeway.(type) {

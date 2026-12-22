@@ -222,7 +222,7 @@ func TestHTTP_DeploymentPromote(t *testing.T) {
 		assert.Nil(state.UpsertJob(structs.MsgTypeTestSetup, 999, nil, j), "UpsertJob")
 		assert.Nil(state.UpsertDeployment(1000, d), "UpsertDeployment")
 
-		// Create the pause request
+		// Create the promote request
 		args := structs.DeploymentPromoteRequest{
 			DeploymentID: d.ID,
 			All:          true,
@@ -234,8 +234,7 @@ func TestHTTP_DeploymentPromote(t *testing.T) {
 		buf := encodeReq(args)
 
 		// Make the HTTP request
-		req, err := http.NewRequest("PUT", "/v1/deployment/pause/"+d.ID, buf)
-		assert.Nil(err, "HTTP Request")
+		req := httptest.NewRequestWithContext(t.Context(), http.MethodPut, "/v1/deployment/promote/"+d.ID, buf)
 		respW := httptest.NewRecorder()
 
 		// Make the request

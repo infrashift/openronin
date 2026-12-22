@@ -38,7 +38,11 @@ type SearchResponse struct {
 type SearchRequest struct {
 	Prefix  string
 	Context contexts.Context
-	QueryOptions
+
+	// QueryOptions is not in the request body. The client sends the query
+	// options in the URL, and the server refuses unknown body fields
+	// (ADR-0053).
+	QueryOptions `json:"-"`
 }
 
 // FuzzySearch returns a set of matches for a given context and string.
@@ -97,5 +101,8 @@ type FuzzySearchRequest struct {
 	// all Contexts types are queried for matching.
 	Context contexts.Context
 
-	QueryOptions
+	// QueryOptions is not in the request body. The client sends the query
+	// options in the URL, and the server refuses unknown body fields
+	// (ADR-0053).
+	QueryOptions `json:"-"`
 }

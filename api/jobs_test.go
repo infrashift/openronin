@@ -1313,17 +1313,18 @@ func TestJobs_ScaleInvalidAction(t *testing.T) {
 	// Check if invalid inputs fail. An empty job ID gives the path
 	// /v1/job//scale. The HTTP mux of Go 1.22 and later redirects it to
 	// /v1/job/scale and keeps the PUT method. So the server gets a job
-	// register with no job: 400. The mux of Go 1.21 changed the method to
-	// GET, and the read of the job "scale" gave 404.
+	// register, and refuses the field Count of the scale request: 400 (ADR-0053). The mux
+	// of Go 1.21 changed the method to GET, and the read of the job "scale"
+	// gave 404.
 	tests := []struct {
 		jobID string
 		group string
 		value int
 		want  string
 	}{
-		{"", "", 1, "400 (Job must be specified)"},
+		{"", "", 1, `400 (json: unknown field "Count")`},
 		{"i-dont-exist", "", 1, "400"},
-		{"", "i-dont-exist", 1, "400 (Job must be specified)"},
+		{"", "i-dont-exist", 1, `400 (json: unknown field "Count")`},
 		{"i-dont-exist", "me-neither", 1, "404"},
 	}
 	for _, test := range tests {

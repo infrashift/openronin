@@ -242,9 +242,11 @@ func (s *HTTPServer) allocRestart(allocID string, resp http.ResponseWriter, req 
 		TaskName string
 		AllTasks bool
 	}
-	err := json.NewDecoder(req.Body).Decode(&reqBody)
+	dec := json.NewDecoder(req.Body)
+	dec.DisallowUnknownFields()
+	err := dec.Decode(&reqBody)
 	if err != nil && err != io.EOF {
-		return nil, err
+		return nil, CodedError(400, err.Error())
 	}
 	if reqBody.TaskName != "" {
 		args.TaskName = reqBody.TaskName

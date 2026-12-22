@@ -1120,8 +1120,11 @@ type WriteRequest struct {
 	// Namespace is the target namespace for this write
 	Namespace string
 
-	// SecretID is the secret ID of an ACL token
-	SecretID string
+	// SecretID is the secret ID of an ACL token. Only the job register and
+	// plan endpoints read it. Other endpoints refuse a body with this field
+	// (ADR-0053), so an empty value is not sent. Send the token in the
+	// X-Ronin-Token header.
+	SecretID string `json:",omitempty"`
 }
 
 // JobValidateRequest is used to validate a job

@@ -45,6 +45,7 @@ description: "The phases of the OpenRonin fork and the clean-room features after
 | 18 | Release 0.3.1 (`0.3.1+202612.4`, 2026-12-22): the gateway entries with a login token (ADR-0052). The release needs OpenMiso v0.3.0, as 0.3.0 does. |
 | 19 | Done. The gateway token needs no `mesh:write`: OpenMiso v0.4.0 allows a gateway entry with `service:write` on the gateway and its linked services (OpenMiso ADR-0037). The documents, `dev/miso` and `TestMiso_GatewayConfigEntryLogin` use a service identity and a role for the linked services. `tools.lock` pins OpenMiso v0.4.0 |
 | 20 | Release 0.3.2 (`0.3.2+202612.5`, 2026-12-22): the gateway token without `mesh:write`. The release needs OpenMiso v0.4.0 for this setup. The setup with `mesh:write` still works with OpenMiso v0.3.0. |
+| 21 | Done. Each HTTP endpoint refuses a request body with an unknown field (finding J1 of the Ansible collection). See [ADR-0053](/decisions/adr-0053-http-request-bodies-refuse-unknown-fields--01a29f25de6f.md) |
 
 ## After phase 5 (clean-room, from public documents only)
 
