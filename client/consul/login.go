@@ -32,6 +32,12 @@ type LoginAPI interface {
 	// not recoverable.
 	Login(ctx context.Context, jwt string, meta map[string]string) (*LoginToken, error)
 
+	// Refresh gives a token that Login made a new expiry time. The JWT must
+	// be a new JWT of the same identity. The token keeps its secret
+	// (ADR-0051). An error that another try cannot repair is not
+	// recoverable: then the caller must log in again.
+	Refresh(ctx context.Context, secretID, jwt string) (*LoginToken, error)
+
 	// Logout deletes a token that Login made.
 	Logout(ctx context.Context, secretID string) error
 }
@@ -74,6 +80,26 @@ func (c *loginClient) Login(ctx context.Context, jwt string, meta map[string]str
 	if token.ExpirationTime != nil {
 		// Both times come from the clock of the server.
 		out.TTL = max(token.ExpirationTime.Sub(token.CreateTime), time.Second)
+	}
+	return out, nil
+}
+
+func (c *loginClient) Refresh(ctx context.Context, secretID, jwt string) (*LoginToken, error) {
+	params := &api.ACLLoginParams{AuthMethod: c.method, BearerToken: jwt}
+	opts := (&api.WriteOptions{Token: secretID}).WithContext(ctx)
+	token, _, err := c.client.ACL().Refresh(params, opts)
+	if err != nil {
+		err = fmt.Errorf("failed to refresh the OpenMiso token with the auth method %q: %w", c.method, err)
+		return nil, structs.NewRecoverableError(err, !isRefused(err))
+	}
+	if token == nil || token.SecretID != secretID {
+		return nil, structs.NewRecoverableError(errors.New("the OpenMiso refresh returned another token"), false)
+	}
+	out := &LoginToken{SecretID: token.SecretID}
+	if token.ExpirationTime != nil {
+		// OpenMiso gives the time from the refresh to the expiry, so the
+		// clock of the client does not matter.
+		out.TTL = max(token.ExpirationTTL, time.Second)
 	}
 	return out, nil
 }

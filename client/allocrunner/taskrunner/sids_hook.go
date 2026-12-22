@@ -127,11 +127,12 @@ func (t siToken) state() map[string]string {
 }
 
 // sidsHook gets the OpenMiso token of a task. It logs in with the identity
-// miso_default, and logs out when the task stops (ADR-0046). A token has no
-// renewal in OpenMiso. So before a token expires, the hook logs in again.
-// Then it restarts a Connect task, because Envoy reads its token only at the
-// start. Another task continues to run: its templates get the new token, and the
-// task must read the token file again (ADR-0050).
+// miso_default, and logs out when the task stops (ADR-0046). Before the token
+// expires, the hook refreshes it with a new JWT, and the token keeps its secret
+// (ADR-0051). When OpenMiso refuses the refresh, the hook logs in again. Then
+// it restarts a Connect task, because Envoy reads its token only at the start.
+// Another task continues to run: its templates get the new token, and the task
+// must read the token file again (ADR-0050).
 type sidsHook struct {
 	allocID    string
 	task       *structs.Task
@@ -221,7 +222,12 @@ func (h *sidsHook) Prestart(
 		h.current = token
 	}
 
-	// The renewal replaces the token of a task that runs.
+	// The renewal replaces the token of a task that runs. The times of a
+	// recovered token can be older than its last refresh, so the hook tries a
+	// refresh before a new login.
+	if h.current.secret != "" && h.current.expired(time.Now()) && !h.lifecycle.IsRunning() {
+		h.refreshBeforeStart(ctx)
+	}
 	if h.current.secret == "" || (h.current.expired(time.Now()) && !h.lifecycle.IsRunning()) {
 		token, err := h.loginBeforeStart(ctx)
 		if err != nil {
@@ -355,27 +361,62 @@ func (h *sidsHook) recoverToken(dir string, state map[string]string) (siToken, e
 	return token, nil
 }
 
-// loginOnce gets a new JWT of the identity miso_default and logs in to
-// OpenMiso with it.
-func (h *sidsHook) loginOnce(ctx context.Context) (siToken, error) {
+// signJWT gets a new JWT of the identity miso_default from the servers.
+func (h *sidsHook) signJWT() (string, error) {
 	if h.identities == nil {
 		err := errors.New("the task has no identity miso_default: the servers add it when a user registers the job")
-		return siToken{}, structs.NewRecoverableError(err, false)
+		return "", structs.NewRecoverableError(err, false)
 	}
 	signed, err := h.identities.Sign([]string{structs.WorkloadIdentityMisoName})
 	if err != nil {
-		return siToken{}, structs.NewRecoverableError(err, !isIdentityRejected(err))
+		return "", structs.NewRecoverableError(err, !isIdentityRejected(err))
 	}
 	jwt := signed[structs.WorkloadIdentityMisoName]
 	if jwt == nil {
-		return siToken{}, structs.NewRecoverableError(errors.New("the servers returned no miso_default identity"), true)
+		return "", structs.NewRecoverableError(errors.New("the servers returned no miso_default identity"), true)
+	}
+	return jwt.JWT, nil
+}
+
+// loginOnce gets a new JWT of the identity miso_default and logs in to
+// OpenMiso with it.
+func (h *sidsHook) loginOnce(ctx context.Context) (siToken, error) {
+	jwt, err := h.signJWT()
+	if err != nil {
+		return siToken{}, err
 	}
 	meta := map[string]string{"alloc_id": h.allocID, "task": h.task.Name}
-	login, err := h.client.Login(ctx, jwt.JWT, meta)
+	login, err := h.client.Login(ctx, jwt, meta)
 	if err != nil {
 		return siToken{}, err
 	}
 	return newSIToken(login, time.Now()), nil
+}
+
+// refreshOnce gets a new JWT of the identity miso_default and gives the token
+// a new expiry time with it (ADR-0051). The token keeps its secret.
+func (h *sidsHook) refreshOnce(ctx context.Context, token siToken) (siToken, error) {
+	jwt, err := h.signJWT()
+	if err != nil {
+		return siToken{}, err
+	}
+	refreshed, err := h.client.Refresh(ctx, token.secret, jwt)
+	if err != nil {
+		return siToken{}, err
+	}
+	return newSIToken(refreshed, time.Now()), nil
+}
+
+// refreshBeforeStart tries one refresh of the current token. When the refresh
+// works, the token gets its new times. Else the caller logs in. The caller
+// holds the lock.
+func (h *sidsHook) refreshBeforeStart(ctx context.Context) {
+	token, err := h.refreshOnce(ctx, h.current)
+	if err != nil {
+		h.logger.Info("cannot refresh the OpenMiso token before the start: log in again", "error", err, "task", h.task.Name)
+		return
+	}
+	h.current = token
 }
 
 // loginBeforeStart logs in, and tries again after a recoverable error until
@@ -418,6 +459,9 @@ func (h *sidsHook) renew(dir string) {
 		if at.IsZero() || !sleepContext(h.ctx, time.Until(at)) {
 			return
 		}
+		if h.refreshCurrent() {
+			continue
+		}
 		token, ok := h.loginAgain()
 		if !ok {
 			return
@@ -437,6 +481,45 @@ func (h *sidsHook) renew(dir string) {
 			h.lock.Unlock()
 		}
 	}
+}
+
+// refreshCurrent gives the current token a new expiry time (ADR-0051). After a
+// recoverable error it tries again, while the token is valid. It returns false
+// when the hook must log in again: OpenMiso refused the refresh, the servers
+// refused the identity, or the token expired.
+func (h *sidsHook) refreshCurrent() bool {
+	h.lock.Lock()
+	current := h.current
+	h.lock.Unlock()
+	for attempt := 0; backoff(h.ctx, attempt); attempt++ {
+		if current.expired(time.Now()) {
+			return false
+		}
+		token, err := h.refreshOnce(h.ctx, current)
+		if err == nil {
+			return h.keepRefreshed(current, token)
+		}
+		if !structs.IsRecoverable(err) || isIdentityRejected(err) {
+			h.logger.Info("cannot refresh the OpenMiso token: log in again", "error", err, "task", h.task.Name)
+			return false
+		}
+		h.logger.Warn("failed to refresh the OpenMiso token", "error", err, "task", h.task.Name)
+	}
+	return false
+}
+
+// keepRefreshed gives the current token the times of the refreshed token. The
+// secret does not change, so the token file and the task do not change. It
+// returns false when the hook stopped or when another token replaced it.
+func (h *sidsHook) keepRefreshed(old, refreshed siToken) bool {
+	h.lock.Lock()
+	defer h.lock.Unlock()
+	if h.ctx.Err() != nil || h.current.secret != old.secret {
+		return false
+	}
+	h.current = refreshed
+	h.logger.Debug("refreshed the OpenMiso token", "task", h.task.Name, "expires_at", refreshed.expiresAt)
+	return true
 }
 
 // releasePrevious makes the task stop the use of the previous token. It

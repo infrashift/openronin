@@ -256,12 +256,66 @@ func TestSIDSHook_RecoverExpired(t *testing.T) {
 	must.ErrorContains(t, err, "failed to recover the times")
 }
 
-// TestSIDSHook_Renew checks that the hook replaces a token before it expires,
-// restarts the task, and then deletes the old token.
+// TestSIDSHook_RecoverRefresh checks a token whose times in the state are
+// older than its last refresh. Before the start, the hook refreshes the token,
+// and does not log in again (ADR-0051).
+func TestSIDSHook_RecoverRefresh(t *testing.T) {
+	ci.Parallel(t)
+
+	first := newSIDSTest(t, time.Hour, t.TempDir())
+	_, err := first.prestart(t, nil)
+	must.NoError(t, err)
+	token := readSIToken(t, first.secrets)
+	first.hook.Shutdown()
+
+	old := time.Now().Add(-time.Minute)
+	second := newSIDSTest(t, time.Hour, first.secrets)
+	second.client, second.hook.client = first.client, first.client
+	state, err := second.prestart(t, siToken{secret: token, renewAt: old, expiresAt: old}.state())
+	must.NoError(t, err)
+	must.Eq(t, []string{token}, first.client.Tokens())
+	must.Eq(t, []string{token}, first.client.Refreshes())
+	must.Eq(t, token, readSIToken(t, first.secrets))
+	expiry, err := time.Parse(time.RFC3339Nano, state[sidsStateExpiry])
+	must.NoError(t, err)
+	must.True(t, expiry.After(time.Now()))
+	must.Zero(t, second.lifecycle.resets)
+}
+
+// TestSIDSHook_Refresh checks that the hook refreshes the token of a Connect
+// task before it expires (ADR-0051). The token keeps its secret, so the task
+// does not restart, and the hook logs out nothing.
+func TestSIDSHook_Refresh(t *testing.T) {
+	ci.Parallel(t)
+
+	s := newSIDSTest(t, 1500*time.Millisecond, t.TempDir())
+	_, err := s.prestart(t, nil)
+	must.NoError(t, err)
+	token := readSIToken(t, s.secrets)
+	first := s.hook.current
+
+	// Two refreshes take more time than the TTL of the first token.
+	waitFor(t, func() bool { return len(s.client.Refreshes()) >= 2 })
+	must.Eq(t, []string{token}, s.client.Tokens())
+	must.Eq(t, token, readSIToken(t, s.secrets))
+	must.SliceEmpty(t, s.client.Logouts())
+	must.Zero(t, s.lifecycle.restartCount())
+	must.Eq(t, 1, s.lifecycle.resets)
+	s.hook.lock.Lock()
+	current := s.hook.current
+	s.hook.lock.Unlock()
+	must.Eq(t, token, current.secret)
+	must.True(t, current.expiresAt.After(first.expiresAt))
+}
+
+// TestSIDSHook_Renew checks that the hook logs in again when OpenMiso refuses
+// the refresh. It replaces the token, restarts the task, and then deletes the
+// old token.
 func TestSIDSHook_Renew(t *testing.T) {
 	ci.Parallel(t)
 
 	s := newSIDSTest(t, 1500*time.Millisecond, t.TempDir())
+	s.client.FailRefreshes(100, consulapi.NewMockRefusal("no refresh"))
 	_, err := s.prestart(t, nil)
 	must.NoError(t, err)
 	must.Eq(t, 1, s.lifecycle.resets)
@@ -519,14 +573,32 @@ func TestTaskRunner_MisoLoginRefused(t *testing.T) {
 	must.SliceEmpty(t, reader.read())
 }
 
+// TestTaskRunner_MisoTokenRefresh checks that a Connect task keeps its token
+// and does not restart when the hook refreshes the token (ADR-0051).
+func TestTaskRunner_MisoTokenRefresh(t *testing.T) {
+	ci.Parallel(t)
+
+	tr, client, reader := connectTaskRunner(t, "1m", 1500*time.Millisecond)
+	go tr.Run()
+	waitFor(t, func() bool { return len(client.Refreshes()) >= 2 })
+	must.Eq(t, client.Tokens(), reader.read())
+	must.Len(t, 1, client.Tokens())
+	must.Zero(t, tr.TaskState().Restarts)
+	must.SliceEmpty(t, client.Logouts())
+
+	must.NoError(t, tr.Kill(t.Context(), structs.NewTaskEvent("end")))
+	must.Eq(t, client.Tokens(), client.Logouts())
+}
+
 // TestTaskRunner_MisoTokenRestart checks that a task restarts with a new
-// token before the old token expires. The restart policy permits no restart
-// after a failure. The hook that reads the token runs again, although it set
-// Done.
+// token before the old token expires, when OpenMiso refuses the refresh. The
+// restart policy permits no restart after a failure. The hook that reads the
+// token runs again, although it set Done.
 func TestTaskRunner_MisoTokenRestart(t *testing.T) {
 	ci.Parallel(t)
 
 	tr, client, reader := connectTaskRunner(t, "1m", 1500*time.Millisecond)
+	client.FailRefreshes(100, consulapi.NewMockRefusal("no refresh"))
 	go tr.Run()
 	waitFor(t, func() bool { return len(reader.read()) >= 2 })
 	read := reader.read()
@@ -553,12 +625,13 @@ func readTaskToken(t *testing.T, secrets string) string {
 
 // TestSIDSHook_OrdinaryTask checks the token of a task that is not a Connect
 // task (ADR-0050). The hook writes miso_token and gives the token to the
-// other hooks. A new token does not restart the task, and the hook logs out
-// the old token after the delay.
+// other hooks. When OpenMiso refuses the refresh, a new token does not restart
+// the task, and the hook logs out the old token after the delay.
 func TestSIDSHook_OrdinaryTask(t *testing.T) {
 	ci.Parallel(t)
 
 	s := newTokenHookTest(t, 1500*time.Millisecond, t.TempDir(), &structs.Task{Name: "app"})
+	s.client.FailRefreshes(100, consulapi.NewMockRefusal("no refresh"))
 	s.hook.logoutDelay = 10 * time.Millisecond
 	_, err := s.prestart(t, nil)
 	must.NoError(t, err)

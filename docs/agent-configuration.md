@@ -274,7 +274,7 @@ Then make the auth method and two binding rules:
 
 ```
 miso acl auth-method create -type=jwt -name=jwt-ronin \
-    -max-token-ttl=720h -config=@jwt-config.json \
+    -max-token-ttl=1h -config=@jwt-config.json \
     -namespace-rule-selector='' \
     -namespace-rule-bind-namespace='${value.miso_namespace}'
 miso acl binding-rule create -method=jwt-ronin -bind-type=service \
@@ -315,9 +315,10 @@ node_prefix: "": policy: "read"
   agent must run, and OpenMiso must reach it.
 - The selector limits the jobs that can use the rule. Without a selector, each
   job can get a token for each service name.
-- `-max-token-ttl` gives the maximum life of a token. A Connect task restarts
-  before its token expires. When a node stops for good, its tokens stay valid
-  until this time. Without the flag, they do not expire.
+- `-max-token-ttl` gives the life of a token. The client refreshes each token
+  before it expires, so a task keeps its token. When a node stops for good,
+  nothing refreshes its tokens, and they expire after this time. Without the
+  flag, they do not expire.
 - The two `-namespace-rule` flags make one namespace rule. The empty selector
   matches each login. Use OpenMiso commit `8c4a44d` or later for these flags.
 - `dev/miso` has a dev configuration with these files.

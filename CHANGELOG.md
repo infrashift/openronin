@@ -41,14 +41,21 @@ change it.
 ### Added
 
 - A task that declares the identity `miso_default` gets an OpenMiso token of
-  its own in `secrets/miso_token`, and its templates use it (ADR-0050). Before
-  the token expires, the client logs in again and writes the new token. The
-  task does not restart. See `docs/workload-identity.md`.
+  its own in `secrets/miso_token`, and its templates use it (ADR-0050). See
+  `docs/workload-identity.md`.
 - The client registers each service and its checks with an OpenMiso token of
   the service. It logs in with the reserved identity `miso_service`, which the
   servers sign for each service of the allocation.
+- Before an OpenMiso token of a task or a service expires, the client
+  refreshes it with a new JWT (ADR-0051). The token keeps its secret. So a
+  Connect task does not restart for a new token, and a service does not
+  register again. When OpenMiso refuses the refresh, the client logs in again,
+  as before. The refresh needs the OpenMiso commit `27508d4220` or later.
 
 ### Changed
+
+- The example and the documents use a `MaxTokenTTL` of 1 hour, not 30 days.
+  So the tokens of a lost node expire after 1 hour.
 
 - **Not compatible:** the templates never use the OpenMiso token of the client agent
   (ADR-0050). A task without `miso_default` sends no token to OpenMiso. Add

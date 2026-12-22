@@ -2,9 +2,10 @@
 
 // Package misotokens gets the OpenMiso tokens of the services of a group or
 // of a task (ADR-0050). The client registers each service with its own token.
-// A token comes from a login with the identity of the service. OpenMiso has
-// no renewal for a login token, so the manager logs in again before a token
-// expires, and logs out the old token. The manager keeps the tokens in a file
+// A token comes from a login with the identity of the service. Before a token
+// expires, the manager refreshes it with a new JWT, and the token keeps its
+// secret (ADR-0051). When OpenMiso refuses the refresh, the manager logs in
+// again and logs out the old token. The manager keeps the tokens in a file
 // that only the agent can read, so a restart of the agent can log them out
 // later.
 package misotokens
@@ -347,10 +348,14 @@ func (m *Manager) wait(d time.Duration) bool {
 	}
 }
 
-// renewOne logs in again for the service, stores the new token, tells the
-// caller, and logs out the old token after the delay. The service keeps its
-// old token until the new login works.
+// renewOne refreshes the token of the service. When OpenMiso refuses the
+// refresh, it logs in again, stores the new token, tells the caller, and logs
+// out the old token after the delay. The service keeps its old token until the
+// new login works.
 func (m *Manager) renewOne(name string) {
+	if m.refreshUntilExpiry(name) {
+		return
+	}
 	got, err := m.loginUntilStop(name)
 	if err != nil {
 		m.lock.Lock()
@@ -382,6 +387,70 @@ func (m *Manager) renewOne(name string) {
 		m.logger.Debug("the manager stopped in the logout delay")
 	}
 	m.logout(m.ctx, old)
+}
+
+// refreshUntilExpiry gives the token of the service a new expiry time
+// (ADR-0051). After a recoverable error it tries again, while the token is
+// valid. It returns false when the manager must log in again: OpenMiso refused
+// the refresh, the servers refused the identity, or the token expired.
+func (m *Manager) refreshUntilExpiry(name string) bool {
+	m.lock.Lock()
+	old, ok := m.tokens[name]
+	m.lock.Unlock()
+	if !ok {
+		return true
+	}
+	for try := 0; backoff(m.ctx, try); try++ {
+		if old.expired(time.Now()) {
+			return false
+		}
+		got, err := m.refresh(m.ctx, name, old)
+		if err == nil {
+			m.keepRefreshed(name, old, got)
+			return true
+		}
+		if !structs.IsRecoverable(err) {
+			m.logger.Info("cannot refresh the OpenMiso token of a service: log in again", "service", name, "error", err)
+			return false
+		}
+		m.logger.Warn("failed to refresh the OpenMiso token of a service", "service", name, "error", err)
+	}
+	return false
+}
+
+// refresh gets a new JWT for the service and refreshes its token with it.
+func (m *Manager) refresh(ctx context.Context, name string, old token) (token, error) {
+	if m.cfg.Signer == nil {
+		return token{}, structs.NewRecoverableError(errors.New("the client cannot sign the identities of the services"), false)
+	}
+	signed, err := m.cfg.Signer.Sign([]string{name})
+	if err != nil {
+		var rejected *RejectedError
+		return token{}, structs.NewRecoverableError(err, !errors.As(err, &rejected))
+	}
+	jwt := signed[name]
+	if jwt == nil {
+		return token{}, structs.NewRecoverableError(fmt.Errorf("the servers returned no identity for service %q", name), true)
+	}
+	got, err := m.cfg.Login.Refresh(ctx, old.Secret, jwt.JWT)
+	if err != nil {
+		return token{}, err
+	}
+	return newToken(got, time.Now()), nil
+}
+
+// keepRefreshed stores the new times of the token of the service. The secret
+// does not change, so the registration of the service does not change. It
+// does nothing when the manager closed or when another token replaced it.
+func (m *Manager) keepRefreshed(name string, old, refreshed token) {
+	m.lock.Lock()
+	defer m.lock.Unlock()
+	current, ok := m.tokens[name]
+	if !ok || m.closed || current.Secret != old.Secret {
+		return
+	}
+	m.tokens[name] = refreshed
+	m.persistLocked()
 }
 
 // loginUntilStop logs in for the service until it gets a token. It returns

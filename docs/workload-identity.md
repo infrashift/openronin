@@ -146,10 +146,14 @@ Job: TaskGroups: [{
 - A task without `miso_default` has no OpenMiso token. Its templates send no
   token to OpenMiso. They never use the token of the client agent.
 - When the task stops, the client logs out, and OpenMiso deletes the token.
-- OpenMiso cannot renew the token. Before the token expires, the client logs in
-  again. This is one third of the token lifetime before the expiry, but not
-  more than 24 hours. During a failure of OpenMiso, the task keeps its old
-  token.
+- Before the token expires, the client refreshes it with a new JWT
+  (`POST /v1/acl/refresh`, ADR-0051). This is one third of the token lifetime
+  before the expiry, but not more than 24 hours. The token keeps its secret, so
+  the task and the token file do not change. During a failure of OpenMiso, the
+  client tries again while the token is valid.
+- When OpenMiso refuses the refresh, the client logs in again. OpenMiso refuses
+  it when the binding rules give other grants than the token has, or when
+  OpenMiso is older than the refresh.
   - A Connect task restarts. The restart does not count for the restart policy.
   - An other task does not restart. The client writes the new token to the file
   and gives it to the templates. One minute later, it logs out the old token.
@@ -174,9 +178,10 @@ declares nothing for this identity.
   interpolate the name of the service with the node and the allocation. A name
   with a variable that only the task gets, for example a variable from a
   template, does not agree, and the registration fails.
-- The client logs in again before the token expires, with the same rule as for
-  a task. It registers the service again with the new token, and then logs out
-  the old token.
+- The client refreshes the token before it expires, with the same rule as for
+  a task. The registration does not change. When OpenMiso refuses the
+  refresh, the client logs in again, registers the service again with the new
+  token, and then logs out the old token.
 - The client keeps the tokens in a file that only it can read. After a restart
   of the client, it uses them again, or logs them out.
 - The client deregisters the services with its own token, and then logs out

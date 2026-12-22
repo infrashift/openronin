@@ -192,15 +192,16 @@ func TestConnectE2E(t *testing.T) {
 }
 
 // misoLoginTTL is the MaxTokenTTL of the auth method of TestConnectACLE2E.
-// It is the minimum of OpenMiso. The client logs in again 20 seconds before
-// the token expires, and then restarts the sidecar.
+// It is the minimum of OpenMiso. The client refreshes a token 20 seconds
+// before it expires (ADR-0051).
 const misoLoginTTL = time.Minute
 
 // TestConnectACLE2E runs the Connect job in the OpenMiso namespace team-a
 // with the ACLs of OpenMiso on (ADR-0046). Each sidecar logs in with its
 // workload identity. The default policy of the intentions is deny, so an
-// intention must allow the traffic. Before the token expires, the client
-// logs in again and restarts the sidecar with the new token.
+// intention must allow the traffic. Before the tokens expire, the client
+// refreshes them. The tokens keep their secrets, so the sidecars do not
+// restart (ADR-0051).
 func TestConnectACLE2E(t *testing.T) {
 	image, cni := requireEnv(t, "RONIN_E2E_BUSYBOX"), requireEnv(t, "RONIN_E2E_CNI")
 	dir := t.TempDir()
@@ -220,35 +221,23 @@ func TestConnectACLE2E(t *testing.T) {
 	must.MapLen(t, 2, first)
 	must.MapLen(t, 2, services)
 
-	// The new login replaces each token and restarts each sidecar.
-	waitFor(t, "new tokens of the sidecars", func() error {
-		now, _ := loginTokens(t, miso)
-		for accessor := range now {
-			if _, old := first[accessor]; old {
-				return fmt.Errorf("token %s of %s stays", accessor, now[accessor])
-			}
-		}
-		if len(now) != 2 {
-			return fmt.Errorf("tokens: %v", now)
-		}
-		return nil
+	// The refresh gives each token a later expiry. Each token keeps its
+	// accessor.
+	waitFor(t, "refresh of the tokens", func() error {
+		sidecars, now := loginTokens(t, miso)
+		return errors.Join(refreshed(first, sidecars), refreshed(services, now))
 	})
-	// The client logs out the old token when the restart starts. The server
-	// gets the count of the restart a short time later.
+	// The sidecars work after the first expiry, without a restart.
+	time.Sleep(time.Until(lastExpiry(first)) + time.Second)
 	for group, task := range map[string]string{"server": "connect-proxy-e2e-web", "client": "connect-proxy-e2e-client"} {
-		waitFor(t, "restart of "+task, func() error {
-			alloc, _, err := a.client.Allocations().Info(ids[group], nil)
-			if err != nil {
-				return err
-			}
-			state := alloc.TaskStates[task]
-			if state == nil || state.Restarts == 0 || state.State != "running" {
-				return fmt.Errorf("%s: %+v", task, state)
-			}
-			return nil
-		})
+		alloc, _, err := a.client.Allocations().Info(ids[group], nil)
+		must.NoError(t, err)
+		state := alloc.TaskStates[task]
+		must.NotNil(t, state)
+		must.Eq(t, "running", state.State)
+		must.Zero(t, state.Restarts, must.Sprintf("%s restarted", task))
 	}
-	waitFor(t, "page through the sidecars after the new login", func() error { return a.meshPage(t, ids["client"]) })
+	waitFor(t, "page through the sidecars after the refresh", func() error { return a.meshPage(t, ids["client"]) })
 
 	// The sidecars obey a change of the intention.
 	setIntention(t, miso, misoapi.IntentionActionDeny)
@@ -264,7 +253,7 @@ func TestConnectACLE2E(t *testing.T) {
 	a.stopJob(t, "connect")
 	waitFor(t, "logout of the sidecars and the services", func() error {
 		if sidecars, services := loginTokens(t, miso); len(sidecars)+len(services) != 0 {
-			return fmt.Errorf("sidecar tokens: %v, service tokens: %v", sidecars, services)
+			return fmt.Errorf("%d sidecar tokens and %d service tokens stay", len(sidecars), len(services))
 		}
 		return nil
 	})
@@ -318,28 +307,58 @@ func setIntention(t *testing.T, miso *misoapi.Client, action misoapi.IntentionAc
 	must.NoError(t, err)
 }
 
-// loginTokens returns the service of each login token in team-a, by accessor
-// ID. The first map has the tokens of the sidecars. The second map has the
-// tokens of the services (ADR-0050): the client writes the name of the service
-// in the metadata of such a token.
-func loginTokens(t *testing.T, miso *misoapi.Client) (sidecars, services map[string]string) {
+// loginTokens returns each login token in team-a, by accessor ID. The first
+// map has the tokens of the sidecars. The second map has the tokens of the
+// services (ADR-0050): the client writes the name of the service in the
+// metadata of such a token.
+func loginTokens(t *testing.T, miso *misoapi.Client) (sidecars, services map[string]*misoapi.ACLTokenListEntry) {
 	t.Helper()
 	tokens, _, err := miso.ACL().TokenList(&misoapi.QueryOptions{Namespace: "team-a"})
 	must.NoError(t, err)
-	sidecars, services = map[string]string{}, map[string]string{}
+	sidecars, services = map[string]*misoapi.ACLTokenListEntry{}, map[string]*misoapi.ACLTokenListEntry{}
 	for _, token := range tokens {
 		if token.AuthMethod != "jwt-ronin" {
 			continue
 		}
 		must.Len(t, 1, token.ServiceIdentities)
-		name := token.ServiceIdentities[0].ServiceName
 		if loginMeta(t, token.Description)["service"] != "" {
-			services[token.AccessorID] = name
+			services[token.AccessorID] = token
 		} else {
-			sidecars[token.AccessorID] = name
+			sidecars[token.AccessorID] = token
 		}
 	}
 	return sidecars, services
+}
+
+// refreshed tells why the tokens of now are not the tokens of before with a
+// later expiry. It returns nil when they are.
+func refreshed(before, now map[string]*misoapi.ACLTokenListEntry) error {
+	if len(now) != len(before) {
+		return fmt.Errorf("%d tokens in place of %d", len(now), len(before))
+	}
+	for accessor, token := range before {
+		again, ok := now[accessor]
+		switch {
+		case !ok:
+			return fmt.Errorf("token %s of %s is gone", accessor, token.ServiceIdentities[0].ServiceName)
+		case token.ExpirationTime == nil || again.ExpirationTime == nil:
+			return fmt.Errorf("token %s has no expiry", accessor)
+		case !again.ExpirationTime.After(*token.ExpirationTime):
+			return fmt.Errorf("token %s of %s has the old expiry", accessor, token.ServiceIdentities[0].ServiceName)
+		}
+	}
+	return nil
+}
+
+// lastExpiry returns the last expiry of the tokens.
+func lastExpiry(tokens map[string]*misoapi.ACLTokenListEntry) time.Time {
+	var last time.Time
+	for _, token := range tokens {
+		if token.ExpirationTime != nil && token.ExpirationTime.After(last) {
+			last = *token.ExpirationTime
+		}
+	}
+	return last
 }
 
 // loginMeta returns the metadata that OpenMiso writes in the description of a

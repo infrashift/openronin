@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -25,8 +26,8 @@ import (
 )
 
 // misoTokenTTL is the MaxTokenTTL of the documents and of the example in
-// dev/miso.
-const misoTokenTTL = 720 * time.Hour
+// dev/miso. The client refreshes the tokens before they expire (ADR-0051).
+const misoTokenTTL = time.Hour
 
 // TestMiso_JWTLogin runs a Connect native task on an agent that uses a real
 // OpenMiso server with ACLs on (ADR-0046). OpenMiso checks the workload
@@ -37,37 +38,7 @@ func TestMiso_JWTLogin(t *testing.T) {
 	ci.Parallel(t)
 
 	miso, s, addr := startMisoAgent(t)
-
-	job := mock.ConnectNativeJob("host")
-	job.Constraints = nil
-	tg := job.TaskGroups[0]
-	tg.Count = 1
-	tg.Constraints = nil
-	tg.Miso = &structs.Miso{Namespace: "team-a"}
-	tg.Services[0].Name = "web"
-	tg.Services[0].TaskName = "native_task"
-	task := tg.Tasks[0]
-	task.Driver = "mock_driver"
-	task.Config = map[string]any{"run_for": "10m"}
-	task.Resources = &structs.Resources{CPU: 100, MemoryMB: 64}
-	task.LogConfig = structs.DefaultLogConfig()
-	var resp structs.JobRegisterResponse
-	must.NoError(t, s.RPC("Job.Register", &structs.JobRegisterRequest{
-		Job:          job,
-		WriteRequest: structs.WriteRequest{Region: "global", Namespace: job.Namespace},
-	}, &resp))
-
-	var secret string
-	waitMiso(t, func() bool {
-		allocs, stateErr := s.Agent.Server().State().AllocsByJob(nil, job.Namespace, job.ID, false)
-		if stateErr != nil || len(allocs) != 1 {
-			return false
-		}
-		path := filepath.Join(s.Agent.Client().GetConfig().AllocDir, allocs[0].ID, task.Name, "secrets", "si_token")
-		body, readErr := os.ReadFile(filepath.Clean(path))
-		secret = string(body)
-		return readErr == nil && secret != ""
-	})
+	job, _, secret := runNativeJob(t, s)
 
 	// The agent registered the service with its own token.
 	waitMiso(t, func() bool {
@@ -103,6 +74,111 @@ func TestMiso_JWTLogin(t *testing.T) {
 		_, _, readErr := miso.ACL().TokenRead(token.AccessorID, &misoapi.QueryOptions{Namespace: "team-a"})
 		return readErr != nil
 	})
+}
+
+// TestMiso_JWTRefresh runs a Connect native task with a MaxTokenTTL of one
+// minute, the minimum of OpenMiso (ADR-0051). Before the tokens expire, the
+// client refreshes the token of the task and the token of its service. The
+// tokens keep their secrets, and the task does not restart.
+func TestMiso_JWTRefresh(t *testing.T) {
+	ci.Parallel(t)
+
+	miso, s, addr := startMisoAgent(t)
+	method, _, err := miso.ACL().AuthMethodRead(config.DefaultMisoJWTAuthMethod, nil)
+	must.NoError(t, err)
+	method.MaxTokenTTL = time.Minute
+	_, _, err = miso.ACL().AuthMethodUpdate(method, nil)
+	must.NoError(t, err)
+
+	job, task, secret := runNativeJob(t, s)
+	taskClient := misoClient(t, addr, secret)
+	first, _, err := taskClient.ACL().TokenReadSelf(nil)
+	must.NoError(t, err)
+	must.NotNil(t, first.ExpirationTime)
+	var service *misoapi.ACLTokenListEntry
+	waitMiso(t, func() bool {
+		service = serviceToken(t, miso, "web")
+		return service != nil
+	})
+
+	// The client refreshes a token one third of the TTL before its expiry,
+	// so 40 seconds after the login.
+	must.Wait(t, wait.InitialSuccess(wait.BoolFunc(func() bool {
+		now, _, readErr := taskClient.ACL().TokenReadSelf(nil)
+		again := serviceToken(t, miso, "web")
+		return readErr == nil && now.ExpirationTime.After(*first.ExpirationTime) &&
+			again != nil && again.ExpirationTime.After(*service.ExpirationTime)
+	}), wait.Timeout(90*time.Second), wait.Gap(time.Second)))
+
+	now, _, err := taskClient.ACL().TokenReadSelf(nil)
+	must.NoError(t, err)
+	must.Eq(t, first.AccessorID, now.AccessorID)
+	must.Eq(t, service.AccessorID, serviceToken(t, miso, "web").AccessorID)
+	must.Eq(t, secret, readNativeToken(t, s, job, task))
+	allocs, err := s.Agent.Server().State().AllocsByJob(nil, job.Namespace, job.ID, false)
+	must.NoError(t, err)
+	must.Len(t, 1, allocs)
+	must.Zero(t, allocs[0].TaskStates[task].Restarts)
+}
+
+// serviceToken returns the login token of the service in team-a, or nil.
+func serviceToken(t *testing.T, miso *misoapi.Client, name string) *misoapi.ACLTokenListEntry {
+	t.Helper()
+	tokens, _, err := miso.ACL().TokenListFiltered(misoapi.ACLTokenFilterOptions{ServiceName: name},
+		&misoapi.QueryOptions{Namespace: "team-a"})
+	must.NoError(t, err)
+	for _, token := range tokens {
+		if token.AuthMethod == config.DefaultMisoJWTAuthMethod && strings.Contains(token.Description, `"service":"`+name+`"`) {
+			return token
+		}
+	}
+	return nil
+}
+
+// runNativeJob registers a Connect native job with the service web in the
+// OpenMiso namespace team-a. It returns the job, the name of the task and the
+// token of the task, when the token file has it.
+func runNativeJob(t *testing.T, s *TestAgent) (job *structs.Job, task, secret string) {
+	t.Helper()
+	job = mock.ConnectNativeJob("host")
+	job.Constraints = nil
+	tg := job.TaskGroups[0]
+	tg.Count = 1
+	tg.Constraints = nil
+	tg.Miso = &structs.Miso{Namespace: "team-a"}
+	tg.Services[0].Name = "web"
+	tg.Services[0].TaskName = "native_task"
+	native := tg.Tasks[0]
+	native.Driver = "mock_driver"
+	native.Config = map[string]any{"run_for": "10m"}
+	native.Resources = &structs.Resources{CPU: 100, MemoryMB: 64}
+	native.LogConfig = structs.DefaultLogConfig()
+	var resp structs.JobRegisterResponse
+	must.NoError(t, s.RPC("Job.Register", &structs.JobRegisterRequest{
+		Job:          job,
+		WriteRequest: structs.WriteRequest{Region: "global", Namespace: job.Namespace},
+	}, &resp))
+
+	waitMiso(t, func() bool {
+		secret = readNativeToken(t, s, job, native.Name)
+		return secret != ""
+	})
+	return job, native.Name, secret
+}
+
+// readNativeToken returns the token file of the task of the job, or "".
+func readNativeToken(t *testing.T, s *TestAgent, job *structs.Job, task string) string {
+	t.Helper()
+	allocs, err := s.Agent.Server().State().AllocsByJob(nil, job.Namespace, job.ID, false)
+	if err != nil || len(allocs) != 1 {
+		return ""
+	}
+	path := filepath.Join(s.Agent.Client().GetConfig().AllocDir, allocs[0].ID, task, "secrets", "si_token")
+	body, err := os.ReadFile(filepath.Clean(path))
+	if err != nil {
+		return ""
+	}
+	return string(body)
 }
 
 // startMisoAgent starts a real OpenMiso server with ACLs on and an OpenRonin
@@ -300,7 +376,7 @@ func configureMisoJWT(t *testing.T, client *misoapi.Client, misoAddr, misoToken,
 	misoCLI(t, misoAddr, misoToken, "acl", "auth-method", "create", "-type=jwt",
 		"-name="+config.DefaultMisoJWTAuthMethod,
 		"-description=The workload identities of the OpenRonin tasks and services",
-		"-max-token-ttl=720h", "-config=@"+configFile,
+		"-max-token-ttl=1h", "-config=@"+configFile,
 		"-namespace-rule-selector=",
 		"-namespace-rule-bind-namespace=${value.miso_namespace}")
 	method, _, err := client.ACL().AuthMethodRead(config.DefaultMisoJWTAuthMethod, nil)

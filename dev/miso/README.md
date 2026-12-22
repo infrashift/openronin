@@ -30,7 +30,7 @@ method, so the agent must run.
 export MISO_HTTP_TOKEN="$(cat management-token)"
 miso acl auth-method create -type=jwt -name=jwt-ronin \
     -description='The workload identities of the OpenRonin tasks and services' \
-    -max-token-ttl=720h -config=@jwt-config.json \
+    -max-token-ttl=1h -config=@jwt-config.json \
     -namespace-rule-selector='' \
     -namespace-rule-bind-namespace='${value.miso_namespace}'
 miso acl binding-rule create -method=jwt-ronin -bind-type=service \
@@ -58,8 +58,9 @@ intention:
 miso intention create -allow api web
 ```
 
-`-max-token-ttl` is 30 days. Before a token expires, the client logs in again.
-A Connect task then restarts with the new token.
+`-max-token-ttl` is 1 hour. Before a token expires, the client refreshes it,
+and the token keeps its secret. So a Connect task does not restart. When a
+node stops for good, its tokens expire after 1 hour.
 
 The agent above uses the management token. On a real cluster, give the
 token of each agent the policy in `agent-policy.cue`:

@@ -139,12 +139,56 @@ func TestManager_Recover(t *testing.T) {
 	must.Eq(t, []string{got["web"]}, second.client.Logouts())
 }
 
-// TestManager_Renew checks that the manager replaces a token before it
-// expires, tells the caller, and then logs out the old token.
+// TestManager_Refresh checks that the manager refreshes a token before it
+// expires (ADR-0051). The token keeps its secret, so the manager does not tell
+// the caller and logs out nothing. The state file gets the new times.
+func TestManager_Refresh(t *testing.T) {
+	ci.Parallel(t)
+
+	file := filepath.Join(t.TempDir(), "tokens.json")
+	mt := newManagerTest(t, 1500*time.Millisecond, file)
+	got, err := mt.m.Tokens(t.Context(), []string{"web"})
+	must.NoError(t, err)
+	mt.m.lock.Lock()
+	before := mt.m.tokens["web"]
+	mt.m.lock.Unlock()
+
+	// Two refreshes take more time than the TTL of the first token.
+	waitFor(t, func() bool { return len(mt.client.Refreshes()) >= 2 })
+	now, err := mt.m.Tokens(t.Context(), []string{"web"})
+	must.NoError(t, err)
+	must.Eq(t, got, now)
+	must.Len(t, 1, mt.client.JWTs())
+	must.SliceEmpty(t, mt.client.Logouts())
+	must.Zero(t, len(mt.renewed))
+
+	again := New(&Config{Login: mt.client, Signer: mt.signer, StateFile: file, Logger: testlog.Logger(t)})
+	defer again.Shutdown()
+	must.True(t, again.tokens["web"].ExpiresAt.After(before.ExpiresAt))
+}
+
+// TestManager_RefreshAgain checks that the manager tries a refresh again
+// after a recoverable error, and does not log in again.
+func TestManager_RefreshAgain(t *testing.T) {
+	ci.Parallel(t)
+
+	mt := newManagerTest(t, 1500*time.Millisecond, "")
+	mt.client.FailRefreshes(1, structs.NewRecoverableError(errors.New("try again"), true))
+	got, err := mt.m.Tokens(t.Context(), []string{"web"})
+	must.NoError(t, err)
+	waitFor(t, func() bool { return len(mt.client.Refreshes()) >= 1 })
+	must.Eq(t, []string{got["web"]}, mt.client.Refreshes()[:1])
+	must.Len(t, 1, mt.client.JWTs())
+}
+
+// TestManager_Renew checks that the manager logs in again when OpenMiso
+// refuses the refresh. It replaces the token, tells the caller, and then logs
+// out the old token.
 func TestManager_Renew(t *testing.T) {
 	ci.Parallel(t)
 
 	mt := newManagerTest(t, 1500*time.Millisecond, "")
+	mt.client.FailRefreshes(100, consul.NewMockRefusal("no refresh"))
 	got, err := mt.m.Tokens(t.Context(), []string{"web"})
 	must.NoError(t, err)
 
@@ -166,6 +210,7 @@ func TestManager_CloseDuringDelay(t *testing.T) {
 	ci.Parallel(t)
 
 	mt := newManagerTest(t, 1500*time.Millisecond, "")
+	mt.client.FailRefreshes(100, consul.NewMockRefusal("no refresh"))
 	mt.m.logoutDelay = time.Hour
 	got, err := mt.m.Tokens(t.Context(), []string{"web"})
 	must.NoError(t, err)
