@@ -38,6 +38,8 @@ change it.
 
 ## [Unreleased]
 
+## [0.4.1+202612.7] - 2026-12-22
+
 ### Changed
 
 - A task in a group network (`bridge` or `cni/<name>`) can listen on a port
@@ -48,10 +50,10 @@ change it.
 
 ### Fixed
 
-- The tests use OpenMiso v0.4.1. With it, an agent can deregister a service
-  in a namespace other than `default` with its node identity. Before, such a
-  service could stay in the catalog after its allocation stopped (OpenMiso
-  ADR-0024).
+- Use OpenMiso v0.4.1 or later. With it, an agent can deregister a service
+  in a namespace other than `default` with its node identity. With OpenMiso
+  v0.4.0, such a service can stay in the catalog with the status `passing`
+  after its allocation stops (OpenMiso ADR-0024). The tests use v0.4.1.
 - When a postrun hook of an allocation fails, the next hooks still run.
   Before, a failed teardown of the network stopped the logout of the
   OpenMiso tokens of the services.
@@ -972,7 +974,8 @@ change it.
   from the environment. Now the bundle has `<redacted>` in place of these
   tokens.
 
-[Unreleased]: https://github.com/infrashift/openronin/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/infrashift/openronin/compare/v0.4.1...HEAD
+[0.4.1+202612.7]: https://github.com/infrashift/openronin/compare/v0.4.0...v0.4.1
 [0.4.0+202612.6]: https://github.com/infrashift/openronin/compare/v0.3.2...v0.4.0
 [0.3.2+202612.5]: https://github.com/infrashift/openronin/compare/v0.3.1...v0.3.2
 [0.3.1+202612.4]: https://github.com/infrashift/openronin/compare/v0.3.0...v0.3.1

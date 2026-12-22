@@ -48,6 +48,7 @@ description: "The phases of the OpenRonin fork and the clean-room features after
 | 21 | Done. Each HTTP endpoint refuses a request body with an unknown field (finding J1 of the Ansible collection). See [ADR-0053](/decisions/adr-0053-http-request-bodies-refuse-unknown-fields--01a29f25de6f.md) |
 | 22 | Release 0.4.0 (`0.4.0+202612.6`, 2026-12-22): each HTTP endpoint refuses a request body with an unknown field (ADR-0053). This breaks a client that sends such a field, so the minor number goes up. The release needs OpenMiso v0.4.0, as 0.3.2 does. |
 | 23 | Done. Each process of a group can bind each port in the group network: the agent sets `ip_unprivileged_port_start` to 0 ([ADR-0054](/decisions/adr-0054-each-process-of-a-group-can-bind-each-port--01a29fd4ea49.md), finding J7). Each postrun hook runs after a failed hook, so the OpenMiso tokens of the services are logged out (finding J6). The tests use OpenMiso v0.4.1 for finding J5 |
+| 24 | Release 0.4.1 (`0.4.1+202612.7`, 2026-12-22): low ports in group networks (ADR-0054), each postrun hook runs, and the agent closes the file of a new network namespace. The release needs OpenMiso v0.4.1 for the deregistration of services in a namespace other than `default`. |
 
 ## After phase 5 (clean-room, from public documents only)
 
