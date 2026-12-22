@@ -38,6 +38,8 @@ change it.
 
 ## [Unreleased]
 
+## [0.3.0+202612.3] - 2026-12-22
+
 ### Added
 
 - A task that declares the identity `miso_default` gets an OpenMiso token of
@@ -50,13 +52,14 @@ change it.
   refreshes it with a new JWT (ADR-0051). The token keeps its secret. So a
   Connect task does not restart for a new token, and a service does not
   register again. When OpenMiso refuses the refresh, the client logs in again,
-  as before. The refresh needs the OpenMiso commit `27508d4220` or later.
+  as before. The refresh needs OpenMiso v0.3.0 or later.
 
 ### Changed
 
 - The example and the documents use a `MaxTokenTTL` of 1 hour, not 30 days.
   So the tokens of a lost node expire after 1 hour.
-
+- OpenRonin needs OpenMiso v0.3.0 (`0.3.0+202612.4`) or later. The tests use
+  OpenMiso v0.3.0 and Miso Template v0.1.0 (`0.1.0+202612.1`).
 - **Not compatible:** the templates never use the OpenMiso token of the client agent
   (ADR-0050). A task without `miso_default` sends no token to OpenMiso. Add
   `Identities: [{Name: "miso_default"}]` to each task with templates that read
@@ -901,6 +904,7 @@ change it.
   from the environment. Now the bundle has `<redacted>` in place of these
   tokens.
 
-[Unreleased]: https://github.com/infrashift/openronin/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/infrashift/openronin/compare/v0.3.0...HEAD
+[0.3.0+202612.3]: https://github.com/infrashift/openronin/compare/v0.2.0...v0.3.0
 [0.2.0+202612.2]: https://github.com/infrashift/openronin/compare/v0.1.0...v0.2.0
 [0.1.0+202612.1]: https://github.com/infrashift/openronin/compare/515895c...v0.1.0
