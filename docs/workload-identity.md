@@ -49,7 +49,7 @@ Job: TaskGroups: [{
 ```
 
 - `Name` has 1 to 64 letters, digits or underscores. A named identity cannot
-  use the names `default` and `miso_service`. Each name of a task must be
+  use the names `default`, `miso_service` and `miso_gateway`. Each name of a task must be
   unique.
 - `Audience` has 1 to 16 values. The token has them in the `aud` claim. For
   `miso_default`, the servers can set it (see OpenMiso below).
@@ -186,3 +186,12 @@ declares nothing for this identity.
   of the client, it uses them again, or logs them out.
 - The client deregisters the services with its own token, and then logs out
   their tokens.
+
+### Gateway entries
+
+A server writes the configuration entry of each `ingress-gateway` and
+`terminating-gateway` service of a job with the token of the identity `miso_gateway` (ADR-0052).
+The server signs it at each `Job.Register` and logs in to the auth method
+`GatewayAuthMethod` with it. The token has no allocation, and the job
+declares nothing for it. See "Gateway configuration entries" in
+`docs/agent-configuration.md` for the claims and the auth method.

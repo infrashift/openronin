@@ -10,7 +10,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestJob_ConfigEntries(t *testing.T) {
+func TestJob_GatewayConfigEntries(t *testing.T) {
 	ci.Parallel(t)
 
 	ingress := &ConsulConnect{
@@ -73,34 +73,21 @@ func TestJob_ConfigEntries(t *testing.T) {
 		}},
 	}
 
-	exp := map[string]*ConsulConfigEntries{
+	ig, tg := ingress.Gateway.Ingress, terminating.Gateway.Terminating
+	exp := []*GatewayConfigEntry{
 		// The groups without a namespace.
-		"": {
-			Ingress: map[string]*ConsulIngressConfigEntry{
-				"group1-service1": new(ConsulIngressConfigEntry),
-				"group2-service1": new(ConsulIngressConfigEntry),
-			},
-			Terminating: map[string]*ConsulTerminatingConfigEntry{
-				"group1-service3": new(ConsulTerminatingConfigEntry),
-			},
-		},
-		"apple": {
-			Ingress: map[string]*ConsulIngressConfigEntry{
-				"group3-service1": new(ConsulIngressConfigEntry),
-				"group4-service1": new(ConsulIngressConfigEntry),
-			},
-			Terminating: map[string]*ConsulTerminatingConfigEntry{
-				"group4-service2": new(ConsulTerminatingConfigEntry),
-			},
-		},
-		"banana": {
-			Ingress: map[string]*ConsulIngressConfigEntry{
-				"group5-service1": new(ConsulIngressConfigEntry),
-			},
-			Terminating: map[string]*ConsulTerminatingConfigEntry{},
-		},
+		{Group: "group1", Service: "group1-service1", Ingress: ig},
+		{Group: "group1", Service: "group1-service3", Terminating: tg},
+		{Group: "group2", Service: "group2-service1", Ingress: ig},
+		{Group: "group3", Namespace: "apple", Service: "group3-service1", Ingress: ig},
+		{Group: "group4", Namespace: "apple", Service: "group4-service1", Ingress: ig},
+		{Group: "group4", Namespace: "apple", Service: "group4-service2", Terminating: tg},
+		{Group: "group5", Namespace: "banana", Service: "group5-service1", Ingress: ig},
 	}
 
-	entries := j.ConfigEntries()
-	require.EqualValues(t, exp, entries)
+	entries := j.GatewayConfigEntries()
+	require.Equal(t, exp, entries)
+	require.Equal(t, GatewayKindIngress, entries[0].Kind())
+	require.Equal(t, GatewayKindTerminating, entries[1].Kind())
+	require.Empty(t, (&Job{}).GatewayConfigEntries())
 }

@@ -33,6 +33,7 @@ import (
 	"github.com/infrashift/openronin/helper/logging"
 	"go.etcd.io/bbolt"
 
+	misologin "github.com/infrashift/openronin/client/consul"
 	"github.com/infrashift/openronin/command/agent/consul"
 	"github.com/infrashift/openronin/helper"
 	"github.com/infrashift/openronin/helper/codec"
@@ -339,12 +340,11 @@ func NewServer(config *Config, consulCatalog consul.CatalogAPI, consulConfigEntr
 	// Create the RPC handler
 	s.rpcHandler = newRpcHandler(s)
 
-	// Create the planner
-	planner, err := newPlanner(s)
+	// Create the planner and the OpenMiso parts of the server
+	err = s.setupPlannerAndConsul(consulConfigEntries)
 	if err != nil {
 		return nil, err
 	}
-	s.planner = planner
 
 	// Create the node heartbeater
 	s.nodeHeartbeater = newNodeHeartbeater(s)
@@ -354,9 +354,6 @@ func NewServer(config *Config, consulCatalog consul.CatalogAPI, consulConfigEntr
 
 	// Initialize the stats fetcher that autopilot will use.
 	s.statsFetcher = NewStatsFetcher(s.logger, s.connPool, s.config.Region)
-
-	// Setup Consul (more)
-	s.setupConsul(consulConfigEntries)
 
 	// Set up the keyring
 	keystorePath := filepath.Join(s.config.DataDir, "keystore")
@@ -1050,9 +1047,57 @@ func (s *Server) setupNodeDrainer() {
 	s.nodeDrainer = drainer.NewNodeDrainer(c)
 }
 
-// setupConsul is used to setup Server specific consul components.
-func (s *Server) setupConsul(consulConfigEntries consul.ConfigAPI) {
-	s.consulConfigEntries = NewConsulConfigsAPI(consulConfigEntries, s.logger)
+// setupPlannerAndConsul makes the planner and the OpenMiso parts of the
+// server.
+func (s *Server) setupPlannerAndConsul(consulConfigEntries consul.ConfigAPI) error {
+	planner, err := newPlanner(s)
+	if err != nil {
+		return err
+	}
+	s.planner = planner
+	return s.setupConsul(consulConfigEntries)
+}
+
+// setupConsul makes the OpenMiso configuration entry API of the server. An
+// OpenMiso token shows that OpenMiso uses ACLs. Then the server writes each
+// gateway entry with a login token of the gateway (ADR-0052).
+func (s *Server) setupConsul(consulConfigEntries consul.ConfigAPI) error {
+	login, err := s.gatewayLogin()
+	if err != nil {
+		return err
+	}
+	s.consulConfigEntries = NewConsulConfigsAPI(consulConfigEntries, login, s.logger)
+	return nil
+}
+
+// serverSigner signs claims with the encrypter of the server. The keyring
+// starts after the setup of OpenMiso, so it reads the encrypter at each call.
+type serverSigner struct {
+	srv *Server
+}
+
+// SignClaims signs the claims with the active key of the server.
+func (s serverSigner) SignClaims(claims *structs.IdentityClaims) (jwt, keyID string, err error) {
+	return s.srv.encrypter.SignClaims(claims)
+}
+
+// gatewayLogin returns the login of the gateway entries, or nil when the
+// server has no OpenMiso token (ADR-0052).
+func (s *Server) gatewayLogin() (*GatewayLogin, error) {
+	conf := s.config.ConsulConfig
+	if conf == nil || conf.Token == "" {
+		return nil, nil
+	}
+	login, err := misologin.NewGatewayLoginClient(conf)
+	if err != nil {
+		return nil, fmt.Errorf("failed to make the OpenMiso login client of the gateway entries: %w", err)
+	}
+	return &GatewayLogin{
+		Login:    login,
+		Signer:   serverSigner{srv: s},
+		Identity: conf.GatewayIdentityConfig(),
+		Method:   conf.GatewayAuthMethodName(),
+	}, nil
 }
 
 // setupRPC is used to setup the RPC listener

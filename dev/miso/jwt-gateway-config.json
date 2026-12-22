@@ -1,0 +1,16 @@
+{
+  "JWKSURL": "http://127.0.0.1:4646/.well-known/jwks.json",
+  "JWTSupportedAlgs": [
+    "EdDSA"
+  ],
+  "BoundAudiences": [
+    "openmiso-gateways"
+  ],
+  "ClaimMappings": {
+    "nomad_namespace": "nomad_namespace",
+    "nomad_job_id": "nomad_job_id",
+    "miso_gateway": "miso_gateway",
+    "miso_gateway_kind": "miso_gateway_kind",
+    "miso_namespace": "miso_namespace"
+  }
+}

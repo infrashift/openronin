@@ -55,6 +55,7 @@ Run `scripts/loc-report.sh`. It counts the lines of the files that git tracks.
 | Phase 12, the `rbd_volume` ACL rule (ADR-0048) | the ADR-0048 commit | 227,376 | 254,606 | 476 | 15,749 | 16 | 1,863 |
 | Phase 13, dynamic host volumes (ADR-0049) | the ADR-0049 commit | 232,331 | 256,872 | 476 | 16,105 | 16 | 1,905 |
 | Phase 15, OpenMiso tokens of tasks and services and their refresh (ADR-0050, ADR-0051) | the ADR-0051 commit | 232,861 | 257,061 | 476 | 16,384 | 16 | 1,909 |
+| Phase 17, the gateway entries with a login token (ADR-0052) | the ADR-0052 commit | 233,147 | 257,327 | 476 | 16,710 | 16 | 1,914 |
 
 Phase 1 removed 18,553 lines of handwritten Go (6.6%), 255,584 generated lines (codecgen) and 1,976 files.
 

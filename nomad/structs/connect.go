@@ -3,40 +3,62 @@
 
 package structs
 
-// ConsulConfigEntries represents Consul ConfigEntry definitions from a job for
-// a single Consul namespace.
-type ConsulConfigEntries struct {
-	Ingress     map[string]*ConsulIngressConfigEntry
-	Terminating map[string]*ConsulTerminatingConfigEntry
+// Kinds of the gateway configuration entries that the servers write in
+// OpenMiso. The values are the kinds of the OpenMiso API.
+const (
+	GatewayKindIngress     = "ingress-gateway"
+	GatewayKindTerminating = "terminating-gateway"
+)
+
+// GatewayConfigEntry is the configuration entry of one gateway service of a
+// job. Exactly one of the fields `Ingress` and `Terminating` has a value
+// (ADR-0052).
+type GatewayConfigEntry struct {
+	// Group is the task group of the gateway service.
+	Group string
+
+	// Namespace is the OpenMiso namespace of the group. Empty means the
+	// namespace of the OpenMiso agent.
+	Namespace string
+
+	// Service is the name of the gateway service, and so of the entry.
+	Service string
+
+	Ingress     *ConsulIngressConfigEntry
+	Terminating *ConsulTerminatingConfigEntry
 }
 
-// ConfigEntries accumulates the Consul Configuration Entries defined in task groups
-// of j, organized by Consul namespace.
-func (j *Job) ConfigEntries() map[string]*ConsulConfigEntries {
-	collection := make(map[string]*ConsulConfigEntries)
+// Kind returns the OpenMiso kind of the entry.
+func (g *GatewayConfigEntry) Kind() string {
+	if g.Ingress != nil {
+		return GatewayKindIngress
+	}
+	return GatewayKindTerminating
+}
 
+// GatewayConfigEntries returns the configuration entry of each
+// `ingress-gateway` and `terminating-gateway` service of j, in the order of
+// the groups and of their services. The servers write each entry in OpenMiso
+// at each register of the job.
+func (j *Job) GatewayConfigEntries() []*GatewayConfigEntry {
+	var out []*GatewayConfigEntry
 	for _, tg := range j.TaskGroups {
-
-		// accumulate config entries by namespace
-		ns := tg.Miso.GetNamespace()
-		if _, exists := collection[ns]; !exists {
-			collection[ns] = &ConsulConfigEntries{
-				Ingress:     make(map[string]*ConsulIngressConfigEntry),
-				Terminating: make(map[string]*ConsulTerminatingConfigEntry),
-			}
-		}
-
 		for _, service := range tg.Services {
-			if service.Connect.IsGateway() {
-				gateway := service.Connect.Gateway
-				if ig := gateway.Ingress; ig != nil {
-					collection[ns].Ingress[service.Name] = ig
-				} else if term := gateway.Terminating; term != nil {
-					collection[ns].Terminating[service.Name] = term
-				}
+			if !service.Connect.IsGateway() {
+				continue
 			}
+			gateway := service.Connect.Gateway
+			if gateway.Ingress == nil && gateway.Terminating == nil {
+				continue
+			}
+			out = append(out, &GatewayConfigEntry{
+				Group:       tg.Name,
+				Namespace:   tg.Miso.GetNamespace(),
+				Service:     service.Name,
+				Ingress:     gateway.Ingress,
+				Terminating: gateway.Terminating,
+			})
 		}
 	}
-
-	return collection
+	return out
 }

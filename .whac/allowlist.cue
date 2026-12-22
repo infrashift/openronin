@@ -99,3 +99,7 @@ allowlist: fingerprints: "whac1:5e916f4d591493ed1dbaa2a7ac9013dc889ae4da6349297e
 allowlist: fingerprints: "whac1:b9c522ec10fe99bce7f4c5318aacdcdb229af390ecadaa4e14bde3be556f1149": "Shell expansion, not a value, in dev/miso/README.md: MISO_HTTP_TOKEN gets the content of the file management-token that the user makes with uuidgen (ADR-0046)."
 
 allowlist: fingerprints: "whac1:72271b6feadb77f1deab2c0a147171f69fb1b7e3183c60be99e920f1db239bb3": "File path, not a value, in dev/miso/agent.cue: TokenFile names the file management-token that the user makes with uuidgen. dev/miso/.gitignore keeps the file out of git (ADR-0046)."
+
+allowlist: fingerprints: "whac1:6dfdf72a43289d9dcaf6224444e2b6b87ff72bf4b6839cc093bd8405f55f043a": "Name, not a value, in nomad/structs/config/miso_jwt.go and docs/agent-configuration.md: jwt-ronin-gateways is the default name of the gateway auth method in OpenMiso (ADR-0052)."
+
+allowlist: fingerprints: "whac1:62dc16c7418044355fa28dacd27de240fdc8342682833ddafe6f741609cd8550": "Constant name, not a value, in command/agent/miso_jwt_test.go: config.DefaultMisoGatewayAuthMethod is the name of the gateway auth method in OpenMiso (ADR-0052)."

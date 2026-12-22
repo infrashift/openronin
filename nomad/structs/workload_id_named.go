@@ -51,6 +51,11 @@ const (
 	// OpenMiso service. The client registers the service with the token of
 	// this identity (ADR-0050). A task cannot use the name.
 	WorkloadIdentityMisoServiceName = "miso_service"
+
+	// WorkloadIdentityMisoGatewayName is the name of the identity with which
+	// a server writes the configuration entry of a gateway in OpenMiso
+	// (ADR-0052). A task cannot use the name.
+	WorkloadIdentityMisoGatewayName = "miso_gateway"
 )
 
 // Canonicalize sets the default TTL of a named identity.
@@ -84,7 +89,8 @@ func (wi *WorkloadIdentity) validateNamed() error {
 	if !validIdentityName(wi.Name) {
 		errs = append(errs, fmt.Errorf("identity name %q must have 1 to %d letters, digits or underscores", wi.Name, maxIdentityNameLength))
 	}
-	if wi.Name == WorkloadIdentityDefaultName || wi.Name == WorkloadIdentityMisoServiceName {
+	if wi.Name == WorkloadIdentityDefaultName || wi.Name == WorkloadIdentityMisoServiceName ||
+		wi.Name == WorkloadIdentityMisoGatewayName {
 		errs = append(errs, fmt.Errorf("identity name %q is reserved", wi.Name))
 	}
 	if len(wi.Audience) == 0 || len(wi.Audience) > MaxIdentityAudiences {
@@ -184,6 +190,34 @@ func (a *Allocation) ToServiceIdentityClaims(job *Job, taskName, name string, wi
 		}
 	}
 	claims.MisoService, claims.MisoNamespace = &name, &namespace
+	return claims
+}
+
+// ToGatewayIdentityClaims returns the claims of the identity with which a
+// server writes the configuration entry of the gateway gw of the job
+// (ADR-0052). The token has no allocation, because the server writes the
+// entry before it schedules the job. The token is valid from now until now
+// plus the TTL of wi. The subject is
+// "<region>:<namespace>:<job>:<group>:<service>:miso_gateway".
+func (j *Job) ToGatewayIdentityClaims(gw *GatewayConfigEntry, wi *WorkloadIdentity, now time.Time) *IdentityClaims {
+	service, namespace, kind := gw.Service, gw.Namespace, gw.Kind()
+	claims := &IdentityClaims{
+		Namespace:       j.Namespace,
+		JobID:           j.ID,
+		MisoNamespace:   &namespace,
+		MisoGateway:     &service,
+		MisoGatewayKind: &kind,
+	}
+	if j.ParentID != "" {
+		claims.JobID = j.ParentID
+	}
+	claims.Subject = fmt.Sprintf("%s:%s:%s:%s:%s:%s",
+		j.Region, j.Namespace, claims.JobID, gw.Group, service, WorkloadIdentityMisoGatewayName)
+	claims.Audience = jwt.ClaimStrings(slices.Clone(wi.Audience))
+	start := jwt.NewNumericDate(now.UTC())
+	claims.IssuedAt = start
+	claims.NotBefore = start
+	claims.ExpiresAt = jwt.NewNumericDate(now.Add(wi.TTL).UTC())
 	return claims
 }
 

@@ -205,28 +205,18 @@ func (j *Job) Register(args *structs.JobRegisterRequest, reply *structs.JobRegis
 	// each service logs in to OpenMiso with its own workload identity. The
 	// binding rules of the auth method decide what it can do (ADR-0050).
 
-	// Create or Update Consul Configuration Entries defined in the job. For now
-	// Nomad only supports Configuration Entries types
-	// - "ingress-gateway" for managing Ingress Gateways
-	// - "terminating-gateway" for managing Terminating Gateways
-	//
-	// This is done as a blocking operation that prevents the job from being
-	// submitted if the configuration entries cannot be set in Consul.
-	//
-	// Every job update will re-write the Configuration Entry into Consul.
+	// Write the configuration entry of each `ingress-gateway` and
+	// `terminating-gateway` service of the job in OpenMiso. Refuse the job
+	// when a write fails, because a gateway without its entry does not work. Each
+	// register writes the entries again. With OpenMiso ACLs, the server
+	// writes each entry with the token of the identity of the gateway, not
+	// with its agent token (ADR-0052).
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 
-	for ns, entries := range args.Job.ConfigEntries() {
-		for service, entry := range entries.Ingress {
-			if errCE := j.srv.consulConfigEntries.SetIngressCE(ctx, ns, service, entry); errCE != nil {
-				return errCE
-			}
-		}
-		for service, entry := range entries.Terminating {
-			if errCE := j.srv.consulConfigEntries.SetTerminatingCE(ctx, ns, service, entry); errCE != nil {
-				return errCE
-			}
+	for _, gw := range args.Job.GatewayConfigEntries() {
+		if errCE := j.srv.consulConfigEntries.SetGatewayCE(ctx, args.Job, gw); errCE != nil {
+			return errCE
 		}
 	}
 

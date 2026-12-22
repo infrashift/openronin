@@ -399,3 +399,118 @@ func configureMisoJWT(t *testing.T, client *misoapi.Client, misoAddr, misoToken,
 	misoCLI(t, misoAddr, misoToken, "acl", "role", "create", "-name=default-tasks",
 		"-policy-name=default-tasks")
 }
+
+// TestMiso_GatewayConfigEntryLogin registers a job with a `terminating-gateway`
+// service on an agent that uses a real OpenMiso server with ACLs on (ADR-0052). The
+// token of the agent has no mesh:write. The server logs in to the gateway
+// auth method with the identity of the gateway, writes the entry and logs the
+// token out. The server refuses a job in an OpenRonin namespace that the
+// binding rule does not select, and the entry does not change.
+func TestMiso_GatewayConfigEntryLogin(t *testing.T) {
+	ci.Parallel(t)
+
+	miso, s, addr := startMisoAgent(t)
+	management := misoManagementToken(t, miso)
+
+	job := mock.ConnectTerminatingGatewayJob("host", false)
+	register := func(job *structs.Job) error {
+		var resp structs.JobRegisterResponse
+		return s.RPC("Job.Register", &structs.JobRegisterRequest{
+			Job:          job,
+			WriteRequest: structs.WriteRequest{Region: "global", Namespace: job.Namespace},
+		}, &resp)
+	}
+
+	// Without the gateway auth method, the server refuses the job.
+	err := register(job.Copy())
+	must.ErrorContains(t, err, `failed to write the terminating-gateway config entry "my-terminating-service"`)
+	must.ErrorContains(t, err, config.DefaultMisoGatewayAuthMethod)
+
+	configureMisoGatewayJWT(t, miso, addr, management, s.HTTPAddr())
+	must.NoError(t, register(job.Copy()))
+	entry, _, err := miso.ConfigEntries().Get(misoapi.TerminatingGateway, "my-terminating-service", nil)
+	must.NoError(t, err)
+	gateway, ok := entry.(*misoapi.TerminatingGatewayConfigEntry)
+	must.True(t, ok)
+	must.Len(t, 1, gateway.Services)
+	must.Eq(t, "service1", gateway.Services[0].Name)
+	gatewayTokens := func() []*misoapi.ACLTokenListEntry {
+		tokens, _, listErr := miso.ACL().TokenListFiltered(misoapi.ACLTokenFilterOptions{
+			AuthMethod: config.DefaultMisoGatewayAuthMethod,
+		}, nil)
+		must.NoError(t, listErr)
+		return tokens
+	}
+	must.Len(t, 0, gatewayTokens())
+
+	// The token is in the OpenMiso namespace default, and its mesh rule also
+	// writes a gateway entry in the OpenMiso namespace team-a.
+	team := mock.ConnectTerminatingGatewayJob("host", false)
+	team.TaskGroups[0].Miso = &structs.Miso{Namespace: "team-a"}
+	team.TaskGroups[0].Services[0].Name = "team-egress"
+	must.NoError(t, register(team))
+	teamEntry, _, err := miso.ConfigEntries().Get(misoapi.TerminatingGateway, "team-egress",
+		&misoapi.QueryOptions{Namespace: "team-a"})
+	must.NoError(t, err)
+	must.Eq(t, "team-a", teamEntry.GetNamespace())
+	must.Len(t, 0, gatewayTokens())
+
+	// The binding rule selects only the OpenRonin namespace default.
+	other := mock.Namespace()
+	var nsResp structs.GenericResponse
+	must.NoError(t, s.RPC("Namespace.UpsertNamespaces", &structs.NamespaceUpsertRequest{
+		Namespaces:   []*structs.Namespace{other},
+		WriteRequest: structs.WriteRequest{Region: "global"},
+	}, &nsResp))
+	foreign := job.Copy()
+	foreign.Namespace = other.Name
+	foreign.TaskGroups[0].Services[0].Connect.Gateway.Terminating.Services[0].Name = "service2"
+	err = register(foreign)
+	must.ErrorContains(t, err, "a binding rule of the auth method")
+	after, _, err := miso.ConfigEntries().Get(misoapi.TerminatingGateway, "my-terminating-service", nil)
+	must.NoError(t, err)
+	must.Eq(t, entry.GetModifyIndex(), after.GetModifyIndex())
+	must.Len(t, 0, gatewayTokens())
+}
+
+// misoManagementToken returns the secret of the token of the client.
+func misoManagementToken(t *testing.T, miso *misoapi.Client) string {
+	t.Helper()
+	self, _, err := miso.ACL().TokenReadSelf(nil)
+	must.NoError(t, err)
+	return self.SecretID
+}
+
+// configureMisoGatewayJWT makes the gateway auth method, its binding rule and
+// the role default-gateways of the example in dev/miso (ADR-0052). The auth
+// method uses the key set of the agent.
+func configureMisoGatewayJWT(t *testing.T, client *misoapi.Client, misoAddr, misoToken, agentAddr string) {
+	t.Helper()
+	body, err := os.ReadFile(filepath.Join("..", "..", "dev", "miso", "jwt-gateway-config.json"))
+	must.NoError(t, err)
+	var jwtConfig map[string]any
+	must.NoError(t, json.Unmarshal(body, &jwtConfig))
+	must.Eq[any](t, []any{config.DefaultMisoGatewayAudience}, jwtConfig["BoundAudiences"])
+	jwtConfig["JWKSURL"] = agentAddr + "/.well-known/jwks.json"
+	body, err = json.Marshal(jwtConfig)
+	must.NoError(t, err)
+	configFile := filepath.Join(t.TempDir(), "jwt-gateway-config.json")
+	must.NoError(t, os.WriteFile(configFile, body, 0o600))
+
+	// The commands of dev/miso/README.md.
+	misoCLI(t, misoAddr, misoToken, "acl", "auth-method", "create", "-type=jwt",
+		"-name="+config.DefaultMisoGatewayAuthMethod,
+		"-description=The gateway entries of the OpenRonin jobs",
+		"-max-token-ttl=5m", "-config=@"+configFile)
+	method, _, err := client.ACL().AuthMethodRead(config.DefaultMisoGatewayAuthMethod, nil)
+	must.NoError(t, err)
+	must.Eq(t, config.DefaultMisoGatewayTTL, method.MaxTokenTTL)
+	misoCLI(t, misoAddr, misoToken, "acl", "binding-rule", "create",
+		"-method="+config.DefaultMisoGatewayAuthMethod, "-bind-type=role",
+		"-bind-name=${value.nomad_namespace}-gateways",
+		`-selector=value.nomad_namespace == "default"`)
+	misoCLI(t, misoAddr, misoToken, "acl", "policy", "create", "-name=default-gateways",
+		"-rules=@"+filepath.Join("..", "..", "dev", "miso", "gateway-policy.cue"))
+	misoCLI(t, misoAddr, misoToken, "acl", "role", "create", "-name=default-gateways",
+		"-policy-name=default-gateways")
+}

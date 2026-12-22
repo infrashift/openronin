@@ -55,4 +55,5 @@
 * [ADR-0049: Dynamic host volumes](adr-0049-dynamic-host-volumes--01a299c10bba.md) - A user makes a volume on a node with the API. A sticky claim keeps a job on its data.
 * [ADR-0050: Workload identity login to OpenMiso for tasks and services](adr-0050-workload-identity-login-to-openmiso-for-tasks-and-services--01a29ad28d8e.md) - Tasks with miso_default and services log in to OpenMiso with their own identity.
 * [ADR-0051: Refresh of the OpenMiso tokens](adr-0051-refresh-of-the-openmiso-tokens--01a29b5ff8d8.md) - The client refreshes each OpenMiso token before it expires, so a Connect task keeps its token.
+* [ADR-0052: Workload identity login for the gateway configuration entries](adr-0052-workload-identity-login-for-the-gateway-configuration-entries--01a29e4ceb4f.md) - Servers write gateway entries with a login token, not with the agent token.
 

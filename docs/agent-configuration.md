@@ -228,6 +228,10 @@ Miso: {
 	}
 	// Optional, for the clients. The default:
 	// JWTAuthMethod: "jwt-ronin"
+	// Optional, for the servers: the login of the gateway entries
+	// (ADR-0052). The defaults:
+	// GatewayAuthMethod: "jwt-ronin-gateways"
+	// GatewayIdentity: {Audience: ["openmiso-gateways"], TTL: 5 * time.Minute}
 }
 ```
 
@@ -322,6 +326,81 @@ node_prefix: "": policy: "read"
 - The two `-namespace-rule` flags make one namespace rule. The empty selector
   matches each login. Use OpenMiso commit `8c4a44d` or later for these flags.
 - `dev/miso` has a dev configuration with these files.
+
+## Gateway configuration entries
+
+When a job has an `ingress-gateway` or a `terminating-gateway` service, a
+server writes the configuration entry of the gateway in OpenMiso at each
+`Job.Register`. When the server cannot write the entry, it refuses the job,
+because a gateway without its entry does not work. OpenMiso requires `mesh:write` for these
+entries (ADR-0052).
+
+The agent token needs no `mesh:write`. When the server has an OpenMiso
+token, it does not write the entry with it. It signs an identity for the
+gateway, and logs in to the auth method `GatewayAuthMethod` with it. It
+writes the entry with the token of the login, and then logs the token out. Without an
+OpenMiso token, the server writes the entry without a token.
+
+The JWT of the identity has these claims:
+
+| Claim | Value |
+|---|---|
+| `nomad_namespace` | The OpenRonin namespace of the job. |
+| `nomad_job_id` | The ID of the job, or of its parent job. |
+| `miso_gateway` | The name of the gateway service. |
+| `miso_gateway_kind` | `ingress-gateway` or `terminating-gateway`. |
+| `miso_namespace` | The OpenMiso namespace of the group. Empty means `default`. |
+
+The subject is `<region>:<namespace>:<job>:<group>:<service>:miso_gateway`.
+A task cannot use the identity name `miso_gateway`.
+
+Put the configuration of the auth method in `jwt-gateway-config.json`:
+
+```json
+{
+  "JWKSURL": "https://ronin.example.com:4646/.well-known/jwks.json",
+  "JWTSupportedAlgs": ["EdDSA"],
+  "BoundAudiences": ["openmiso-gateways"],
+  "ClaimMappings": {
+    "nomad_namespace": "nomad_namespace",
+    "nomad_job_id": "nomad_job_id",
+    "miso_gateway": "miso_gateway",
+    "miso_gateway_kind": "miso_gateway_kind",
+    "miso_namespace": "miso_namespace"
+  }
+}
+```
+
+Then make the auth method, a binding rule and a role:
+
+```
+miso acl auth-method create -type=jwt -name=jwt-ronin-gateways \
+    -max-token-ttl=5m -config=@jwt-gateway-config.json
+miso acl binding-rule create -method=jwt-ronin-gateways -bind-type=role \
+    -bind-name='${value.nomad_namespace}-gateways' \
+    -selector='value.nomad_namespace == "default"'
+miso acl policy create -name default-gateways -rules @gateway-policy.cue
+miso acl role create -name default-gateways -policy-name default-gateways
+```
+
+```cue
+mesh: "write"
+```
+
+- Use an audience that the auth method of the tasks does not accept. Then a
+  task cannot log in to this method, and a gateway cannot log in to the
+  method of the tasks.
+- Do not give the method a namespace rule, and make the role in the OpenMiso
+  namespace `default`. OpenMiso uses the `mesh` rule only for a token in the
+  namespace `default`.
+- The `mesh` rule applies to all the gateways in all the OpenMiso
+  namespaces. The binding rule decides which jobs can write gateway entries.
+  Select only the OpenRonin namespaces whose users can change the gateways,
+  and use `value.nomad_job_id` to select fewer jobs.
+- When no binding rule matches, OpenMiso refuses the login, and the error of
+  `ronin job run` names the auth method.
+- The server logs out each token after the write. `-max-token-ttl` limits
+  the life of a token that a logout did not delete.
 
 ## Audit log
 

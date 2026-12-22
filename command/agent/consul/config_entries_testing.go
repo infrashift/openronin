@@ -5,6 +5,7 @@ package consul
 
 import (
 	"log/slog"
+	"slices"
 	"sync"
 
 	"github.com/infrashift/openmiso/api"
@@ -21,6 +22,7 @@ type MockConfigsAPI struct {
 	state struct {
 		error   error
 		entries map[string]api.ConfigEntry
+		tokens  []string
 	}
 }
 
@@ -32,6 +34,7 @@ func NewMockConfigsAPI(l *slog.Logger) *MockConfigsAPI {
 		state: struct {
 			error   error
 			entries map[string]api.ConfigEntry
+			tokens  []string
 		}{entries: make(map[string]api.ConfigEntry)},
 	}
 }
@@ -41,6 +44,9 @@ func (m *MockConfigsAPI) Set(entry api.ConfigEntry, w *api.WriteOptions) (bool, 
 	m.lock.Lock()
 	defer m.lock.Unlock()
 
+	if w != nil {
+		m.state.tokens = append(m.state.tokens, w.Token)
+	}
 	if m.state.error != nil {
 		return false, nil, m.state.error
 	}
@@ -59,4 +65,19 @@ func (m *MockConfigsAPI) SetError(err error) {
 	defer m.lock.Unlock()
 
 	m.state.error = err
+}
+
+// Tokens returns the token of the write options of each call of Set. An
+// empty token means the token of the OpenMiso client.
+func (m *MockConfigsAPI) Tokens() []string {
+	m.lock.Lock()
+	defer m.lock.Unlock()
+	return slices.Clone(m.state.tokens)
+}
+
+// Entry returns the entry with the name, or nil.
+func (m *MockConfigsAPI) Entry(name string) api.ConfigEntry {
+	m.lock.Lock()
+	defer m.lock.Unlock()
+	return m.state.entries[name]
 }

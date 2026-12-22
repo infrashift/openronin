@@ -10586,6 +10586,13 @@ type IdentityClaims struct {
 	MisoService   *string `json:"miso_service,omitempty"`
 	MisoNamespace *string `json:"miso_namespace,omitempty"`
 
+	// MisoGateway is the gateway service of the configuration entry that a
+	// server writes with the token of this identity. MisoGatewayKind is the
+	// kind of the entry: `ingress-gateway` or `terminating-gateway`. Only
+	// the identity miso_gateway has them (ADR-0052).
+	MisoGateway     *string `json:"miso_gateway,omitempty"`
+	MisoGatewayKind *string `json:"miso_gateway_kind,omitempty"`
+
 	jwt.RegisteredClaims
 }
 

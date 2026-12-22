@@ -53,6 +53,20 @@ type loginClient struct {
 // It always uses the namespace "default", because only an auth method in that
 // namespace can put a token in another namespace.
 func NewLoginClient(conf *config.ConsulConfig) (LoginAPI, error) {
+	return newLoginClient(conf, conf.JWTAuthMethodName())
+}
+
+// NewGatewayLoginClient returns a client that logs in with the gateway auth
+// method of the configuration. A server uses it to write the configuration
+// entry of a gateway (ADR-0052). As NewLoginClient, it does not use the token
+// of the configuration, and it logs in at the namespace "default". Only a
+// token in that namespace can have mesh:write.
+func NewGatewayLoginClient(conf *config.ConsulConfig) (LoginAPI, error) {
+	return newLoginClient(conf, conf.GatewayAuthMethodName())
+}
+
+// newLoginClient returns a client that logs in with the auth method.
+func newLoginClient(conf *config.ConsulConfig, method string) (LoginAPI, error) {
 	apiConf, err := conf.ApiConfig()
 	if err != nil {
 		return nil, err
@@ -63,7 +77,7 @@ func NewLoginClient(conf *config.ConsulConfig) (LoginAPI, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &loginClient{client: client, method: conf.JWTAuthMethodName()}, nil
+	return &loginClient{client: client, method: method}, nil
 }
 
 func (c *loginClient) Login(ctx context.Context, jwt string, meta map[string]string) (*LoginToken, error) {

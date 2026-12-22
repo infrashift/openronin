@@ -39,6 +39,9 @@ func TestTask_ValidateIdentities(t *testing.T) {
 		{name: "service identity name", task: &Task{
 			Identities: []*WorkloadIdentity{named(WorkloadIdentityMisoServiceName)},
 		}, err: "is reserved"},
+		{name: "gateway identity name", task: &Task{
+			Identities: []*WorkloadIdentity{named(WorkloadIdentityMisoGatewayName)},
+		}, err: "is reserved"},
 		{name: "bad name", task: &Task{
 			Identities: []*WorkloadIdentity{named("a-b")},
 		}, err: "letters, digits or underscores"},
@@ -226,4 +229,36 @@ func TestAllocation_ServiceIdentityClaims(t *testing.T) {
 	must.Eq(t, pointer.Of("api"), task.MisoService)
 
 	must.Eq(t, pointer.Of(""), alloc.ToServiceIdentityClaims(nil, "", "web", wi, now).MisoNamespace)
+}
+
+// TestJob_ToGatewayIdentityClaims checks the claims of the identity of a
+// gateway entry (ADR-0052). A dispatched job uses the ID of its parent.
+func TestJob_ToGatewayIdentityClaims(t *testing.T) {
+	ci.Parallel(t)
+
+	now := time.Unix(1_700_000_000, 0)
+	wi := &WorkloadIdentity{Name: WorkloadIdentityMisoGatewayName, Audience: []string{"openmiso-gateways"}, TTL: 5 * time.Minute}
+	job := &Job{Region: "r1", Namespace: "prod", ID: "egress/dispatch-1", ParentID: "egress"}
+	gw := &GatewayConfigEntry{Group: "g", Service: "llm-egress", Terminating: new(ConsulTerminatingConfigEntry)}
+
+	claims := job.ToGatewayIdentityClaims(gw, wi, now)
+	must.Eq(t, "prod", claims.Namespace)
+	must.Eq(t, "egress", claims.JobID)
+	must.Eq(t, "", claims.AllocationID)
+	must.Eq(t, "", claims.TaskName)
+	must.Nil(t, claims.MisoService)
+	must.Eq(t, "", *claims.MisoNamespace)
+	must.Eq(t, "llm-egress", *claims.MisoGateway)
+	must.Eq(t, GatewayKindTerminating, *claims.MisoGatewayKind)
+	must.Eq(t, "r1:prod:egress:g:llm-egress:miso_gateway", claims.Subject)
+	must.Eq(t, []string{"openmiso-gateways"}, []string(claims.Audience))
+	must.Eq(t, now.UTC(), claims.IssuedAt.Time)
+	must.Eq(t, now.Add(5*time.Minute).UTC(), claims.ExpiresAt.Time)
+
+	// The JSON of the token always has the gateway claims.
+	body, err := json.Marshal(claims)
+	must.NoError(t, err)
+	must.StrContains(t, string(body), `"miso_namespace":""`)
+	must.StrContains(t, string(body), `"miso_gateway_kind":"terminating-gateway"`)
+	must.StrNotContains(t, string(body), "miso_service")
 }

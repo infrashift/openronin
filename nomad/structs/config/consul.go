@@ -140,6 +140,15 @@ type ConsulConfig struct {
 	// logs in to it for a Connect task. The default is
 	// DefaultMisoJWTAuthMethod.
 	JWTAuthMethod string
+
+	// GatewayAuthMethod is the name of the jwt auth method in OpenMiso that
+	// a server logs in to, to write the configuration entry of a gateway.
+	// The default is DefaultMisoGatewayAuthMethod (ADR-0052).
+	GatewayAuthMethod string
+
+	// GatewayIdentity is the audience and the TTL of the identity with which
+	// a server logs in to GatewayAuthMethod (ADR-0052).
+	GatewayIdentity *MisoIdentityConfig
 }
 
 // consulAPIBase returns the defaults of the OpenMiso API client. The client does
@@ -269,6 +278,7 @@ func (c *ConsulConfig) Copy() *ConsulConfig {
 		nc.ClientAutoJoin = pointer.Of(*nc.ClientAutoJoin)
 	}
 	nc.DefaultIdentity = c.DefaultIdentity.Copy()
+	nc.GatewayIdentity = c.GatewayIdentity.Copy()
 
 	return nc
 }

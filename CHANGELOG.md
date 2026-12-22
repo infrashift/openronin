@@ -38,6 +38,25 @@ change it.
 
 ## [Unreleased]
 
+### Added
+
+- The server settings `Miso.GatewayAuthMethod` (default `jwt-ronin-gateways`)
+  and `Miso.GatewayIdentity` (default audience `openmiso-gateways`, TTL 5
+  minutes) (ADR-0052). A task cannot use the identity name `miso_gateway`.
+
+### Fixed
+
+- OpenRonin no longer refuses a job with an `ingress-gateway` or a
+  `terminating-gateway` service with `lacks permission mesh:write` when the
+  agent token has the documented policy (ADR-0052). With an OpenMiso token,
+  the server now writes the gateway entry with a login token, not with its
+  agent token. It logs in with the identity `miso_gateway` at the auth
+  method `jwt-ronin-gateways`. The
+  operator must make this auth method, a binding rule and a role with
+  `mesh:write`. See "Gateway configuration entries" in
+  `docs/agent-configuration.md`. The error of a failed write now names the
+  gateway, its OpenMiso namespace and the auth method.
+
 ## [0.3.0+202612.3] - 2026-12-22
 
 ### Added
