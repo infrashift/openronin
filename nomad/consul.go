@@ -202,7 +202,7 @@ func (c *consulConfigsAPI) loginGateway(ctx context.Context, job *structs.Job, g
 	if structs.IsRecoverable(err) {
 		return "", err
 	}
-	return "", fmt.Errorf("%w; a binding rule of the auth method %q must give the jobs of the namespace %q a role with mesh:write (ADR-0052)",
+	return "", fmt.Errorf("%w; a binding rule of the auth method %q must select the jobs of the namespace %q (ADR-0052)",
 		err, c.login.Method, job.Namespace)
 }
 

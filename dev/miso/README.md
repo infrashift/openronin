@@ -52,17 +52,23 @@ use a namespace other than `default`, make it first, for example with
 `miso namespace create -name team-a`, and make the role in it.
 
 A server writes the configuration entry of each `ingress-gateway` and
-`terminating-gateway` service of a job. It does not use its own token for this. It logs in to a
-second auth method with the identity of the gateway (ADR-0052). This auth
-method has its own audience, so the tokens of the tasks cannot log in to it.
-It has no namespace rule, because only a token in the OpenMiso namespace
-`default` can have `mesh:write`. Make the auth method, its binding rule and
-the role of the gateways:
+`terminating-gateway` service of a job. It does not use its own token for
+this. It logs in to a second auth method with the identity of the gateway
+(ADR-0052). This auth method has its own audience, so the tokens of the
+tasks cannot log in to it. The token needs no `mesh:write` (OpenMiso
+ADR-0037). The service rule gives `service:write` on the gateway. The role
+gives `service:write` on the services that a `terminating-gateway` links,
+here `llm`. Make the auth method, its binding rules and the role:
 
 ```shell
 miso acl auth-method create -type=jwt -name=jwt-ronin-gateways \
     -description='The gateway entries of the OpenRonin jobs' \
-    -max-token-ttl=5m -config=@jwt-gateway-config.json
+    -max-token-ttl=5m -config=@jwt-gateway-config.json \
+    -namespace-rule-selector='' \
+    -namespace-rule-bind-namespace='${value.miso_namespace}'
+miso acl binding-rule create -method=jwt-ronin-gateways -bind-type=service \
+    -bind-name='${value.miso_gateway}' \
+    -selector='value.nomad_namespace == "default"'
 miso acl binding-rule create -method=jwt-ronin-gateways -bind-type=role \
     -bind-name='${value.nomad_namespace}-gateways' \
     -selector='value.nomad_namespace == "default"'
@@ -72,7 +78,8 @@ miso acl role create -name default-gateways -policy-name default-gateways
 
 The jobs in the OpenRonin namespace `default` can then write gateway
 entries. Without the auth method, OpenRonin refuses each job with an
-`ingress-gateway` or a `terminating-gateway` service.
+`ingress-gateway` or a `terminating-gateway` service. To use the OpenMiso
+namespace `team-a`, also make the policy and the role in it.
 
 The default policy is `deny`, so the intentions also deny the traffic. To
 let the service `web` accept the traffic of the service `api`, write an

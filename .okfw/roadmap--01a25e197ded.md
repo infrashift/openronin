@@ -43,6 +43,7 @@ description: "The phases of the OpenRonin fork and the clean-room features after
 | 16 | Release 0.3.0 (`0.3.0+202612.3`, 2026-12-22): the OpenMiso tokens of tasks and services (ADR-0050) and their refresh (ADR-0051). The release needs OpenMiso v0.3.0, and the tests use it. |
 | 17 | Done. A server writes each gateway configuration entry with the token of a login of the identity `miso_gateway`, not with its agent token. The agent token needs no `mesh:write`. See [ADR-0052](/decisions/adr-0052-workload-identity-login-for-the-gateway-configuration-entries--01a29e4ceb4f.md). The unit tests and the test with a real `miso` server pass. Next: a new test of the gateway jobs on openhashistack-gcp |
 | 18 | Release 0.3.1 (`0.3.1+202612.4`, 2026-12-22): the gateway entries with a login token (ADR-0052). The release needs OpenMiso v0.3.0, as 0.3.0 does. |
+| 19 | Done. The gateway token needs no `mesh:write`: OpenMiso v0.4.0 allows a gateway entry with `service:write` on the gateway and its linked services (OpenMiso ADR-0037). The documents, `dev/miso` and `TestMiso_GatewayConfigEntryLogin` use a service identity and a role for the linked services. `tools.lock` pins OpenMiso v0.4.0 |
 
 ## After phase 5 (clean-room, from public documents only)
 

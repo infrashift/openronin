@@ -332,8 +332,9 @@ node_prefix: "": policy: "read"
 When a job has an `ingress-gateway` or a `terminating-gateway` service, a
 server writes the configuration entry of the gateway in OpenMiso at each
 `Job.Register`. When the server cannot write the entry, it refuses the job,
-because a gateway without its entry does not work. OpenMiso requires `mesh:write` for these
-entries (ADR-0052).
+because a gateway without its entry does not work (ADR-0052). OpenMiso
+requires `mesh:write` for these entries, or from v0.4.0 the service rights
+below.
 
 The agent token needs no `mesh:write`. When the server has an OpenMiso
 token, it does not write the entry with it. It signs an identity for the
@@ -371,11 +372,17 @@ Put the configuration of the auth method in `jwt-gateway-config.json`:
 }
 ```
 
-Then make the auth method, a binding rule and a role:
+Then make the auth method, two binding rules and a role. This setup needs
+OpenMiso v0.4.0 or later (OpenMiso ADR-0037):
 
 ```
 miso acl auth-method create -type=jwt -name=jwt-ronin-gateways \
-    -max-token-ttl=5m -config=@jwt-gateway-config.json
+    -max-token-ttl=5m -config=@jwt-gateway-config.json \
+    -namespace-rule-selector='' \
+    -namespace-rule-bind-namespace='${value.miso_namespace}'
+miso acl binding-rule create -method=jwt-ronin-gateways -bind-type=service \
+    -bind-name='${value.miso_gateway}' \
+    -selector='value.nomad_namespace == "default"'
 miso acl binding-rule create -method=jwt-ronin-gateways -bind-type=role \
     -bind-name='${value.nomad_namespace}-gateways' \
     -selector='value.nomad_namespace == "default"'
@@ -384,23 +391,38 @@ miso acl role create -name default-gateways -policy-name default-gateways
 ```
 
 ```cue
-mesh: "write"
+service: "llm": policy: "write"
 ```
 
+- The token needs no `mesh:write`. OpenMiso allows the write of a gateway
+  entry with `service:write` on the gateway. A `terminating-gateway` entry
+  also needs `service:write` on each linked service. An `ingress-gateway`
+  entry also needs `service:read` on each service of its listeners. A
+  wildcard service (`*`) still needs `mesh:write`.
+- The service rule gives the token a service identity for the gateway. It
+  gives `service:write` on the gateway and `service:read` on all the
+  services. So an `ingress-gateway` needs only this rule.
+- The role gives `service:write` on the services that the
+  `terminating-gateway` entries link. Such a gateway gets the
+  certificates of each linked service. So list only the services that the
+  jobs of the namespace can link. Make the role in each OpenMiso namespace
+  that the gateways use. When a link has no right, OpenMiso refuses the
+  write, and the error names the service.
+- The namespace rule puts the token in the OpenMiso namespace of the group.
 - Use an audience that the auth method of the tasks does not accept. Then a
   task cannot log in to this method, and a gateway cannot log in to the
   method of the tasks.
-- Do not give the method a namespace rule, and make the role in the OpenMiso
-  namespace `default`. OpenMiso uses the `mesh` rule only for a token in the
-  namespace `default`.
-- The `mesh` rule applies to all the gateways in all the OpenMiso
-  namespaces. The binding rule decides which jobs can write gateway entries.
-  Select only the OpenRonin namespaces whose users can change the gateways,
-  and use `value.nomad_job_id` to select fewer jobs.
 - When no binding rule matches, OpenMiso refuses the login, and the error of
   `ronin job run` names the auth method.
 - The server logs out each token after the write. `-max-token-ttl` limits
   the life of a token that a logout did not delete.
+
+With an OpenMiso older than v0.4.0, a gateway entry needs `mesh:write`. Then
+make the auth method without the namespace rule, use only the role rule, and
+give the role in the namespace `default` the policy `mesh: "write"`. OpenMiso
+uses the `mesh` rule only for a token in the namespace `default`. The rule
+applies to all the gateways in all the namespaces, so each selected job can
+change each gateway.
 
 ## Audit log
 

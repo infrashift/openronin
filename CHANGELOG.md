@@ -38,6 +38,17 @@ change it.
 
 ## [Unreleased]
 
+### Changed
+
+- The gateway token needs no `mesh:write` with OpenMiso v0.4.0 or later
+  (ADR-0052, OpenMiso ADR-0037). In the documents and `dev/miso`, the auth
+  method `jwt-ronin-gateways` now has a namespace rule and a service binding
+  rule for the gateway. Its role has `service:write` on the linked services
+  only. The setup with `mesh:write` still works with older OpenMiso
+  releases. The error of a refused gateway login no longer says that the
+  role needs `mesh:write`.
+- The tests use OpenMiso v0.4.0.
+
 ## [0.3.1+202612.4] - 2026-12-22
 
 ### Added

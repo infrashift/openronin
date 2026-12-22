@@ -35,7 +35,7 @@ The operator decided the method and refused a temporary lab token (2026-12-22).
 - Without an OpenMiso token, the server writes the entry without a token, as before.
 - The identity has the audience and the TTL of `Miso.GatewayIdentity`. The defaults are `openmiso-gateways` and 5 minutes. The auth method of the tasks does not accept this audience, so the two methods do not accept the tokens of the other. The binding rules of the tasks do not change.
 - The claims are `nomad_namespace`, `nomad_job_id`, `miso_gateway` (the gateway service), `miso_gateway_kind` (`ingress-gateway` or `terminating-gateway`) and `miso_namespace` (the OpenMiso namespace of the group). The token has no allocation. The subject is `<region>:<namespace>:<job>:<group>:<service>:miso_gateway`. No task can use the identity name `miso_gateway`.
-- The auth method has no namespace rule, so the token is in the namespace `default`. A binding rule gives a role with `mesh:write` to the selected jobs. The documents and `dev/miso` use the role `${value.nomad_namespace}-gateways` for the OpenRonin namespace `default`.
+- The auth method has no namespace rule, so the token is in the namespace `default`. A binding rule gives a role with `mesh:write` to the selected jobs. The documents and `dev/miso` use the role `${value.nomad_namespace}-gateways` for the OpenRonin namespace `default`. Superseded (2026-12-22): OpenMiso v0.4.0 allows a gateway entry with service rights (OpenMiso ADR-0037). Now the method has the namespace rule `${value.miso_namespace}`. A service rule gives a service identity for the gateway. The role gives `service:write` on the linked services only. The token needs no `mesh:write`.
 - The server still refuses the job when it cannot write an entry. A gateway without its entry does not work. The error names the kind, the gateway and the OpenMiso namespace. When OpenMiso refuses the login, the error also names the auth method.
 - `Job.GatewayConfigEntries` replaces `Job.ConfigEntries`. It keeps the group of each entry, for the subject.
 - The server uses the login client of the client (`client/consul.NewGatewayLoginClient`). The plan was to move it to `command/agent/consul`, but that package already imports `client/consul`, so the move is not necessary.
@@ -46,7 +46,7 @@ The operator decided the method and refused a temporary lab token (2026-12-22).
 - Without the gateway auth method, OpenRonin refuses each gateway job of a cluster with OpenMiso ACLs. Also the dev agent with the management token in `dev/miso` needs the method.
 - The binding rule decides which OpenRonin namespaces and jobs can write gateway entries. The `mesh` rule is not limited to a gateway name: a selected job can write each gateway entry. The token stays on the leader, and the leader writes only the entries that the job declares.
 - Each gateway entry makes one login and one logout at each register.
-- A follow-up can make the check narrower in OpenMiso: for example, accept `service:write` on the gateway and its linked services in place of `mesh:write`. That is a change of the ACL rules of OpenMiso, and this ADR does not do it.
+- A follow-up can make the check narrower in OpenMiso: for example, accept `service:write` on the gateway and its linked services in place of `mesh:write`. That is a change of the ACL rules of OpenMiso, and this ADR does not do it. Done (2026-12-22): OpenMiso ADR-0037, in OpenMiso v0.4.0. OpenRonin v0.3.2 uses it in its documents and tests.
 - Nomad still has the confused-deputy path. OpenRonin does not have it.
 
 ## Plan
@@ -60,3 +60,4 @@ The operator decided the method and refused a temporary lab token (2026-12-22).
 ## Results
 
 - `TestMiso_GatewayConfigEntryLogin`: without the gateway auth method, the server refuses the job, and the error names the method. With it, the job in `default` writes the `terminating-gateway` entry, and no token of the method stays. A job with a group in the OpenMiso namespace `team-a` also writes its entry. So the `mesh` rule of a token in `default` applies to the other namespaces. The server refuses a job in another OpenRonin namespace, and the entry does not change.
+- `TestMiso_GatewayConfigEntryLogin` with OpenMiso v0.4.0 (2026-12-22): no token has `mesh:write`. The job that links `llm` writes its entry in `default` and in `team-a`. OpenMiso refuses a link to `db`, and the entry does not change. With OpenMiso v0.3.0, the test fails with `lacks permission 'mesh:write'`.

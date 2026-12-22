@@ -153,7 +153,7 @@ func TestConsulConfigsAPI_SetGatewayCE_LoginFails(t *testing.T) {
 	f.login.FailLogins(1, misologin.NewMockRefusal("no binding rule matched"))
 	err := c.SetGatewayCE(t.Context(), job, gw)
 	must.ErrorContains(t, err, "no binding rule matched")
-	must.ErrorContains(t, err, `a binding rule of the auth method "jwt-ronin-gateways" must give the jobs of the namespace "default" a role with mesh:write`)
+	must.ErrorContains(t, err, `a binding rule of the auth method "jwt-ronin-gateways" must select the jobs of the namespace "default"`)
 
 	f.login.FailLogins(1, structs.NewRecoverableError(errors.New("connection refused"), true))
 	err = c.SetGatewayCE(t.Context(), job, gw)

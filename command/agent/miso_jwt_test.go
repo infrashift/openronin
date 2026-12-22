@@ -400,19 +400,31 @@ func configureMisoJWT(t *testing.T, client *misoapi.Client, misoAddr, misoToken,
 		"-policy-name=default-tasks")
 }
 
-// TestMiso_GatewayConfigEntryLogin registers a job with a `terminating-gateway`
-// service on an agent that uses a real OpenMiso server with ACLs on (ADR-0052). The
-// token of the agent has no mesh:write. The server logs in to the gateway
-// auth method with the identity of the gateway, writes the entry and logs the
-// token out. The server refuses a job in an OpenRonin namespace that the
-// binding rule does not select, and the entry does not change.
+// TestMiso_GatewayConfigEntryLogin registers jobs with a
+// `terminating-gateway` service on an agent that uses a real OpenMiso server
+// with ACLs on (ADR-0052). No token has mesh:write. The server logs in to the
+// gateway auth method with the identity of the gateway, writes the entry and
+// logs the token out. The service identity gives service:write on the
+// gateway, and the role gives service:write on the linked service llm
+// (OpenMiso ADR-0037). OpenMiso refuses a link to another service. The server
+// refuses a job in an OpenRonin namespace that the binding rules do not
+// select, and the entry does not change.
 func TestMiso_GatewayConfigEntryLogin(t *testing.T) {
 	ci.Parallel(t)
 
 	miso, s, addr := startMisoAgent(t)
 	management := misoManagementToken(t, miso)
 
-	job := mock.ConnectTerminatingGatewayJob("host", false)
+	gatewayJob := func(name, misoNamespace, linked string) *structs.Job {
+		job := mock.ConnectTerminatingGatewayJob("host", false)
+		tg := job.TaskGroups[0]
+		if misoNamespace != "" {
+			tg.Miso = &structs.Miso{Namespace: misoNamespace}
+		}
+		tg.Services[0].Name = name
+		tg.Services[0].Connect.Gateway.Terminating.Services[0].Name = linked
+		return job
+	}
 	register := func(job *structs.Job) error {
 		var resp structs.JobRegisterResponse
 		return s.RPC("Job.Register", &structs.JobRegisterRequest{
@@ -420,42 +432,51 @@ func TestMiso_GatewayConfigEntryLogin(t *testing.T) {
 			WriteRequest: structs.WriteRequest{Region: "global", Namespace: job.Namespace},
 		}, &resp)
 	}
+	gatewayTokens := func() []*misoapi.ACLTokenListEntry {
+		var all []*misoapi.ACLTokenListEntry
+		for _, namespace := range []string{"default", "team-a"} {
+			tokens, _, listErr := miso.ACL().TokenListFiltered(misoapi.ACLTokenFilterOptions{
+				AuthMethod: config.DefaultMisoGatewayAuthMethod,
+			}, &misoapi.QueryOptions{Namespace: namespace})
+			must.NoError(t, listErr)
+			all = append(all, tokens...)
+		}
+		return all
+	}
 
 	// Without the gateway auth method, the server refuses the job.
+	job := gatewayJob("egress", "", "llm")
 	err := register(job.Copy())
-	must.ErrorContains(t, err, `failed to write the terminating-gateway config entry "my-terminating-service"`)
+	must.ErrorContains(t, err, `failed to write the terminating-gateway config entry "egress"`)
 	must.ErrorContains(t, err, config.DefaultMisoGatewayAuthMethod)
 
 	configureMisoGatewayJWT(t, miso, addr, management, s.HTTPAddr())
 	must.NoError(t, register(job.Copy()))
-	entry, _, err := miso.ConfigEntries().Get(misoapi.TerminatingGateway, "my-terminating-service", nil)
+	entry, _, err := miso.ConfigEntries().Get(misoapi.TerminatingGateway, "egress", nil)
 	must.NoError(t, err)
 	gateway, ok := entry.(*misoapi.TerminatingGatewayConfigEntry)
 	must.True(t, ok)
 	must.Len(t, 1, gateway.Services)
-	must.Eq(t, "service1", gateway.Services[0].Name)
-	gatewayTokens := func() []*misoapi.ACLTokenListEntry {
-		tokens, _, listErr := miso.ACL().TokenListFiltered(misoapi.ACLTokenFilterOptions{
-			AuthMethod: config.DefaultMisoGatewayAuthMethod,
-		}, nil)
-		must.NoError(t, listErr)
-		return tokens
-	}
+	must.Eq(t, "llm", gateway.Services[0].Name)
 	must.Len(t, 0, gatewayTokens())
 
-	// The token is in the OpenMiso namespace default, and its mesh rule also
-	// writes a gateway entry in the OpenMiso namespace team-a.
-	team := mock.ConnectTerminatingGatewayJob("host", false)
-	team.TaskGroups[0].Miso = &structs.Miso{Namespace: "team-a"}
-	team.TaskGroups[0].Services[0].Name = "team-egress"
-	must.NoError(t, register(team))
+	// The role gives no right on the service db, so OpenMiso refuses the link.
+	err = register(gatewayJob("egress", "", "db"))
+	must.ErrorContains(t, err, `lacks permission 'service:write' on "db"`)
+	after, _, err := miso.ConfigEntries().Get(misoapi.TerminatingGateway, "egress", nil)
+	must.NoError(t, err)
+	must.Eq(t, entry.GetModifyIndex(), after.GetModifyIndex())
+
+	// The namespace rule puts the token in the OpenMiso namespace team-a,
+	// and the role in team-a gives the right on llm there.
+	must.NoError(t, register(gatewayJob("team-egress", "team-a", "llm")))
 	teamEntry, _, err := miso.ConfigEntries().Get(misoapi.TerminatingGateway, "team-egress",
 		&misoapi.QueryOptions{Namespace: "team-a"})
 	must.NoError(t, err)
 	must.Eq(t, "team-a", teamEntry.GetNamespace())
 	must.Len(t, 0, gatewayTokens())
 
-	// The binding rule selects only the OpenRonin namespace default.
+	// The binding rules select only the OpenRonin namespace default.
 	other := mock.Namespace()
 	var nsResp structs.GenericResponse
 	must.NoError(t, s.RPC("Namespace.UpsertNamespaces", &structs.NamespaceUpsertRequest{
@@ -464,10 +485,9 @@ func TestMiso_GatewayConfigEntryLogin(t *testing.T) {
 	}, &nsResp))
 	foreign := job.Copy()
 	foreign.Namespace = other.Name
-	foreign.TaskGroups[0].Services[0].Connect.Gateway.Terminating.Services[0].Name = "service2"
 	err = register(foreign)
 	must.ErrorContains(t, err, "a binding rule of the auth method")
-	after, _, err := miso.ConfigEntries().Get(misoapi.TerminatingGateway, "my-terminating-service", nil)
+	after, _, err = miso.ConfigEntries().Get(misoapi.TerminatingGateway, "egress", nil)
 	must.NoError(t, err)
 	must.Eq(t, entry.GetModifyIndex(), after.GetModifyIndex())
 	must.Len(t, 0, gatewayTokens())
@@ -481,9 +501,10 @@ func misoManagementToken(t *testing.T, miso *misoapi.Client) string {
 	return self.SecretID
 }
 
-// configureMisoGatewayJWT makes the gateway auth method, its binding rule and
-// the role default-gateways of the example in dev/miso (ADR-0052). The auth
-// method uses the key set of the agent.
+// configureMisoGatewayJWT makes the gateway auth method, its binding rules
+// and the role default-gateways of the example in dev/miso (ADR-0052). The
+// role is in the OpenMiso namespaces default and team-a. The auth method uses
+// the key set of the agent.
 func configureMisoGatewayJWT(t *testing.T, client *misoapi.Client, misoAddr, misoToken, agentAddr string) {
 	t.Helper()
 	body, err := os.ReadFile(filepath.Join("..", "..", "dev", "miso", "jwt-gateway-config.json"))
@@ -501,16 +522,25 @@ func configureMisoGatewayJWT(t *testing.T, client *misoapi.Client, misoAddr, mis
 	misoCLI(t, misoAddr, misoToken, "acl", "auth-method", "create", "-type=jwt",
 		"-name="+config.DefaultMisoGatewayAuthMethod,
 		"-description=The gateway entries of the OpenRonin jobs",
-		"-max-token-ttl=5m", "-config=@"+configFile)
+		"-max-token-ttl=5m", "-config=@"+configFile,
+		"-namespace-rule-selector=",
+		"-namespace-rule-bind-namespace=${value.miso_namespace}")
 	method, _, err := client.ACL().AuthMethodRead(config.DefaultMisoGatewayAuthMethod, nil)
 	must.NoError(t, err)
 	must.Eq(t, config.DefaultMisoGatewayTTL, method.MaxTokenTTL)
 	misoCLI(t, misoAddr, misoToken, "acl", "binding-rule", "create",
+		"-method="+config.DefaultMisoGatewayAuthMethod, "-bind-type=service",
+		"-bind-name=${value.miso_gateway}",
+		`-selector=value.nomad_namespace == "default"`)
+	misoCLI(t, misoAddr, misoToken, "acl", "binding-rule", "create",
 		"-method="+config.DefaultMisoGatewayAuthMethod, "-bind-type=role",
 		"-bind-name=${value.nomad_namespace}-gateways",
 		`-selector=value.nomad_namespace == "default"`)
-	misoCLI(t, misoAddr, misoToken, "acl", "policy", "create", "-name=default-gateways",
-		"-rules=@"+filepath.Join("..", "..", "dev", "miso", "gateway-policy.cue"))
-	misoCLI(t, misoAddr, misoToken, "acl", "role", "create", "-name=default-gateways",
-		"-policy-name=default-gateways")
+	for _, namespace := range []string{"default", "team-a"} {
+		misoCLI(t, misoAddr, misoToken, "acl", "policy", "create", "-name=default-gateways",
+			"-namespace="+namespace,
+			"-rules=@"+filepath.Join("..", "..", "dev", "miso", "gateway-policy.cue"))
+		misoCLI(t, misoAddr, misoToken, "acl", "role", "create", "-name=default-gateways",
+			"-namespace="+namespace, "-policy-name=default-gateways")
+	}
 }
