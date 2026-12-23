@@ -379,12 +379,15 @@ func TestConsul_ShutdownOK(t *testing.T) {
 		},
 	}
 	require.NoError(ctx.ServiceClient.RegisterAgent("client", agentServices))
-	require.Eventually(ctx.ServiceClient.hasSeen, time.Second, 10*time.Millisecond)
-
-	// assert successful registration
-	require.Len(ctx.FakeConsul.services["default"], 1, "expected agent service to be registered")
-	require.Len(ctx.FakeConsul.checks["default"], 1, "expected agent check to be registered")
-	require.Contains(ctx.FakeConsul.services["default"], makeAgentServiceID("client", agentServices[0]))
+	// hasSeen is true at the first contact with OpenMiso, before the sync
+	// registers the service. Wait for the registration itself, under the lock
+	// of the fake.
+	require.Eventually(func() bool {
+		ctx.FakeConsul.mu.Lock()
+		defer ctx.FakeConsul.mu.Unlock()
+		_, ok := ctx.FakeConsul.services["default"][makeAgentServiceID("client", agentServices[0])]
+		return ok && len(ctx.FakeConsul.services["default"]) == 1 && len(ctx.FakeConsul.checks["default"]) == 1
+	}, time.Second, 10*time.Millisecond, "expected agent service and check to be registered")
 
 	// Shutdown() should block until Nomad agent service/check is deregistered
 	require.NoError(ctx.ServiceClient.Shutdown())
