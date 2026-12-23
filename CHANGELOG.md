@@ -38,6 +38,8 @@ change it.
 
 ## [Unreleased]
 
+## [0.4.2+202612.8] - 2026-12-23
+
 ### Fixed
 
 - A new intention takes effect immediately on an open HTTP connection between
@@ -983,7 +985,8 @@ change it.
   from the environment. Now the bundle has `<redacted>` in place of these
   tokens.
 
-[Unreleased]: https://github.com/infrashift/openronin/compare/v0.4.1...HEAD
+[Unreleased]: https://github.com/infrashift/openronin/compare/v0.4.2...HEAD
+[0.4.2+202612.8]: https://github.com/infrashift/openronin/compare/v0.4.1...v0.4.2
 [0.4.1+202612.7]: https://github.com/infrashift/openronin/compare/v0.4.0...v0.4.1
 [0.4.0+202612.6]: https://github.com/infrashift/openronin/compare/v0.3.2...v0.4.0
 [0.3.2+202612.5]: https://github.com/infrashift/openronin/compare/v0.3.1...v0.3.2
