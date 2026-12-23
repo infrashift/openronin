@@ -38,6 +38,12 @@ change it.
 
 ## [Unreleased]
 
+### Fixed
+
+- `ronin alloc exec` gives the end of stdin to a task of the Podman driver.
+  Before, a command that reads all its input did not stop, for example
+  `echo hello | ronin alloc exec <alloc> sh -c 'cat > /tmp/t'`.
+
 ## [0.4.3+202612.9] - 2026-12-23
 
 ### Added

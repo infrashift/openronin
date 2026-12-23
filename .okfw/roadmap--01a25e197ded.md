@@ -53,6 +53,7 @@ description: "The phases of the OpenRonin fork and the clean-room features after
 | 26 | Release 0.4.2 (`0.4.2+202612.8`, 2026-12-23): a new intention also applies to an open HTTP connection (ADR-0055). The release needs OpenMiso v0.4.1, as 0.4.1 does. The tests use OpenMiso v0.4.2. |
 | 27 | Done. Each agent with TLS writes two gauges: the time until its certificate expires, and the time until its CA expires (finding J11 of the Ansible collection). See [Bug register](/bugs/bug-register--01a25e197e00.md) |
 | 28 | Release 0.4.3 (`0.4.3+202612.9`, 2026-12-23): the TLS expiry metrics (finding J11). The release needs OpenMiso v0.4.1, as 0.4.2 does. The tests use OpenMiso v0.4.2. |
+| 29 | Done. `ronin alloc exec` gives the end of stdin to a Podman task, so a command that reads all its input stops (finding J9 of the Ansible collection). See [Bug register](/bugs/bug-register--01a25e197e00.md) |
 
 ## After phase 5 (clean-room, from public documents only)
 

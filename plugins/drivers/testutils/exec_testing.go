@@ -25,6 +25,7 @@ func ExecTaskStreamingConformanceTests(t *testing.T, driver *DriverHarness, task
 	t.Helper()
 
 	TestExecTaskStreamingBasicResponses(t, driver, taskID)
+	TestExecTaskStreamingEndOfStdin(t, driver, taskID)
 	TestExecFSIsolation(t, driver, taskID)
 }
 
@@ -140,6 +141,17 @@ func TestExecTaskStreamingBasicResponses(t *testing.T, driver *DriverHarness, ta
 
 		})
 	}
+}
+
+// TestExecTaskStreamingEndOfStdin checks that a command reads the end of its
+// input, and that its output after this still arrives.
+func TestExecTaskStreamingEndOfStdin(t *testing.T, driver *DriverHarness, taskID string) {
+	t.Run("end of stdin", func(t *testing.T) {
+		result := execTask(t, driver, taskID, "cat; echo the end", false, "hello from stdin\n")
+		require.Zero(t, result.exitCode)
+		require.Equal(t, "hello from stdin\nthe end\n", result.stdout)
+		require.Empty(t, result.stderr)
+	})
 }
 
 // TestExecFSIsolation asserts that exec occurs inside chroot/isolation environment rather than

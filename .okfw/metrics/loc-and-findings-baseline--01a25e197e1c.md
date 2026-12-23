@@ -61,6 +61,7 @@ Run `scripts/loc-report.sh`. It counts the lines of the files that git tracks.
 | Phase 23, low ports in group networks (ADR-0054) and each postrun hook runs | the Phase 23 commit | 233,266 | 257,532 | 476 | 16,918 | 16 | 1,917 |
 | Phase 25, Envoy drain strategy (ADR-0055) | the Phase 25 commit | 233,274 | 257,631 | 476 | 17,015 | 16 | 1,918 |
 | Phase 27, the TLS expiry metrics | the Phase 27 commit | 233,453 | 257,886 | 476 | 17,084 | 16 | 1,923 |
+| Phase 29, the end of stdin in `alloc exec` | the Phase 29 commit | 233,479 | 257,969 | 476 | 17,102 | 16 | 1,924 |
 
 Phase 1 removed 18,553 lines of handwritten Go (6.6%), 255,584 generated lines (codecgen) and 1,976 files.
 

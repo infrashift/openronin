@@ -62,6 +62,25 @@ func (c *API) attachHandleResize(ctx context.Context, resizeChannel <-chan drive
 	}
 }
 
+// sendStdin copies stdin to the socket of an exec session. At the end of stdin
+// it closes the write side of the socket, so the command reads the end of its
+// input. The read side stays open for the output of the command.
+func (c *API) sendStdin(socket net.Conn, stdin io.Reader) {
+	if _, err := io.Copy(socket, stdin); err != nil {
+		c.logger.Error("Failed to send stdin to exec session", "error", err)
+		return
+	}
+	conn, ok := socket.(interface{ CloseWrite() error })
+	if !ok {
+		c.logger.Error("Failed to close stdin of exec session: the connection has no write side to close")
+		return
+	}
+	if err := conn.CloseWrite(); err != nil {
+		// The command can end before its input ends. Then Podman closes the socket.
+		c.logger.Debug("Failed to close stdin of exec session", "error", err)
+	}
+}
+
 // ExecStart starts and attaches to a given exec session.
 func (c *API) ExecStart(ctx context.Context, sessionID string, options ExecStartRequest) error {
 	client := new(http.Client)
@@ -117,12 +136,7 @@ func (c *API) ExecStart(ctx context.Context, sessionID string, options ExecStart
 	}
 
 	if options.AttachInput {
-		go func() {
-			_, err := io.Copy(socket, options.Stdin)
-			if err != nil {
-				c.logger.Error("Failed to send stdin to exec session", "error", err)
-			}
-		}()
+		go c.sendStdin(socket, options.Stdin)
 	}
 
 	defer func() {
