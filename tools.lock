@@ -42,7 +42,7 @@ GOTESTSUM_VERSION=v1.13.0
 
 # Test servers. The tests run the "miso", "bao" and "vault" binaries on PATH.
 # The script builds this OpenMiso commit from the repository in ../openmiso
-# (ADR-0040). The commit is the OpenMiso release v0.4.3 (0.4.3+202612.8).
+# (ADR-0040). The commit is the OpenMiso release v0.4.4 (0.4.4+202612.9).
 # It has the token of a service registration and the empty values of missing
 # claims in a jwt login (ADR-0050), the refresh of a login token (ADR-0051,
 # OpenMiso ADR-0036), and the gateway entries with service rights (ADR-0052,
@@ -52,7 +52,7 @@ GOTESTSUM_VERSION=v1.13.0
 # BUSL license change. OpenBao (MPL-2.0) is
 # the default secrets server of the tests (ADR-0026). One test also runs the
 # "vault" binary, to show that the agent works with Vault too.
-MISO_COMMIT=788f646181bf19b1c2a57b221b0d0a917bdbb59a
+MISO_COMMIT=3c219f6a1b506b5bd84ae050e6c922f5d5d29153
 # The commit of Miso Template in ../miso-template, for the CI workflow. The
 # commit is the Miso Template release v0.1.0 (0.1.0+202612.1).
 MISO_TEMPLATE_COMMIT=f9327873c4e3b5abc96015dabf9d1de7eb7325ee
