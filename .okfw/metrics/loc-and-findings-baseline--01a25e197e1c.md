@@ -59,6 +59,7 @@ Run `scripts/loc-report.sh`. It counts the lines of the files that git tracks.
 | Phase 19, the gateway token without `mesh:write` (OpenMiso ADR-0037) | the Phase 19 commit | 233,147 | 257,357 | 476 | 16,763 | 16 | 1,914 |
 | Phase 21, HTTP request bodies refuse unknown fields (ADR-0053) | the ADR-0053 commit | 233,173 | 257,446 | 476 | 16,841 | 16 | 1,915 |
 | Phase 23, low ports in group networks (ADR-0054) and each postrun hook runs | the Phase 23 commit | 233,266 | 257,532 | 476 | 16,918 | 16 | 1,917 |
+| Phase 25, Envoy drain strategy (ADR-0055) | the Phase 25 commit | 233,274 | 257,631 | 476 | 17,015 | 16 | 1,918 |
 
 Phase 1 removed 18,553 lines of handwritten Go (6.6%), 255,584 generated lines (codecgen) and 1,976 files.
 

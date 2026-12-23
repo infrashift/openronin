@@ -49,6 +49,7 @@ description: "The phases of the OpenRonin fork and the clean-room features after
 | 22 | Release 0.4.0 (`0.4.0+202612.6`, 2026-12-22): each HTTP endpoint refuses a request body with an unknown field (ADR-0053). This breaks a client that sends such a field, so the minor number goes up. The release needs OpenMiso v0.4.0, as 0.3.2 does. |
 | 23 | Done. Each process of a group can bind each port in the group network: the agent sets `ip_unprivileged_port_start` to 0 ([ADR-0054](/decisions/adr-0054-each-process-of-a-group-can-bind-each-port--01a29fd4ea49.md), finding J7). Each postrun hook runs after a failed hook, so the OpenMiso tokens of the services are logged out (finding J6). The tests use OpenMiso v0.4.1 for finding J5 |
 | 24 | Release 0.4.1 (`0.4.1+202612.7`, 2026-12-22): low ports in group networks (ADR-0054), each postrun hook runs, and the agent closes the file of a new network namespace. The release needs OpenMiso v0.4.1 for the deregistration of services in a namespace other than `default`. |
+| 25 | Done. A new intention also applies to an open HTTP connection: each Envoy sidecar and gateway starts with `--drain-strategy immediate` ([ADR-0055](/decisions/adr-0055-envoy-drains-a-changed-listener-immediately--01a2a08ece94.md), finding J4). `miso connect envoy` gets the same change (OpenMiso ADR-0038). Next: a new test on openhashistack-gcp after the release |
 
 ## After phase 5 (clean-room, from public documents only)
 

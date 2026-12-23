@@ -23,6 +23,12 @@ const (
 	// defaultConnectTimeout is the default amount of time a connect gateway will
 	// wait for a response from an upstream service (same as consul)
 	defaultConnectTimeout = 5 * time.Second
+
+	// envoyDrainStrategy makes Envoy close an open HTTP connection at its next
+	// response after a change of a listener, for example a new intention. Since
+	// Envoy 1.40.0, the default "gradual" keeps the connection, and its old
+	// RBAC filter, for a random time of up to 10 minutes (ADR-0055).
+	envoyDrainStrategy = "immediate"
 )
 
 // connectSidecarResources returns the set of resources used by default for
@@ -48,6 +54,7 @@ func connectSidecarDriverConfig() map[string]interface{} {
 			"-l", "${meta.connect.log_level}",
 			"--concurrency", "${meta.connect.proxy_concurrency}",
 			"--disable-hot-restart",
+			"--drain-strategy", envoyDrainStrategy,
 		},
 	}
 }
@@ -65,6 +72,7 @@ func connectGatewayDriverConfig(hostNetwork bool) map[string]interface{} {
 			"-l", "${meta.connect.log_level}",
 			"--concurrency", "${meta.connect.proxy_concurrency}",
 			"--disable-hot-restart",
+			"--drain-strategy", envoyDrainStrategy,
 		},
 	}
 

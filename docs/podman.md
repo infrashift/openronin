@@ -74,6 +74,23 @@ Connect: SidecarTask: User: "1000"
 
 A sidecar that uses a different driver does not get the user `101`.
 
+### Open connections and intentions
+
+OpenRonin starts each Envoy sidecar and gateway with
+`--drain-strategy immediate` (ADR-0055). So a new intention also applies to a
+connection that is open:
+
+- HTTP: Envoy closes the connection after its next response. The first request
+  after the change can get the old answer.
+- TCP: Envoy examines a connection only when it opens. A connection that is
+  open when you remove the access can stay for 10 minutes. To stop it
+  immediately, restart the allocation of the service that receives the traffic.
+
+If a job sets `args` in `SidecarTask: Config`, this list replaces the full
+default list. Then include `"--drain-strategy", "immediate"` in it. Without the
+option, Envoy 1.40 can keep the old intention for up to 10 minutes on an HTTP
+connection.
+
 ## SELinux
 
 With SELinux, set the label of the task directories in the agent

@@ -38,6 +38,15 @@ change it.
 
 ## [Unreleased]
 
+### Fixed
+
+- A new intention takes effect immediately on an open HTTP connection between
+  two sidecars (ADR-0055). With Envoy 1.40, a caller without access could keep
+  its access for up to 10 minutes. OpenRonin now starts each Envoy sidecar and
+  gateway with `--drain-strategy immediate`. A job gets the option when you
+  run its job file again, and this replaces its allocations. A job that
+  sets `args` in `SidecarTask: Config` must include the option.
+
 ## [0.4.1+202612.7] - 2026-12-22
 
 ### Changed

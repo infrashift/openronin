@@ -5,6 +5,7 @@ package nomad
 
 import (
 	"fmt"
+	"slices"
 	"testing"
 	"time"
 
@@ -68,6 +69,27 @@ func TestJobEndpointConnect_newConnectSidecarTask(t *testing.T) {
 	task2 := newConnectSidecarTask("db", "docker")
 	must.Eq(t, "connect-proxy-db", task2.Name)
 	must.Eq(t, "docker", task2.Driver)
+}
+
+// TestJobEndpointConnect_drainStrategy checks that each injected proxy task
+// starts Envoy with the drain strategy "immediate" (ADR-0055).
+func TestJobEndpointConnect_drainStrategy(t *testing.T) {
+	ci.Parallel(t)
+
+	for name, config := range map[string]map[string]any{
+		"sidecar":      connectSidecarDriverConfig(),
+		"gateway":      connectGatewayDriverConfig(false),
+		"host gateway": connectGatewayDriverConfig(true),
+	} {
+		t.Run(name, func(t *testing.T) {
+			args, ok := config["args"].([]any)
+			must.True(t, ok)
+			i := slices.Index(args, any("--drain-strategy"))
+			must.Positive(t, i)
+			must.Less(t, len(args), i+1)
+			must.Eq(t, any("immediate"), args[i+1])
+		})
+	}
 }
 
 // TestJobEndpointConnect_proxyUser checks the user of the injected proxy tasks

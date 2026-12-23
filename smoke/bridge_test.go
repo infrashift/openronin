@@ -60,8 +60,10 @@ func requireEnv(t *testing.T, name string) string {
 	return v
 }
 
-// runningAllocs waits until the allocation of each group of the job runs,
-// and returns the allocation ID of each group.
+// runningAllocs waits until each task of the allocation of each group of the
+// job runs, and returns the allocation ID of each group. The status of an
+// allocation changes when its first task runs. A sidecar starts before the
+// other tasks, so the status alone is not enough.
 func (a *agent) runningAllocs(t *testing.T, jobID string, groups int) map[string]string {
 	t.Helper()
 	ids := map[string]string{}
@@ -75,7 +77,9 @@ func (a *agent) runningAllocs(t *testing.T, jobID string, groups int) map[string
 		for _, alloc := range allocs {
 			switch alloc.ClientStatus {
 			case api.AllocClientStatusRunning:
-				ids[alloc.TaskGroup] = alloc.ID
+				if allTasksRun(alloc) {
+					ids[alloc.TaskGroup] = alloc.ID
+				}
 			case api.AllocClientStatusFailed:
 				t.Fatalf("allocation %s failed: %s", alloc.ID, describe(alloc))
 			}
@@ -87,6 +91,16 @@ func (a *agent) runningAllocs(t *testing.T, jobID string, groups int) map[string
 		return nil
 	})
 	return ids
+}
+
+// allTasksRun returns true when each task of the allocation runs.
+func allTasksRun(alloc *api.AllocationListStub) bool {
+	for _, state := range alloc.TaskStates {
+		if state.State != "running" {
+			return false
+		}
+	}
+	return len(alloc.TaskStates) > 0
 }
 
 // placementFailures returns the reasons why the scheduler did not place the

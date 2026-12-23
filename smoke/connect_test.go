@@ -201,7 +201,8 @@ const misoLoginTTL = time.Minute
 // workload identity. The default policy of the intentions is deny, so an
 // intention must allow the traffic. Before the tokens expire, the client
 // refreshes them. The tokens keep their secrets, so the sidecars do not
-// restart (ADR-0051).
+// restart (ADR-0051). A change of the intention then takes effect immediately,
+// also on an open connection between the sidecars (ADR-0055).
 func TestConnectACLE2E(t *testing.T) {
 	image, cni := requireEnv(t, "RONIN_E2E_BUSYBOX"), requireEnv(t, "RONIN_E2E_CNI")
 	dir := t.TempDir()
@@ -247,6 +248,7 @@ func TestConnectACLE2E(t *testing.T) {
 		}
 		return nil
 	})
+	a.checkIntentionChanges(t, miso, ids["client"])
 
 	// The client logs out the tokens of the sidecars and of the services when
 	// the job stops.
@@ -257,6 +259,67 @@ func TestConnectACLE2E(t *testing.T) {
 		}
 		return nil
 	})
+}
+
+// intentionCycles is the number of the deny and allow cycles of
+// checkIntentionChanges. Without ADR-0055, Envoy closes the open connection at
+// random, so one change can be fast by chance.
+const intentionCycles = 3
+
+// intentionLimit is the maximum time from the write of an intention to its
+// effect on the traffic.
+const intentionLimit = 10 * time.Second
+
+// checkIntentionChanges changes the protocol of e2e-web to http and checks
+// that each change of the intention takes effect in intentionLimit. With http,
+// the client sidecar keeps its connection to the server sidecar open and uses
+// it for the next request. With tcp, each request opens a new connection, so
+// a tcp check cannot find a slow drain in Envoy (ADR-0055).
+func (a *agent) checkIntentionChanges(t *testing.T, miso *misoapi.Client, clientAlloc string) {
+	t.Helper()
+	_, _, err := miso.ConfigEntries().Set(&misoapi.ServiceConfigEntry{
+		Kind:      misoapi.ServiceDefaults,
+		Name:      "e2e-web",
+		Namespace: "team-a",
+		Protocol:  "http",
+	}, nil)
+	must.NoError(t, err)
+	// Only an HTTP listener answers a denied request with the status 403.
+	denied := func() error {
+		pageErr := a.meshPage(t, clientAlloc)
+		if pageErr == nil {
+			return errors.New("the client got the page")
+		}
+		if !strings.Contains(pageErr.Error(), "403") {
+			return fmt.Errorf("no status 403: %w", pageErr)
+		}
+		return nil
+	}
+	allowed := func() error { return a.meshPage(t, clientAlloc) }
+	waitFor(t, "status 403 with the protocol http", denied)
+	setIntention(t, miso, misoapi.IntentionActionAllow)
+	waitFor(t, "page with the protocol http", allowed)
+
+	for cycle := range intentionCycles {
+		setIntention(t, miso, misoapi.IntentionActionDeny)
+		checkEffect(t, fmt.Sprintf("deny %d", cycle+1), denied)
+		setIntention(t, miso, misoapi.IntentionActionAllow)
+		checkEffect(t, fmt.Sprintf("allow %d", cycle+1), allowed)
+	}
+}
+
+// checkEffect calls check until it gives no error, and logs the time. It
+// records a failure when the time is more than intentionLimit. The test then
+// continues, so the log shows the time of each change.
+func checkEffect(t *testing.T, what string, check func() error) {
+	t.Helper()
+	start := time.Now()
+	waitFor(t, what, check)
+	elapsed := time.Since(start).Round(time.Millisecond)
+	t.Logf("%s: in effect after %s", what, elapsed)
+	if elapsed > intentionLimit {
+		t.Errorf("%s: in effect after %s, more than %s", what, elapsed, intentionLimit)
+	}
 }
 
 // configureMisoLogin makes the namespace team-a, the jwt auth method, the
