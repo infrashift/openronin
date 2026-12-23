@@ -524,6 +524,24 @@ task that needs a `MISO_*` variable must set it in its `Env` block. The
 Envoy bootstrap command gets its OpenMiso settings only from the `Miso`
 block of the agent files.
 
+## Expiry of the TLS certificates
+
+An agent with `TLSConfig: EnableHTTP` or `TLSConfig: EnableRPC` writes two
+gauges. A server and a client both write them. Use them for an alert.
+
+| Metric | Prometheus name | Value |
+|---|---|---|
+| `ronin.agent.tls.cert.expiration_seconds` | `ronin_agent_tls_cert_expiration_seconds` | The seconds until the certificate of the agent expires |
+| `ronin.agent.tls.ca.expiration_seconds` | `ronin_agent_tls_ca_expiration_seconds` | The seconds until the CA of the agent expires |
+
+- A value is negative after the expiry time.
+- The values are for the files that the agent loaded. When a tool renews a
+  file, the value does not change until the agent gets a `SIGHUP`.
+- When the CA file has more than one certificate, the value is for the
+  certificate that expires first. Remove an old CA from the file when no agent
+  uses it.
+- An agent without TLS does not write the gauges.
+
 ## Reload
 
 On `SIGHUP`, the agent reads the same paths with the same tags again. A

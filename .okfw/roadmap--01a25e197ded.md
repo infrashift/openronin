@@ -51,6 +51,7 @@ description: "The phases of the OpenRonin fork and the clean-room features after
 | 24 | Release 0.4.1 (`0.4.1+202612.7`, 2026-12-22): low ports in group networks (ADR-0054), each postrun hook runs, and the agent closes the file of a new network namespace. The release needs OpenMiso v0.4.1 for the deregistration of services in a namespace other than `default`. |
 | 25 | Done. A new intention also applies to an open HTTP connection: each Envoy sidecar and gateway starts with `--drain-strategy immediate` ([ADR-0055](/decisions/adr-0055-envoy-drains-a-changed-listener-immediately--01a2a08ece94.md), finding J4). `miso connect envoy` gets the same change (OpenMiso ADR-0038). Next: a new test on openhashistack-gcp after the release |
 | 26 | Release 0.4.2 (`0.4.2+202612.8`, 2026-12-23): a new intention also applies to an open HTTP connection (ADR-0055). The release needs OpenMiso v0.4.1, as 0.4.1 does. The tests use OpenMiso v0.4.2. |
+| 27 | Done. Each agent with TLS writes two gauges: the time until its certificate expires, and the time until its CA expires (finding J11 of the Ansible collection). See [Bug register](/bugs/bug-register--01a25e197e00.md) |
 
 ## After phase 5 (clean-room, from public documents only)
 

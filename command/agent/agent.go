@@ -156,6 +156,8 @@ func NewAgent(agentConfig *Config, logger *slog.Logger, logSinks *logging.Sinks,
 		return nil, fmt.Errorf("must have at least client or server mode enabled")
 	}
 
+	go a.emitTLSExpiry()
+
 	return a, nil
 }
 

@@ -38,6 +38,15 @@ change it.
 
 ## [Unreleased]
 
+### Added
+
+- Each agent with TLS exports two metrics: the time in seconds until its TLS
+  certificate expires, and the time until its CA expires. The names are
+  `ronin.agent.tls.cert.expiration_seconds` and
+  `ronin.agent.tls.ca.expiration_seconds`. In Prometheus, they are
+  `ronin_agent_tls_cert_expiration_seconds` and
+  `ronin_agent_tls_ca_expiration_seconds`.
+
 ## [0.4.2+202612.8] - 2026-12-23
 
 ### Fixed
