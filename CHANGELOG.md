@@ -38,6 +38,8 @@ change it.
 
 ## [Unreleased]
 
+## [0.4.3+202612.9] - 2026-12-23
+
 ### Added
 
 - Each agent with TLS exports two metrics: the time in seconds until its TLS
@@ -994,7 +996,8 @@ change it.
   from the environment. Now the bundle has `<redacted>` in place of these
   tokens.
 
-[Unreleased]: https://github.com/infrashift/openronin/compare/v0.4.2...HEAD
+[Unreleased]: https://github.com/infrashift/openronin/compare/v0.4.3...HEAD
+[0.4.3+202612.9]: https://github.com/infrashift/openronin/compare/v0.4.2...v0.4.3
 [0.4.2+202612.8]: https://github.com/infrashift/openronin/compare/v0.4.1...v0.4.2
 [0.4.1+202612.7]: https://github.com/infrashift/openronin/compare/v0.4.0...v0.4.1
 [0.4.0+202612.6]: https://github.com/infrashift/openronin/compare/v0.3.2...v0.4.0
