@@ -1375,16 +1375,23 @@ func TestReconciler_JobStopped_TerminalAllocs(t *testing.T) {
 			reconciler := NewAllocReconciler(testlog.Logger(t), allocUpdateFnIgnore, false, c.jobID, c.job,
 				nil, allocs, nil, "", 50)
 			r := reconciler.Compute()
-			require.Len(t, r.stop, 0)
+			// The five failed allocations have the desired status run. They
+			// stop too, so that they do not keep the place of a new allocation
+			// when the job runs again.
+			require.Len(t, r.stop, 5)
+			for _, stop := range r.stop {
+				require.Equal(t, structs.AllocClientStatusFailed, stop.alloc.ClientStatus)
+				require.Empty(t, stop.clientStatus)
+			}
 			// Assert the correct results
 			assertResults(t, r, &resultExpectation{
 				createDeployment:  nil,
 				deploymentUpdates: nil,
 				place:             0,
 				inplace:           0,
-				stop:              0,
+				stop:              5,
 				desiredTGUpdates: map[string]*structs.DesiredUpdates{
-					c.taskGroup: {},
+					c.taskGroup: {Stop: 5},
 				},
 			})
 		})

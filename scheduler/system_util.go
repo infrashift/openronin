@@ -236,10 +236,12 @@ func diffSystemAllocsForNode(
 		// Check for an existing allocation
 		if _, ok := existing[name]; !ok {
 
-			// Check for a terminal sysbatch allocation, which should be not placed
-			// again unless the job has been updated.
+			// Do not place a terminal sysbatch allocation again, unless the job
+			// has a new version. An allocation of a purged job with the same ID
+			// does not count.
 			if job.Type == structs.JobTypeSysBatch {
-				if alloc, termExists := terminal.Get(nodeID, name); termExists {
+				alloc, termExists := terminal.Get(nodeID, name)
+				if termExists && alloc.Job.CreateIndex == job.CreateIndex {
 					// the alloc is terminal, but now the job has been updated
 					if job.JobModifyIndex != alloc.Job.JobModifyIndex {
 						result.update = append(result.update, allocTuple{

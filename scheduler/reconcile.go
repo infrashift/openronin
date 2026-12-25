@@ -327,9 +327,14 @@ func (a *allocReconciler) cancelUnneededDeployments() {
 // handleStop marks all allocations to be stopped, handling the lost case
 func (a *allocReconciler) handleStop(m allocMatrix) {
 	for group, as := range m {
-		as = filterByTerminal(as)
+		// A failed allocation with the desired status run keeps its place in
+		// the job. Stop it too, so that the job gets a new allocation when it
+		// runs again.
+		failed := filterByFailedRun(as)
+		a.markStop(failed, "", allocNotNeeded)
+
 		desiredChanges := new(structs.DesiredUpdates)
-		desiredChanges.Stop = a.filterAndStopAll(as)
+		desiredChanges.Stop = a.filterAndStopAll(filterByTerminal(as)) + uint64(len(failed))
 		a.result.desiredTGUpdates[group] = desiredChanges
 	}
 }
@@ -572,26 +577,24 @@ func (a *allocReconciler) computeCanaries(tg *structs.TaskGroup, dstate *structs
 	}
 }
 
-// filterOldTerminalAllocs filters allocations that should be ignored since they
-// are allocations that are terminal from a previous job version.
+// filterOldTerminalAllocs filters the terminal allocations that do not count
+// for this job. These are the allocations of a purged job with the same ID.
+// For a batch job, these are also the allocations of an older version.
 func (a *allocReconciler) filterOldTerminalAllocs(all allocSet) (filtered, ignore allocSet) {
-	if !a.batch {
-		return all, nil
-	}
-
-	filtered = filtered.union(all)
-	ignored := make(map[string]*structs.Allocation)
-
-	// Ignore terminal batch jobs from older versions
-	for id, alloc := range filtered {
-		older := alloc.Job.Version < a.job.Version || alloc.Job.CreateIndex < a.job.CreateIndex
-		if older && alloc.TerminalStatus() {
-			delete(filtered, id)
-			ignored[id] = alloc
+	filtered = make(allocSet, len(all))
+	ignore = make(allocSet)
+	for id, alloc := range all {
+		// The new job can have the lower create index. A job plan registers a
+		// new job at a fixed index.
+		old := alloc.Job.CreateIndex != a.job.CreateIndex ||
+			(a.batch && alloc.Job.Version < a.job.Version)
+		if old && alloc.TerminalStatus() {
+			ignore[id] = alloc
+		} else {
+			filtered[id] = alloc
 		}
 	}
-
-	return filtered, ignored
+	return filtered, ignore
 }
 
 // cancelUnneededCanaries handles the canaries for the group by stopping the

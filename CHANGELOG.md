@@ -38,6 +38,19 @@ change it.
 
 ## [Unreleased]
 
+### Changed
+
+- When a job stops, its failed allocations also get the desired status `stop`.
+  Before, they kept the desired status `run`.
+
+### Fixed
+
+- A service job that failed starts again when you stop or purge it and then
+  register it again. Before, a failed allocation of the old job kept its
+  place. So the new job got no allocation and no error, or it waited for the
+  reschedule delay of the old job. `ronin job plan` showed the same result.
+- A sysbatch job starts again when you purge it and then register it again.
+
 ## [0.4.4+202612.10] - 2026-12-23
 
 ### Fixed

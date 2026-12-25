@@ -62,6 +62,7 @@ Run `scripts/loc-report.sh`. It counts the lines of the files that git tracks.
 | Phase 25, Envoy drain strategy (ADR-0055) | the Phase 25 commit | 233,274 | 257,631 | 476 | 17,015 | 16 | 1,918 |
 | Phase 27, the TLS expiry metrics | the Phase 27 commit | 233,453 | 257,886 | 476 | 17,084 | 16 | 1,923 |
 | Phase 29, the end of stdin in `alloc exec` | the Phase 29 commit | 233,479 | 257,969 | 476 | 17,102 | 16 | 1,924 |
+| Phase 31, a job starts again after a stop or a purge | the Phase 31 commit | 233,496 | 258,193 | 476 | 17,159 | 16 | 1,926 |
 
 Phase 1 removed 18,553 lines of handwritten Go (6.6%), 255,584 generated lines (codecgen) and 1,976 files.
 

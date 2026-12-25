@@ -561,6 +561,18 @@ func filterByTerminal(untainted allocSet) (nonTerminal allocSet) {
 	return
 }
 
+// filterByFailedRun returns the allocations that failed and that the server
+// did not stop.
+func filterByFailedRun(all allocSet) allocSet {
+	failed := make(allocSet)
+	for id, alloc := range all {
+		if alloc.ClientStatus == structs.AllocClientStatusFailed && !alloc.ServerTerminalStatus() {
+			failed[id] = alloc
+		}
+	}
+	return failed
+}
+
 // filterByDeployment filters allocations into two sets, those that match the
 // given deployment ID and those that don't
 func (a allocSet) filterByDeployment(id string) (match, nonmatch allocSet) {
