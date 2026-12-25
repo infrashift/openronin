@@ -38,6 +38,13 @@ change it.
 
 ## [Unreleased]
 
+## [0.4.7+202612.13] - 2026-12-25
+
+### Fixed
+
+- The tests of the periodic dispatcher have no race. This release has no change
+  that a user can see. The programs work as in 0.4.6.
+
 ## [0.4.6+202612.12] - 2026-12-25
 
 ### Fixed
@@ -1027,7 +1034,8 @@ change it.
   from the environment. Now the bundle has `<redacted>` in place of these
   tokens.
 
-[Unreleased]: https://github.com/infrashift/openronin/compare/v0.4.6...HEAD
+[Unreleased]: https://github.com/infrashift/openronin/compare/v0.4.7...HEAD
+[0.4.7+202612.13]: https://github.com/infrashift/openronin/compare/v0.4.6...v0.4.7
 [0.4.6+202612.12]: https://github.com/infrashift/openronin/compare/v0.4.5...v0.4.6
 [0.4.5+202612.11]: https://github.com/infrashift/openronin/compare/v0.4.4...v0.4.5
 [0.4.4+202612.10]: https://github.com/infrashift/openronin/compare/v0.4.3...v0.4.4

@@ -31,7 +31,7 @@ const (
 	// VersionPrerelease is the pre-release mark of the version. An empty
 	// value marks a release. Between releases the value is "dev". The release
 	// commit of a version sets the empty value (ADR-0017).
-	VersionPrerelease = "dev"
+	VersionPrerelease = ""
 )
 
 // VersionInfo
