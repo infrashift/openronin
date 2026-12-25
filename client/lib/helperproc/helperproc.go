@@ -66,8 +66,10 @@ type Process struct {
 	state State
 
 	// pidfd refers to the helper process. A signal through pidfd cannot go
-	// to a different process that has the same process ID later.
-	pidfd int
+	// to a different process that has the same process ID later. The file
+	// refuses each use after a close, so a stopped Process cannot use a
+	// descriptor number that the kernel gave to a different file.
+	pidfd *os.File
 
 	logger *slog.Logger
 }
@@ -151,7 +153,7 @@ func newProcess(name string, pid int, logger *slog.Logger) (*Process, error) {
 	if err != nil {
 		return nil, fmt.Errorf("open a pidfd for the helper %s: %w", name, err)
 	}
-	h := &Process{name: name, state: State{Pid: pid}, pidfd: pidfd, logger: logger}
+	h := &Process{name: name, state: State{Pid: pid}, pidfd: os.NewFile(uintptr(pidfd), "pidfd"), logger: logger}
 	if h.state.StartTime, err = processStartTime(pid); err != nil {
 		h.closePidfd()
 		return nil, err
@@ -202,7 +204,7 @@ func Reattach(st State, name string, logger *slog.Logger) (*Process, error) {
 	if err != nil {
 		return nil, fmt.Errorf("process %d does not run: %w", st.Pid, err)
 	}
-	h := &Process{name: name, state: st, pidfd: pidfd, logger: logger}
+	h := &Process{name: name, state: st, pidfd: os.NewFile(uintptr(pidfd), "pidfd"), logger: logger}
 	// Check the process after the pidfd open. Then the pidfd refers to
 	// the checked process.
 	if err := checkHelperProcess(st, name); err != nil {
@@ -267,17 +269,63 @@ func (h *Process) Alive() bool {
 	return !h.exited(0)
 }
 
-// exited returns true if the helper process stops within timeout.
+// exited waits until the helper stops or the timeout ends. It returns true
+// when the helper stopped, or when Stop or Release closed the pidfd.
 func (h *Process) exited(timeout time.Duration) bool {
+	exited := false
+	if err := h.usePidfd(func(fd int) error {
+		var err error
+		exited, err = pollExit(fd, timeout)
+		return err
+	}); err != nil {
+		if errors.Is(err, os.ErrClosed) {
+			return true
+		}
+		// The state is not known. Do not tell that the helper stopped, because
+		// the caller then does not stop the processes of the task.
+		h.logger.Warn("failed to check a helper", "helper", h.name, "pid", h.state.Pid, "error", err)
+	}
+	return exited
+}
+
+// pollExit waits until the process of the pidfd fd stops or the timeout ends.
+// It returns true when the process stopped.
+func pollExit(fd int, timeout time.Duration) (bool, error) {
 	// The kernel gives file descriptors below its open file limit, which is
 	// far below 2^31.
-	fds := []unix.PollFd{{Fd: int32(h.pidfd), Events: unix.POLLIN}} //nolint:gosec // G115: a file descriptor fits in int32.
-	n, err := unix.Poll(fds, int(timeout.Milliseconds()))
-	if err != nil {
-		// The pidfd is not usable, so the agent cannot reach the helper.
-		return true
+	fds := []unix.PollFd{{Fd: int32(fd), Events: unix.POLLIN}} //nolint:gosec // G115: a file descriptor fits in int32.
+	deadline := time.Now().Add(timeout)
+	// semscope: allow(NASA-P10-02) The loop tries again only after a signal, and the wait ends at the deadline.
+	for {
+		wait := max(time.Until(deadline), 0)
+		n, err := unix.Poll(fds, int((wait + time.Millisecond - 1).Milliseconds()))
+		if errors.Is(err, unix.EINTR) {
+			// The Go runtime sends signals to its threads. The signal tells
+			// nothing about the helper.
+			continue
+		}
+		if err != nil {
+			return false, fmt.Errorf("poll the pidfd: %w", err)
+		}
+		return n > 0, nil
 	}
-	return n > 0
+}
+
+// usePidfd calls f with the descriptor of the pidfd. It keeps the descriptor
+// open during the call, and returns os.ErrClosed after a close.
+// semscope: allow(NASA-P10-09) SyscallConn takes a function, so that a close cannot occur during the call.
+func (h *Process) usePidfd(f func(fd int) error) error {
+	conn, err := h.pidfd.SyscallConn()
+	if err != nil {
+		return fmt.Errorf("use the pidfd: %w", err)
+	}
+	var callErr error
+	if err := conn.Control(func(fd uintptr) { callErr = f(int(fd)) }); err != nil {
+		// Control gives an error only for a closed file, but that error is
+		// not os.ErrClosed.
+		return fmt.Errorf("use the pidfd: %w: %w", os.ErrClosed, err)
+	}
+	return callErr
 }
 
 // Stop stops the helper: it sends SIGTERM, and SIGKILL if the helper does not
@@ -302,7 +350,9 @@ func (h *Process) Stop() error {
 // signal sends sig to the helper. It returns an error when the helper does
 // not run.
 func (h *Process) signal(sig unix.Signal) error {
-	return unix.PidfdSendSignal(h.pidfd, sig, nil, 0)
+	return h.usePidfd(func(fd int) error {
+		return unix.PidfdSendSignal(fd, sig, nil, 0)
+	})
 }
 
 // Release releases the pidfd of h. The helper continues to run. Do not use h
@@ -320,7 +370,7 @@ func closeFile(f *os.File, logger *slog.Logger) {
 
 // closePidfd releases the pidfd of h.
 func (h *Process) closePidfd() {
-	if err := unix.Close(h.pidfd); err != nil {
+	if err := h.pidfd.Close(); err != nil && !errors.Is(err, os.ErrClosed) {
 		h.logger.Debug("failed to close the pidfd of a helper", "helper", h.name, "error", err)
 	}
 }

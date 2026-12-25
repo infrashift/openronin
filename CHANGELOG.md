@@ -47,6 +47,12 @@ change it.
 
 ### Fixed
 
+- The `raw_exec`, `exec` and `qemu` drivers stop all the processes of a task.
+  Before, the agent sometimes thought that the helper process of the task had
+  stopped. Then it did not stop the task, and its processes continued to run.
+  A busy agent did this more often. OpenRonin 0.1.0 to 0.4.9 have this fault.
+- The agent does not send a stop signal to the helper process of a different
+  task after it stops a helper two times.
 - The node drainer runs one event loop after a server becomes leader again.
   Before, an old loop could continue, and two loops did the drains.
 
