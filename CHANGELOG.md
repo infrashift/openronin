@@ -38,6 +38,8 @@ change it.
 
 ## [Unreleased]
 
+## [0.4.6+202612.12] - 2026-12-25
+
 ### Fixed
 
 - A sysbatch job starts again on each node when you stop it and then run it
@@ -1025,13 +1027,15 @@ change it.
   from the environment. Now the bundle has `<redacted>` in place of these
   tokens.
 
-[Unreleased]: https://github.com/infrashift/openronin/compare/v0.4.5...HEAD
+[Unreleased]: https://github.com/infrashift/openronin/compare/v0.4.6...HEAD
+[0.4.6+202612.12]: https://github.com/infrashift/openronin/compare/v0.4.5...v0.4.6
 [0.4.5+202612.11]: https://github.com/infrashift/openronin/compare/v0.4.4...v0.4.5
 [0.4.4+202612.10]: https://github.com/infrashift/openronin/compare/v0.4.3...v0.4.4
 [0.4.3+202612.9]: https://github.com/infrashift/openronin/compare/v0.4.2...v0.4.3
 [0.4.2+202612.8]: https://github.com/infrashift/openronin/compare/v0.4.1...v0.4.2
 [0.4.1+202612.7]: https://github.com/infrashift/openronin/compare/v0.4.0...v0.4.1
 [0.4.0+202612.6]: https://github.com/infrashift/openronin/compare/v0.3.2...v0.4.0
+
 [0.3.2+202612.5]: https://github.com/infrashift/openronin/compare/v0.3.1...v0.3.2
 [0.3.1+202612.4]: https://github.com/infrashift/openronin/compare/v0.3.0...v0.3.1
 [0.3.0+202612.3]: https://github.com/infrashift/openronin/compare/v0.2.0...v0.3.0

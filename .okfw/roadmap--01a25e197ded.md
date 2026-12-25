@@ -58,6 +58,7 @@ description: "The phases of the OpenRonin fork and the clean-room features after
 | 31 | Done. A job that failed starts again after a stop or a purge (finding J18 of the Ansible collection). See [Bug register](/bugs/bug-register--01a25e197e00.md) |
 | 32 | Release 0.4.5 (`0.4.5+202612.11`, 2026-12-25): a job that failed starts again after a stop or a purge (finding J18). The release needs OpenMiso v0.4.1, as 0.4.4 does. The tests use OpenMiso v0.4.5. |
 | 33 | Done. A sysbatch job that stops and runs again starts on each node again. See [Bug register](/bugs/bug-register--01a25e197e00.md) |
+| 34 | Release 0.4.6 (`0.4.6+202612.12`, 2026-12-25): a sysbatch job that stops and runs again starts on each node again. The release needs OpenMiso v0.4.1, as 0.4.5 does. The tests use OpenMiso v0.4.5. |
 
 ## After phase 5 (clean-room, from public documents only)
 

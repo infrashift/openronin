@@ -25,7 +25,7 @@ This guide gives the steps to make an OpenRonin release. The rules are in [ADR-0
 ## Steps
 
 1. In `version/version.go`, set `VersionPrerelease` to the empty value.
-2. In `CHANGELOG.md`, change the items under `## [Unreleased]` into a release section `## [SEMVER+CALVER] - YYYY-MM-DD`. Put a new empty `## [Unreleased]` section above it. Add the link definition of the release. Change the `[Unreleased]` link so that it compares the new SemVer tag with `HEAD`.
+2. In `CHANGELOG.md`, change the items under `## [Unreleased]` into a release section `## [SEMVER+CALVER] - YYYY-MM-DD`. Put a new empty `## [Unreleased]` section above it. Add the link definition of the release. Change the `[Unreleased]` link so that it compares the new SemVer tag with `HEAD`. The docs lint reads a block of link definitions as one sentence, with two words for each link. So put an empty line in the block before it has 13 links.
 3. Update this wiki: the [roadmap](/roadmap--01a25e197ded.md) and the daily note.
 4. Run `zmake verify`. Repeat the change and the gates until all the gates pass.
 5. Commit the change with the message `Release vSEMVER (CALVER)`.
