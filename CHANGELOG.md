@@ -38,6 +38,13 @@ change it.
 
 ## [Unreleased]
 
+### Security
+
+- With ACLs on, the server gives no access to a request that has no identity.
+  Before, an endpoint that forgot one check gave full access, as in the snapshot
+  fault that 0.4.9 fixed. A search of the server code found no other such
+  endpoint.
+
 ## [0.4.9+202612.15] - 2026-12-25
 
 ### Security

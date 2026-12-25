@@ -152,10 +152,17 @@ func (s *Server) remoteIPFromRPCContext(ctx *RPCContext) (net.IP, error) {
 // tokens and Workload Identities. If both are provided the ACL token is
 // preferred, but it is best for the RPC caller to only include the credentials
 // for the identity they intend the operation to be performed with.
+//
+// The result is a nil ACL only when ACLs are off. Callers read a nil ACL as
+// "allow all". A request without an identity is a request that Authenticate
+// refused, and it gives ErrPermissionDenied.
 func (s *Server) ResolveACL(args structs.RequestWithIdentity) (*acl.ACL, error) {
-	identity := args.GetIdentity()
-	if !s.config.ACLEnabled || identity == nil {
+	if !s.config.ACLEnabled {
 		return nil, nil
+	}
+	identity := args.GetIdentity()
+	if identity == nil {
+		return nil, structs.ErrPermissionDenied
 	}
 	aclToken := identity.GetACLToken()
 	if aclToken != nil {
@@ -249,8 +256,7 @@ func (s *Server) ResolveACLForToken(aclToken *structs.ACLToken) (*acl.ACL, error
 // ResolveClientOrACL resolves an ACL if the identity has a token or claim, and
 // falls back to verifying the client ID if one has been set
 func (s *Server) ResolveClientOrACL(args structs.RequestWithIdentity) (*acl.ACL, error) {
-	identity := args.GetIdentity()
-	if !s.config.ACLEnabled || identity == nil || identity.ClientID != "" {
+	if identity := args.GetIdentity(); identity != nil && identity.ClientID != "" {
 		return nil, nil
 	}
 	aclObj, err := s.ResolveACL(args)

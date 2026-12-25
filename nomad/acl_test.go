@@ -806,3 +806,36 @@ func TestResolveClaims(t *testing.T) {
 	must.Len(t, 3, policies)
 	must.SliceContainsAll(t, policies, []*structs.ACLPolicy{policy1, policy2, policy3})
 }
+
+// TestResolveACL_NoIdentity makes sure that a request without an identity gets
+// no access when ACLs are on. An endpoint that ignores an error of Authenticate
+// has such a request. A nil ACL means that ACLs are off, so it allows all.
+func TestResolveACL_NoIdentity(t *testing.T) {
+	ci.Parallel(t)
+
+	withACL, _, cleanupACL := TestACLServer(t, nil)
+	defer cleanupACL()
+	noACL, cleanupNoACL := TestServer(t, nil)
+	defer cleanupNoACL()
+	testutil.WaitForLeader(t, withACL.RPC)
+
+	noIdentity := &structs.GenericRequest{}
+	noIdentity.AuthToken = "not-a-uuid"
+	must.Error(t, withACL.Authenticate(nil, noIdentity))
+	must.Nil(t, noIdentity.GetIdentity())
+
+	for name, resolve := range map[string]func(*Server, structs.RequestWithIdentity) (*acl.ACL, error){
+		"ResolveACL":         (*Server).ResolveACL,
+		"ResolveClientOrACL": (*Server).ResolveClientOrACL,
+	} {
+		t.Run(name, func(t *testing.T) {
+			aclObj, err := resolve(withACL, noIdentity)
+			must.ErrorIs(t, err, structs.ErrPermissionDenied)
+			must.Nil(t, aclObj)
+
+			aclObj, err = resolve(noACL, &structs.GenericRequest{})
+			must.NoError(t, err)
+			must.Nil(t, aclObj)
+		})
+	}
+}
