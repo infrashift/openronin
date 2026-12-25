@@ -38,6 +38,12 @@ change it.
 
 ## [Unreleased]
 
+### Fixed
+
+- `ronin alloc exec` shows the error of the server, for example "Unknown
+  allocation". Before, it sometimes showed "unexpected EOF". It could also lose
+  the last output and the exit code of a command.
+
 ## [0.4.7+202612.13] - 2026-12-25
 
 ### Fixed

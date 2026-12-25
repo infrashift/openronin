@@ -441,7 +441,7 @@ func (s *HTTPServer) allocExec(allocID string, resp http.ResponseWriter, req *ht
 		return nil, err
 	}
 
-	return s.execStreamImpl(conn, &args)
+	return s.execStreamImpl(req.Context(), conn, &args)
 }
 
 // readWsHandshake reads the websocket handshake message and sets
@@ -477,7 +477,7 @@ type wsHandshakeMessage struct {
 	AuthToken string `json:"auth_token"`
 }
 
-func (s *HTTPServer) execStreamImpl(ws *websocket.Conn, args *cstructs.AllocExecRequest) (interface{}, error) {
+func (s *HTTPServer) execStreamImpl(ctx context.Context, ws *websocket.Conn, args *cstructs.AllocExecRequest) (interface{}, error) {
 	allocID := args.AllocID
 	method := "Allocations.Exec"
 
@@ -496,14 +496,18 @@ func (s *HTTPServer) execStreamImpl(ws *websocket.Conn, args *cstructs.AllocExec
 	if handlerErr != nil {
 		return nil, CodedError(500, handlerErr.Error())
 	}
+	return nil, s.execStream(ctx, ws, args, handler)
+}
 
+// execStream connects the websocket of an exec session to handler, the RPC
+// handler of the stream. It returns after handler stops and the output
+// goroutine has sent all the output.
+func (s *HTTPServer) execStream(ctx context.Context, ws *websocket.Conn, args *cstructs.AllocExecRequest, handler structs.StreamingRpcHandler) error {
 	// Create a pipe connecting the (possibly remote) handler to the http response
 	httpPipe, handlerPipe := net.Pipe()
-	decoder := codec.NewDecoder(httpPipe, structs.MsgpackHandle)
-	encoder := codec.NewEncoder(httpPipe, structs.MsgpackHandle)
 
 	// Create a goroutine that closes the pipe if the connection closes.
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx, cancel := context.WithCancel(ctx)
 	go func() {
 		<-ctx.Done()
 		httpPipe.Close()
@@ -511,65 +515,91 @@ func (s *HTTPServer) execStreamImpl(ws *websocket.Conn, args *cstructs.AllocExec
 		// don't close ws - wait to drain messages
 	}()
 
-	// Create a channel that decodes the results
-	errCh := make(chan HTTPCodedError, 2)
+	// The output goroutine sends one result to outCh. The input goroutine
+	// sends one error or none to inCh. Do not use one channel for the two.
+	// When the handler stops, the input goroutine gets a closed pipe. Its error
+	// can come before the output goroutine has sent the output.
+	outCh := make(chan HTTPCodedError, 1)
+	inCh := make(chan HTTPCodedError, 1)
 
 	// stream response
 	go func() {
 		defer cancel()
-
-		// Send the request
-		if err := encoder.Encode(args); err != nil {
-			errCh <- CodedError(500, err.Error())
-			return
-		}
-
-		go forwardExecInput(encoder, ws, errCh)
-
-		// semscope: allow(NASA-P10-02) The loop copies the exec output until the stream closes or gives an error.
-		for {
-			var res cstructs.StreamErrWrapper
-			err := decoder.Decode(&res)
-			if isClosedError(err) {
-				// The close message can come while the input goroutine
-				// or the main goroutine writes, so use writeWSClose.
-				if closeErr := writeWSClose(ws, websocket.CloseNormalClosure, ""); closeErr != nil {
-					s.logger.Debug("cannot send the websocket close message", "error", closeErr)
-				}
-				errCh <- nil
-				return
-			}
-
-			if err != nil {
-				errCh <- CodedError(500, err.Error())
-				return
-			}
-			decoder.Reset(httpPipe)
-
-			if err := res.Error; err != nil {
-				code := 500
-				if err.Code != nil {
-					code = int(*err.Code)
-				}
-				errCh <- CodedError(code, err.Error())
-				return
-			}
-
-			if err := ws.WriteMessage(websocket.TextMessage, res.Payload); err != nil {
-				errCh <- CodedError(500, err.Error())
-				return
-			}
-		}
+		outCh <- s.forwardExecOutput(httpPipe, ws, args, inCh)
 	}()
 
-	// start streaming request to streaming RPC - returns when streaming completes or errors
+	// Start the RPC stream. It returns when the stream ends or gives an error.
 	handler(handlerPipe)
-	// stop streaming background goroutines for streaming - but not websocket activity
+	// Close the pipe, but not the websocket.
 	cancel()
-	// retrieve any error and/or wait until goroutine stop and close errCh connection before
-	// closing websocket connection
-	codedErr := <-errCh
+	// Wait until the output goroutine has sent all the output. Then close the
+	// websocket connection.
+	codedErr := <-outCh
+	if codedErr == nil {
+		select {
+		case codedErr = <-inCh:
+		default:
+		}
+	}
+	return s.closeExecStream(ws, codedErr)
+}
 
+// forwardExecOutput sends the exec request to pipe, and copies the output from
+// pipe to ws until the stream closes or gives an error. It starts the input
+// goroutine, which sends its error to inCh.
+func (s *HTTPServer) forwardExecOutput(pipe io.ReadWriter, ws *websocket.Conn, args *cstructs.AllocExecRequest, inCh chan<- HTTPCodedError) HTTPCodedError {
+	decoder := codec.NewDecoder(pipe, structs.MsgpackHandle)
+	encoder := codec.NewEncoder(pipe, structs.MsgpackHandle)
+
+	// Send the request
+	if err := encoder.Encode(args); err != nil {
+		return CodedError(500, err.Error())
+	}
+
+	go forwardExecInput(encoder, ws, inCh)
+
+	// semscope: allow(NASA-P10-02) The loop copies the exec output until the stream closes or gives an error.
+	for {
+		var res cstructs.StreamErrWrapper
+		err := decoder.Decode(&res)
+		if isClosedError(err) {
+			// The close message can come while the input goroutine
+			// or the main goroutine writes, so use writeWSClose.
+			if closeErr := writeWSClose(ws, websocket.CloseNormalClosure, ""); closeErr != nil {
+				s.logger.Debug("cannot send the websocket close message", "error", closeErr)
+			}
+			return nil
+		}
+
+		if err != nil {
+			return CodedError(500, err.Error())
+		}
+		decoder.Reset(pipe)
+
+		if err := res.Error; err != nil {
+			return codedRPCError(err)
+		}
+
+		if err := ws.WriteMessage(websocket.TextMessage, res.Payload); err != nil {
+			return CodedError(500, err.Error())
+		}
+	}
+}
+
+// codedRPCError changes the error of an RPC stream to an HTTP error. The code
+// is 500 when the RPC error has no code.
+func codedRPCError(err *cstructs.RpcError) HTTPCodedError {
+	code := 500
+	if err.Code != nil {
+		code = int(*err.Code)
+	}
+	return CodedError(code, err.Error())
+}
+
+// closeExecStream sends the error of an exec session to the client and closes
+// the websocket. The result is nil for an error that only tells that the
+// stream closed.
+func (s *HTTPServer) closeExecStream(ws *websocket.Conn, codedErr HTTPCodedError) error {
 	// we won't return an error on ws close, but at least make it available in
 	// the logs so we can trace spurious disconnects
 	if codedErr != nil {
@@ -579,7 +609,7 @@ func (s *HTTPServer) execStreamImpl(ws *websocket.Conn, args *cstructs.AllocExec
 	if isClosedError(codedErr) {
 		codedErr = nil
 	} else if codedErr != nil {
-		// The output goroutine can still write a data message, so use
+		// The input goroutine can still answer a control message, so use
 		// writeWSClose, which is safe with a concurrent write.
 		if closeErr := writeWSClose(ws, toWsCode(codedErr.Code()), codedErr.Error()); closeErr != nil {
 			s.logger.Debug("cannot send the websocket close message", "error", closeErr)
@@ -587,7 +617,7 @@ func (s *HTTPServer) execStreamImpl(ws *websocket.Conn, args *cstructs.AllocExec
 	}
 	ws.Close()
 
-	return nil, codedErr
+	return codedErr
 }
 
 func toWsCode(httpCode int) int {
@@ -629,8 +659,8 @@ func forwardExecInput(encoder *codec.Encoder, ws *websocket.Conn, errCh chan<- H
 
 		err = encoder.Encode(sf)
 		if err != nil {
-			// Stop after the first error. errCh has space for one error
-			// from each goroutine, so a second send can block.
+			// Stop after the first error. errCh has space for one error, so
+			// a second send can block.
 			errCh <- CodedError(500, err.Error())
 			return
 		}
