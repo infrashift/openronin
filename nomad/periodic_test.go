@@ -199,7 +199,9 @@ func TestPeriodicDispatch_Add_UpdateJob(t *testing.T) {
 	tracked := p.Tracked()
 	require.Lenf(t, tracked, 1, "did not track the job")
 
-	// Update the job and add it again.
+	// Update the job and add it again. The dispatcher reads the tracked job at
+	// the same time, so change a copy.
+	job = job.Copy()
 	job.Periodic.Spec = "foo"
 	err = p.Add(job)
 	require.Error(t, err)
@@ -242,7 +244,9 @@ func TestPeriodicDispatch_Add_RemoveJob(t *testing.T) {
 		t.Fatalf("Add didn't track the job: %v", tracked)
 	}
 
-	// Update the job to be non-periodic and add it again.
+	// Update the job to be non-periodic and add it again. The dispatcher reads
+	// the tracked job at the same time, so change a copy.
+	job = job.Copy()
 	job.Periodic = nil
 	if err := p.Add(job); err != nil {
 		t.Fatalf("Add failed %v", err)
@@ -266,19 +270,17 @@ func TestPeriodicDispatch_Add_TriggersUpdate(t *testing.T) {
 		t.Fatalf("Add failed %v", err)
 	}
 
-	// Update it to be sooner and re-add.
+	// Update it to be sooner and re-add. The dispatcher reads the tracked job
+	// at the same time, so change a copy.
 	expected := time.Now().Round(1 * time.Second).Add(1 * time.Second)
+	job = job.Copy()
 	job.Periodic.Spec = fmt.Sprintf("%d", expected.Unix())
 	if err := p.Add(job); err != nil {
 		t.Fatalf("Add failed %v", err)
 	}
 
 	// Check that nothing is created.
-	tuple := structs.NamespacedID{
-		ID:        job.ID,
-		Namespace: job.Namespace,
-	}
-	if _, ok := m.Jobs[tuple]; ok {
+	if len(m.dispatchedJobs(job)) != 0 {
 		t.Fatalf("periodic dispatcher created eval at the wrong time")
 	}
 
@@ -331,7 +333,7 @@ func TestPeriodicDispatch_Remove_Tracked(t *testing.T) {
 
 func TestPeriodicDispatch_Remove_TriggersUpdate(t *testing.T) {
 	ci.Parallel(t)
-	p, _ := testPeriodicDispatcher(t)
+	p, m := testPeriodicDispatcher(t)
 
 	// Create a job that will be evaluated soon.
 	job := testPeriodicJob(time.Now().Add(1 * time.Second))
@@ -349,12 +351,7 @@ func TestPeriodicDispatch_Remove_TriggersUpdate(t *testing.T) {
 	time.Sleep(2 * time.Second)
 
 	// Check that an eval wasn't created.
-	d := p.dispatcher.(*MockJobEvalDispatcher)
-	tuple := structs.NamespacedID{
-		ID:        job.ID,
-		Namespace: job.Namespace,
-	}
-	if _, ok := d.Jobs[tuple]; ok {
+	if len(m.dispatchedJobs(job)) != 0 {
 		t.Fatalf("Remove didn't cancel creation of an eval")
 	}
 }
