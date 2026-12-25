@@ -256,8 +256,17 @@ func (s *SystemScheduler) computeJobAllocs() error {
 	// Split out terminal allocations
 	live, term := structs.SplitTerminalAllocs(allocs)
 
+	// A sysbatch job that stopped and runs again starts on each node again
+	var lastStop uint64
+	if s.sysbatch && !s.job.Stopped() {
+		lastStop, err = lastStopVersion(s.state, s.job)
+		if err != nil {
+			return err
+		}
+	}
+
 	// Diff the required and existing allocations
-	diff := diffSystemAllocs(s.job, s.nodes, s.notReadyNodes, tainted, live, term)
+	diff := diffSystemAllocs(s.job, s.nodes, s.notReadyNodes, tainted, live, term, lastStop)
 	s.logger.Debug("reconciled current state with desired state", "results", fmt.Sprintf("%#v", diff))
 
 	// Add all the allocs to stop

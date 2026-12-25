@@ -51,6 +51,7 @@ func diffSystemAllocsForNode(
 	required map[string]*structs.TaskGroup, // set of allocations that must exist
 	allocs []*structs.Allocation, // non-terminal allocations that exist
 	terminal structs.TerminalByNodeByName, // latest terminal allocations (by node, id)
+	lastStop uint64, // latest job version with the stop flag, or 0
 ) *diffResult {
 	result := new(diffResult)
 
@@ -237,11 +238,10 @@ func diffSystemAllocsForNode(
 		if _, ok := existing[name]; !ok {
 
 			// Do not place a terminal sysbatch allocation again, unless the job
-			// has a new version. An allocation of a purged job with the same ID
-			// does not count.
+			// has a new version. An allocation of an earlier run does not count.
 			if job.Type == structs.JobTypeSysBatch {
 				alloc, termExists := terminal.Get(nodeID, name)
-				if termExists && alloc.Job.CreateIndex == job.CreateIndex {
+				if termExists && isCurrentRun(job, alloc, lastStop) {
 					// the alloc is terminal, but now the job has been updated
 					if job.JobModifyIndex != alloc.Job.JobModifyIndex {
 						result.update = append(result.update, allocTuple{
@@ -295,6 +295,30 @@ func diffSystemAllocsForNode(
 	return result
 }
 
+// isCurrentRun returns true if the allocation is from the current run of the
+// job. A purge or a stop of the job ends a run.
+func isCurrentRun(job *structs.Job, alloc *structs.Allocation, lastStop uint64) bool {
+	return alloc.Job.CreateIndex == job.CreateIndex && alloc.Job.Version >= lastStop
+}
+
+// lastStopVersion returns the latest version of the job with the stop flag. It
+// returns 0 if the job history has no such version. The state store keeps only
+// the last structs.JobTrackedVersions versions.
+func lastStopVersion(state State, job *structs.Job) (uint64, error) {
+	versions, err := state.JobVersionsByID(nil, job.Namespace, job.ID)
+	if err != nil {
+		return 0, fmt.Errorf("failed to get versions of job '%s': %w", job.ID, err)
+	}
+
+	// The highest version is first.
+	for _, version := range versions {
+		if version.Stop {
+			return version.Version, nil
+		}
+	}
+	return 0, nil
+}
+
 // diffSystemAllocs is like diffSystemAllocsForNode however, the allocations in the
 // diffResult contain the specific nodeID they should be allocated on.
 func diffSystemAllocs(
@@ -304,6 +328,7 @@ func diffSystemAllocs(
 	taintedNodes map[string]*structs.Node, // nodes which are down or drain mode (by node id)
 	allocs []*structs.Allocation, // non-terminal allocations
 	terminal structs.TerminalByNodeByName, // latest terminal allocations (by node id)
+	lastStop uint64, // latest job version with the stop flag, or 0
 ) *diffResult {
 
 	// Build a mapping of nodes to all their allocs.
@@ -325,7 +350,7 @@ func diffSystemAllocs(
 
 	result := new(diffResult)
 	for nodeID, allocs := range nodeAllocs {
-		diff := diffSystemAllocsForNode(job, nodeID, eligibleNodes, notReadyNodes, taintedNodes, required, allocs, terminal)
+		diff := diffSystemAllocsForNode(job, nodeID, eligibleNodes, notReadyNodes, taintedNodes, required, allocs, terminal, lastStop)
 		result.Append(diff)
 	}
 

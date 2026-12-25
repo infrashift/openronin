@@ -38,6 +38,12 @@ change it.
 
 ## [Unreleased]
 
+### Fixed
+
+- A sysbatch job starts again on each node when you stop it and then run it
+  again with no change to its tasks. Before, a node that had an allocation of
+  the job got no new one. `ronin job plan` showed the same result.
+
 ## [0.4.5+202612.11] - 2026-12-25
 
 ### Changed

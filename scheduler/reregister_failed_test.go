@@ -212,3 +212,67 @@ func TestSysBatchSched_Reregister_PurgedJob(t *testing.T) {
 	c.process(structs.EvalTriggerJobRegister)
 	must.Len(t, 1, c.newAllocs())
 }
+
+// finish sets the client status of an allocation.
+func (c *reregisterCase) finish(alloc *structs.Allocation, status string) {
+	done := alloc.Copy()
+	done.ClientStatus = status
+	must.NoError(c.t, c.h.State.UpdateAllocsFromClient(structs.MsgTypeTestSetup, c.h.NextIndex(), []*structs.Allocation{done}))
+}
+
+// TestSysBatchSched_Reregister_StoppedJob makes sure that a sysbatch job which
+// stops and runs again gets a new allocation on a node where it finished.
+func TestSysBatchSched_Reregister_StoppedJob(t *testing.T) {
+	ci.Parallel(t)
+
+	for _, status := range []string{structs.AllocClientStatusComplete, structs.AllocClientStatusFailed} {
+		t.Run(status, func(t *testing.T) {
+			c := newReregisterCase(t, NewSysBatchScheduler, mock.SystemBatchJob())
+			c.finish(c.failed, status)
+
+			c.register(c.h.NextIndex(), true)
+			c.process(structs.EvalTriggerJobDeregister)
+			must.Len(t, 0, c.newAllocs())
+
+			c.register(c.h.NextIndex(), false)
+			c.process(structs.EvalTriggerJobRegister)
+			placed := c.newAllocs()
+			must.Len(t, 1, placed)
+			must.Eq(t, c.failed.ID, placed[0].PreviousAllocation)
+
+			// The new allocation keeps its place when it finishes, also after
+			// a new version with no change to the tasks.
+			c.finish(placed[0], status)
+			c.process(structs.EvalTriggerNodeUpdate)
+			must.Len(t, 1, c.newAllocs())
+			c.job.Priority++
+			c.register(c.h.NextIndex(), false)
+			c.process(structs.EvalTriggerJobRegister)
+			must.Len(t, 1, c.newAllocs())
+		})
+	}
+}
+
+// TestSysBatchSched_Reregister_NoStopEval covers a stop and a new registration
+// before the scheduler runs the evaluation of the stop.
+func TestSysBatchSched_Reregister_NoStopEval(t *testing.T) {
+	ci.Parallel(t)
+
+	c := newReregisterCase(t, NewSysBatchScheduler, mock.SystemBatchJob())
+	c.register(c.h.NextIndex(), true)
+	c.register(c.h.NextIndex(), false)
+	c.process(structs.EvalTriggerJobRegister)
+	must.Len(t, 1, c.newAllocs())
+}
+
+// TestSysBatchSched_FinishedAllocKeepsPlace makes sure that a sysbatch job
+// which did not stop does not run again after a change outside its tasks.
+func TestSysBatchSched_FinishedAllocKeepsPlace(t *testing.T) {
+	ci.Parallel(t)
+
+	c := newReregisterCase(t, NewSysBatchScheduler, mock.SystemBatchJob())
+	c.job.Priority++
+	c.register(c.h.NextIndex(), false)
+	c.process(structs.EvalTriggerJobRegister)
+	must.Len(t, 0, c.newAllocs())
+}

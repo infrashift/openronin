@@ -117,6 +117,10 @@ type State interface {
 	// JobByIDAndVersion returns the job associated with id and specific version
 	JobByIDAndVersion(ws memdb.WatchSet, namespace, id string, version uint64) (*structs.Job, error)
 
+	// JobVersionsByID returns the tracked versions of the job. The highest
+	// version is first.
+	JobVersionsByID(ws memdb.WatchSet, namespace, id string) ([]*structs.Job, error)
+
 	// LatestDeploymentByJobID returns the latest deployment matching the given
 	// job ID
 	LatestDeploymentByJobID(ws memdb.WatchSet, namespace, jobID string) (*structs.Deployment, error)
