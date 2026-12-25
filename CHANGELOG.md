@@ -38,6 +38,8 @@ change it.
 
 ## [Unreleased]
 
+## [0.4.10+202612.16] - 2026-12-25
+
 ### Security
 
 - With ACLs on, the server gives no access to a request that has no identity.
@@ -1078,7 +1080,8 @@ change it.
   from the environment. Now the bundle has `<redacted>` in place of these
   tokens.
 
-[Unreleased]: https://github.com/infrashift/openronin/compare/v0.4.9...HEAD
+[Unreleased]: https://github.com/infrashift/openronin/compare/v0.4.10...HEAD
+[0.4.10+202612.16]: https://github.com/infrashift/openronin/compare/v0.4.9...v0.4.10
 [0.4.9+202612.15]: https://github.com/infrashift/openronin/compare/v0.4.8...v0.4.9
 [0.4.8+202612.14]: https://github.com/infrashift/openronin/compare/v0.4.7...v0.4.8
 [0.4.7+202612.13]: https://github.com/infrashift/openronin/compare/v0.4.6...v0.4.7

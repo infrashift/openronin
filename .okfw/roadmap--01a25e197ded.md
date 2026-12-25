@@ -62,6 +62,7 @@ description: "The phases of the OpenRonin fork and the clean-room features after
 | 35 | Release 0.4.7 (`0.4.7+202612.13`, 2026-12-25): a fix of a race in the tests of the periodic dispatcher, with no change that a user can see. The release needs OpenMiso v0.4.1, as 0.4.6 does. The tests use OpenMiso v0.4.5. |
 | 36 | Release 0.4.8 (`0.4.8+202612.14`, 2026-12-25): `ronin alloc exec` shows the error of the server and does not lose the last output. The keyring tests wait for the first key. The release needs OpenMiso v0.4.1, as 0.4.7 does. The tests use OpenMiso v0.4.5. |
 | 37 | Release 0.4.9 (`0.4.9+202612.15`, 2026-12-25): a security release. The server refuses a snapshot save or restore with a malformed or expired token. See [CVE register](/security/cve-register--01a25e197df7.md). The release needs OpenMiso v0.4.1, as 0.4.8 does. The tests use OpenMiso v0.4.5. |
+| 38 | Release 0.4.10 (`0.4.10+202612.16`, 2026-12-25): the `raw_exec`, `exec` and `qemu` drivers stop all the processes of a task. With ACLs on, a request with no identity gets no access. The node drainer runs one event loop. See [Bug register](/bugs/bug-register--01a25e197e00.md). The release needs OpenMiso v0.4.1, as 0.4.9 does. The tests use OpenMiso v0.4.5. |
 
 ## After phase 5 (clean-room, from public documents only)
 
