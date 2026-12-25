@@ -20,10 +20,33 @@ import (
 	"github.com/infrashift/openronin/testutil"
 )
 
+// waitForPublicKey waits until the keyring has one key, and returns the
+// public keys. A server can know its leader before the leader writes the first
+// key. All tries use one client: each client keeps a connection open, and the
+// agent has a limit of 100 connections for each address.
+func waitForPublicKey(t *testing.T, s *TestAgent) *api.JSONWebKeySet {
+	t.Helper()
+
+	keyring := s.Client().Keyring()
+	var set *api.JSONWebKeySet
+	testutil.WaitForResult(func() (bool, error) {
+		got, _, err := keyring.PublicKeys(nil)
+		if err != nil {
+			return false, err
+		}
+		set = got
+		return len(got.Keys) == 1, fmt.Errorf("got %d keys", len(got.Keys))
+	}, func(err error) {
+		t.Fatalf("no key set: %v", err)
+	})
+	return set
+}
+
 func TestHTTP_Keyring_CRUD(t *testing.T) {
 	ci.Parallel(t)
 
 	httpTest(t, nil, func(s *TestAgent) {
+		waitForPublicKey(t, s)
 
 		respW := httptest.NewRecorder()
 
@@ -90,17 +113,7 @@ func TestHTTP_JWKS(t *testing.T) {
 	ci.Parallel(t)
 
 	httpTest(t, nil, func(s *TestAgent) {
-		var set *api.JSONWebKeySet
-		testutil.WaitForResult(func() (bool, error) {
-			got, _, err := s.Client().Keyring().PublicKeys(nil)
-			set = got
-			if err != nil {
-				return false, err
-			}
-			return len(got.Keys) == 1, fmt.Errorf("got %d keys", len(got.Keys))
-		}, func(err error) {
-			t.Fatalf("no key set: %v", err)
-		})
+		set := waitForPublicKey(t, s)
 
 		key := set.Keys[0]
 		must.Eq(t, "OKP", key.KeyType)
