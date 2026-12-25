@@ -38,6 +38,8 @@ change it.
 
 ## [Unreleased]
 
+## [0.4.5+202612.11] - 2026-12-25
+
 ### Changed
 
 - When a job stops, its failed allocations also get the desired status `stop`.
@@ -1017,7 +1019,8 @@ change it.
   from the environment. Now the bundle has `<redacted>` in place of these
   tokens.
 
-[Unreleased]: https://github.com/infrashift/openronin/compare/v0.4.4...HEAD
+[Unreleased]: https://github.com/infrashift/openronin/compare/v0.4.5...HEAD
+[0.4.5+202612.11]: https://github.com/infrashift/openronin/compare/v0.4.4...v0.4.5
 [0.4.4+202612.10]: https://github.com/infrashift/openronin/compare/v0.4.3...v0.4.4
 [0.4.3+202612.9]: https://github.com/infrashift/openronin/compare/v0.4.2...v0.4.3
 [0.4.2+202612.8]: https://github.com/infrashift/openronin/compare/v0.4.1...v0.4.2
