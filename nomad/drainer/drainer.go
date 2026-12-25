@@ -200,7 +200,7 @@ func (n *NodeDrainer) SetEnabled(enabled bool, state *state.StateStore) {
 	n.enabled = enabled
 	if enabled {
 		n.flush(state)
-		go n.run(n.ctx)
+		go n.run(n.ctx, n.deadlineNotifier, n.jobWatcher)
 	} else if !enabled && n.exitFn != nil {
 		n.exitFn()
 	}
@@ -226,17 +226,19 @@ func (n *NodeDrainer) flush(state *state.StateStore) {
 }
 
 // run is a long lived event handler that receives changes from the relevant
-// watchers and takes action based on them.
-func (n *NodeDrainer) run(ctx context.Context) {
-	for {
+// watchers and takes action based on them. It gets its context and its watchers
+// as parameters, because flush replaces the fields of the drainer. A loop that
+// reads the fields can get the new context, and then it does not stop.
+func (n *NodeDrainer) run(ctx context.Context, notifier DrainDeadlineNotifier, jobs DrainingJobWatcher) {
+	for ctx.Err() == nil {
 		select {
-		case <-n.ctx.Done():
+		case <-ctx.Done():
 			return
-		case nodes := <-n.deadlineNotifier.NextBatch():
+		case nodes := <-notifier.NextBatch():
 			n.handleDeadlinedNodes(nodes)
-		case req := <-n.jobWatcher.Drain():
+		case req := <-jobs.Drain():
 			n.handleJobAllocDrain(req)
-		case allocs := <-n.jobWatcher.Migrated():
+		case allocs := <-jobs.Migrated():
 			n.handleMigratedAllocs(allocs)
 		}
 	}

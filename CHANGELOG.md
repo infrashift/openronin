@@ -45,6 +45,11 @@ change it.
   fault that 0.4.9 fixed. A search of the server code found no other such
   endpoint.
 
+### Fixed
+
+- The node drainer runs one event loop after a server becomes leader again.
+  Before, an old loop could continue, and two loops did the drains.
+
 ## [0.4.9+202612.15] - 2026-12-25
 
 ### Security
