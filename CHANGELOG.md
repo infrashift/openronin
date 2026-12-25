@@ -38,6 +38,8 @@ change it.
 
 ## [Unreleased]
 
+## [0.4.8+202612.14] - 2026-12-25
+
 ### Fixed
 
 - `ronin alloc exec` shows the error of the server, for example "Unknown
@@ -1040,7 +1042,8 @@ change it.
   from the environment. Now the bundle has `<redacted>` in place of these
   tokens.
 
-[Unreleased]: https://github.com/infrashift/openronin/compare/v0.4.7...HEAD
+[Unreleased]: https://github.com/infrashift/openronin/compare/v0.4.8...HEAD
+[0.4.8+202612.14]: https://github.com/infrashift/openronin/compare/v0.4.7...v0.4.8
 [0.4.7+202612.13]: https://github.com/infrashift/openronin/compare/v0.4.6...v0.4.7
 [0.4.6+202612.12]: https://github.com/infrashift/openronin/compare/v0.4.5...v0.4.6
 [0.4.5+202612.11]: https://github.com/infrashift/openronin/compare/v0.4.4...v0.4.5

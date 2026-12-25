@@ -60,6 +60,7 @@ description: "The phases of the OpenRonin fork and the clean-room features after
 | 33 | Done. A sysbatch job that stops and runs again starts on each node again. See [Bug register](/bugs/bug-register--01a25e197e00.md) |
 | 34 | Release 0.4.6 (`0.4.6+202612.12`, 2026-12-25): a sysbatch job that stops and runs again starts on each node again. The release needs OpenMiso v0.4.1, as 0.4.5 does. The tests use OpenMiso v0.4.5. |
 | 35 | Release 0.4.7 (`0.4.7+202612.13`, 2026-12-25): a fix of a race in the tests of the periodic dispatcher, with no change that a user can see. The release needs OpenMiso v0.4.1, as 0.4.6 does. The tests use OpenMiso v0.4.5. |
+| 36 | Release 0.4.8 (`0.4.8+202612.14`, 2026-12-25): `ronin alloc exec` shows the error of the server and does not lose the last output. The keyring tests wait for the first key. The release needs OpenMiso v0.4.1, as 0.4.7 does. The tests use OpenMiso v0.4.5. |
 
 ## After phase 5 (clean-room, from public documents only)
 
