@@ -38,6 +38,8 @@ change it.
 
 ## [Unreleased]
 
+## [0.4.9+202612.15] - 2026-12-25
+
 ### Security
 
 - The server refuses a snapshot save or restore when it cannot authenticate the
@@ -1058,7 +1060,8 @@ change it.
   from the environment. Now the bundle has `<redacted>` in place of these
   tokens.
 
-[Unreleased]: https://github.com/infrashift/openronin/compare/v0.4.8...HEAD
+[Unreleased]: https://github.com/infrashift/openronin/compare/v0.4.9...HEAD
+[0.4.9+202612.15]: https://github.com/infrashift/openronin/compare/v0.4.8...v0.4.9
 [0.4.8+202612.14]: https://github.com/infrashift/openronin/compare/v0.4.7...v0.4.8
 [0.4.7+202612.13]: https://github.com/infrashift/openronin/compare/v0.4.6...v0.4.7
 [0.4.6+202612.12]: https://github.com/infrashift/openronin/compare/v0.4.5...v0.4.6
