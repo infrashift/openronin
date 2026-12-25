@@ -497,7 +497,10 @@ func (op *Operator) snapshotSave(conn io.ReadWriteCloser) {
 
 	op.srv.MeasureRPCRate("operator", structs.RateMetricWrite, &args)
 	if authErr != nil {
+		// Return here. The request has no identity, and ResolveACL gives a nil
+		// ACL for it, which allows all.
 		handleFailure(403, structs.ErrPermissionDenied)
+		return
 	}
 
 	// Check agent permissions
@@ -584,7 +587,10 @@ func (op *Operator) snapshotRestore(conn io.ReadWriteCloser) {
 
 	op.srv.MeasureRPCRate("operator", structs.RateMetricWrite, &args)
 	if authErr != nil {
+		// Return here. The request has no identity, and ResolveACL gives a nil
+		// ACL for it, which allows all.
 		handleFailure(403, structs.ErrPermissionDenied)
+		return
 	}
 
 	// Check agent permissions
@@ -629,6 +635,7 @@ func (op *Operator) snapshotRestore(conn io.ReadWriteCloser) {
 	// We might have lost leadership while waiting to kick the loop.
 	case <-timeoutCh:
 		handleFailure(500, fmt.Errorf("timed out waiting to re-run leader actions"))
+		return
 
 	// Make sure we don't get stuck during shutdown
 	case <-op.srv.shutdownCh:
@@ -646,6 +653,7 @@ func (op *Operator) snapshotRestore(conn io.ReadWriteCloser) {
 	// thing.
 	case <-timeoutCh:
 		handleFailure(500, fmt.Errorf("timed out waiting for re-run of leader actions"))
+		return
 
 	// Make sure we don't get stuck during shutdown
 	case <-op.srv.shutdownCh:

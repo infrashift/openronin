@@ -22,11 +22,14 @@ import (
 	"github.com/infrashift/openronin/acl"
 	"github.com/infrashift/openronin/ci"
 	cstructs "github.com/infrashift/openronin/client/structs"
+	"github.com/infrashift/openronin/helper/pointer"
+	"github.com/infrashift/openronin/helper/pool"
 	"github.com/infrashift/openronin/helper/snapshot"
 	"github.com/infrashift/openronin/helper/uuid"
 	"github.com/infrashift/openronin/nomad/mock"
 	"github.com/infrashift/openronin/nomad/structs"
 	"github.com/infrashift/openronin/testutil"
+	"github.com/shoenig/test/must"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -973,4 +976,114 @@ func TestOperator_SnapshotRestore_ACL(t *testing.T) {
 			io.Copy(io.Discard, p1)
 		})
 	}
+}
+
+// TestOperator_Snapshot_BadToken makes sure that a token that the server
+// cannot authenticate gives no access to the snapshot endpoints. The server
+// sets no identity for these tokens. An old bug sent "Permission denied" and
+// then continued as if ACLs were off.
+func TestOperator_Snapshot_BadToken(t *testing.T) {
+	ci.Parallel(t)
+
+	s, root, cleanup := TestACLServer(t, func(cfg *Config) {
+		cfg.BootstrapExpect = 1
+		cfg.DevMode = false
+		cfg.DataDir = t.TempDir()
+	})
+	defer cleanup()
+	testutil.WaitForLeader(t, s.RPC)
+
+	expired := mock.ACLManagementToken()
+	expired.ExpirationTime = pointer.Of(time.Now().Add(-time.Hour))
+	must.NoError(t, s.fsm.State().UpsertACLTokens(structs.MsgTypeTestSetup, 1001, []*structs.ACLToken{expired}))
+
+	saved := snapshotWithToken(t, s, root.SecretID)
+	must.Eq(t, "", saved.ErrorMsg)
+	must.Positive(t, len(saved.data))
+
+	// This job is not in the snapshot, so a restore removes it.
+	job := mock.Job()
+	must.NoError(t, s.fsm.State().UpsertJob(structs.MsgTypeTestSetup, 1002, nil, job))
+
+	for name, token := range map[string]string{
+		"not a UUID": "not-a-uuid",
+		"expired":    expired.SecretID,
+	} {
+		t.Run(name+" save", func(t *testing.T) {
+			got := snapshotWithToken(t, s, token)
+			must.Eq(t, 403, got.ErrorCode)
+			must.Eq(t, structs.ErrPermissionDenied.Error(), got.ErrorMsg)
+			must.Eq(t, 0, len(got.data), must.Sprint("the server sent data after the error"))
+		})
+		t.Run(name+" restore", func(t *testing.T) {
+			code := restoreWithToken(t, s, token, saved.data)
+			must.Eq(t, 403, code)
+			found, err := s.fsm.State().JobByID(nil, job.Namespace, job.ID)
+			must.NoError(t, err)
+			must.NotNil(t, found, must.Sprint("the server restored the snapshot after the error"))
+		})
+	}
+}
+
+type snapshotResult struct {
+	structs.SnapshotSaveResponse
+	data []byte
+}
+
+// snapshotWithToken calls Operator.SnapshotSave with token, and reads all that
+// the server sends after the response.
+func snapshotWithToken(t *testing.T, s *Server, token string) snapshotResult {
+	t.Helper()
+
+	conn := startStreamingRPC(t, s, "Operator.SnapshotSave")
+	req := structs.SnapshotSaveRequest{QueryOptions: structs.QueryOptions{Region: "global", AuthToken: token}}
+	must.NoError(t, codec.NewEncoder(conn, structs.MsgpackHandle).Encode(&req))
+	var got snapshotResult
+	must.NoError(t, codec.NewDecoder(conn, structs.MsgpackHandle).Decode(&got.SnapshotSaveResponse))
+	data, err := io.ReadAll(conn)
+	must.NoError(t, err)
+	got.data = data
+	return got
+}
+
+// restoreWithToken calls Operator.SnapshotRestore with token, and sends data
+// also when the server gives an error. The result is the code of the first
+// response. The function returns after the server closes the stream.
+func restoreWithToken(t *testing.T, s *Server, token string, data []byte) int {
+	t.Helper()
+
+	conn := startStreamingRPC(t, s, "Operator.SnapshotRestore")
+	encoder := codec.NewEncoder(conn, structs.MsgpackHandle)
+	req := structs.SnapshotRestoreRequest{WriteRequest: structs.WriteRequest{Region: "global", AuthToken: token}}
+	must.NoError(t, encoder.Encode(&req))
+	var resp structs.SnapshotRestoreResponse
+	must.NoError(t, codec.NewDecoder(conn, structs.MsgpackHandle).Decode(&resp))
+
+	// These writes give an error when the server closed the stream.
+	if encoder.Encode(&cstructs.StreamErrWrapper{Payload: data}) == nil {
+		err := encoder.Encode(&cstructs.StreamErrWrapper{Error: &cstructs.RpcError{Message: io.EOF.Error()}})
+		must.NoError(t, err)
+	}
+	_, err := io.Copy(io.Discard, conn)
+	must.NoError(t, err)
+	return resp.ErrorCode
+}
+
+// startStreamingRPC connects to the RPC port of s, as a caller from the network
+// does, and starts the RPC stream of method.
+func startStreamingRPC(t *testing.T, s *Server, method string) net.Conn {
+	t.Helper()
+
+	dialer := net.Dialer{Timeout: 10 * time.Second}
+	conn, err := dialer.DialContext(t.Context(), "tcp", s.config.RPCAddr.String())
+	must.NoError(t, err)
+	t.Cleanup(func() { must.NoError(t, conn.Close()) })
+	must.NoError(t, conn.SetDeadline(time.Now().Add(30*time.Second)))
+	_, err = conn.Write([]byte{byte(pool.RpcStreaming)})
+	must.NoError(t, err)
+	must.NoError(t, codec.NewEncoder(conn, structs.MsgpackHandle).Encode(structs.StreamingRpcHeader{Method: method}))
+	var ack structs.StreamingRpcAck
+	must.NoError(t, codec.NewDecoder(conn, structs.MsgpackHandle).Decode(&ack))
+	must.Eq(t, "", ack.Error)
+	return conn
 }

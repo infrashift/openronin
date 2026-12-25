@@ -38,6 +38,22 @@ change it.
 
 ## [Unreleased]
 
+### Security
+
+- The server refuses a snapshot save or restore when it cannot authenticate the
+  token. Before, a malformed or expired token gave full access to these two
+  operations on the RPC port. A caller could read or replace all the cluster
+  state. With mTLS, the caller also needed a certificate from the CA of the
+  cluster. The HTTP API stopped at the first error, and tests did not find a
+  leak there. If other hosts can get to the RPC port, update soon.
+
+### Fixed
+
+- `ronin operator snapshot restore` shows the error of the server when the
+  server refuses the snapshot. Before, it could show "closed pipe".
+- A snapshot restore stops with an error when the leader does not answer in one
+  minute. Before, the request did not end.
+
 ## [0.4.8+202612.14] - 2026-12-25
 
 ### Fixed

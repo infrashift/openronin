@@ -445,72 +445,79 @@ func (s *HTTPServer) snapshotRestoreRequest(resp http.ResponseWriter, req *http.
 	if handlerErr != nil {
 		return nil, CodedError(500, handlerErr.Error())
 	}
+	return nil, s.restoreStream(req.Context(), req.Body, args, handler)
+}
 
+// restoreStream connects body, which is a snapshot, to handler, the RPC handler
+// of the stream. It returns the error of the server.
+func (s *HTTPServer) restoreStream(ctx context.Context, body io.Reader, args *structs.SnapshotRestoreRequest, handler structs.StreamingRpcHandler) error {
 	httpPipe, handlerPipe := net.Pipe()
-	decoder := codec.NewDecoder(httpPipe, structs.MsgpackHandle)
-	encoder := codec.NewEncoder(httpPipe, structs.MsgpackHandle)
 
 	// Create a goroutine that closes the pipe if the connection closes.
-	ctx, cancel := context.WithCancel(req.Context())
+	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	go func() {
 		<-ctx.Done()
 		httpPipe.Close()
 	}()
 
-	errCh := make(chan HTTPCodedError, 2)
+	// Only the result of the server goes to resCh. The input goroutine gets a
+	// closed pipe when the server stops early. Its error must not replace the
+	// error of the server.
+	resCh := make(chan HTTPCodedError, 1)
 	go func() {
 		defer cancel()
-
-		// Send the request
-		if err := encoder.Encode(args); err != nil {
-			errCh <- CodedError(500, err.Error())
-			return
-		}
-
-		go func() {
-			var wrapper cstructs.StreamErrWrapper
-			bytes := make([]byte, 1024)
-
-			for {
-				n, err := req.Body.Read(bytes)
-				if n > 0 {
-					wrapper.Payload = bytes[:n]
-					err := encoder.Encode(wrapper)
-					if err != nil {
-						errCh <- CodedError(500, err.Error())
-						return
-					}
-				}
-				if err != nil {
-					wrapper.Payload = nil
-					wrapper.Error = &cstructs.RpcError{Message: err.Error()}
-					err := encoder.Encode(wrapper)
-					if err != nil {
-						errCh <- CodedError(500, err.Error())
-					}
-					return
-				}
-			}
-		}()
-
-		var res structs.SnapshotRestoreResponse
-		if err := decoder.Decode(&res); err != nil {
-			errCh <- CodedError(500, err.Error())
-			return
-		}
-
-		if res.ErrorMsg != "" {
-			errCh <- CodedError(res.ErrorCode, res.ErrorMsg)
-			return
-		}
-
-		errCh <- nil
+		resCh <- s.restoreResult(httpPipe, body, args)
 	}()
 
 	handler(handlerPipe)
 	cancel()
-	codedErr := <-errCh
+	if codedErr := <-resCh; codedErr != nil {
+		return codedErr
+	}
+	return nil
+}
 
-	return nil, codedErr
+// restoreResult sends the restore request to pipe, starts the input goroutine
+// and waits for the response of the server.
+func (s *HTTPServer) restoreResult(pipe io.ReadWriter, body io.Reader, args *structs.SnapshotRestoreRequest) HTTPCodedError {
+	encoder := codec.NewEncoder(pipe, structs.MsgpackHandle)
+	if err := encoder.Encode(args); err != nil {
+		return CodedError(500, err.Error())
+	}
+
+	go func() {
+		if err := forwardSnapshot(encoder, body); err != nil {
+			s.logger.Debug("cannot send the snapshot to the server", "error", err)
+		}
+	}()
+
+	var res structs.SnapshotRestoreResponse
+	if err := codec.NewDecoder(pipe, structs.MsgpackHandle).Decode(&res); err != nil {
+		return CodedError(500, err.Error())
+	}
+	if res.ErrorMsg != "" {
+		return CodedError(res.ErrorCode, res.ErrorMsg)
+	}
+	return nil
+}
+
+// forwardSnapshot copies body to encoder. The last message has the error that
+// stopped the read, which is io.EOF at the end of the snapshot.
+func forwardSnapshot(encoder *codec.Encoder, body io.Reader) error {
+	buf := make([]byte, 1024)
+	// semscope: allow(NASA-P10-02) The loop copies the snapshot until the body ends or gives an error.
+	for {
+		n, readErr := body.Read(buf)
+		if n > 0 {
+			if err := encoder.Encode(cstructs.StreamErrWrapper{Payload: buf[:n]}); err != nil {
+				return err
+			}
+		}
+		if readErr != nil {
+			return encoder.Encode(cstructs.StreamErrWrapper{
+				Error: &cstructs.RpcError{Message: readErr.Error()},
+			})
+		}
+	}
 }

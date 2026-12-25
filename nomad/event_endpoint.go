@@ -53,6 +53,7 @@ func (e *Event) stream(conn io.ReadWriteCloser) {
 	e.srv.MeasureRPCRate("event", structs.RateMetricRead, &args)
 	if authErr != nil {
 		handleJsonResultError(structs.ErrPermissionDenied, pointer.Of(int64(403)), encoder)
+		return
 	}
 
 	// Generate the subscription request
