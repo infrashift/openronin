@@ -38,6 +38,8 @@ change it.
 
 ## [Unreleased]
 
+## [0.5.0+202612.17] - 2026-12-30
+
 ### Added
 
 - The task driver `firecracker` runs a task as a small VM. Each VM has its own
@@ -1107,7 +1109,9 @@ change it.
   from the environment. Now the bundle has `<redacted>` in place of these
   tokens.
 
-[Unreleased]: https://github.com/infrashift/openronin/compare/v0.4.10...HEAD
+[Unreleased]: https://github.com/infrashift/openronin/compare/v0.5.0...HEAD
+[0.5.0+202612.17]: https://github.com/infrashift/openronin/compare/v0.4.10...v0.5.0
+
 [0.4.10+202612.16]: https://github.com/infrashift/openronin/compare/v0.4.9...v0.4.10
 [0.4.9+202612.15]: https://github.com/infrashift/openronin/compare/v0.4.8...v0.4.9
 [0.4.8+202612.14]: https://github.com/infrashift/openronin/compare/v0.4.7...v0.4.8
