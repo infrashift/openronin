@@ -43,7 +43,20 @@ if [[ -r .lint-clean ]]; then
 fi
 echo "==> lexiscope: full scan of the wiki, docs and clean paths"
 "$lex_cmd" scan --format sarif --sarif-version 2.1.0 -o "$report_dir/lexiscope.sarif" "${args[@]}" "${full[@]}" || true
-"$lex_cmd" scan "${args[@]}" "${full[@]}" || status=1
+"$lex_cmd" scan "${args[@]}" --exclude 'index.md' "${full[@]}" || status=1
+
+# okfw writes each index.md. In a long list it adds one line with its own words,
+# which this repository cannot change. The scan of the lists skips that line.
+# It is necessary, because lexiscope reads the descriptions only in the lists.
+lists="$(mktemp -d)"
+trap 'rm -rf "$lists"' EXIT
+while IFS= read -r p; do
+  to="$lists/${p#.}" # lexiscope skips a directory with a dot.
+  mkdir -p "$(dirname "$to")"
+  sed -E '/^[0-9]+ concepts, grouped by type\. Listings are capped;/d' "$p" > "$to"
+done < <(find .okfw -name index.md)
+echo "==> lexiscope: full scan of the wiki lists"
+"$lex_cmd" scan "${args[@]}" "$lists" || status=1
 
 # Ratchet scan: the other Markdown and Go files that changed after the fork
 # commit. The ratchet tool keeps only the findings on changed lines.

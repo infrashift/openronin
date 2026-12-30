@@ -62,3 +62,8 @@ VAULT_SHA256=116c143de377a77a7ea455a367d5e9fe5290458e8a941a6e2dd85d92aaedba67
 
 BAO_VERSION=2.7.3
 BAO_SHA256=131df9a21cf3dd2dff47107110b369c9974cbdaa482bcbc723b81b3403c68ecd
+
+# scripts/firecracker-e2e.sh uses this release for the live tests of the
+# Firecracker driver (ADR-0056). It is not a tool of the gates.
+FIRECRACKER_VERSION=v1.17.0
+FIRECRACKER_SHA256=06094a1108ae9e82aa4c23a775aa92758f53f1175d422270d9d6162cb9ade558

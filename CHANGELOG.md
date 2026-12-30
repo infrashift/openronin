@@ -38,6 +38,33 @@ change it.
 
 ## [Unreleased]
 
+### Added
+
+- The task driver `firecracker` runs a task as a small VM. Each VM has its own
+  user, a private root directory and no network. The driver is off by default.
+  See [Firecracker driver](docs/firecracker.md) (ADR-0056).
+
+### Security
+
+- The `qemu` driver always starts the QEMU program of the host, and QEMU gets
+  no environment variable of the task. Before this fix, a job could run its own
+  code as the user of the agent, which is usually root. It could put a program
+  in its task directory, for example with an artifact at
+  `local/usr/bin/qemu-system-x86_64`. It could also set `LD_PRELOAD`. The fault
+  is also in Nomad 1.6.1. The plugin option `args_allowlist` is still empty by
+  default. Then a job can give QEMU each argument, also one that opens a file
+  of the host. Set `args_allowlist` on a node that runs jobs that you do not trust.
+- Podman driver: with rootful Podman, a task can use only `auto` and
+  `auto:size=<number>` for `userns`. Each other value now needs
+  `allow_privileged = true`. Before this fix, `ns:/proc/1/ns/user` and
+  `auto:uidmapping=0:0:1` could give the container the root user of the host.
+  `container:<name>` could join the user namespace of a different task.
+
+### Fixed
+
+- The stop of a `raw_exec` or `qemu` task cannot send a signal to a new
+  process that got the ID of the old process.
+
 ## [0.4.10+202612.16] - 2026-12-25
 
 ### Security

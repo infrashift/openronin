@@ -12,7 +12,7 @@ The archive `ronin_<version>_linux_<arch>.tar.gz` holds these files:
 |---|---|
 | `ronin` | The agent and the command line program |
 | `ronin-logmon` | The helper that writes the logs of a task |
-| `ronin-executor` | The helper that starts and supervises an `exec`, `raw_exec` or `qemu` task |
+| `ronin-executor` | The helper that starts and supervises an `exec`, `raw_exec`, `qemu` or `firecracker` task |
 | `LICENSE` | The Mozilla Public License 2.0 |
 | `README.md` | A description of OpenRonin |
 | `CHANGELOG.md` | The changes in each release |

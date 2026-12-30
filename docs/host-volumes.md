@@ -95,7 +95,9 @@ TaskGroups: [{
 }]
 ```
 
-The task driver must support mounts. `raw_exec` does not.
+The task driver must support mounts. `raw_exec` does not. A `firecracker` task
+uses the files of a volume as its drives. See
+[Firecracker driver](firecracker.md).
 
 ### Sticky volumes
 

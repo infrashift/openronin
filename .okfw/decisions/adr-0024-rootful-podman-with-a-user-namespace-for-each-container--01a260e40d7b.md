@@ -29,7 +29,7 @@ Phase 2e makes these changes:
 
 - **Rootful Podman is the supported mode.** The driver uses the socket of the root Podman service.
 - **`auto` is the default.** A new driver option sets the default user namespace mode. Its default value is `auto`. The driver uses it when the task does not set `userns`.
-- **The host user namespace needs privilege.** The gate of [ADR-0020](/decisions/adr-0020-podman-privilege-gates--01a26017d481.md) refuses `userns = "host"` when the driver does not allow privileged containers. The gate also refuses `keep-id`, because it applies only to rootless Podman.
+- **The host user namespace needs privilege.** The gate of [ADR-0020](/decisions/adr-0020-podman-privilege-gates--01a26017d481.md) refuses `userns = "host"` when the driver does not allow privileged containers. The gate also refuses `keep-id`, because it applies only to rootless Podman. Since 2026-12-29, a task needs this permission for each value other than `auto` and `auto:size=<number>`. The values `ns` and `container` and the ID mappings can also select IDs of the host.
 - **ID-mapped mounts.** The driver mounts the `alloc`, `local` and `secrets` directories and the host volumes with the `idmap` option. The files then have the correct owner in the container. If the node cannot make an ID-mapped mount, the task fails with a clear error. It does not start with files that it cannot read.
 - **Fingerprint.** The driver reports if Podman is rootless and if the node has ID ranges for the `containers` user.
 - **Rootless Podman is only for local tests.** The driver refuses a task in a bridge network on rootless Podman.

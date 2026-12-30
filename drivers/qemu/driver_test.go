@@ -8,6 +8,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -440,4 +441,12 @@ func TestBlockDeviceArgs(t *testing.T) {
 		"-drive", "file=" + escaped + ",format=raw,if=virtio",
 		"-drive", "file=" + escaped + ",format=raw,if=virtio,readonly=on",
 	}, args)
+}
+
+// TestHostEnv checks that QEMU gets no variable that a job can set.
+func TestHostEnv(t *testing.T) {
+	ci.Parallel(t)
+	for _, v := range hostEnv() {
+		require.True(t, strings.HasPrefix(v, "PATH=/"), v)
+	}
 }

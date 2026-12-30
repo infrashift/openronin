@@ -33,16 +33,17 @@ audit. [CHANGELOG.md](CHANGELOG.md) lists each change. The large changes
 are:
 
 - **Linux only.** There is no Windows, macOS or FreeBSD support.
-- **Task drivers:** `exec`, `raw_exec`, `qemu` and `podman`. Podman is the
-  container driver. There is no Docker driver and no Java driver.
+- **Task drivers:** `exec`, `raw_exec`, `qemu`, `podman` and `firecracker`.
+  Podman is the container driver. There is no Docker driver and no Java
+  driver. OpenRonin adds [`firecracker`](docs/firecracker.md) for small VMs.
 - **Drivers are part of the binary.** The agent does not load external
   plugins.
 - **Removed features:** the web UI, the HCL1 job parser, Variables, the
   service discovery of Nomad (OpenMiso does service discovery), CSI volumes and
   the Enterprise stubs.
 - **Small helper programs.** Each task has a small `ronin-logmon` helper for
-  its logs. The `exec`, `raw_exec` and `qemu` tasks also have a small
-  `ronin-executor` helper. A task uses about 5.5 MB for its helpers, not
+  its logs. The `exec`, `raw_exec`, `qemu` and `firecracker` tasks also
+  have a small `ronin-executor` helper. A task uses about 5.5 MB for its helpers, not
   about 28 MB.
 - **New names.** The command is `ronin`. The environment variables start
   with `RONIN_`, the HTTP headers with `X-Ronin-`, and the metrics with

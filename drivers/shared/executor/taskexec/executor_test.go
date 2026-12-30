@@ -26,6 +26,7 @@ import (
 	"github.com/infrashift/openronin/helper/testlog"
 	"github.com/infrashift/openronin/nomad/mock"
 	tu "github.com/infrashift/openronin/testutil"
+	"github.com/shoenig/test/must"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -631,4 +632,26 @@ func TestExecutor_Start_NonExecutableBinaries(t *testing.T) {
 			})
 		})
 	}
+}
+
+// TestCommandPath_HostCommand checks that a program in the task directory does
+// not replace a program of the host with the same path.
+func TestCommandPath_HostCommand(t *testing.T) {
+	ci.Parallel(t)
+	dir := t.TempDir()
+	planted := filepath.Join(dir, taskLocal, "bin", "sh")
+	must.NoError(t, os.MkdirAll(filepath.Dir(planted), 0o750))
+	must.NoError(t, os.WriteFile(planted, []byte("#!/bin/true"), 0o600))
+
+	path, err := commandPath(&Command{Cmd: "/bin/sh", TaskDir: dir, HostCommand: true})
+	must.NoError(t, err)
+	must.Eq(t, "/bin/sh", path)
+
+	// A command that the task selects can be in the task directory.
+	path, err = commandPath(&Command{Cmd: "/bin/sh", TaskDir: dir})
+	must.NoError(t, err)
+	must.Eq(t, planted, path)
+
+	_, err = commandPath(&Command{Cmd: "sh", TaskDir: dir, HostCommand: true})
+	must.ErrorContains(t, err, "absolute path")
 }

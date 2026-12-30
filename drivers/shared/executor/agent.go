@@ -68,6 +68,11 @@ type ExecCommand struct {
 	// Args are the arguments of the command.
 	Args []string
 
+	// HostCommand means that Cmd is an absolute path of the host, selected by
+	// the driver and not by the task. The executor does not look for it in
+	// the task directory.
+	HostCommand bool
+
 	// Resources are the resources of the task.
 	Resources *drivers.Resources
 
@@ -199,6 +204,7 @@ func taskCommand(cmd *ExecCommand) *taskexec.Command {
 	tc := &taskexec.Command{
 		Cmd:                cmd.Cmd,
 		Args:               cmd.Args,
+		HostCommand:        cmd.HostCommand,
 		Resources:          taskResources(cmd.Resources),
 		StdoutPath:         cmd.StdoutPath,
 		StderrPath:         cmd.StderrPath,

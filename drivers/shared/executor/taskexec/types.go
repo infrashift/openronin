@@ -59,6 +59,11 @@ type Command struct {
 	// TaskDir is the directory of the task on the host.
 	TaskDir string
 
+	// HostCommand means that Cmd is an absolute path of the host. The executor
+	// does not look for it in the task directory, where a task can put a
+	// program with the same path.
+	HostCommand bool
+
 	// AllocID, TaskName and CgroupParent identify the cgroup of the task.
 	AllocID      string
 	TaskName     string
@@ -80,7 +85,8 @@ type Command struct {
 	Mounts []*Mount
 
 	// Devices are the device nodes that the executor makes in the root file
-	// system of the task.
+	// system of the task. The executor with no file system isolation makes no
+	// node. It only lets the cgroup of the task use the device of the host.
 	Devices []*Device
 
 	// NetworkIsolation is the network namespace of the task. It can be nil.

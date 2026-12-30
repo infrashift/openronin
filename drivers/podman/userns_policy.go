@@ -86,8 +86,10 @@ func validateDefaultUserNS(value string) error {
 //
 // With rootless Podman, it returns the task option. With rootful Podman, a
 // task without a userns option gets the default_userns plugin option. In the
-// host user namespace, root in the container is root on the host. So a task
-// can use it only when the plugin allows privileged containers.
+// host user namespace, root in the container is root on the host. The modes
+// "ns" and "container" can join that namespace, and a mapping can select each
+// ID of the host. So a task can use them only when the plugin allows
+// privileged containers.
 func resolveUserNS(cfg *PluginConfig, task *TaskConfig, rootless bool) (string, error) {
 	assert.That(cfg != nil && task != nil, "the configurations must be set")
 	if rootless {
@@ -103,11 +105,24 @@ func resolveUserNS(cfg *PluginConfig, task *TaskConfig, rootless bool) (string, 
 	if rootlessOnly(mode) {
 		return "", fmt.Errorf("userns %q works only with rootless Podman", mode)
 	}
-	if mode == string(api.Host) && !cfg.AllowPrivileged {
+	if _, _, err := parseUserNSConfig(task.UserNS); err != nil {
+		return "", fmt.Errorf("failed to parse userns configuration: %w", err)
+	}
+	if !cfg.AllowPrivileged && !ownIDRange(task.UserNS) {
 		return "", fmt.Errorf("%s: userns = %q", msgPrivilegedDisabled, task.UserNS)
 	}
 	assert.That(task.UserNS != "", "a task value must be set here")
 	return task.UserNS, nil
+}
+
+// ownIDRange returns true when Podman selects an ID range that only this
+// container has: "auto" with no option other than the size.
+func ownIDRange(userns string) bool {
+	if userns == defaultUserNS {
+		return true
+	}
+	size, ok := strings.CutPrefix(userns, defaultUserNS+":size=")
+	return ok && !strings.Contains(size, ",")
 }
 
 // needsIDMap returns true when the binds of a task need the idmap option.

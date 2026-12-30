@@ -83,7 +83,15 @@ func (e *UniversalExecutor) configureResourceContainer(pid int) error {
 
 	// note: this was always here, but not used until cgroups v2 support
 	for _, device := range specconv.AllowedDevices {
-		cfg.Cgroups.Resources.Devices = append(cfg.Cgroups.Resources.Devices, &device.Rule)
+		cfg.Cgroups.Devices = append(cfg.Cgroups.Devices, &device.Rule)
+	}
+	extra, err := cmdDevices(e.commandCfg.Devices)
+	if err != nil {
+		return err
+	}
+	for _, device := range extra {
+		device.Allow = true // libcontainer reads the device with a rule that refuses it.
+		cfg.Cgroups.Devices = append(cfg.Cgroups.Devices, &device.Rule)
 	}
 
 	if cgutil.UseV2 {

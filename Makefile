@@ -47,7 +47,7 @@ HELP_FILE := Makefile
 
 .PHONY: help tools tools-install parity shellcheck fmt vet lint-go lint-code
 .PHONY: lint-docs secrets vuln wiki layering tidy tidy-check generate proto
-.PHONY: dev test test-quick test-api test-tools smoke podman-e2e-prepare missing loc clean version verify ci changelog calver release
+.PHONY: dev test test-quick test-api test-tools smoke podman-e2e-prepare firecracker-e2e missing loc clean version verify ci changelog calver release
 
 ## help: list the targets
 help:
@@ -80,6 +80,7 @@ vet:
 	cd tools && $(GO) vet ./...
 	$(GO) vet -tags ceph_e2e ./client/rbd
 	$(GO) vet -tags podman_e2e ./drivers/podman ./smoke
+	$(GO) vet -tags firecracker_e2e ./drivers/firecracker/... ./smoke
 
 ## lint-go: run strict golangci-lint on the changed lines of each Go module
 lint-go:
@@ -156,6 +157,10 @@ smoke: dev
 ## podman-e2e-prepare: build the root checks of the Podman driver and save their images for sudo scripts/podman-e2e-run.sh (needs podman)
 podman-e2e-prepare: dev
 	GO="$(GO)" scripts/podman-e2e-prepare.sh
+
+## firecracker-e2e: run the live tests of the Firecracker driver in a VM (needs /dev/kvm, QEMU and FIRECRACKER_KERNEL)
+firecracker-e2e: dev
+	GO="$(GO)" scripts/firecracker-e2e.sh
 
 ## test-api: run the unit tests of the api module
 test-api: dev

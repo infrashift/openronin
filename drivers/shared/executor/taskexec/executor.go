@@ -169,12 +169,8 @@ func (e *UniversalExecutor) Launch(command *Command) (*ProcessState, error) {
 		return nil, err
 	}
 
-	// Look up the binary path and make it executable
-	path, err := lookupBin(command.TaskDir, command.Cmd)
+	path, err := commandPath(command)
 	if err != nil {
-		return nil, err
-	}
-	if err := makeExecutable(path); err != nil {
 		return nil, err
 	}
 
@@ -427,12 +423,9 @@ func (e *UniversalExecutor) Shutdown(signal string, grace time.Duration) error {
 		return fmt.Errorf("executor failed to shutdown error: no process found")
 	}
 
-	proc, err := os.FindProcess(e.childCmd.Process.Pid)
-	if err != nil {
-		err = fmt.Errorf("executor failed to find process: %v", err)
-		e.logger.Warn("failed to shutdown due to inability to find process", "pid", e.childCmd.Process.Pid, "error", err)
-		return err
-	}
+	// After Wait, this value sends no signal. A value from os.FindProcess can
+	// send the signal to a new process with the same ID.
+	proc := e.childCmd.Process
 
 	// If grace is 0 then skip shutdown logic
 	if grace > 0 {
@@ -488,7 +481,7 @@ func (e *UniversalExecutor) Shutdown(signal string, grace time.Duration) error {
 		}
 	}
 
-	if err = errors.Join(merr...); err != nil {
+	if err := errors.Join(merr...); err != nil {
 		e.logger.Warn("failed to shutdown due to some error", "error", err.Error())
 		return err
 	}
@@ -544,6 +537,22 @@ func (e *UniversalExecutor) handleStats(ch chan *TaskResourceUsage, ctx context.
 		case ch <- aggregatedResourceUsage(e.systemCpuStats, pidStats):
 		}
 	}
+}
+
+// commandPath returns the path of the program of the task. It makes a program
+// of the task executable, but it does not change a program of the host.
+func commandPath(command *Command) (string, error) {
+	if command.HostCommand {
+		if !filepath.IsAbs(command.Cmd) {
+			return "", fmt.Errorf("the command %q of the driver must be an absolute path", command.Cmd)
+		}
+		return command.Cmd, nil
+	}
+	path, err := lookupBin(command.TaskDir, command.Cmd)
+	if err != nil {
+		return "", err
+	}
+	return path, makeExecutable(path)
 }
 
 // lookupBin looks for path to the binary to run by looking for the binary in

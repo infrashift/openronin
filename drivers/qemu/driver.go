@@ -533,7 +533,8 @@ func (d *Driver) StartTask(cfg *drivers.TaskConfig) (*drivers.TaskHandle, *drive
 	execCmd := &executor.ExecCommand{
 		Cmd:              args[0],
 		Args:             args[1:],
-		Env:              cfg.EnvList(),
+		HostCommand:      true,
+		Env:              hostEnv(),
 		User:             cfg.User,
 		TaskDir:          cfg.TaskDir().Dir,
 		StdoutPath:       cfg.StdoutPath,
@@ -795,4 +796,11 @@ func blockDeviceArgs(devices []*drivers.DeviceConfig, driveInterface string) ([]
 		args = append(args, "-drive", drive)
 	}
 	return args, nil
+}
+
+// hostEnv returns the environment of the QEMU process. It has no variable of
+// the task: with LD_PRELOAD, a job could run its own code in this process on
+// the host. The guest does not see the environment of QEMU.
+func hostEnv() []string {
+	return []string{"PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"}
 }
